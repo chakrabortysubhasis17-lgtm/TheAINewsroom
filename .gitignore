@@ -1,0 +1,8 @@
+[Bb]uild/
+[Oo]utput/
+__pycache__/
+.pipeline_cache/
+api_credentials*.json
+broadcast_package*.json
+news_pipeline*.db
+New folder/

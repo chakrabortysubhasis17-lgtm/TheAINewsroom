@@ -1,0 +1,1638 @@
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+from typing import List
+from google import genai
+from google.genai import types
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from pydantic import BaseModel, Field
+import requests
+
+CREDENTIALS_PATH = r"D:\Projects\AINewsroom\api_credentials.json"
+PACKAGE_JSON = "broadcast_package.json"
+BG_ART_DIR = os.path.join("build", "cf_backgrounds")
+
+TIMELINE_JSON = os.path.join("build", "timeline.json")
+CARDS_DIR = os.path.join("build", "led_cards")
+BEAT_RENDERS_DIR = os.path.join("build", "beat_3d_stills")
+BEAT_CLIPS_DIR = os.path.join("build", "beat_3d_clips")
+RAW_STUDIO_MP4 = os.path.join("build", "studio_3d_raw.mp4")
+
+CANVAS_W = 1080
+CANVAS_H = 1920
+OUTPUT_FPS = 30
+
+# Expanded full-height LED card (1032x1128) — viewport extends right down to the footer bar (zero idle gap)
+CARD_W = 1032
+CARD_H = 1128
+VIEW_X1 = 28
+VIEW_Y1 = 322
+VIEW_X2 = 1004
+VIEW_Y2 = 1026
+
+# High-saturation broadcast TV color themes
+THEMES = {
+    "WEST_BENGAL": {
+        "bg": (118, 12, 34),           # Bold TV Crimson
+        "accent": (255, 214, 10),      # Electric Yellow
+        "pill_bg": (15, 23, 42),
+        "panel": (22, 14, 34),
+        "highlight": (255, 230, 40),
+    },
+    "INDIA": {
+        "bg": (16, 42, 112),           # Vivid Broadcast Cobalt
+        "accent": (255, 196, 12),      # Bright Gold
+        "pill_bg": (210, 22, 42),
+        "panel": (12, 24, 58),
+        "highlight": (255, 226, 55),
+    },
+    "WORLD": {
+        "bg": (12, 74, 96),            # Deep TV Cyan-Teal
+        "accent": (255, 214, 10),
+        "pill_bg": (15, 23, 42),
+        "panel": (10, 34, 52),
+        "highlight": (125, 249, 255),
+    },
+    "ASTROLOGY": {
+        "bg": (68, 20, 128),           # Royal Mystic Purple
+        "accent": (255, 214, 10),
+        "pill_bg": (24, 12, 54),
+        "panel": (32, 12, 66),
+        "highlight": (255, 228, 85),
+    },
+    "WEATHER": {
+        "bg": (14, 88, 148),           # Crisp Sky Blue
+        "accent": (255, 220, 40),
+        "pill_bg": (12, 34, 68),
+        "panel": (10, 42, 78),
+        "highlight": (186, 242, 255),
+    },
+    "MARKETS": {
+        "bg": (10, 92, 64),            # Trading Floor Emerald
+        "accent": (255, 220, 40),
+        "pill_bg": (10, 32, 26),
+        "panel": (8, 42, 32),
+        "highlight": (167, 255, 215),
+    },
+    "BULLION": {
+        "bg": (128, 72, 8),            # Rich Bullion Amber
+        "accent": (255, 236, 90),
+        "pill_bg": (28, 18, 6),
+        "panel": (44, 28, 8),
+        "highlight": (255, 244, 130),
+    },
+    "CULINARY": {
+        "bg": (148, 44, 14),           # Michelin Terracotta-Red
+        "accent": (255, 220, 60),
+        "pill_bg": (34, 14, 12),
+        "panel": (48, 18, 16),
+        "highlight": (255, 232, 150),
+    },
+    "SPORTS_OTT": {
+        "bg": (22, 56, 142),           # Stadium Floodlight Blue
+        "accent": (255, 214, 10),
+        "pill_bg": (200, 24, 44),
+        "panel": (14, 28, 68),
+        "highlight": (255, 232, 75),
+    },
+    "WELLNESS": {
+        "bg": (14, 94, 88),            # Calm Wellness Teal
+        "accent": (255, 224, 90),
+        "pill_bg": (12, 36, 38),
+        "panel": (10, 44, 44),
+        "highlight": (175, 255, 238),
+    },
+    "PINK_BULLETIN": {
+        "bg": (158, 22, 86),           # Luxe Rose-Magenta
+        "accent": (255, 218, 95),
+        "pill_bg": (44, 12, 34),
+        "panel": (38, 10, 28),
+        "highlight": (255, 234, 150),
+    },
+    "BEAUTY_WEATHER": {
+        "bg": (132, 34, 92),           # Dewy Berry-Plum
+        "accent": (255, 224, 110),
+        "pill_bg": (34, 16, 44),
+        "panel": (32, 14, 40),
+        "highlight": (255, 236, 165),
+    },
+    "BEAUTY_GLOBAL": {
+        "bg": (156, 30, 82),           # Rose Apothecary
+        "accent": (255, 220, 105),
+        "pill_bg": (42, 12, 30),
+        "panel": (38, 10, 26),
+        "highlight": (255, 234, 150),
+    },
+    "FASHION": {
+        "bg": (122, 16, 52),           # Couture Burgundy
+        "accent": (255, 214, 80),
+        "pill_bg": (28, 10, 22),
+        "panel": (32, 10, 20),
+        "highlight": (255, 232, 130),
+    },
+    "SELFIE": {
+        "bg": (148, 56, 36),           # Golden-Hour Terracotta
+        "accent": (255, 226, 95),
+        "pill_bg": (38, 18, 18),
+        "panel": (40, 18, 16),
+        "highlight": (255, 240, 155),
+    },
+    "WOMEN_WINS": {
+        "bg": (140, 24, 104),          # Triumph Royal Magenta
+        "accent": (255, 224, 55),
+        "pill_bg": (36, 12, 46),
+        "panel": (34, 10, 42),
+        "highlight": (255, 238, 110),
+    },
+    "OWLS_BOX": {
+        "bg": (48, 28, 118),           # Midnight Owl Indigo
+        "accent": (255, 198, 28),
+        "pill_bg": (18, 14, 46),
+        "panel": (16, 12, 42),
+        "highlight": (255, 228, 95),
+    },
+    "OTT": {
+        "bg": (136, 18, 42),           # Cinema Velvet Crimson
+        "accent": (255, 214, 10),
+        "pill_bg": (22, 12, 24),
+        "panel": (26, 10, 22),
+        "highlight": (255, 232, 85),
+    },
+    "ANIME": {
+        "bg": (64, 24, 142),           # Tokyo Neon Violet
+        "accent": (0, 235, 255),
+        "pill_bg": (20, 12, 48),
+        "panel": (18, 10, 46),
+        "highlight": (150, 248, 255),
+    },
+    "TRAVEL": {
+        "bg": (12, 88, 104),           # Himalayan Horizon Teal
+        "accent": (255, 216, 40),
+        "pill_bg": (10, 34, 44),
+        "panel": (8, 36, 48),
+        "highlight": (150, 248, 255),
+    },
+    "REMEDY": {
+        "bg": (24, 94, 48),            # Ayurvedic Herbal Emerald
+        "accent": (255, 222, 70),
+        "pill_bg": (12, 36, 20),
+        "panel": (10, 40, 22),
+        "highlight": (180, 255, 195),
+    },
+    "COMEBACK": {
+        "bg": (146, 58, 12),           # Phoenix Triumph Amber
+        "accent": (255, 224, 50),
+        "pill_bg": (34, 16, 8),
+        "panel": (42, 18, 8),
+        "highlight": (255, 238, 110),
+    },
+}
+
+
+def load_font(size: int, bold: bool = True):
+  candidates = (
+      [
+          r"C:\Windows\Fonts\arialbd.ttf",
+          r"C:\Windows\Fonts\segoeui.ttf",
+          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+      ]
+      if bold
+      else [
+          r"C:\Windows\Fonts\arial.ttf",
+          r"C:\Windows\Fonts\segoeui.ttf",
+          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+      ]
+  )
+  for path in candidates:
+    if os.path.isfile(path):
+      return ImageFont.truetype(path, size)
+  return ImageFont.load_default()
+
+
+def wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> list[str]:
+  words = text.split()
+  lines = []
+  curr = []
+  for w in words:
+    test = " ".join(curr + [w])
+    if draw.textlength(test, font=font) <= max_width:
+      curr.append(w)
+    else:
+      if curr:
+        lines.append(" ".join(curr))
+      curr = [w]
+  if curr:
+    lines.append(" ".join(curr))
+  return lines
+
+
+def draw_highlighted_headline(
+    draw: ImageDraw.ImageDraw,
+    headline: str,
+    highlight_words: list[str],
+    font,
+    start_x: int,
+    start_y: int,
+    max_width: int,
+    highlight_color: tuple,
+    line_height: int = 84,
+) -> int:
+  """Draws headline with key trigger words highlighted in gold/cyan."""
+  hl_set = {w.strip(".,!?:;\"'").lower() for w in highlight_words if w}
+  lines = wrap_text(draw, headline, font, max_width)[:3]
+  y = start_y
+
+  for line in lines:
+    x = start_x
+    for word in line.split():
+      clean_w = word.strip(".,!?:;\"'").lower()
+      color = highlight_color if clean_w in hl_set else (255, 255, 255)
+      draw.text((x, y), word, font=font, fill=color)
+      x += int(draw.textlength(word + " ", font=font))
+    y += line_height
+  return y
+
+
+def draw_thematic_icon(
+    draw: ImageDraw.ImageDraw, topic_hint: str, cx: int, cy: int, radius: int, color: tuple, width: int = 6
+):
+  """Draws crisp vector broadcast icons representing the story or special segment topic."""
+  t = topic_hint.upper()
+  if "ASTROLOGY" in t or "RASHIFAL" in t:
+    # 12-spoke Zodiac Constellation Wheel & Sun
+    draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], outline=color, width=width)
+    draw.ellipse([cx - radius // 2, cy - radius // 2, cx + radius // 2, cy + radius // 2], outline=color, width=max(2, width - 2))
+    for deg in range(0, 360, 30):
+      rad = math.radians(deg)
+      draw.line(
+          [(cx + int(math.cos(rad) * (radius // 2)), cy + int(math.sin(rad) * (radius // 2))),
+           (cx + int(math.cos(rad) * radius), cy + int(math.sin(rad) * radius))],
+          fill=color, width=max(2, width - 2),
+      )
+  elif "WEATHER" in t:
+    # Sun + Cloud + Breeze Waves
+    draw.ellipse([cx - radius // 2, cy - radius, cx + radius // 2, cy], fill=color)
+    draw.rounded_rectangle([cx - radius, cy - radius // 4, cx + radius, cy + radius // 2], radius=radius // 3, fill=color)
+    draw.line([(cx - int(radius * 0.8), cy + int(radius * 0.8)), (cx + int(radius * 0.8), cy + int(radius * 0.8))], fill=color, width=width)
+  elif "MARKETS" in t or "NSE" in t or "BULLION" in t or "GOLD" in t:
+    # Rising Financial Chart & Bullion Bar
+    pts = [
+        (cx - radius, cy + radius // 2),
+        (cx - radius // 3, cy + radius // 6),
+        (cx + radius // 6, cy + radius // 3),
+        (cx + radius, cy - int(radius * 0.7)),
+    ]
+    draw.line(pts, fill=color, width=width + 2)
+    draw.polygon([(cx + radius, cy - int(radius * 0.7)), (cx + radius - 26, cy - int(radius * 0.7)), (cx + radius, cy - int(radius * 0.7) + 26)], fill=color)
+  elif "CULINARY" in t or "CHEF" in t:
+    # Michelin Chef Cloche Dome
+    draw.pieslice([cx - radius, cy - int(radius * 0.7), cx + radius, cy + int(radius * 0.9)], start=180, end=360, fill=color)
+    draw.ellipse([cx - 12, cy - int(radius * 0.88), cx + 12, cy - int(radius * 0.64)], fill=color)
+    draw.rectangle([cx - int(radius * 1.1), cy + int(radius * 0.12), cx + int(radius * 1.1), cy + int(radius * 0.28)], fill=color)
+  elif "HEALTH" in t or "WELLNESS" in t:
+    # Medical Cross / Heartbeat Pulse
+    arm = int(radius * 0.32)
+    draw.rectangle([cx - arm, cy - radius, cx + arm, cy + radius], fill=color)
+    draw.rectangle([cx - radius, cy - arm, cx + radius, cy + arm], fill=color)
+  elif "CRIME" in t or "SCANDAL" in t:
+    # Justice Gavel & Alert Badge
+    draw.rectangle([cx - int(radius * 0.75), cy - int(radius * 0.55), cx + int(radius * 0.25), cy - int(radius * 0.1)], fill=color)
+    draw.line([(cx - int(radius * 0.25), cy - int(radius * 0.1)), (cx + int(radius * 0.75), cy + int(radius * 0.75))], fill=color, width=width + 3)
+    draw.rectangle([cx - int(radius * 0.8), cy + int(radius * 0.55), cx + int(radius * 0.1), cy + int(radius * 0.8)], fill=color)
+  elif "SPORTS" in t:
+    # Championship Trophy
+    draw.pieslice([cx - int(radius * 0.7), cy - radius, cx + int(radius * 0.7), cy + int(radius * 0.35)], start=0, end=180, fill=color)
+    draw.rectangle([cx - 12, cy + int(radius * 0.15), cx + 12, cy + int(radius * 0.65)], fill=color)
+    draw.rectangle([cx - int(radius * 0.55), cy + int(radius * 0.65), cx + int(radius * 0.55), cy + int(radius * 0.88)], fill=color)
+  elif "SELFIE" in t:
+    # Camera Frame & Lens
+    draw.rounded_rectangle([cx - radius, cy - int(radius * 0.65), cx + radius, cy + int(radius * 0.75)], radius=6, outline=color, width=width)
+    draw.ellipse([cx - int(radius * 0.42), cy - int(radius * 0.35), cx + int(radius * 0.42), cy + int(radius * 0.48)], outline=color, width=width)
+  elif "BEAUTY" in t or "REMEDY" in t:
+    # Sparkle / Botanical Star
+    draw.polygon([(cx, cy - radius), (cx + radius // 3, cy - radius // 3), (cx + radius, cy), (cx + radius // 3, cy + radius // 3), (cx, cy + radius), (cx - radius // 3, cy + radius // 3), (cx - radius, cy), (cx - radius // 3, cy - radius // 3)], fill=color)
+  elif "FASHION" in t:
+    # Diamond Couture Emblem
+    draw.polygon([(cx, cy - radius), (cx + int(radius * 0.85), cy), (cx, cy + radius), (cx - int(radius * 0.85), cy)], outline=color, width=width)
+  elif "OTT" in t or "ANIME" in t or "FILM" in t:
+    # Cinema Play Badge
+    draw.rounded_rectangle([cx - radius, cy - int(radius * 0.7), cx + radius, cy + int(radius * 0.7)], radius=6, outline=color, width=width)
+    draw.polygon([(cx - radius // 3, cy - radius // 2), (cx + radius // 2, cy), (cx - radius // 3, cy + radius // 2)], fill=color)
+  elif "TRAVEL" in t:
+    # Mountain Peak & Sun
+    draw.polygon([(cx - radius, cy + radius // 2), (cx - radius // 4, cy - radius // 2), (cx + radius // 3, cy + radius // 2)], fill=color)
+    draw.polygon([(cx - radius // 6, cy + radius // 2), (cx + radius // 2, cy - int(radius * 0.75)), (cx + radius, cy + radius // 2)], fill=color)
+  elif "COMEBACK" in t or "WOMEN" in t:
+    # Rising Crown / Triumph Star
+    draw.polygon([(cx - radius, cy + radius // 2), (cx - radius, cy - radius // 2), (cx - radius // 3, cy), (cx, cy - radius), (cx + radius // 3, cy), (cx + radius, cy - radius // 2), (cx + radius, cy + radius // 2)], fill=color)
+  elif "WORLD" in t or "WAR" in t or "GEOPOLITICS" in t:
+    # Global Meridian Sphere
+    draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], outline=color, width=width)
+    draw.ellipse([cx - radius // 2, cy - radius, cx + radius // 2, cy + radius], outline=color, width=max(2, width - 2))
+    draw.line([(cx - radius, cy), (cx + radius, cy)], fill=color, width=max(2, width - 2))
+  else:
+    # Politics / Civic Dome & Pillars
+    draw.pieslice([cx - int(radius * 0.85), cy - radius, cx + int(radius * 0.85), cy + int(radius * 0.2)], start=180, end=360, fill=color)
+    for px in (-int(radius * 0.55), 0, int(radius * 0.55)):
+      draw.rectangle([cx + px - 10, cy - int(radius * 0.35), cx + px + 10, cy + int(radius * 0.65)], fill=color)
+    draw.rectangle([cx - int(radius * 0.95), cy + int(radius * 0.65), cx + int(radius * 0.95), cy + int(radius * 0.85)], fill=color)
+
+
+CF_MODEL_CANDIDATES = [
+    ("@cf/black-forest-labs/flux-1-schnell", "steps"),
+    ("@cf/bytedance/stable-diffusion-xl-lightning", "num_steps"),
+]
+
+
+def load_cloudflare_accounts() -> list[tuple[str, str]]:
+  """Loads all Cloudflare (account_id, api_token) pairs from cloudflare_accounts + root/env fallbacks."""
+  accounts: list[tuple[str, str]] = []
+  seen: set[tuple[str, str]] = set()
+
+  def _add(acc: str, tok: str):
+    acc, tok = str(acc or "").strip(), str(tok or "").strip()
+    if acc and tok and (acc, tok) not in seen:
+      seen.add((acc, tok))
+      accounts.append((acc, tok))
+
+  for path in (CREDENTIALS_PATH, os.path.join(os.getcwd(), "api_credentials.json"), PACKAGE_JSON):
+    if os.path.isfile(path):
+      try:
+        with open(path, "r", encoding="utf-8") as f:
+          data = json.load(f)
+        if isinstance(data.get("cloudflare_accounts"), list):
+          for entry in data["cloudflare_accounts"]:
+            if isinstance(entry, dict):
+              _add(
+                  entry.get("account_id") or entry.get("cloudflare_account_id") or entry.get("cf_account_id"),
+                  entry.get("api_token") or entry.get("cloudflare_api_token") or entry.get("cf_token"),
+              )
+        _add(
+            data.get("cloudflare_account_id") or data.get("cf_account_id"),
+            data.get("cloudflare_api_token") or data.get("cf_token") or data.get("cloudflare_api_key"),
+        )
+        if accounts:
+          break
+      except Exception:
+        continue
+
+  _add(os.environ.get("CLOUDFLARE_ACCOUNT_ID", ""), os.environ.get("CLOUDFLARE_API_TOKEN", ""))
+  return accounts
+
+
+class CartoonScenePrompt(BaseModel):
+  story_rank: int
+  visual_scene: str = Field(
+      description=(
+          "Purely visual 25-40 word description of an expressive stylized editorial illustration depicting the exact "
+          "story action, characters, props, and mood. ZERO quoted text, ZERO signs, ZERO labels, ZERO speech bubbles."
+      )
+  )
+
+
+class CartoonSceneSlate(BaseModel):
+  edition_art_style: str = Field(
+      description=(
+          "One distinct dark-mode illustration style chosen uniquely for this edition to keep every Reel visually fresh "
+          "(e.g. 'bold graphic-novel ink and rich teal-amber gouache', 'cinematic painted neo-noir editorial illustration', "
+          "'high-contrast stylized cel-shaded broadcast concept art', or 'textured dramatic digital brushwork with warm rim lighting')."
+      )
+  )
+  studio_accent_hex: str = Field(
+      description="Vibrant 6-digit hex color for this edition's 3D studio rim lighting (e.g. '#F59E0B', '#06B6D4', '#EF4444', '#A855F7', '#10B981')."
+  )
+  scenes: List[CartoonScenePrompt]
+
+
+EDITION_STYLE_ROTATION = [
+    "bold graphic-novel ink linework with rich moody teal and burnt-amber gouache",
+    "cinematic neo-noir editorial digital painting with dramatic chiaroscuro rim lighting",
+    "high-contrast stylized cel-shaded concept art with deep midnight cobalt and gold highlights",
+    "textured painterly broadcast editorial illustration with atmospheric crimson and slate shadows",
+    "modern screenprint-inspired dark editorial art with vivid emerald and warm tungsten glow",
+    "expressive storybook-noir digital brushwork with deep indigo and copper rim light",
+    "dramatic comic-noir editorial illustration with crisp shadows and warm streetlamp glow",
+    "sleek stylized semi-realistic digital artwork with atmospheric violet-navy twilight tones",
+]
+
+
+def _pick_unique_edition_style(edition_id: str) -> str:
+  seed_int = int(hashlib.md5((edition_id or "daily").encode("utf-8")).hexdigest()[:8], 16)
+  return EDITION_STYLE_ROTATION[seed_int % len(EDITION_STYLE_ROTATION)]
+
+
+def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, str], str]:
+  """Calls Gemini with unstoppable rotation to pick a unique per-edition art style + iconic story-matched visuals."""
+  from step2_gemini_editor import MODEL_CANDIDATES, SAFETY_SETTINGS, clean_and_parse_json, load_gemini_keys
+
+  keys = load_gemini_keys()
+  expected_ranks = {int(s["story_rank"]) for s in story_items}
+  suggested_style = _pick_unique_edition_style(edition_id)
+
+  prompt = f"""
+You are the Executive Visual Editor for a premier Indian digital news broadcast ({edition_id}).
+1. Lock a fresh, distinctive dark-mode visual style (`edition_art_style` — e.g. "{suggested_style}") and a matching vibrant `studio_accent_hex` so THIS Reel looks visually unique compared to every previous edition.
+2. For EACH segment below, write a **concrete, unmistakably recognizable visual scene** (`visual_scene`, 28–45 words) that makes the viewer understand the exact story in 1 second WITHOUT reading a single word.
+
+### MANDATORY ICONIC VISUAL METAPHOR PLAYBOOK (APPLY TO MATCHING TOPICS):
+- **Politician / MP / VIP Arrest or Custody (ED/CBI/Police):** Dramatic close-up of gleaming steel handcuffs locking around wrists in crisp Indian formal kurta/Nehru-jacket sleeves in front of shadowed courthouse columns and blue-red siren glow.
+- **Bribery / Corruption / Cash Raid:** A towering mountain of stacked green-grey Indian currency note bundles (blank decorative paper texture, zero readable numbers) spilling out of an open metal briefcase and desk drawers under a stark overhead interrogation lamp.
+- **Hospital Overcharging / Medical Bill Markup / Healthcare:** A disheartened, stressed Indian man sitting beside a hospital bed with a patient, IV drip stand, syringes, glowing heart-rate monitor, and a comically huge blank paper receipt ribbon cascading onto the floor.
+- **Player / Coach / Political Tension or Frosty Handshake:** Dramatic split-screen composition showing two intense rival faces in profile glaring opposite ways with a sharp glowing crimson-gold lightning crack splitting the frame down the middle inside a floodlit stadium or hall.
+- **Prime Minister / President Swearing-In or Power Shift (ONLY when a leader actually takes office/oath—NEVER for an arrest, ED/CBI raid, or investigation):** A dramatic silhouette lineup of past leaders fading into dark mist behind a newly sworn-in leader raising a hand taking an oath at a wooden parliamentary podium under crisp spotlights.
+- **Dalal Street / Nifty / Sensex / Stock Markets:** PURE FINANCIAL GRAPH ONLY (ZERO people, ZERO crowds, ZERO faces) — a sleek glowing neon emerald-green and ruby-red 3D candlestick stock chart with luminous moving-average trend lines over a dark obsidian grid.
+- **Gold & Silver Bullion:** Smooth mirror-polished unmarked gold bullion bars, intricate traditional Bengali gold jewelry, and gleaming silver ingots glowing under warm amber spotlight.
+- **Cybercrime / APK Fraud / Digital Scams:** A shadowy gloved hand emerging from a glowing cracked smartphone surrounded by broken padlocks, red warning rings, and glowing circuit trails.
+- **Weather / Rain / Commute:** Moody Kolkata Howrah Bridge silhouette, yellow taxi headlights reflecting on wet tarmac or misty morning railway tracks matching the exact weather.
+- **Astrology / Daily Rashifal:** Ornate golden celestial zodiac astrolabe wheel glowing beneath constellations, crescent moon, and a flickering candle flame on dark velvet.
+- **War / Defense / Geopolitics:** Dramatic dark command map glow with silhouetted fighter jets, naval ships, or chess pieces facing off across a stormy horizon.
+- **Education / Coaching / Exams / Court Order:** A stern wooden courtroom gavel and brass scales of justice beside towering stacks of blank exam answer sheets and books.
+- **Culinary / Chef Special:** Steaming, aromatic close-up of the exact named dish served on heritage brassware with warm candlelight and whole spices.
+- **Current-Weather Beauty & Global Beauty Secrets:** Minimalist glass dropper bottles, glowing water droplets, botanical rose petals or fresh turmeric/sandalwood bowls under warm vanity candlelight on dark plum slate.
+- **Indian Dress & Fashion (Ages 15–45):** **Two stylish Indian women standing side-by-side** modeling the exact named outfit silhouettes and color combination (e.g., handloom jamdani saree + crop top/belt beside wide-leg palazzos + fitted short kurti and juttis) in a moody editorial fashion studio.
+- **Everyday Selfie & Pose Tips:** Warm golden-hour portrait illustration of a young Indian woman holding a sleek smartphone at a 45-degree angle beside a sunlit window, soft rim light illuminating her face and earrings.
+- **OTT Web Series & Film Reviews:** A glowing living-room cinema screen casting dramatic colored light over five gleaming golden rating stars (pure star icons, ZERO numbers or text) and a blank director's clapperboard.
+- **Anime Spotlight / Review:** Cinematic Japanese anime-inspired cel-shaded editorial illustration with dynamic speed-lines, glowing neon Tokyo twilight or cherry-blossom petals, and an expressive stylized hero/heroine silhouette (ZERO copyrighted logos or text).
+- **New Indian Travel Destination:** Breathtaking twilight vista of misty Himalayan valleys, North Bengal orange orchards, or tranquil coastal cliffs with a winding mountain road and glowing homestay lantern.
+- **Home Remedies / Ayurvedic Wellness:** Traditional brass mortar and pestle surrounded by fresh green tulsi leaves, golden turmeric root, ginger, cinnamon sticks, and a steaming clay herbal cup.
+- **Inspiring Comeback Story / Women Achievers:** A determined Indian woman scientist, athlete, or hero stepping from deep cool shadows into a piercing warm golden spotlight of triumph.
+
+### EMOTION-TO-LIGHTING SYNC (READ EACH SEGMENT'S `emotion` FIELD):
+- `EMPATHETIC_SOFT` / `TENSE_URGENT`: Deep cool twilight indigo shadows with focused dramatic rim lighting.
+- `PROUD_TRIUMPHANT`: Piercing warm golden-amber spotlight and sunlit upward glow.
+- `COZY_INTIMATE` / `PLAYFUL_TEASING`: Warm rose-gold window glow or cozy lantern-lit night ambiance.
+
+### STRICT VISUAL QUALITY RULES:
+1. Return one entry for EVERY `story_rank` in `{sorted(expected_ranks)}`.
+2. Every story MUST have a distinct, unmistakable visual subject—NEVER generic crowds or random standing people.
+3. Keep all backgrounds deep, moody, full-bleed dark tones edge-to-edge (midnight navy, deep slate, burnt amber shadows).
+4. **PURELY VISUAL SCENES (ZERO WORDS ON PROPS):** Describe only plain blank architectural walls, smooth unmarked podiums, unlabelled first-aid boxes, and physical objects—NEVER include signs, badges with words, podium plaques, shopfronts, banners, newspapers, screens with writing, speech bubbles, logos, or any readable letters.
+
+SEGMENTS TO ILLUSTRATE:
+{json.dumps(story_items, ensure_ascii=False)}
+"""
+
+  active_keys = list(keys)
+  round_num = 0
+
+  while True:
+    if not active_keys:
+      raise RuntimeError("All Gemini API keys are permanently suspended or invalid.")
+
+    round_num += 1
+    if round_num > 1:
+      print(f"\n[Step 4 - Gemini Art Director] Starting Retry Round #{round_num} immediately...", flush=True)
+
+    dead_keys: list[str] = []
+    for idx, api_key in enumerate(active_keys, start=1):
+      masked = f"{api_key[:10]}...{api_key[-4:]}" if len(api_key) > 14 else "***"
+      client = genai.Client(api_key=api_key)
+      key_permanently_dead = False
+
+      for model_name in MODEL_CANDIDATES:
+        print(
+            f"[Step 4 - Gemini Art Director] Round {round_num} | Key {idx}/{len(active_keys)} ({masked}) | Model: {model_name}...",
+            flush=True,
+        )
+        try:
+          response = client.models.generate_content(
+              model=model_name,
+              contents=prompt,
+              config=types.GenerateContentConfig(
+                  response_mime_type="application/json",
+                  response_schema=CartoonSceneSlate,
+                  temperature=0.65,
+                  safety_settings=SAFETY_SETTINGS,
+              ),
+          )
+          raw_text = response.text if response else ""
+          if not raw_text and response and response.candidates:
+            for part in response.candidates[0].content.parts:
+              if getattr(part, "text", None):
+                raw_text = part.text
+                break
+          parsed = clean_and_parse_json(raw_text)
+          scenes = parsed.get("scenes", []) if isinstance(parsed, dict) else []
+          art_style = str(parsed.get("edition_art_style", "bold dark-mode stylized editorial illustration")).strip()
+          accent_hex = str(parsed.get("studio_accent_hex", "#06B6D4")).strip()
+          scene_map = {
+              int(item["story_rank"]): str(item["visual_scene"]).strip()
+              for item in scenes
+              if isinstance(item, dict) and item.get("visual_scene")
+          }
+          if expected_ranks.issubset(scene_map.keys()):
+            print(f"     [Art Style Locked] {art_style} | Studio Accent: {accent_hex}", flush=True)
+            final_prompts = {}
+            for r, vis in scene_map.items():
+              final_prompts[r] = (
+                  f"Full-bleed dark-mode {art_style}, {vis}, dramatic deep twilight shadows edge-to-edge, "
+                  f"clear iconic focal subject centered in the middle-to-lower frame, plain uncluttered dark background walls and sky, "
+                  f"smooth unmarked blank surfaces, pure visual editorial storytelling, unsigned clean digital artwork"
+              )
+            return final_prompts, accent_hex
+          print(
+              f"[Step 4 - Gemini Art Director] Key {idx} ({model_name}) returned incomplete scenes; rotating immediately...",
+              flush=True,
+          )
+        except Exception as exc:
+          err_msg = str(exc)
+          print(
+              f"[Step 4 - Gemini Art Director] Key {idx} ({model_name}) failed ({err_msg[:120]}); rotating immediately...",
+              flush=True,
+          )
+          if "CONSUMER_SUSPENDED" in err_msg or "API_KEY_INVALID" in err_msg:
+            print(f"[Step 4 - Gemini Art Director] Permanently removing invalid/suspended key {masked}.", flush=True)
+            dead_keys.append(api_key)
+            key_permanently_dead = True
+            break
+
+      if key_permanently_dead:
+        continue
+
+    for dk in dead_keys:
+      if dk in active_keys:
+        active_keys.remove(dk)
+
+
+def _soften_cf_prompt(prompt: str) -> str:
+  """Removes trigger words that occasionally trip Cloudflare Workers AI 400 safety filters."""
+  banned = (
+      r"\b(blood|bloody|gun|guns|rifle|weapon|weapons|murder|kill|killing|killed|dead|corpse|"
+      r"terror|terrorist|bomb|explosion|violence|violent|assault|mob|attack|syringes?|needle|"
+      r"handcuffs?|arrested|police|bribe|bribery|scam|fraud)\b"
+  )
+  cleaned = re.sub(banned, "dramatic news", prompt, flags=re.I)
+  return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def fetch_cloudflare_bg(beat: dict, cf_prompt: str, out_jpg: str, cf_state: dict, art_id: int = 0) -> str:
+  """Rotates across all Cloudflare accounts & models continuously until an image is saved (Gemini-style)."""
+  if os.path.isfile(out_jpg) and os.path.getsize(out_jpg) > 8000:
+    return out_jpg
+  accounts: list[tuple[str, str]] = cf_state.get("accounts") or []
+  if not accounts or not cf_prompt:
+    return ""
+
+  round_num = 0
+  active_prompt = cf_prompt[:950]
+
+  while True:
+    accounts = cf_state.get("accounts") or []
+    if not accounts:
+      raise RuntimeError("All Cloudflare accounts are permanently unauthorized (HTTP 401/403).")
+
+    round_num += 1
+    if round_num == 2:
+      active_prompt = _soften_cf_prompt(cf_prompt)[:950]
+      print(f"     [Cloudflare AI] Round 2: Softening prompt for art_id={art_id} in case of safety filter...", flush=True)
+    elif round_num >= 3:
+      reg = str(beat.get("region", "INDIA")).replace("_", " ").lower()
+      cat = str(beat.get("category", "NEWS")).lower()
+      active_prompt = (
+          f"Full-bleed dark-mode stylized editorial illustration representing {reg} {cat} broadcast news, "
+          f"dramatic midnight blue and warm amber rim lighting, atmospheric silhouettes, clean digital art, zero text"
+      )
+      print(f"     [Cloudflare AI] Round {round_num}: Retrying art_id={art_id} with safe editorial fallback...", flush=True)
+
+    dead_accounts: list[tuple[str, str]] = []
+    start_cursor = cf_state.get("cursor", 0) % len(accounts)
+
+    # Try flux-1-schnell across ALL active accounts first, then fallback model
+    for model_id, steps_key in CF_MODEL_CANDIDATES:
+      short_model = model_id.split("/")[-1]
+      for offset in range(len(accounts)):
+        acc_idx = (start_cursor + offset) % len(accounts)
+        cf_acc, cf_tok = accounts[acc_idx]
+        if (cf_acc, cf_tok) in dead_accounts:
+          continue
+
+        masked_acc = f"{cf_acc[:6]}...{cf_acc[-4:]}"
+        url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/ai/run/{model_id}"
+        headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
+        payload = {"prompt": active_prompt, steps_key: 4}
+
+        print(
+            f"     [Cloudflare AI] art_id={art_id} | Round {round_num} | Acct {acc_idx + 1}/{len(accounts)} ({masked_acc}) | {short_model}...",
+            flush=True,
+        )
+        try:
+          resp = requests.post(url, headers=headers, json=payload, timeout=50)
+          if resp.status_code == 200:
+            raw_bytes = None
+            try:
+              data = resp.json()
+              if isinstance(data, dict) and "result" in data and isinstance(data["result"], dict) and "image" in data["result"]:
+                raw_bytes = base64.b64decode(data["result"]["image"])
+            except Exception:
+              pass
+            if not raw_bytes and len(resp.content) > 5000:
+              raw_bytes = resp.content
+            if raw_bytes:
+              os.makedirs(os.path.dirname(out_jpg), exist_ok=True)
+              img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
+              img = img.resize((CARD_W, CARD_H), Image.Resampling.LANCZOS)
+              img.save(out_jpg, "JPEG", quality=94)
+              cf_state["cursor"] = acc_idx  # Keep using the working account for the next story
+              print(f"     [Cloudflare AI] OK -> saved {os.path.basename(out_jpg)} via Acct {acc_idx + 1} ({short_model})", flush=True)
+              return out_jpg
+            print(f"     [Cloudflare AI] HTTP 200 but empty image payload on Acct {acc_idx + 1}; rotating...", flush=True)
+          else:
+            err_snip = resp.text[:160].replace("\n", " ")
+            print(f"     [Cloudflare AI] HTTP {resp.status_code} on Acct {acc_idx + 1} ({short_model}): {err_snip}", flush=True)
+            if resp.status_code in (401, 403):
+              print(f"     [Cloudflare AI] Permanently removing unauthorized account {masked_acc}.", flush=True)
+              dead_accounts.append((cf_acc, cf_tok))
+        except Exception as exc:
+          print(f"     [Cloudflare AI] Request error on Acct {acc_idx + 1} ({short_model}): {str(exc)[:120]}; rotating...", flush=True)
+
+    for da in dead_accounts:
+      if da in cf_state["accounts"]:
+        cf_state["accounts"].remove(da)
+
+    # Brief pause between full rounds so Cloudflare rate limits can recover cleanly
+    time.sleep(2.5)
+
+
+def render_led_wall_card(
+    beat: dict,
+    out_png: str,
+    bg_image_path: str = "",
+    edition_footer_label: str = "THE AI NEWSROOM",
+):
+  """Full-Height Visual-First Broadcast Card (1032x1128) with 1.25x typography & sleek 4-sided yellow frame."""
+  w, h = CARD_W, CARD_H
+  raw_reg = str(beat.get("region", "")).upper()
+  if raw_reg in THEMES:
+    region_key = raw_reg
+  elif "BENGAL" in raw_reg:
+    region_key = "WEST_BENGAL"
+  elif "WORLD" in raw_reg:
+    region_key = "WORLD"
+  else:
+    region_key = "INDIA"
+  theme = THEMES[region_key]
+  topic_hint = f"{region_key} {beat.get('category', '')} {beat.get('screen_tag', '')}"
+
+  # Base Layer: Full-bleed iconic artwork with balanced editorial scrim so BOTH image & 45px text pop
+  if bg_image_path and os.path.isfile(bg_image_path):
+    bg_art = Image.open(bg_image_path).convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
+    bg_art = ImageEnhance.Color(bg_art).enhance(1.10)
+    bg_art = ImageEnhance.Brightness(bg_art).enhance(0.92)
+    tint = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    t_draw = ImageDraw.Draw(tint)
+    for row_y in range(h):
+      if row_y < VIEW_Y1:
+        alpha = int(222 - 42 * (row_y / max(1, VIEW_Y1)))
+      elif row_y < VIEW_Y2:
+        # Smooth, subtle gradient across full reading area so the iconic scene remains clear behind the text
+        alpha = int(162 - 64 * ((row_y - VIEW_Y1) / max(1, VIEW_Y2 - VIEW_Y1)))
+      else:
+        alpha = int(98 + 90 * ((row_y - VIEW_Y2) / max(1, h - VIEW_Y2)))
+      t_draw.line([(0, row_y), (w, row_y)], fill=(*theme["panel"], alpha))
+    img = Image.alpha_composite(bg_art, tint).convert("RGB")
+  else:
+    img = Image.new("RGB", (w, h), theme["panel"])
+
+  draw = ImageDraw.Draw(img)
+
+  # Sleek 4-Sided Golden-Yellow Frame (visible on top, bottom, left & right with zero cutoff)
+  draw.rectangle([0, 0, w - 1, h - 1], outline=theme["accent"], width=7)
+
+  font_badge = load_font(28, bold=True)
+  font_chip = load_font(28, bold=True)
+
+  margin_x = 32
+  content_w = w - (margin_x * 2)
+
+  # --- TOP ROW: Compact Region Tag + Distinct Category Pill + Corner Icon ---
+  tag_text = (beat.get("screen_tag") or "BREAKING").upper()
+  tag_w = int(draw.textlength(tag_text, font=font_badge)) + 30
+  draw.rounded_rectangle([margin_x, 20, margin_x + tag_w, 74], radius=10, fill=theme["bg"], outline=theme["accent"], width=3)
+  draw.text((margin_x + 15, 31), tag_text, font=font_badge, fill=(255, 255, 255))
+
+  cat_text = (beat.get("category") or "").upper()
+  cat_x = margin_x + tag_w + 12
+  tag_prefix = tag_text.split("•")[0].strip()
+  shared_words = set(re.findall(r"[A-Z]{4,}", tag_prefix)) & set(re.findall(r"[A-Z]{4,}", cat_text))
+  if cat_text and cat_text not in tag_text and tag_text not in cat_text and not shared_words:
+    cat_w = int(draw.textlength(cat_text, font=font_badge)) + 30
+    if cat_x + cat_w < w - 110:
+      draw.rounded_rectangle([cat_x, 20, cat_x + cat_w, 74], radius=10, fill=theme["pill_bg"], outline=theme["accent"], width=2)
+      draw.text((cat_x + 15, 31), cat_text, font=font_badge, fill=(255, 234, 40))
+
+  draw.rounded_rectangle([w - margin_x - 64, 18, w - margin_x, 80], radius=12, fill=theme["bg"], outline=theme["accent"], width=3)
+  draw_thematic_icon(draw, topic_hint, w - margin_x - 32, 49, 20, (255, 234, 40), width=4)
+
+  # --- FIXED 1.25x AUTO-FIT STORY TITLE ZONE (y=86..250 — identical spot on every card, NEVER truncated) ---
+  headline_txt = (beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").upper()
+  hl_tokens = {
+      tok.strip(".,!?:;\"'").upper()
+      for phrase in (beat.get("locked_highlights") or beat.get("highlight_words") or [])
+      for tok in str(phrase).split()
+      if len(tok) > 2
+  }
+  chosen_size = 68
+  font_title = load_font(chosen_size, bold=True)
+  title_lines = wrap_text(draw, headline_txt, font_title, content_w)
+  while len(title_lines) > 2 and chosen_size > 46:
+    chosen_size -= 4
+    font_title = load_font(chosen_size, bold=True)
+    title_lines = wrap_text(draw, headline_txt, font_title, content_w)
+
+  line_step = int(chosen_size * 1.14)
+  block_h = len(title_lines[:3]) * line_step
+  y_cur = 86 + max(0, (162 - block_h) // 2)
+  for l_idx, line in enumerate(title_lines[:3]):
+    x_word = margin_x
+    for word in line.split():
+      clean_w = word.strip(".,!?:;\"'")
+      is_hot = (clean_w in hl_tokens) or (not hl_tokens and l_idx == 1)
+      word_col = (255, 232, 35) if is_hot else (255, 255, 255)
+      draw.text((x_word + 3, y_cur + 3), word, font=font_title, fill=(5, 8, 16))
+      draw.text((x_word, y_cur), word, font=font_title, fill=word_col)
+      x_word += int(draw.textlength(word + " ", font=font_title))
+    y_cur += line_step
+
+  # --- FIXED 2 COMPACT DATA CHIPS (y=258..310) ---
+  chips = [str(b).strip().upper() for b in (beat.get("screen_bullets") or []) if str(b).strip()][:2]
+  chip_x = margin_x
+  chip_y = 258
+  for c_idx, chip_txt in enumerate(chips):
+    if len(chip_txt) > 34:
+      chip_txt = chip_txt[:31].rstrip() + "..."
+    cw = int(draw.textlength(chip_txt, font=font_chip)) + 30
+    if chip_x + cw > w - margin_x:
+      if c_idx > 0:
+        break
+      cw = w - margin_x - chip_x
+    fill_c = theme["bg"] if c_idx == 0 else theme["pill_bg"]
+    txt_c = (255, 238, 100) if c_idx == 0 else (165, 248, 255)
+    draw.rounded_rectangle([chip_x, chip_y, chip_x + cw, chip_y + 48], radius=10, fill=fill_c, outline=theme["accent"], width=2)
+    draw.text((chip_x + 15, chip_y + 9), chip_txt, font=font_chip, fill=txt_c)
+    chip_x += cw + 14
+
+  # --- CLEAN BOTTOM BAR (y=1042..1106) ---
+  hero_stat = (beat.get("hero_stat") or "KEY UPDATE").upper()
+  bar_y = h - 86
+  stat_w = min(460, int(draw.textlength(hero_stat, font=font_badge)) + 34)
+  draw.rounded_rectangle([margin_x, bar_y, margin_x + stat_w, h - 22], radius=10, fill=theme["bg"], outline=theme["accent"], width=2)
+  draw.text((margin_x + 17, bar_y + 16), hero_stat, font=font_badge, fill=theme["highlight"])
+
+  meta_x = margin_x + stat_w + 14
+  meta_txt = edition_footer_label.upper()
+  draw.rounded_rectangle([meta_x, bar_y, w - margin_x, h - 22], radius=10, fill=theme["pill_bg"])
+  mw = draw.textlength(meta_txt, font=font_badge)
+  draw.text((meta_x + max(14, int(((w - margin_x - meta_x) - mw) / 2)), bar_y + 16), meta_txt, font=font_badge, fill=(235, 242, 255))
+
+  img.save(out_png)
+
+
+def enrich_timeline_with_briefings(timeline: dict):
+  """Locks main story titles across Beats 1-3 and formats single-anchor or multi-voice speaker lines for scrolling."""
+  special_regions = {
+      "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
+      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "OTT", "ANIME", "WOMEN_WINS",
+      "TRAVEL", "COMEBACK", "REMEDY",
+  }
+  slot_up = str(timeline.get("edition_slot", "")).upper()
+  is_dialogue_show = slot_up in ("PINK_BULLETIN", "OWLS_BOX")
+
+  # Fallback load from broadcast_package.json so --start-step 4 works immediately even on older timeline.json
+  pkg_narration: dict[str, str] = {}
+  pkg_tips: dict[int, tuple[str, str]] = {}
+  if os.path.isfile(PACKAGE_JSON):
+    try:
+      with open(PACKAGE_JSON, "r", encoding="utf-8") as pf:
+        pkg = json.load(pf)
+      if pkg.get("intro_beat"):
+        pkg_narration["beat_00_intro"] = pkg["intro_beat"].get("narration", "")
+      if pkg.get("outro_beat"):
+        pkg_narration["beat_99_outro"] = pkg["outro_beat"].get("narration", "")
+      for st in pkg.get("top_stories", []):
+        rk = int(st.get("story_rank", 0))
+        pkg_tips[rk] = (st.get("fact_safety_caveat", ""), st.get("civic_utility_tip", ""))
+        for b_idx, b in enumerate(st.get("beats", [])):
+          pkg_narration[f"beat_{rk:02d}_{b_idx + 1}"] = b.get("narration", "")
+    except Exception:
+      pass
+
+  story_locked_title: dict[int, tuple[str, list[str]]] = {}
+  intro_lineup: list[str] = []
+  for b in timeline["beats"]:
+    rk = int(b.get("story_rank", 0))
+    reg = str(b.get("region", "")).upper()
+    if is_dialogue_show:
+      if 1 <= rk <= 6 and rk not in story_locked_title:
+        story_locked_title[rk] = (b.get("screen_headline", ""), b.get("highlight_words") or [])
+        intro_lineup.append(f"{rk}. {b.get('category', '').strip()}: {b.get('screen_headline', '').strip()}")
+    else:
+      if 1 <= rk <= 5 and reg not in special_regions and rk not in story_locked_title:
+        story_locked_title[rk] = (b.get("screen_headline", ""), b.get("highlight_words") or [])
+        intro_lineup.append(f"{rk}. {b.get('screen_headline', '').strip()}")
+
+  for b in timeline["beats"]:
+    bid = b["beat_id"]
+    rk = int(b.get("story_rank", 0))
+    reg = str(b.get("region", "")).upper()
+    if not b.get("narration"):
+      b["narration"] = pkg_narration.get(bid, "")
+
+    # Lock main title at the exact same position across all beats of each regular news story
+    if rk in story_locked_title and reg not in special_regions:
+      b["locked_title"], b["locked_highlights"] = story_locked_title[rk]
+    else:
+      b["locked_title"] = b.get("screen_headline", "")
+      b["locked_highlights"] = b.get("highlight_words") or []
+
+    caveat, tip = pkg_tips.get(rk, ("", ""))
+    b["briefing_kicker"] = ""
+    items: list[tuple[str, str]] = []  # (kind: 'kicker'|'item'|'tip', text)
+
+    if bid == "beat_00_intro":
+      if slot_up == "PINK_BULLETIN":
+        b["briefing_kicker"] = "TODAY ON THE PINK BULLETIN"
+      elif slot_up == "OWLS_BOX":
+        b["briefing_kicker"] = "TONIGHT IN OWL'S BOX"
+      else:
+        b["briefing_kicker"] = "TOP STORIES IN THIS EDITION"
+      for hl in intro_lineup:
+        items.append(("item", hl))
+    elif bid == "beat_99_outro":
+      b["briefing_kicker"] = "GOOD NIGHT & SPREAD LOVE" if slot_up == "OWLS_BOX" else "YOUR VOICE MATTERS"
+      if b.get("dialogue_turns"):
+        for t in b["dialogue_turns"]:
+          spk = str(t.get("speaker", "")).upper()
+          ln = str(t.get("line", "")).strip()
+          if ln:
+            items.append((f"spk:{spk}", f"{spk.title()}: {ln}"))
+      else:
+        items.append(("item", b.get("narration", "").strip()))
+    elif b.get("dialogue_turns"):
+      beat_hl = str(b.get("screen_headline", "")).strip()
+      if beat_hl and beat_hl.upper() != str(b.get("locked_title", "")).strip().upper():
+        b["briefing_kicker"] = beat_hl.upper()
+      for t in b["dialogue_turns"]:
+        spk = str(t.get("speaker", "")).upper()
+        ln = str(t.get("line", "")).strip()
+        if ln:
+          items.append((f"spk:{spk}", f"{spk.title()}: {ln}"))
+    else:
+      beat_hl = str(b.get("screen_headline", "")).strip()
+      if beat_hl and beat_hl.upper() != str(b.get("locked_title", "")).strip().upper():
+        b["briefing_kicker"] = beat_hl.upper()
+      narr = str(b.get("narration", "")).strip()
+      # Split Rashifal cleanly per zodiac sign (with or without English parentheses) or regular news per sentence
+      if "ASTROLOGY" in reg:
+        rashi_re = (
+            r"(?<=[.!?])\s+(?=(?:For\s+)?(?:Mesh|Brisha|Vrishabha|Mithun|Karkat|Singha|"
+            r"Kanya|Tula|Vrishchik|Vrishchika|Dhanu|Makar|Makara|Kumbha|Meen|Meena|Which\s+Rashi)\b)"
+        )
+        parts = re.split(rashi_re, narr)
+      else:
+        parts = re.split(r"(?<=[.!?])\s+", narr)
+      for p in parts:
+        p = p.strip()
+        if p:
+          items.append(("item", p))
+      # Only append a civic helpline tip on regular news Beat 3 when a concrete helpline/URL isn't already spoken
+      if (
+          1 <= rk <= 5
+          and reg not in special_regions
+          and bid.endswith("_3")
+          and tip
+          and re.search(r"\b(1930|112|100|108|\.gov\.in|\.nic\.in)\b", tip, re.I)
+          and not re.search(r"\b(1930|112|100|108|\.gov\.in|\.nic\.in)\b", narr, re.I)
+      ):
+        items.append(("tip", tip.strip()))
+
+    b["briefing_items"] = items
+
+
+def generate_all_led_cards(timeline: dict) -> dict[str, str]:
+  os.makedirs(CARDS_DIR, exist_ok=True)
+  os.makedirs(BG_ART_DIR, exist_ok=True)
+  enrich_timeline_with_briefings(timeline)
+  cf_accounts = load_cloudflare_accounts()
+  cf_state = {"accounts": list(cf_accounts), "cursor": 0}
+  print(f"[Step 4A] Loaded {len(cf_accounts)} Cloudflare account(s) for image rotation.", flush=True)
+
+  # Exact Image Allocation:
+  # - Main News (1..N): strictly 1 image per story_rank (Intro rank 0 reuses Main News #1 -> 0 extra images)
+  # - Extra Segments: strictly 1 image per distinct special segment/topic, numbered sequentially (N+1, N+2, ...)
+  # - Outro (rank 99): strictly 1 image (story_bg_99.jpg)
+  special_regions = {
+      "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
+      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "OTT", "ANIME", "WOMEN_WINS",
+      "TRAVEL", "COMEBACK", "REMEDY",
+  }
+
+  beat_to_art_id: dict[str, int] = {}
+  grouped_stories: dict[int, dict] = {}
+  rep_beat_by_art: dict[int, dict] = {}
+
+  news_rank_to_id: dict[int, int] = {}
+  extra_key_to_id: dict[tuple[int, str], int] = {}
+  next_news_id = 1
+
+  # Pass 1: Lock 1 image per Main News story (ignoring beat-level region variations)
+  for beat in timeline["beats"]:
+    rank = int(beat.get("story_rank", 0))
+    reg_key = str(beat.get("region", "INDIA")).upper()
+    if rank in (0, 99) or reg_key in special_regions:
+      continue
+    if rank not in news_rank_to_id:
+      news_rank_to_id[rank] = next_news_id
+      next_news_id += 1
+    aid = news_rank_to_id[rank]
+    beat_to_art_id[beat["beat_id"]] = aid
+
+  # Pass 2: Lock 1 image per distinct Extra Segment topic (sequential IDs right after Main News)
+  next_extra_id = next_news_id
+  for beat in timeline["beats"]:
+    rank = int(beat.get("story_rank", 0))
+    reg_key = str(beat.get("region", "INDIA")).upper()
+    if rank in (0, 99) or reg_key not in special_regions:
+      continue
+    ekey = (rank, reg_key)
+    if ekey not in extra_key_to_id:
+      extra_key_to_id[ekey] = next_extra_id
+      next_extra_id += 1
+    beat_to_art_id[beat["beat_id"]] = extra_key_to_id[ekey]
+
+  # Pass 3: Outro = 99 (1 image); Intro = reuses Segment #1 (0 new images)
+  first_news_id = news_rank_to_id.get(1) or (min(beat_to_art_id.values()) if beat_to_art_id else 1)
+  has_outro = False
+  for beat in timeline["beats"]:
+    rank = int(beat.get("story_rank", 0))
+    if rank == 0:
+      beat_to_art_id[beat["beat_id"]] = first_news_id
+    elif rank == 99:
+      beat_to_art_id[beat["beat_id"]] = 99
+      has_outro = True
+
+  # Build exact metadata payload for Gemini (skipping Intro so it never alters Segment #1's prompt)
+  for beat in timeline["beats"]:
+    rank = int(beat.get("story_rank", 0))
+    if rank == 0:
+      continue
+    aid = beat_to_art_id[beat["beat_id"]]
+    reg_key = str(beat.get("region", "INDIA")).upper()
+    if aid not in grouped_stories:
+      rep_beat_by_art[aid] = beat
+      grouped_stories[aid] = {
+          "story_rank": aid,
+          "region": reg_key,
+          "category": beat.get("category", "NEWS"),
+          "emotion": beat.get("emotion", "COZY_INTIMATE"),
+          "headlines": [],
+          "details": [],
+      }
+    if beat.get("screen_headline"):
+      grouped_stories[aid]["headlines"].append(beat["screen_headline"])
+    grouped_stories[aid]["details"].extend(beat.get("screen_bullets") or [])
+    narr_snip = str(beat.get("narration") or "").strip()
+    if narr_snip and "story_context" not in grouped_stories[aid]:
+      grouped_stories[aid]["story_context"] = narr_snip[:240]
+
+  news_cnt = len(news_rank_to_id)
+  extra_cnt = len(extra_key_to_id)
+  outro_cnt = 1 if has_outro else 0
+  print(
+      f"[Step 4A] Exact Image Plan -> {news_cnt} News + {extra_cnt} Extra + {outro_cnt} Outro "
+      f"= {len(grouped_stories)} images total (Intro reuses News #{first_news_id}).",
+      flush=True,
+  )
+
+  # Auto-purge stale images on edition/headline change AND delete any stray/orphan .jpg files
+  manifest_path = os.path.join(BG_ART_DIR, "cf_manifest.json")
+  fingerprint_payload = {
+      "edition_id": timeline.get("edition_id", ""),
+      "stories": {str(aid): info.get("headlines", [])[:2] for aid, info in sorted(grouped_stories.items())},
+  }
+  fingerprint_hash = hashlib.md5(json.dumps(fingerprint_payload, sort_keys=True).encode("utf-8")).hexdigest()
+  prev_hash = ""
+  if os.path.isfile(manifest_path):
+    try:
+      with open(manifest_path, "r", encoding="utf-8") as mf:
+        prev_hash = str(json.load(mf).get("fingerprint", ""))
+    except Exception:
+      prev_hash = ""
+
+  expected_jpgs = {f"story_bg_{aid:02d}.jpg" for aid in grouped_stories}
+  if prev_hash != fingerprint_hash:
+    print("[Step 4A] New edition/stories detected — purging previous Cloudflare artwork.", flush=True)
+    for fname in os.listdir(BG_ART_DIR):
+      fpath = os.path.join(BG_ART_DIR, fname)
+      if os.path.isfile(fpath) and fname.endswith(".jpg"):
+        try:
+          os.remove(fpath)
+        except OSError:
+          pass
+    with open(manifest_path, "w", encoding="utf-8") as mf:
+      json.dump({"fingerprint": fingerprint_hash, "edition_id": timeline.get("edition_id", "")}, mf, indent=2)
+  else:
+    for fname in os.listdir(BG_ART_DIR):
+      if fname.endswith(".jpg") and fname not in expected_jpgs:
+        try:
+          os.remove(os.path.join(BG_ART_DIR, fname))
+        except OSError:
+          pass
+
+  missing_stories = [
+      info for aid, info in sorted(grouped_stories.items())
+      if not (
+          os.path.isfile(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg"))
+          and os.path.getsize(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg")) > 8000
+      )
+  ]
+
+  cartoon_prompts: dict[int, str] = {}
+  studio_accent_hex = "#06B6D4"
+  if missing_stories and cf_state["accounts"]:
+    cartoon_prompts, studio_accent_hex = generate_cartoon_prompts_with_gemini(
+        missing_stories, edition_id=timeline.get("edition_id", "")
+    )
+    os.makedirs("build", exist_ok=True)
+    with open(os.path.join("build", "studio_theme.json"), "w", encoding="utf-8") as tf:
+      json.dump({"studio_accent_hex": studio_accent_hex}, tf)
+
+  story_bg_map: dict[int, str] = {}
+  for aid, rep_beat in sorted(rep_beat_by_art.items()):
+    bg_jpg = os.path.abspath(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg"))
+    story_bg_map[aid] = fetch_cloudflare_bg(
+        rep_beat, cartoon_prompts.get(aid, ""), bg_jpg, cf_state, art_id=aid
+    )
+
+  date_disp = timeline.get("edition_date_display") or timeline.get("edition_id", "").split("_")[0]
+  slot_raw = (timeline.get("edition_slot") or "DAILY").upper()
+  slot_disp = {"PINK_BULLETIN": "PINK BULLETIN", "OWLS_BOX": "OWL'S BOX"}.get(slot_raw, slot_raw)
+  footer_label = f"{date_disp} • {slot_disp}"
+
+  print(f"[Step 4A] Rendering {len(timeline['beats'])} full-height LED wall card PNGs...", flush=True)
+  card_map = {}
+  for c_idx, beat in enumerate(timeline["beats"], start=1):
+    aid = beat_to_art_id[beat["beat_id"]]
+    png_path = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}.png"))
+    render_led_wall_card(
+        beat,
+        png_path,
+        bg_image_path=story_bg_map.get(aid, ""),
+        edition_footer_label=footer_label,
+    )
+    card_map[beat["beat_id"]] = png_path
+  print(f"[Step 4A] All {len(card_map)} LED cards saved to {CARDS_DIR}.", flush=True)
+  return card_map
+
+
+BLENDER_KEYFRAME_WORKER = r"""
+import json
+import math
+import os
+import sys
+import bpy
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+timeline_path = os.path.abspath(argv[0])
+cards_dir = os.path.abspath(argv[1])
+stills_dir = os.path.abspath(argv[2])
+
+os.makedirs(stills_dir, exist_ok=True)
+
+with open(timeline_path, "r", encoding="utf-8") as f:
+    timeline = json.load(f)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.resolution_x = 1080
+scene.render.resolution_y = 1920
+scene.render.resolution_percentage = 100
+
+force_cycles = (len(argv) > 3 and argv[3] == "CYCLES")
+available_engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+if force_cycles:
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 12
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 2
+    scene.cycles.diffuse_bounces = 1
+    scene.cycles.glossy_bounces = 1
+else:
+    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in available_engines else "BLENDER_EEVEE"
+    if hasattr(scene, "eevee") and hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 24
+
+scene.render.image_settings.file_format = "PNG"
+
+world = bpy.data.worlds.new("NewsroomWorld")
+scene.world = world
+bg_node = world.node_tree.nodes.get("Background")
+if bg_node:
+    bg_node.inputs[0].default_value = (0.012, 0.020, 0.042, 1.0)
+    bg_node.inputs[1].default_value = 0.75
+
+def make_principled_mat(name, color, metallic=0.0, roughness=0.4, emission_color=None, emission_strength=0.0):
+    mat = bpy.data.materials.new(name=name)
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = color
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if emission_color and "Emission Color" in bsdf.inputs:
+        bsdf.inputs["Emission Color"].default_value = emission_color
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+    return mat
+
+mat_floor = make_principled_mat("StudioFloor", (0.018, 0.028, 0.055, 1.0), metallic=0.45, roughness=0.18)
+mat_wall = make_principled_mat("StudioBackWall", (0.015, 0.025, 0.050, 1.0), metallic=0.2, roughness=0.55)
+mat_frame = make_principled_mat("ScreenFrame", (0.07, 0.11, 0.20, 1.0), metallic=0.85, roughness=0.2)
+mat_desk_dark = make_principled_mat("DeskBody", (0.03, 0.05, 0.09, 1.0), metallic=0.75, roughness=0.20)
+accent_rgb = (0.15, 0.85, 1.0)
+theme_json = os.path.join(os.path.dirname(timeline_path), "studio_theme.json")
+if os.path.isfile(theme_json):
+    try:
+        with open(theme_json, "r", encoding="utf-8") as _tf:
+            _hx = str(json.load(_tf).get("studio_accent_hex", "")).lstrip("#")
+        if len(_hx) == 6:
+            accent_rgb = tuple(int(_hx[i:i+2], 16) / 255.0 for i in (0, 2, 4))
+    except Exception:
+        pass
+
+mat_desk_neon = make_principled_mat("DeskNeon", (0.90, 0.08, 0.14, 1.0), emission_color=(0.95, 0.1, 0.16, 1.0), emission_strength=4.2)
+mat_eq_cyan = make_principled_mat("EqCyan", (*accent_rgb, 1.0), emission_color=(*accent_rgb, 1.0), emission_strength=4.6)
+
+bpy.ops.mesh.primitive_plane_add(size=24, location=(0, 0, 0))
+bpy.context.active_object.data.materials.append(mat_floor)
+
+bpy.ops.mesh.primitive_plane_add(size=24, location=(0, 3.2, 4.0), rotation=(math.radians(90), 0, 0))
+bpy.context.active_object.data.materials.append(mat_wall)
+
+for side_x in (-1.26, 1.26):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(side_x, 2.30, 2.17))
+    strip = bpy.context.active_object
+    strip.scale = (0.016, 0.03, 2.74)
+    strip.data.materials.append(mat_eq_cyan)
+
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.55, 0.36))
+desk = bpy.context.active_object
+desk.scale = (3.2, 0.75, 0.72)
+desk.data.materials.append(mat_desk_dark)
+
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -0.93, 0.70))
+desk_neon = bpy.context.active_object
+desk_neon.scale = (3.22, 0.03, 0.035)
+desk_neon.data.materials.append(mat_desk_neon)
+
+# Expanded LED card projecting to x=[24..1056] (sleek yellow side lines 100% visible) and y=[276..1404]
+screen_loc = (0.0, 2.35, 2.17)
+screen_scale = (2.47, 2.70, 1.0)
+
+bpy.ops.mesh.primitive_cube_add(size=1, location=(screen_loc[0], screen_loc[1] + 0.04, screen_loc[2]))
+bezel = bpy.context.active_object
+bezel.scale = (screen_scale[0] + 0.04, 0.06, screen_scale[1] + 0.04)
+bezel.data.materials.append(mat_frame)
+
+bpy.ops.mesh.primitive_plane_add(size=1, location=screen_loc, rotation=(math.radians(90), 0, 0))
+led_screen = bpy.context.active_object
+led_screen.scale = screen_scale
+
+led_mat = bpy.data.materials.new(name="LEDWallMat")
+nodes = led_mat.node_tree.nodes
+links = led_mat.node_tree.links
+nodes.clear()
+
+out_node = nodes.new("ShaderNodeOutputMaterial")
+emit_node = nodes.new("ShaderNodeEmission")
+emit_node.inputs["Strength"].default_value = 1.18
+tex_node = nodes.new("ShaderNodeTexImage")
+links.new(tex_node.outputs["Color"], emit_node.inputs["Color"])
+links.new(emit_node.outputs["Emission"], out_node.inputs["Surface"])
+led_screen.data.materials.append(led_mat)
+
+def add_area_light(name, loc, rot_deg, energy, color, size=2.5):
+    bpy.ops.object.light_add(type="AREA", location=loc, rotation=tuple(math.radians(a) for a in rot_deg))
+    lgt = bpy.context.active_object
+    lgt.name = name
+    lgt.data.energy = energy
+    lgt.data.color = color
+    lgt.data.size = size
+    return lgt
+
+add_area_light("OverheadKey", (0.0, -1.8, 3.4), (48, 0, 0), 340, (0.85, 0.92, 1.0), size=3.0)
+add_area_light("DeskAccent", (0.0, -2.2, 1.2), (75, 0, 0), 190, accent_rgb, size=2.4)
+
+bpy.ops.object.camera_add(location=(0.0, -2.06, 1.90), rotation=(math.radians(89.8), 0, 0))
+cam = bpy.context.active_object
+scene.camera = cam
+
+CAMERA_PRESETS = {
+    "WIDE_STUDIO":          (( 0.00, -2.06, 1.90), (89.8, 0.0,  0.0), 34.5),
+    "OVER_SHOULDER_SCREEN": ((-0.02, -2.03, 1.91), (89.8, 0.0, -0.4), 34.7),
+    "DESK_MEDIUM":          (( 0.02, -2.03, 1.91), (89.8, 0.0,  0.4), 34.7),
+}
+
+from bpy_extras.object_utils import world_to_camera_view
+
+card_rects = {}
+beats = timeline["beats"]
+for idx, b in enumerate(beats, start=1):
+    angle = b.get("camera_angle", "WIDE_STUDIO")
+    loc, rot_deg, lens = CAMERA_PRESETS.get(angle, CAMERA_PRESETS["WIDE_STUDIO"])
+    cam.location = loc
+    cam.rotation_euler = tuple(math.radians(r) for r in rot_deg)
+    cam.data.lens = lens
+    bpy.context.view_layer.update()
+
+    mat_w = led_screen.matrix_world
+    xs, ys = [], []
+    for v in led_screen.data.vertices:
+        co_2d = world_to_camera_view(scene, cam, mat_w @ v.co)
+        xs.append(co_2d.x * scene.render.resolution_x)
+        ys.append((1.0 - co_2d.y) * scene.render.resolution_y)
+    card_rects[b["beat_id"]] = [
+        int(round(min(xs))),
+        int(round(min(ys))),
+        int(round(max(xs))),
+        int(round(max(ys))),
+    ]
+
+    card_path = os.path.join(cards_dir, f"{b['beat_id']}.png")
+    img = bpy.data.images.load(card_path, check_existing=True)
+    tex_node.image = img
+
+    out_png = os.path.join(stills_dir, f"{b['beat_id']}.png")
+    scene.render.filepath = out_png
+    print(f"[Blender Keyframe {idx}/{len(beats)}] Rendering {b['beat_id']} ({b.get('card_style')})...", flush=True)
+    bpy.ops.render.render(write_still=True)
+
+rects_path = os.path.join(os.path.dirname(timeline_path), "beat_rects.json")
+with open(rects_path, "w", encoding="utf-8") as rf:
+    json.dump(card_rects, rf, indent=2)
+"""
+
+
+def find_blender_executable() -> str:
+  env_exe = os.environ.get("BLENDER_EXE", "").strip()
+  if env_exe and os.path.isfile(env_exe):
+    return env_exe
+  exe = shutil.which("blender")
+  if exe:
+    return exe
+  program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+  bf_dir = os.path.join(program_files, "Blender Foundation")
+  if os.path.isdir(bf_dir):
+    for folder in sorted(os.listdir(bf_dir), reverse=True):
+      candidate = os.path.join(bf_dir, folder, "blender.exe")
+      if os.path.isfile(candidate):
+        return candidate
+  raise FileNotFoundError("Blender executable not found.")
+
+
+def build_3d_card_flip_frames(
+    prev_still_png: str, curr_still_png: str, flip_dir: str, num_frames: int = 12
+) -> list[str]:
+  """Generates a 0.40s 3D horizontal Y-axis card flip between studio beats."""
+  os.makedirs(flip_dir, exist_ok=True)
+  im_prev = Image.open(prev_still_png).convert("RGB")
+  im_curr = Image.open(curr_still_png).convert("RGB")
+  frame_paths = []
+
+  backdrop = Image.new("RGB", (CANVAS_W, CANVAS_H), (10, 18, 36))
+  half = num_frames // 2
+
+  for f_idx in range(num_frames):
+    if f_idx < half:
+      prog = (f_idx + 1) / half
+      angle = prog * (math.pi * 0.47)
+      src = im_prev
+      shade = max(0.35, math.cos(angle))
+    else:
+      prog = (f_idx - half + 1) / (num_frames - half)
+      angle = (1.0 - prog) * (math.pi * 0.47)
+      src = im_curr
+      shade = max(0.35, math.cos(angle))
+
+    scale_w = max(0.06, math.cos(angle))
+    new_w = max(20, int(CANVAS_W * scale_w))
+    new_h = max(400, int(CANVAS_H * (1.0 - 0.05 * math.sin(angle))))
+
+    warped = src.resize((new_w, new_h), Image.Resampling.BILINEAR)
+    warped = ImageEnhance.Brightness(warped).enhance(shade)
+
+    canvas = backdrop.copy()
+    paste_x = (CANVAS_W - new_w) // 2
+    paste_y = max(0, 810 - (new_h // 2))
+    canvas.paste(warped, (paste_x, paste_y))
+
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle([paste_x, 276, paste_x + new_w, 1404], outline=(245, 180, 35), width=4)
+
+    out_f = os.path.join(flip_dir, f"flip_{f_idx:03d}.png")
+    canvas.save(out_f)
+    frame_paths.append(out_f)
+
+  return frame_paths
+
+
+def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tuple[int, int]:
+  """Renders floating news/dialogue items (36px compact on 6-item intro, 45px on story beats)."""
+  is_intro = beat.get("beat_id") == "beat_00_intro"
+  font_kicker = load_font(34 if is_intro else 38, bold=True)
+  font_body = load_font(36 if is_intro else 45, bold=True)
+  line_h = 44 if is_intro else 56
+  item_gap = 8 if is_intro else 14
+  pad_x = 16
+  pad_top = 16
+  pad_bot = 26
+  max_w = vw - (pad_x * 2) - 36
+
+  dummy = Image.new("RGBA", (10, 10))
+  d_draw = ImageDraw.Draw(dummy)
+
+  draw_ops: list[tuple[int, int, str, object, tuple]] = []
+  y = pad_top
+
+  kicker = str(beat.get("briefing_kicker") or "").strip()
+  if kicker:
+    for kl in wrap_text(d_draw, kicker, font_kicker, max_w + 26):
+      draw_ops.append((pad_x, y, kl, font_kicker, (255, 232, 40, 255)))
+      y += 48
+    y += 12
+
+  for kind, txt in (beat.get("briefing_items") or []):
+    wrapped = wrap_text(d_draw, txt, font_body, max_w)
+    if not wrapped:
+      continue
+    spk_palette = {
+        "spk:NANDINI": (255, 224, 175, 255),
+        "spk:SOHINI": (175, 242, 255, 255),
+        "spk:SHREYA": (255, 232, 140, 255),
+        "spk:KOEL": (165, 245, 255, 255),
+        "spk:MOHUA": (245, 205, 255, 255),
+    }
+    if kind in spk_palette:
+      col = spk_palette[kind]
+      bullet_col = spk_palette[kind]
+    else:
+      col = (140, 248, 255, 255) if kind == "tip" else (250, 252, 255, 255)
+      bullet_col = (255, 214, 10, 255)
+    # Standard Arial bullet (•) — zero missing-glyph boxes
+    draw_ops.append((pad_x, y, "•", font_body, bullet_col))
+    for wl in wrapped:
+      draw_ops.append((pad_x + 34, y, wl, font_body, col))
+      y += line_h
+    y += item_gap
+
+  content_h = y + pad_bot
+  total_h = max(vh, content_h)
+  strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
+  s_draw = ImageDraw.Draw(strip)
+  for tx, ty, txt, fnt, col in draw_ops:
+    s_draw.text((tx + 3, ty + 3), txt, font=fnt, fill=(4, 8, 16, 215), stroke_width=4, stroke_fill=(4, 8, 16, 215))
+    s_draw.text((tx, ty), txt, font=fnt, fill=col, stroke_width=3, stroke_fill=(5, 9, 18, 255))
+
+  strip.save(out_png)
+  max_scroll = max(0, content_h - vh)
+  return total_h, max_scroll
+
+
+def compute_viewport_rect(card_rect: list[int]) -> tuple[int, int, int, int]:
+  cx1, cy1, cx2, cy2 = card_rect
+  cw = max(200, cx2 - cx1)
+  ch = max(200, cy2 - cy1)
+  vx1 = max(20, cx1 + int(cw * ((VIEW_X1 + 10) / CARD_W)))
+  vy1 = max(20, cy1 + int(ch * ((VIEW_Y1 + 8) / CARD_H)))
+  vx2 = min(CANVAS_W - 20, cx1 + int(cw * ((VIEW_X2 - 8) / CARD_W)))
+  vy2 = min(CANVAS_H - 20, cy1 + int(ch * ((VIEW_Y2 - 8) / CARD_H)))
+  vw = max(100, ((vx2 - vx1) // 2) * 2)
+  vh = max(80, ((vy2 - vy1) // 2) * 2)
+  return vx1, vy1, vw, vh
+
+
+def animate_beat_clip_ffmpeg(
+    still_png: str,
+    beat: dict,
+    card_rect: list[int],
+    duration_sec: float,
+    out_mp4: str,
+    zoom_direction: int = 1,
+    prev_end_still_png: str = "",
+) -> str:
+  dur = max(0.5, float(duration_sec))
+  vx1, vy1, vw, vh = compute_viewport_rect(card_rect)
+
+  scroll_png = out_mp4 + "_scroll.png"
+  _, max_scroll = render_scroll_text_strip(beat, vw, vh, scroll_png)
+
+  # Build a soft vertical edge-fade mask so scrolling lines glide smoothly instead of clipping mid-letter
+  mask_png = out_mp4 + "_mask.png"
+  mask_im = Image.new("L", (vw, vh), 255)
+  if max_scroll > 0:
+    m_draw = ImageDraw.Draw(mask_im)
+    fade_top, fade_bot = 18, 24
+    for my in range(fade_top):
+      m_draw.line([(0, my), (vw, my)], fill=int(255 * (my / max(1, fade_top))))
+    for my in range(fade_bot):
+      m_draw.line([(0, vh - 1 - my), (vw, vh - 1 - my)], fill=int(255 * (my / max(1, fade_bot))))
+  mask_im.save(mask_png)
+
+  # Bake initial (y=0) and final (y=max_scroll) stills so 3D card flips show text seamlessly with zero pop-in
+  im_base = Image.open(still_png).convert("RGB")
+  im_scroll = Image.open(scroll_png).convert("RGBA")
+
+  start_still = out_mp4 + "_start.png"
+  im_start = im_base.copy()
+  crop_top = im_scroll.crop((0, 0, vw, vh))
+  if max_scroll > 0:
+    crop_top.putalpha(ImageChops.multiply(crop_top.getchannel("A"), mask_im))
+  im_start.paste(crop_top, (vx1, vy1), crop_top)
+  im_start.save(start_still)
+
+  end_still = out_mp4 + "_end.png"
+  if max_scroll > 0:
+    im_end = im_base.copy()
+    crop_bot = im_scroll.crop((0, max_scroll, vw, max_scroll + vh))
+    crop_bot.putalpha(ImageChops.multiply(crop_bot.getchannel("A"), mask_im))
+    im_end.paste(crop_bot, (vx1, vy1), crop_bot)
+    im_end.save(end_still)
+  else:
+    end_still = start_still
+
+  flip_dur = 0.0
+  flip_mp4 = ""
+  if prev_end_still_png and os.path.isfile(prev_end_still_png) and dur > 1.2:
+    flip_frames_cnt = 12  # 0.40s @ 30fps
+    flip_dur = flip_frames_cnt / OUTPUT_FPS
+    flip_dir = out_mp4 + "_flip_frames"
+    build_3d_card_flip_frames(prev_end_still_png, start_still, flip_dir, num_frames=flip_frames_cnt)
+    flip_mp4 = out_mp4 + "_flip.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-framerate", str(OUTPUT_FPS),
+            "-i", os.path.join(flip_dir, "flip_%03d.png"),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-pix_fmt", "yuv420p", flip_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  hold_dur = max(0.3, dur - flip_dur)
+  # Subtle 1.2% camera drift keeps all 4 sleek yellow frame borders cleanly visible at every frame
+  if zoom_direction >= 0:
+    scale_expr = f"1+0.012*t/{hold_dur:.3f}"
+  else:
+    scale_expr = f"1.012-0.012*t/{hold_dur:.3f}"
+
+  post_fx = (
+      f"scale=w='trunc({CANVAS_W}*({scale_expr})/2)*2':"
+      f"h='trunc({CANVAS_H}*({scale_expr})/2)*2':eval=frame,"
+      f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
+  )
+
+  hold_mp4 = out_mp4 + "_hold.mp4" if flip_mp4 else out_mp4
+  if max_scroll > 0:
+    # Fit screen first (~1.4s hold), then smoothly scroll up with feathered edges, then pause at bottom (~1.1s)
+    t0 = min(1.4, hold_dur * 0.22)
+    t1 = max(t0 + 0.4, hold_dur - min(1.1, hold_dur * 0.18))
+    span = max(0.25, t1 - t0)
+    y_expr = f"if(lt(t\\,{t0:.3f})\\,0\\,if(gt(t\\,{t1:.3f})\\,{max_scroll}\\,{max_scroll}*(t-{t0:.3f})/{span:.3f}))"
+    fc = (
+        f"[1:v]format=rgba,crop=w={vw}:h={vh}:x=0:y='{y_expr}',split[tw_rgb][tw_a];"
+        f"[tw_a]alphaextract,format=gray[a_src];"
+        f"[2:v]format=gray[a_mask];"
+        f"[a_src][a_mask]blend=all_mode=multiply[a_fade];"
+        f"[tw_rgb][a_fade]alphamerge[txt_win];"
+        f"[0:v][txt_win]overlay=x={vx1}:y={vy1}:shortest=1[v_txt];"
+        f"[v_txt]{post_fx}[v_out]"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", still_png,
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", scroll_png,
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", mask_png,
+            "-filter_complex", fc, "-map", "[v_out]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-pix_fmt", "yuv420p", hold_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+  else:
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-loop", "1", "-framerate", str(OUTPUT_FPS),
+            "-t", f"{hold_dur:.3f}", "-i", start_still, "-vf", post_fx,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-pix_fmt", "yuv420p", hold_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  if flip_mp4:
+    pair_list = out_mp4 + "_pair.txt"
+    with open(pair_list, "w", encoding="utf-8") as pf:
+      pf.write(f"file '{os.path.abspath(flip_mp4).replace(chr(92), '/')}'\n")
+      pf.write(f"file '{os.path.abspath(hold_mp4).replace(chr(92), '/')}'\n")
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", pair_list, "-c", "copy", out_mp4],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  return end_still
+
+
+def run_newsroom_render():
+  if not os.path.isfile(TIMELINE_JSON):
+    raise FileNotFoundError(f"Missing {TIMELINE_JSON}. Run step3_generate_audio.py first.")
+
+  with open(TIMELINE_JSON, "r", encoding="utf-8") as f:
+    timeline = json.load(f)
+
+  print("Step 4A: Generating 3-style mobile LED cards...")
+  generate_all_led_cards(timeline)
+
+  stills_dir = os.path.abspath(BEAT_RENDERS_DIR)
+  clips_dir = os.path.abspath(BEAT_CLIPS_DIR)
+  for d in (stills_dir, clips_dir):
+    if os.path.isdir(d):
+      shutil.rmtree(d)
+    os.makedirs(d, exist_ok=True)
+
+  worker_py = os.path.abspath(os.path.join("build", "_blender_keyframe_worker.py"))
+  with open(worker_py, "w", encoding="utf-8") as f:
+    f.write(BLENDER_KEYFRAME_WORKER)
+
+  blender_exe = find_blender_executable()
+  print(f"Step 4B: Rendering {len(timeline['beats'])} 3D keyframes in Blender (OpenGL backend)...")
+  base_args = [
+      "--background", "--python", worker_py, "--",
+      os.path.abspath(TIMELINE_JSON), os.path.abspath(CARDS_DIR), stills_dir,
+  ]
+  try:
+    subprocess.run([blender_exe, "--gpu-backend", "opengl", *base_args], check=True)
+  except subprocess.CalledProcessError:
+    print("[Step 4B] OpenGL/EEVEE failed on this GPU; retrying with GPU-free Cycles CPU...", flush=True)
+    subprocess.run([blender_exe, *base_args, "CYCLES"], check=True)
+
+  rects_path = os.path.join("build", "beat_rects.json")
+  beat_rects = {}
+  if os.path.isfile(rects_path):
+    with open(rects_path, "r", encoding="utf-8") as rf:
+      beat_rects = json.load(rf)
+  default_rect = [24, 276, 1056, 1404]
+
+  beats_list = timeline["beats"]
+  print(f"Step 4C: Generating {len(beats_list)} 30fps studio motion clips with fit-then-scroll briefings...", flush=True)
+  clip_paths = []
+  prev_end_still = ""
+  for idx, b in enumerate(beats_list):
+    t_clip = time.perf_counter()
+    still_png = os.path.join(stills_dir, f"{b['beat_id']}.png")
+    clip_mp4 = os.path.join(clips_dir, f"{b['beat_id']}.mp4")
+    rect = beat_rects.get(b["beat_id"], default_rect)
+    print(
+        f"[Step 4C | Clip {idx + 1}/{len(beats_list)}] Animating {b['beat_id']} ({b['duration_sec']:.2f}s)...",
+        flush=True,
+    )
+    prev_end_still = animate_beat_clip_ffmpeg(
+        still_png,
+        b,
+        rect,
+        b["duration_sec"],
+        clip_mp4,
+        zoom_direction=(1 if idx % 2 == 0 else -1),
+        prev_end_still_png=prev_end_still,
+    )
+    print(
+        f"[Step 4C | Clip {idx + 1}/{len(beats_list)}] OK: {b['beat_id']} rendered in {time.perf_counter() - t_clip:.1f}s",
+        flush=True,
+    )
+    clip_paths.append(clip_mp4)
+
+  print(f"[Step 4C] Stitching {len(clip_paths)} clips into {RAW_STUDIO_MP4}...", flush=True)
+  concat_list = os.path.join("build", "concat_studio.txt")
+  with open(concat_list, "w", encoding="utf-8") as cf:
+    for clip_mp4 in clip_paths:
+      cf.write(f"file '{clip_mp4.replace(chr(92), '/')}'\n")
+
+  subprocess.run(
+      [
+          "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+          "-i", concat_list, "-c", "copy", os.path.abspath(RAW_STUDIO_MP4),
+      ],
+      stdout=subprocess.DEVNULL,
+      stderr=subprocess.DEVNULL,
+      check=True,
+  )
+  print(f"\n3D Newsroom raw render saved to: {RAW_STUDIO_MP4}", flush=True)
+
+
+if __name__ == "__main__":
+  run_newsroom_render()
