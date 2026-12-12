@@ -98,16 +98,20 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str):
   draw.rounded_rectangle([slot_x1, 18, slot_x2, HEADER_H - 18], radius=8, fill=(245, 180, 35, 255))
   draw.text((slot_x1 + 14, 30), slot_txt, font=font_slot, fill=(15, 23, 42, 255))
 
-  # Center Bulletin Title (clean whole-word truncation, never mid-word 'TEACHER C...')
-  font_title = load_font(31, bold=True)
+  # Center Bulletin Title (shrink font gently from 31px to 24px before truncating)
   clean_title = bulletin_title.upper()
   max_title_w = slot_x1 - 208
+  t_size = 31
+  font_title = load_font(t_size, bold=True)
+  while t_size > 24 and draw.textlength(clean_title, font=font_title) > max_title_w:
+    t_size -= 1
+    font_title = load_font(t_size, bold=True)
   if draw.textlength(clean_title, font=font_title) > max_title_w:
     words = clean_title.split()
     while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
       words.pop()
     clean_title = " ".join(words).rstrip(",:-") + "..."
-  draw.text((196, 27), clean_title, font=font_title, fill=(242, 248, 255, 255))
+  draw.text((196, 27 + (31 - t_size) // 2), clean_title, font=font_title, fill=(242, 248, 255, 255))
 
   img.save(out_png)
 
@@ -369,7 +373,6 @@ def render_final_broadcast():
   dur_str = f"{total_duration:.3f}"
 
   ticker_hex = "#9D174D@0.96" if slot_u == "PINK_BULLETIN" else ("#3B0764@0.96" if slot_u == "OWLS_BOX" else "#B80D24@0.96")
-  wave_col = "0xF9A8D4" if slot_u == "PINK_BULLETIN" else ("0xFBBF24" if slot_u == "OWLS_BOX" else "0x38BDF8")
 
   # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
   cmd = [
@@ -396,12 +399,9 @@ def render_final_broadcast():
     next_idx += 1
 
   video_chain = (
-      f"[5:a]aformat=channel_layouts=stereo,asplit=3[vox_main][vox_sc][vox_wf];"
-      f"[vox_wf]showwaves=s=720x34:mode=cline:rate=30:colors={wave_col},format=rgba,"
-      f"colorkey=0x000000:0.12:0.15[wf_bar];"
+      f"[5:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
       f"[0:v]subtitles='{ass_rel}'[v_sub];"
-      f"[v_sub][wf_bar]overlay=x=180:y=1542:shortest=1[v_wf];"
-      f"[v_wf][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
+      f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
       f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
       f"[v_hdr][dot_pulse]overlay=x=46:y={HEADER_Y + 28}:shortest=1[v_dot];"
       f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
@@ -417,7 +417,7 @@ def render_final_broadcast():
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.20" if slot_u == "PINK_BULLETIN" else "0.28"
+    bgm_vol = "0.16" if slot_u == "PINK_BULLETIN" else ("0.18" if slot_u == "OWLS_BOX" else "0.26")
     audio_parts.append(
         f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
         f"[bgm_base][vox_sc]sidechaincompress=threshold=0.05:ratio=3.5:attack=20:release=150[bgm_ducked];"

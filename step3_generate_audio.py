@@ -148,8 +148,8 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Brish-chik, Skor-pee-oh"),
     (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dho-noo, Saj-ih-tair-ee-us"),
     (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mo-kor, Kap-rih-korn"),
-    (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bho, Uh-kwair-ee-us"),
-    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
+    (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bhaa, Uh-kwair-ee-us"),
+    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Mee-n, Pie-seez"),
     (r"\bMesh\b", "Maysh"),
     (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-sho"),
     (r"\bMithun\b", "Mee-thoon"),
@@ -160,8 +160,8 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\b(?:Vrishchik|Vrishchika)\b", "Brish-chik"),
     (r"\b(?:Dhanu|Dhunu)\b", "Dho-noo"),
     (r"\b(?:Makar|Makur|Makara)\b", "Mo-kor"),
-    (r"\b(?:Kumbha|Kumbh)\b", "Koom-bho"),
-    (r"\bMeen\b", "Meen"),
+    (r"\b(?:Kumbha|Kumbh)\b", "Koom-bhaa"),
+    (r"\bMeen\b", "Mee-n"),
     (r"\bTMC\b", "T. M. C."),
     (r"\bBJP\b", "B. J. P."),
     (r"\bCPIM\b", "C. P. I. M."),
@@ -199,11 +199,7 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bHoichoi\b", "Hoy-choy"),
     (r"\bAddatimes\b", "Ahd-daa times"),
     (r"\bAdda\b", "Ahd-daa"),
-    (r"\bMohua\b", "Moh-hoo-aa"),
-    (r"\bSohini\b", "Shoh-hee-nee"),
-    (r"\bNandini\b", "Non-dee-nee"),
-    (r"\bShreya\b", "Shray-aa"),
-    (r"\bKoel\b", "Koh-yel"),
+    (r"\bMohua\b", "Mo-hua"),
     (r"\bJamdani\b", "Jaam-daa-nee"),
     (r"\bSittong\b", "Sit-tong"),
     (r"\bKurseong\b", "Kahr-shong"),
@@ -230,8 +226,8 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bDhaka\b", "Dhaa-kaa"),
     (r"\bTaki\b", "Taa-kee"),
     (r"\bBawali\b", "Baa-waa-lee"),
-    (r"\bPoush\b", "Powsh"),
-    (r"\bOwl'?s\s+Box\b", "Ow-ulz Box"),
+    (r"\bPoush\b", "Po-ush"),
+    (r"\bOwl'?s\s+Box\b", "Owls Box"),
     (r"\bPMAY(?:-G)?\b", "P. M. A. Y."),
     (r"\bMHRC\b", "M. H. R. C."),
     (r"\bTier[-\s]?(?:I|1)\b", "Tier One"),
@@ -252,14 +248,49 @@ EMOTION_PROSODY = {
     "COZY_INTIMATE": (-2, -1, 0.11),
 }
 
-# Speaker subtitle colors (ASS &HBBGGRR& format) for multi-voice shows
+# Verified Free All-Female Global Edge-TTS Voice Roster (ONLY used for PINK_BULLETIN & OWLS_BOX guests)
+# Each accent maps to ordered candidates (primary -> clean regional English fallback) + (rate_offset, pitch_offset)
+GLOBAL_FEMALE_VOICES: dict[str, tuple[list[str], int, int]] = {
+    "KOREA": (["ko-KR-SunHiNeural", "en-SG-LunaNeural", "en-HK-YanNeural"], -3, +0),
+    "JAPAN": (["ja-JP-NanamiNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -3, +0),
+    "CHINA": (["zh-CN-XiaoxiaoMultilingualNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -1, +0),
+    "FRANCE": (["fr-FR-VivienneMultilingualNeural", "en-GB-SoniaNeural"], 0, +0),
+    "GERMANY": (["de-DE-SeraphinaMultilingualNeural", "en-GB-SoniaNeural"], 0, +0),
+    "UK": (["en-GB-SoniaNeural", "en-GB-LibbyNeural"], +1, +0),
+    "IRELAND": (["en-IE-EmilyNeural", "en-GB-SoniaNeural"], +1, +0),
+    "SINGAPORE": (["en-SG-LunaNeural", "en-HK-YanNeural"], +1, +0),
+    "HONG_KONG": (["en-HK-YanNeural", "en-SG-LunaNeural"], +1, +0),
+    "PHILIPPINES": (["en-PH-RosaNeural", "en-SG-LunaNeural"], +1, +0),
+    "NIGERIA": (["en-NG-EzinneNeural", "en-ZA-LeahNeural"], +0, +0),
+    "KENYA": (["en-KE-AsiliaNeural", "en-TZ-ImaniNeural", "en-ZA-LeahNeural"], +0, +0),
+    "SOUTH_AFRICA": (["en-ZA-LeahNeural", "en-GB-SoniaNeural"], +1, +0),
+    "AUSTRALIA": (["en-AU-NatashaNeural", "en-NZ-MollyNeural"], +1, +0),
+    "NEW_ZEALAND": (["en-NZ-MollyNeural", "en-AU-NatashaNeural"], +1, +0),
+    "CANADA": (["en-CA-ClaraNeural", "en-US-AvaMultilingualNeural"], +1, +0),
+    "USA": (["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural"], +1, +0),
+    "ELDER_INDIA": (["en-IN-NeerjaNeural"], -3, -3),
+}
+
+# Speaker subtitle colors (ASS &HBBGGRR& format)
 SPEAKER_ASS_COLORS = {
-    "NANDINI": "&H00B4FF&",   # Warm Rose-Gold
+    "ANANYA": "&H00D7FF&",    # Broadcast Gold
+    "MEERA": "&HFFE48A&",     # Warm News Cyan
+    "NANDINI": "&H99C8FF&",   # Warm Rose-Gold
     "SOHINI": "&HFFD890&",    # Soft Sky-Cyan
     "SHREYA": "&H00D7FF&",    # Warm Owl Gold
     "KOEL": "&HFFE47A&",      # Crisp Electric Cyan
     "MOHUA": "&HC8A8FF&",     # Cozy Lavender-Pink
+    "DIDI": "&H90EEB4&",      # Warm Herbal Mint
 }
+GUEST_ASS_PALETTE = ["&HB4FF99&", "&HFFB3E6&", "&H99F2FF&", "&HD4B3FF&", "&H80D4FF&"]
+
+
+def get_speaker_ass_color(speaker: str) -> str:
+  spk = (speaker or "").upper()
+  if spk in SPEAKER_ASS_COLORS:
+    return SPEAKER_ASS_COLORS[spk]
+  idx = int(hashlib.md5(spk.encode("utf-8")).hexdigest()[:6], 16) % len(GUEST_ASS_PALETTE)
+  return GUEST_ASS_PALETTE[idx]
 
 
 def sanitize_tts_text(text: str) -> str:
@@ -367,16 +398,51 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
   elif slot == "OWLS_BOX":
     mohua_pitch = +3 if v2_in in (v0, v1_in) else +2
     cast = {
-        "SHREYA": (v0, 4, +0),
-        "KOEL": (v1_in, 5, -2),
-        "MOHUA": (v2_in, 2, mohua_pitch),
-        "ANCHOR": (v0, 4, +0),
+        "SHREYA": (v0, 2, +0),
+        "KOEL": (v1_in, 3, -2),
+        "MOHUA": (v2_in, 1, mohua_pitch),
+        "DIDI": (v1_in, -2, -3),
+        "ANCHOR": (v0, 2, +0),
     }
   else:
-    cast = {"ANCHOR": (v0, 1, 0)}
+    # Strictly Indian Female Voices ONLY for MORNING & EVENING News Discussion
+    cast = {
+        "ANANYA": (v0, 2, +1),
+        "MEERA": (v1_in, -1, -2),
+        "ANCHOR": (v0, 1, +0),
+    }
 
   print(f"[Step 3 | Voice Cast] {slot} -> {cast}", flush=True)
   return cast
+
+
+_GLOBAL_VOICE_CACHE: dict[str, tuple[str, int, int]] = {}
+
+
+async def resolve_global_guest_voice(accent: str, fallback: tuple[str, int, int]) -> tuple[str, int, int]:
+  """Lazily probes and caches a verified all-female global Edge-TTS voice for PINK_BULLETIN / OWLS_BOX guests."""
+  acc = (accent or "INDIA").strip().upper().replace(" ", "_")
+  if acc in ("INDIA", "IN", "") or acc not in GLOBAL_FEMALE_VOICES:
+    return fallback
+  if acc in _GLOBAL_VOICE_CACHE:
+    return _GLOBAL_VOICE_CACHE[acc]
+
+  cands, base_r, base_p = GLOBAL_FEMALE_VOICES[acc]
+  probe_file = os.path.join(BUILD_DIR, f"_guest_probe_{acc}.mp3")
+  for cand in cands:
+    try:
+      comm = edge_tts.Communicate("Hello from India.", voice=cand, rate="+0%", pitch="+0Hz")
+      await asyncio.wait_for(comm.save(probe_file), timeout=15.0)
+      if os.path.isfile(probe_file) and os.path.getsize(probe_file) > 400:
+        os.remove(probe_file)
+        res = (cand, base_r, base_p)
+        _GLOBAL_VOICE_CACHE[acc] = res
+        print(f"[Step 3 | Global Guest Voice] {acc} -> {cand}", flush=True)
+        return res
+    except Exception:
+      continue
+  _GLOBAL_VOICE_CACHE[acc] = fallback
+  return fallback
 
 
 async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, locked_voice: str) -> bool:
@@ -584,8 +650,10 @@ async def synthesize_dialogue_beat(
     edition_slot: str = "PINK_BULLETIN",
     beat_id: str = "",
 ) -> List[dict]:
-  """Synthesizes multi-voice conversational beats with per-speaker timbre & per-turn emotion."""
-  is_pink = edition_slot.upper() == "PINK_BULLETIN"
+  """Synthesizes multi-voice beats (Indian-only for News; Indian + Global female guests for Pink/Owls)."""
+  slot_u = edition_slot.upper()
+  is_cozy = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
+  is_news = not is_cozy
   turn_files: list[str] = []
   word_events: list[dict] = []
   cursor = 0.0
@@ -593,14 +661,23 @@ async def synthesize_dialogue_beat(
   for t_idx, turn in enumerate(turns):
     spk = str(turn.get("speaker") or "ANCHOR").strip().upper()
     emo = str(turn.get("emotion") or "COZY_INTIMATE").strip().upper()
+    accent = str(turn.get("voice_accent") or "INDIA").strip().upper()
     line_raw = re.sub(r"^[A-Za-z]+\s*:\s*", "", str(turn.get("line") or "").strip()).strip()
     if not line_raw:
       continue
 
-    voice_id, base_r, base_p = voice_cast.get(spk, voice_cast["ANCHOR"])
+    if is_cozy and accent not in ("INDIA", "IN", "") and spk not in ("NANDINI", "SOHINI", "SHREYA", "KOEL", "MOHUA"):
+      voice_id, base_r, base_p = await resolve_global_guest_voice(accent, voice_cast["ANCHOR"])
+    else:
+      voice_id, base_r, base_p = voice_cast.get(spk, voice_cast["ANCHOR"])
+
     er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
-    r_int = max(0, min(9, base_r + er))
-    p_int = max(-3, min(3, base_p + ep))
+    if is_news:
+      r_int = max(-2, min(5, base_r + er))
+      p_int = max(-2, min(2, base_p + ep))
+    else:
+      r_int = max(-4, min(6, base_r + er))
+      p_int = max(-3, min(3, base_p + ep))
     rate_str = f"{r_int:+d}%"
     pitch_str = f"{p_int:+d}Hz"
 
@@ -613,14 +690,19 @@ async def synthesize_dialogue_beat(
     if not ok:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 
-    gap_after = (max(0.09, epause) if is_pink else min(0.06, epause)) if t_idx < len(turns) - 1 else 0.0
+    gap_after = (max(0.09, epause) if is_cozy else 0.07) if t_idx < len(turns) - 1 else 0.0
     pad_str = f",apad=pad_dur={gap_after:.3f}" if gap_after > 0.01 else ""
+    # Subtle per-speaker tonal separation so ANANYA (crisp) & MEERA (warmer) sound unmistakably distinct
+    spk_eq = ""
+    if spk == "MEERA":
+      spk_eq = ",equalizer=f=185:t=q:w=1.2:g=2.6,equalizer=f=3200:t=q:w=1.5:g=-1.2"
+    elif spk == "ANANYA":
+      spk_eq = ",equalizer=f=2600:t=q:w=1.4:g=1.6"
     trim_af = (
         "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
         "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-52dB,"
         "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-52dB,areverse,"
-        "afade=t=in:st=0:d=0.006,areverse,afade=t=in:st=0:d=0.012,areverse"
-        f"{pad_str}"
+        f"afade=t=in:st=0:d=0.006,areverse,afade=t=in:st=0:d=0.012,areverse{spk_eq}{pad_str}"
     )
     await asyncio.to_thread(
         subprocess.run,
@@ -672,7 +754,7 @@ async def synthesize_dialogue_beat(
   if os.path.exists(t_list):
     os.remove(t_list)
 
-  await asyncio.to_thread(enhance_beat_vocal_eq, raw_combined, out_mp3, is_pink)
+  await asyncio.to_thread(enhance_beat_vocal_eq, raw_combined, out_mp3, is_cozy)
   if os.path.exists(raw_combined):
     os.remove(raw_combined)
 
@@ -704,7 +786,6 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: NewsCap,Arial,46,&H00FFFFFF,&H0000D7FF,&H000D1117,&HAA000000,-1,0,0,0,100,100,0,0,3,3,0,2,60,60,{SUBTITLE_MARGIN_V},1
-Style: SpeakerPill,Arial,30,&H00FFFFFF,&H00FFFFFF,&H00120818,&HCC2A0C22,-1,0,0,0,100,100,1,0,3,10,0,7,44,44,1414,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -742,11 +823,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     caption_text = " ".join(item["word"] for item in grp).replace("{", "(").replace("}", ")")
     spk = grp[0].get("speaker", "")
     if spk and spk != "ANCHOR":
-      c_hex = SPEAKER_ASS_COLORS.get(spk, "&H00D7FF&")
+      c_hex = get_speaker_ass_color(spk)
       caption_text = f"{{\\c{c_hex}}}{spk.title()}:{{\\c&H00FFFFFF&}} {caption_text}"
-      lines.append(
-          f"Dialogue: 1,{format_ass_time(start_t)},{format_ass_time(end_t)},SpeakerPill,,0,0,0,,{{\\an7\\pos(44,1414)\\c{c_hex}}}●  {spk}"
-      )
     lines.append(
         f"Dialogue: 0,{format_ass_time(start_t)},{format_ass_time(end_t)},NewsCap,,0,0,0,,{caption_text}"
     )
@@ -832,7 +910,7 @@ async def run_audio_pipeline():
     emo = str(beat.get("emotion", "TENSE_URGENT")).upper()
     turns = beat.get("dialogue_turns") or []
 
-    if turns and slot in ("PINK_BULLETIN", "OWLS_BOX"):
+    if turns:
       print(
           f"[Step 3 | Beat {idx}/{len(beats)}] Multi-voice {beat['beat_id']} "
           f"({len(turns)} turns, mood={emo})...",
@@ -900,6 +978,7 @@ async def run_audio_pipeline():
         "screen_tag": beat["screen_tag"],
         "screen_headline": beat["screen_headline"],
         "screen_bullets": beat.get("screen_bullets", []),
+        "card_takeaways": beat.get("card_takeaways", []),
         "narration": beat.get("narration", ""),
         "dialogue_turns": turns,
         "start_sec": beat_start,

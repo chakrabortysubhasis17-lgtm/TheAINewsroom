@@ -697,8 +697,8 @@ def render_led_wall_card(
       if row_y < VIEW_Y1:
         alpha = int(222 - 42 * (row_y / max(1, VIEW_Y1)))
       elif row_y < VIEW_Y2:
-        # Smooth, subtle gradient across full reading area so the iconic scene remains clear behind the text
-        alpha = int(162 - 64 * ((row_y - VIEW_Y1) / max(1, VIEW_Y2 - VIEW_Y1)))
+        # Lighter visual-first gradient so Cloudflare artwork shines cleanly behind 2-3 crisp takeaways
+        alpha = int(126 - 72 * ((row_y - VIEW_Y1) / max(1, VIEW_Y2 - VIEW_Y1)))
       else:
         alpha = int(98 + 90 * ((row_y - VIEW_Y2) / max(1, h - VIEW_Y2)))
       t_draw.line([(0, row_y), (w, row_y)], fill=(*theme["panel"], alpha))
@@ -780,6 +780,13 @@ def render_led_wall_card(
       "RED": (205, 28, 42), "CORAL": (244, 108, 92), "LAVENDER": (196, 168, 240),
   }
   chips = [str(b).strip().upper() for b in (beat.get("screen_bullets") or []) if str(b).strip()][:2]
+  if (
+      beat.get("beat_id") == "beat_99_outro"
+      and len(chips) == 2
+      and chips[0].startswith("A:")
+      and chips[1].startswith("B:")
+  ):
+    chips = ["YOUR VOICE MATTERS", "OPTION A OR B?"]
   chip_x = margin_x
   chip_y = 258
   for c_idx, chip_txt in enumerate(chips):
@@ -851,6 +858,7 @@ def enrich_timeline_with_briefings(timeline: dict):
 
   # Fallback load from broadcast_package.json so --start-step 4 works immediately even on older timeline.json
   pkg_narration: dict[str, str] = {}
+  pkg_takeaways: dict[str, list[str]] = {}
   pkg_tips: dict[int, tuple[str, str]] = {}
   if os.path.isfile(PACKAGE_JSON):
     try:
@@ -864,7 +872,10 @@ def enrich_timeline_with_briefings(timeline: dict):
         rk = int(st.get("story_rank", 0))
         pkg_tips[rk] = (st.get("fact_safety_caveat", ""), st.get("civic_utility_tip", ""))
         for b_idx, b in enumerate(st.get("beats", [])):
-          pkg_narration[f"beat_{rk:02d}_{b_idx + 1}"] = b.get("narration", "")
+          bid_k = f"beat_{rk:02d}_{b_idx + 1}"
+          pkg_narration[bid_k] = b.get("narration", "")
+          if b.get("card_takeaways"):
+            pkg_takeaways[bid_k] = list(b["card_takeaways"])
     except Exception:
       pass
 
@@ -919,11 +930,28 @@ def enrich_timeline_with_briefings(timeline: dict):
             items.append((f"spk:{spk}", f"{spk.title()}: {ln}"))
       else:
         items.append(("item", b.get("narration", "").strip()))
+    elif ("ASTROLOGY" not in reg) and (b.get("card_takeaways") or pkg_takeaways.get(bid)):
+      # Visual-First Card: render only 2-3 crisp scannable takeaways so Cloudflare artwork breathes!
+      beat_hl = str(b.get("screen_headline", "")).strip()
+      if beat_hl and beat_hl.upper() != str(b.get("locked_title", "")).strip().upper():
+        b["briefing_kicker"] = beat_hl.upper()
+      tk_list = [str(x).strip() for x in (b.get("card_takeaways") or pkg_takeaways.get(bid) or []) if str(x).strip()][:3]
+      for tk in tk_list:
+        items.append(("item", tk))
+      if (
+          1 <= rk <= 5
+          and reg not in special_regions
+          and bid.endswith("_3")
+          and tip
+          and re.search(r"\b(1800[\s-]?\d+|1930|1933|1915|1070|112|100|108|\.gov\.in|\.nic\.in)\b", tip, re.I)
+          and not re.search(r"\b(1800[\s-]?\d+|1930|1933|1915|1070|112|100|108|helpline|\.gov\.in|\.nic\.in)\b", " ".join(tk_list), re.I)
+      ):
+        items.append(("tip", tip.strip()))
     elif b.get("dialogue_turns"):
       beat_hl = str(b.get("screen_headline", "")).strip()
       if beat_hl and beat_hl.upper() != str(b.get("locked_title", "")).strip().upper():
         b["briefing_kicker"] = beat_hl.upper()
-      for t in b["dialogue_turns"]:
+      for t in b["dialogue_turns"][:3]:
         spk = str(t.get("speaker", "")).upper()
         ln = str(t.get("line", "")).strip()
         if ln:
@@ -1420,11 +1448,14 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
     if not wrapped:
       continue
     spk_palette = {
+        "spk:ANANYA": (255, 230, 120, 255),
+        "spk:MEERA": (165, 245, 255, 255),
         "spk:NANDINI": (255, 224, 175, 255),
         "spk:SOHINI": (175, 242, 255, 255),
         "spk:SHREYA": (255, 232, 140, 255),
         "spk:KOEL": (165, 245, 255, 255),
         "spk:MOHUA": (245, 205, 255, 255),
+        "spk:DIDI": (180, 255, 205, 255),
     }
     if kind in spk_palette:
       col = spk_palette[kind]

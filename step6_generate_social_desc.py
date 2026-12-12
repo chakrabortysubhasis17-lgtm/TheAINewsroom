@@ -157,10 +157,13 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     summ = item.summary.replace("**", "").strip()
     headline_lines.append(f"{em} {slug}: {summ}")
 
-  res_list = [r.replace("**", "").strip() for r in (payload.helpful_resources or []) if r and r.strip()][:3]
-  if not res_list and slot_up in ("MORNING", "EVENING"):
-    res_list = ["Kolkata Police: 100", "Cyber Fraud: 1930 (cybercrime.gov.in)", "IMD Weather: mausam.imd.gov.in"]
-  resources_block = ("USEFUL HELPLINES & PORTALS: " + " • ".join(res_list)) if res_list else ""
+  if slot_up in ("MORNING", "EVENING"):
+    res_list = [r.replace("**", "").strip() for r in (payload.helpful_resources or []) if r and r.strip()][:3]
+    if not res_list:
+      res_list = ["Kolkata Police: 100", "Cyber Fraud: 1930 (cybercrime.gov.in)", "IMD Weather: mausam.imd.gov.in"]
+    resources_block = "USEFUL HELPLINES & PORTALS: " + " • ".join(res_list)
+  else:
+    resources_block = ""
 
   voice_q = payload.your_voice_question.replace("**", "").strip()
   cta_block = f"YOUR VOICE MATTERS: {voice_q} Share your view below."
@@ -243,11 +246,9 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 2. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
    - Write in simple, crisp Indian English focused on middle-class impact.
    - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather/1-Hr Weekend Tour + Occasion Gold/Silver + Dalal Street Buy/Avoid watch + Rashifal.
-   - For `PINK_BULLETIN`, cover Weather Beauty, Global Beauty, Indian Fashion (A+B formula), Selfie Tips, Women-Led OTT/Anime, and the Women's Achievement spotlight + tomorrow's teased achievement (`💄`, `👗`, `📸`, `🎬`, `🌸`, `🏆`).
-   - For `OWLS_BOX`, cover OTT & Anime `/10` ratings, Sports, Indian Travel, Weather, Comeback Story, Home Remedies, and Rashifal (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`).
-   - For Kolkata Gold & Silver, include occasion buying utility + brief jeweller GST/making-charges caveat.
-   - If Rashifal is present, keep it ultra-compact (~32–42 words) listing Rahu Kaal + concise highlights across all 12 signs (`Mesh` to `Meen`) so nothing gets cut.
-   - Populate `helpful_resources` with 2–3 verified Indian/Bengal citizen helplines or official portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
+   - For `PINK_BULLETIN`, write warm, save-worthy bullets naming today's exact global guest ritual, exact A+B fashion combo, exact selfie setting, exact named OTT & anime titles, and the named woman achiever + tomorrow's teaser (`💄`, `🌸`, `👗`, `📸`, `🎬`, `🏆`). NEVER write robotic disclaimers like *"Always patch test"* or *"legal platforms"*, and leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX`, write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel spot, weather, comeback hero, home remedies, and Rashifal (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
+   - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 3. **Zero Engagement Bait & Zero Markdown:**
    - NEVER include `**`, `##`, timestamps, file names, or `"like, share, tag a friend"`.
    - `your_voice_question` must be ONE nuanced either/or civic debate question on Story #1 (use `package.your_voice_debate_cta` if provided).

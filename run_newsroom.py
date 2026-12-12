@@ -151,6 +151,9 @@ def main():
         os.path.join(BASE_DIR, "build", "broadcast_subtitles.ass"),
         os.path.join(BASE_DIR, "build", "master_voiceover.mp3"),
         os.path.join(BASE_DIR, "build", "master_bgm.wav"),
+        os.path.join(BASE_DIR, "build", "master_sfx.wav"),
+        os.path.join(BASE_DIR, "build", "chapter_fill.png"),
+        os.path.join(BASE_DIR, "build", "chapter_grid.png"),
         os.path.join(BASE_DIR, "build", "studio_3d_raw.mp4"),
         os.path.join(BASE_DIR, "build", "studio_theme.json"),
     ]

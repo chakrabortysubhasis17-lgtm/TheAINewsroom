@@ -180,15 +180,16 @@ TOPIC_RSS_FEEDS = {
     "IE Lifestyle": ("https://indianexpress.com/section/lifestyle/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "TOI Lifestyle": ("https://timesofindia.indiatimes.com/rssfeeds/2886704.cms", "INDIA", "en", "BEAUTY_FASHION"),
     "HT Lifestyle": ("https://www.hindustantimes.com/feeds/rss/lifestyle/rssfeed.xml", "INDIA", "en", "BEAUTY_FASHION"),
-    "Femina India": ("https://www.femina.in/feeds/rss.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "Femina Lifestyle": ("https://www.femina.in/feeds/feeds-lifestyle.xml", "INDIA", "en", "BEAUTY_FASHION"),
     # Big, Regional, Indie & YouTube OTT + Films + Anime
+    "Pinkvilla": ("https://www.pinkvilla.com/rss.xml", "INDIA", "en", "OTT_ANIME"),
     "IE Entertainment": ("https://indianexpress.com/section/entertainment/feed/", "INDIA", "en", "OTT_ANIME"),
     "TOI Entertainment": ("https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms", "INDIA", "en", "OTT_ANIME"),
     "HT Entertainment": ("https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml", "INDIA", "en", "OTT_ANIME"),
     "Anime News Network": ("https://www.animenewsnetwork.com/all/rss.xml?ann-edition=in", "WORLD", "en", "OTT_ANIME"),
     "YT TVF": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCNJcSUSzUeFm8W9P7UUlSeQ", "INDIA", "en", "OTT_ANIME"),
-    "YT FilterCopy": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC7IMq6ogUu2UFwyYlIi3VOg", "INDIA", "en", "OTT_ANIME"),
-    "YT Dice Media": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCb629-s197s660x53h3q7rA", "INDIA", "en", "OTT_ANIME"),
+    "YT FilterCopy": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC7IMq6lLHbptAnSucW1pClA", "INDIA", "en", "OTT_ANIME"),
+    "YT Dice Media": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCC89oVFqenaffhBoyqxd6qw", "INDIA", "en", "OTT_ANIME"),
     "YT Muse Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCGbshtvS9t-8CW11W7TooQg", "WORLD", "en", "OTT_ANIME"),
     "YT Ani-One Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC0wNSTMWIL3qaorLx0jie6A", "WORLD", "en", "OTT_ANIME"),
     # Sports & Comebacks
@@ -414,80 +415,82 @@ def parse_single_rss(
 
 
 def fetch_jikan_airing_anime(limit: int = 12) -> list[dict]:
-  """Fetches currently airing top seasonal anime via free Jikan (MyAnimeList) public API."""
+  """Fetches trending airing anime via AniList GraphQL first (fast/reliable), falling back to Jikan."""
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
   try:
-    resp = requests.get(
-        f"https://api.jikan.moe/v4/top/anime?filter=airing&limit={limit}",
-        headers={"User-Agent": HEADERS["User-Agent"]},
-        timeout=12,
-    ).json()
-    for item in resp.get("data") or []:
-      title = clean_text(item.get("title_english") or item.get("title") or "")
-      url = str(item.get("url") or "").strip()
+    q = f"""
+    query {{
+      Page(page: 1, perPage: {limit}) {{
+        media(type: ANIME, sort: TRENDING_DESC, status: RELEASING) {{
+          title {{ english romaji }}
+          averageScore
+          genres
+          siteUrl
+          description(asHtml: false)
+        }}
+      }}
+    }}
+    """
+    r = requests.post("https://graphql.anilist.co", json={"query": q}, timeout=10).json()
+    for m in (((r.get("data") or {}).get("Page") or {}).get("media") or []):
+      t_obj = m.get("title") or {}
+      title = clean_text(t_obj.get("english") or t_obj.get("romaji") or "")
+      url = str(m.get("siteUrl") or "").strip()
       if not title or not url:
         continue
-      score = item.get("score") or "N/A"
-      genres = ", ".join(g.get("name", "") for g in (item.get("genres") or [])[:4])
-      syn = clean_text(str(item.get("synopsis") or ""))[:420]
+      sc = round(float(m["averageScore"]) / 10.0, 1) if m.get("averageScore") else "N/A"
+      genres = ", ".join((m.get("genres") or [])[:4])
+      syn = clean_text(str(m.get("description") or ""))[:420]
       out.append({
           "article_id": make_id(url, title),
-          "source": "MyAnimeList Airing",
+          "source": "AniList Trending",
           "region": "WORLD",
           "lang": "en",
           "bucket": "OTT_ANIME",
-          "title": f"Anime: {title} (MAL {score}/10 | {genres})",
+          "title": f"Anime: {title} (Score {sc}/10 | {genres})",
           "summary": syn,
           "url": url,
           "published_at": now_iso,
           "fetched_at": now_iso,
       })
   except Exception as exc:
-    print(f"[Jikan Warning] Timed out ({str(exc)[:60]}); querying AniList GraphQL...", flush=True)
+    print(f"[AniList Warning] Primary fetch failed ({str(exc)[:60]}); falling back to Jikan...", flush=True)
+
+  if not out:
     try:
-      q = """
-      query {
-        Page(page: 1, perPage: 12) {
-          media(type: ANIME, sort: TRENDING_DESC, status: RELEASING) {
-            title { english romaji }
-            averageScore
-            genres
-            siteUrl
-            description(asHtml: false)
-          }
-        }
-      }
-      """
-      r = requests.post("https://graphql.anilist.co", json={"query": q}, timeout=10).json()
-      for m in (((r.get("data") or {}).get("Page") or {}).get("media") or []):
-        t_obj = m.get("title") or {}
-        title = clean_text(t_obj.get("english") or t_obj.get("romaji") or "")
-        url = str(m.get("siteUrl") or "").strip()
+      resp = requests.get(
+          f"https://api.jikan.moe/v4/top/anime?filter=airing&limit={limit}",
+          headers={"User-Agent": HEADERS["User-Agent"]},
+          timeout=6,
+      ).json()
+      for item in resp.get("data") or []:
+        title = clean_text(item.get("title_english") or item.get("title") or "")
+        url = str(item.get("url") or "").strip()
         if not title or not url:
           continue
-        sc = round(float(m["averageScore"]) / 10.0, 1) if m.get("averageScore") else "N/A"
-        genres = ", ".join((m.get("genres") or [])[:4])
-        syn = clean_text(str(m.get("description") or ""))[:420]
+        score = item.get("score") or "N/A"
+        genres = ", ".join(g.get("name", "") for g in (item.get("genres") or [])[:4])
+        syn = clean_text(str(item.get("synopsis") or ""))[:420]
         out.append({
             "article_id": make_id(url, title),
-            "source": "AniList Trending",
+            "source": "MyAnimeList Airing",
             "region": "WORLD",
             "lang": "en",
             "bucket": "OTT_ANIME",
-            "title": f"Anime: {title} (Score {sc}/10 | {genres})",
+            "title": f"Anime: {title} (MAL {score}/10 | {genres})",
             "summary": syn,
             "url": url,
             "published_at": now_iso,
             "fetched_at": now_iso,
         })
     except Exception as exc2:
-      print(f"[AniList Warning] Fallback skipped: {str(exc2)[:60]}")
+      print(f"[Jikan Warning] Fallback skipped: {str(exc2)[:60]}")
   return out
 
 
-def fetch_reddit_community_feeds() -> list[dict]:
-  """Pulls weekly top Indian skincare, fashion, OTT, anime, sports & travel posts via public Reddit JSON."""
+def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list[dict]:
+  """Pulls weekly top Indian community posts via fast Reddit Atom/RSS feeds (scoped to active show buckets)."""
   subreddits = [
       ("r/IndianSkincareAddicts", "INDIA", "BEAUTY_FASHION"),
       ("r/IndianFashionAddicts", "INDIA", "BEAUTY_FASHION"),
@@ -496,38 +499,37 @@ def fetch_reddit_community_feeds() -> list[dict]:
       ("r/IndianSports", "INDIA", "SPORTS"),
       ("r/SoloTravel_India", "INDIA", "TRAVEL"),
   ]
+  if wanted_buckets:
+    subreddits = [s for s in subreddits if s[2] in wanted_buckets]
+
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
-  r_headers = {"User-Agent": "python:AINewsroomBot:v2.0 (by /u/newsroom_curator)"}
+  r_headers = {"User-Agent": "Mozilla/5.0 (compatible; AINewsroomRSS/2.0)"}
   for sub, region, bucket in subreddits:
     try:
       resp = requests.get(
-          f"https://www.reddit.com/{sub}/top.json?t=week&limit=10",
+          f"https://www.reddit.com/{sub}/top/.rss?t=week",
           headers=r_headers,
-          timeout=10,
+          timeout=5,
       )
       if resp.status_code != 200:
         continue
-      children = (resp.json().get("data") or {}).get("children") or []
-      for ch in children:
-        d = ch.get("data") or {}
-        if d.get("over_18") or d.get("stickied"):
+      feed = feedparser.parse(resp.content)
+      for entry in feed.entries[:8]:
+        title = clean_text(entry.get("title", ""))
+        url = str(entry.get("link") or "").strip()
+        if len(title) < 15 or not url:
           continue
-        title = clean_text(str(d.get("title") or ""))
-        perma = str(d.get("permalink") or "").strip()
-        if len(title) < 15 or not perma:
-          continue
-        full_url = f"https://www.reddit.com{perma}"
-        body = clean_text(str(d.get("selftext") or ""))[:450]
+        body = clean_text(entry.get("summary", ""))[:400]
         out.append({
-            "article_id": make_id(full_url, title),
+            "article_id": make_id(url, title),
             "source": sub,
             "region": region,
             "lang": "en",
             "bucket": bucket,
             "title": title,
             "summary": body,
-            "url": full_url,
+            "url": url,
             "published_at": now_iso,
             "fetched_at": now_iso,
         })
@@ -860,7 +862,7 @@ def run_ingestion(edition_slot: str = ""):
         all_fetched.extend(fut.result())
 
     jikan_items = fetch_jikan_airing_anime()
-    reddit_items = fetch_reddit_community_feeds()
+    reddit_items = fetch_reddit_community_feeds(wanted_buckets=wanted_buckets)
     print(f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Community Pulse: {len(reddit_items)}", flush=True)
     all_fetched.extend(jikan_items)
     all_fetched.extend(reddit_items)

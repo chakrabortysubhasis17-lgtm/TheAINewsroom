@@ -430,15 +430,27 @@ class PrioritizedSlate(BaseModel):
 # --- STAGE 2 SCHEMA: Gemini Call 2 (Articulation, Multi-Voice Dialogue, Emotion & BGM Direction) ---
 class DialogueTurn(BaseModel):
   speaker: str = Field(
-      description="Speaker uppercase name: 'NANDINI' or 'SOHINI' (Pink Bulletin); 'SHREYA', 'KOEL', or 'MOHUA' (Owl's Box); 'ANCHOR' (News)"
+      description=(
+          "Speaker uppercase first name: 'ANANYA' or 'MEERA' (Morning/Evening News); "
+          "'NANDINI', 'SOHINI', or today's global female guest name (Pink Bulletin); "
+          "'SHREYA', 'KOEL', 'MOHUA', 'DIDI', or today's global female guest name (Owl's Box)."
+      )
+  )
+  voice_accent: str = Field(
+      default="INDIA",
+      description=(
+          "Strictly 'INDIA' for MORNING/EVENING News and Indian hosts. For global female guests in PINK_BULLETIN or "
+          "OWLS_BOX ONLY, pick the matching accent code: KOREA, JAPAN, FRANCE, GERMANY, UK, IRELAND, SINGAPORE, "
+          "HONG_KONG, PHILIPPINES, NIGERIA, KENYA, SOUTH_AFRICA, AUSTRALIA, NEW_ZEALAND, CANADA, USA, or ELDER_INDIA."
+      ),
   )
   emotion: str = Field(
       description="Strictly one of: EMPATHETIC_SOFT, TENSE_URGENT, PROUD_TRIUMPHANT, PLAYFUL_TEASING, COZY_INTIMATE"
   )
   line: str = Field(
       description=(
-          "Natural 10-16 word conversational line in Indian English. ALWAYS write numbers, ratings, temps, and "
-          "percentages as CRISP DIGITS (e.g. '8.5/10', '21.7°C', '80%', '14.4°C', '12-year-old', '45°')—NEVER spell numbers out as words."
+          "Natural 10-16 word conversational line in simple spoken English. ALWAYS write numbers, ratings, temps, and "
+          "percentages as CRISP DIGITS (e.g. '8.5/10', '21.7°C', '80%', '14.4°C', '45°')—NEVER spell numbers out as words."
       )
   )
 
@@ -464,9 +476,9 @@ class VisualBeat(BaseModel):
   dialogue_turns: List[DialogueTurn] = Field(
       default_factory=list,
       description=(
-          "REQUIRED for PINK_BULLETIN (NANDINI/SOHINI) and OWLS_BOX (SHREYA/KOEL/MOHUA): emit 5 to 7 back-and-forth "
-          "conversational turns per story/segment beat (75-100 words per beat total) so the show reaches ~9-11 minutes. "
-          "Leave empty [] for single-anchor MORNING/EVENING news."
+          "REQUIRED on ALL shows: for MORNING/EVENING News, Slide 1 has ANANYA reading solo (1-2 turns) and Slides 2-3 "
+          "are a 2-woman Indian discussion between ANANYA and MEERA (3-4 turns). For PINK_BULLETIN & OWLS_BOX, emit "
+          "5 to 7 cozy turns per beat (including today's rotating global female guests)."
       ),
   )
   hero_stat: str = Field(
@@ -493,6 +505,14 @@ class VisualBeat(BaseModel):
           "(e.g. 'DIAL 1930', '24K GOLD', '7.5-5.5 SCORE', '₹1.39L SILVER', '23.2°C KOLKATA'). "
           "NEVER spell numbers as words and NEVER round misleadingly."
       )
+  )
+  card_takeaways: List[str] = Field(
+      default_factory=list,
+      description=(
+          "STRICTLY 2 to 3 crisp, scannable key-point bullets (6-11 words each) displayed on the LED card so the "
+          "background artwork stays visible (e.g. 'Soak 2 spoons rice 30 min, strain clear', 'Buy Axis Bank on dips near ₹1,440'). "
+          "NEVER copy the full spoken paragraph here."
+      ),
   )
   narration: str = Field(
       description=(
@@ -613,7 +633,7 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
   """)
 
 
-def fetch_recently_aired_stories(db_path: str = DB_PATH, hours: int = 72) -> List[dict]:
+def fetch_recently_aired_stories(db_path: str = DB_PATH, hours: int = 72, limit: int = 30) -> List[dict]:
   if not os.path.isfile(db_path):
     return []
   conn = sqlite3.connect(db_path)
@@ -626,9 +646,9 @@ def fetch_recently_aired_stories(db_path: str = DB_PATH, hours: int = 72) -> Lis
         FROM aired_stories
         WHERE aired_at >= ?
         ORDER BY aired_at DESC
-        LIMIT 30
+        LIMIT ?
       """,
-      (cutoff,),
+      (cutoff, limit),
   ).fetchall()
   conn.close()
   return [dict(r) for r in rows]
@@ -934,14 +954,57 @@ def get_1hr_weekend_tour_picks(now_ist: datetime) -> dict:
   is_near_weekend = now_ist.weekday() in (3, 4, 5, 6)  # Thu–Sun
   return {
       "today_weekday": wd,
-      "weekend_mood": "Almost/on the weekend — ideal for a quick 1-hour morning departure before 7:30 AM" if is_near_weekend else "Great 1-hour escape to bookmark for this coming weekend",
+      "weekend_mood": "Almost/on the weekend — ideal 1-hour getaway once early morning mist clears around 8:30 AM" if is_near_weekend else "Great 1-hour escape to bookmark for this coming weekend",
       "trending_1hr_destinations": [spots[idx], spots[(idx + 2) % len(spots)]],
+  }
+
+
+def get_daily_global_guests(now_ist: datetime, show_type: str) -> dict:
+  """Rotates all-female global friends living in/visiting India across Asia, Europe, Africa, Oceania & Americas."""
+  pink_guests = [
+      {"name": "MINJI", "voice_accent": "KOREA", "origin": "Seoul, South Korea", "backstory": "Korean UX designer living in Kolkata for 8 months who adapted her Seoul glow routine for Bengal weather", "ritual_hint": "Korean fermented rice & green-tea barrier layering"},
+      {"name": "CAMILLE", "voice_accent": "FRANCE", "origin": "Lyon, France", "backstory": "French pastry & art student staying in India this winter who swears by minimalist pharmacy skincare", "ritual_hint": "French 2-step thermal mist & cold-cream barrier ritual"},
+      {"name": "YUKI", "voice_accent": "JAPAN", "origin": "Kyoto, Japan", "backstory": "Japanese textile designer working with Bengal weavers who shares her grandmother's Kyoto ritual", "ritual_hint": "Kyoto diluted fermented rice-water & camellia oil glow"},
+      {"name": "AMARA", "voice_accent": "NIGERIA", "origin": "Lagos, Nigeria", "backstory": "Nigerian tech consultant living in Bengaluru & visiting Kolkata who loves raw botanical skincare", "ritual_hint": "West African unrefined shea-butter & black-soap winter glow"},
+      {"name": "MEI", "voice_accent": "SINGAPORE", "origin": "Singapore", "backstory": "Singaporean food writer living in India who knows every humidity-proof Asian glow trick", "ritual_hint": "Singapore pearl-barley & aloe cooling skin-plumping routine"},
+      {"name": "SOPHIE", "voice_accent": "UK", "origin": "London, UK", "backstory": "British-born designer visiting family in Kolkata who brings cold-weather lip & skin rescue habits", "ritual_hint": "London oat-milk cleanse & rosehip winter skin rescue"},
+      {"name": "ZURI", "voice_accent": "KENYA", "origin": "Nairobi, Kenya", "backstory": "Kenyan wildlife photographer based in India who swears by natural baobab and honey hydration", "ritual_hint": "East African baobab-oil & raw honey wind-burn glow mask"},
+      {"name": "CHLOE", "voice_accent": "AUSTRALIA", "origin": "Melbourne, Australia", "backstory": "Australian surfer-turned-remote-worker living in Goa & Kolkata who obsesses over gentle SPF glow", "ritual_hint": "Australian non-chalky SPF layering & kakadu-plum Vitamin C glow"},
+      {"name": "EMILY", "voice_accent": "IRELAND", "origin": "Dublin, Ireland", "backstory": "Irish literature researcher staying in Kolkata who shares gentle winter wind-protection skincare", "ritual_hint": "Irish seaweed-gel & chamomile soothing redness routine"},
+      {"name": "CLARA", "voice_accent": "PHILIPPINES", "origin": "Manila, Philippines", "backstory": "Filipino hospitality manager living in India who mastered tropical-to-winter dewy skin", "ritual_hint": "Filipino calamansi-diluted brightening & virgin coconut seal"},
+  ]
+  owls_anime_guests = [
+      {"name": "YUKI", "voice_accent": "JAPAN", "origin": "Tokyo, Japan", "role": "Japanese anime superfan living in India who drops in on Segment #1 (Anime) to rate sub vs. Hindi dub"},
+      {"name": "HANA", "voice_accent": "HONG_KONG", "origin": "Hong Kong", "role": "Hong Kong cinema & anime buff living in India who joins Segment #1 (Anime) with sharp /10 takes"},
+      {"name": "MINJI", "voice_accent": "KOREA", "origin": "Seoul, South Korea", "role": "Korean K-drama & anime binge-watcher living in India who joins Segment #1 with honest /10 banter"},
+      {"name": "MEI", "voice_accent": "SINGAPORE", "origin": "Singapore", "role": "Singaporean animation artist visiting Kolkata who joins Segment #1 (Anime) to spotlight sleeper hits"},
+  ]
+  owls_lifestyle_guests = [
+      {"name": "EMILY", "voice_accent": "IRELAND", "origin": "Dublin, Ireland", "role": "Irish backpacker currently exploring India who joins Segment #3 (Travel) with honest route & cafe tips"},
+      {"name": "CHLOE", "voice_accent": "AUSTRALIA", "origin": "Sydney, Australia", "role": "Australian solo traveler touring the Himalayas & Bengal who joins Segment #3 (Travel)"},
+      {"name": "LEAH", "voice_accent": "SOUTH_AFRICA", "origin": "Cape Town, South Africa", "role": "South African travel blogger living in India who joins Segment #3 (Travel) with road-trip stories"},
+      {"name": "ELENA", "voice_accent": "GERMANY", "origin": "Munich, Germany", "role": "German mountain-lover working in India who joins Segment #3 (Travel) to rave about offbeat Indian hills"},
+      {"name": "MOLLY", "voice_accent": "NEW_ZEALAND", "origin": "Auckland, New Zealand", "role": "Kiwi traveler living in India who joins Segment #3 (Travel) with budget homestay advice"},
+      {"name": "MAYA", "voice_accent": "CANADA", "origin": "Toronto, Canada", "role": "Canadian-Indian travel vlogger visiting Kolkata who joins Segment #3 (Travel)"},
+  ]
+  d = now_ist.timetuple().tm_yday
+  if show_type == "PINK_BULLETIN":
+    return {"global_beauty_guest": pink_guests[d % len(pink_guests)]}
+  return {
+      "anime_guest": owls_anime_guests[d % len(owls_anime_guests)],
+      "travel_guest": owls_lifestyle_guests[(d + 2) % len(owls_lifestyle_guests)],
+      "remedy_elder": {"name": "DIDI", "voice_accent": "ELDER_INDIA", "role": "Warm elder sister/auntie voice sharing the bedtime kitchen remedy with family warmth"},
   }
 
 
 def save_held_achievement(teaser_text: str, edition_id: str):
   clean = (teaser_text or "").strip()
   if not clean:
+    if os.path.isfile(HELD_ACHIEVEMENT_PATH):
+      try:
+        os.remove(HELD_ACHIEVEMENT_PATH)
+      except OSError:
+        pass
     return
   os.makedirs(os.path.dirname(HELD_ACHIEVEMENT_PATH), exist_ok=True)
   with open(HELD_ACHIEVEMENT_PATH, "w", encoding="utf-8") as hf:
@@ -1024,7 +1087,9 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
   if edition_slot == "PINK_BULLETIN":
     weather = fetch_live_india_weather()
     held_prev = load_held_achievement()
+    pink_guest_info = get_daily_global_guests(now_ist, "PINK_BULLETIN")
     live_data = {
+        "todays_global_guest": pink_guest_info["global_beauty_guest"],
         "live_kolkata_and_india_weather": weather,
         "yesterdays_saved_achievement_if_any": held_prev,
         "all_ott_and_anime_tiers": [
@@ -1036,55 +1101,57 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
         ],
     }
     instructions = """
-### THE PINK BULLETIN — 6 MANDATORY SEGMENTS IN THIS EXACT ORDER (INTIMATE F-TO-F: NANDINI & SOHINI):
-**TONE & LADIES-FRIENDLY VOICE:** Sound like two warm, real Indian girlfriends sitting close over afternoon tea—personal, honest, supportive, and easy for Indian ears (simple everyday English, crisp digits like `14.5°C`, `30-second`, `45°`, `15 to 45`, ZERO stiff editorial jargon and ZERO `"Welcome to..."`).
-Every segment beat MUST populate `dialogue_turns` with **5 to 7 natural turns (10–16 words each, ~80–98 words per beat)** alternating `NANDINI` and `SOHINI`, so the full episode runs **1,080–1,240 words (~8.5–10 minutes)**.
+### THE PINK BULLETIN — 6 MANDATORY SEGMENTS (TWO SISTERS / CHILDHOOD FRIENDS + A REAL GLOBAL GUEST LIVING IN INDIA):
+**INTIMATE STORYTELLING VIBE:** **NANDINI** & **SOHINI** (`voice_accent: "INDIA"`) talk like two sisters or nursery-school friends who grew up together—sharing real everyday memories, teasing each other gently, and wrapping every tip inside a tiny lived story!
+- **STRICTLY BANNED BROCHURE COPY:** NEVER say *"packed with amino acids and antioxidants"*, *"screams understated elegance"*, *"photographs brilliantly"*, *"curated capsule wardrobe"*, *"always patch test"*, or *"verified legal platforms"*. Talk like real girlfriends!
+- Every beat MUST populate `dialogue_turns` with **5 to 7 warm turns (10–15 words each)** AND **2 to 3 crisp `card_takeaways`** (6–10 words each so the artwork shines through!).
 
-- **PITCH-PERFECT OPENER (`intro_beat` — 48–62 words across 3 turns — HOOKS IN 3 SECONDS):**
-  - Turn 1 (`SOHINI`, `EMPATHETIC_SOFT`): MUST open directly with `"Nandini, be honest..."` asking a super-relatable personal question about today's live weather skin/hair struggle (e.g., *"Nandini, be honest, why does my skin feel tight and dull by afternoon in this chill while yours still glows?"*).
-  - Turn 2 (`NANDINI`, `COZY_INTIMATE`): Warm best-friend secret reveal: *"Because you are skipping one 30-second trick, Sohini! Today on The Pink Bulletin, we are fixing winter dryness, sharing a global glow ritual, two effortless Indian outfit formulas, a flattering selfie angle, cozy OTT and anime picks, and one woman making us all proud."*
-  - Turn 3 (`SOHINI`, `PLAYFUL_TEASING`): *"Plus we are saving a surprise inspiring story for tomorrow—so stay right here with us!"*
-  - Put `["30-SEC GLOW FIX", "INDIAN STYLE 15-45"]` in `intro_beat.screen_bullets` and a crisp 4–5 word hook in `lead_boom_catchphrase` (e.g. `WHY WINTER SKIN GOES DULL?`).
+- **PITCH-PERFECT SISTERLY OPENER (`intro_beat` — 48–62 words across 3 turns):**
+  - Turn 1 (`SOHINI`, `INDIA`, `EMPATHETIC_SOFT`): Opens directly with `"Nandini, be honest..."` referencing a relatable childhood or everyday skin/weather struggle (e.g., *"Nandini, be honest, remember how our cheeks peeled every December, and mine still feels tight today?"*).
+  - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Teases the 30-second winter fix, **naming today's real global guest from `todays_global_guest` who has been living in India and dropped by**, two Indian outfit formulas, a flattering selfie trick, cozy OTT/anime, and a named woman achiever.
+  - Turn 3 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Teases the surprise story saved for tomorrow so listeners stick around.
+  - Set `lead_boom_catchphrase` to a tight 4–5 word hook (e.g. `WHY WINTER SKIN FEELS TIGHT?`).
 
-1. **Segment #1 — Current-Weather Beauty & Skincare Routine (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~175–200 words):**
-   - Grounded in `live_kolkata_and_india_weather`: contrast **last night's chill (`today_min_c`) vs. daytime warmth (`today_max_c`) and humidity** (NEVER say boring "current temperature").
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Nandini walks Sohini through the exact 30-second morning-to-afternoon barrier routine for TODAY'S exact chill/humidity (humectant on damp skin + light ceramide/aloe seal) using affordable everyday ingredients.
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`): One common seasonal beauty mistake women make right now (like hot-water face washes stripping natural oils) + exact easy swap.
+1. **Segment #1 — Current-Weather Beauty Story (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats):**
+   - Grounded in `live_kolkata_and_india_weather` (contrast night min chill vs. warm afternoon & humidity).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Sohini confesses her real morning routine blunder; Nandini shares the exact 30-second damp-skin moisture seal that fixes it immediately.
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`): One everyday winter habit sisters fight over (steaming hot showers / skipping lip & hand care) + easy swap.
 
-2. **Segment #2 — Evergreen Global Beauty Secret (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats, ~175–200 words):**
-   - Spotlight 1 authentic ritual from around the world (e.g., Kyoto diluted rice-water mist, Korean 7-skin hydration, French pharmacy minimalist cleansing, Moroccan ghassoul clay, or Bengali *kacha halud* & *chandan* science).
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Origin + exact kitchen/vanity prep steps so viewers save the Reel.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Sohini asks honestly if it works on oily, dry, or Indian dusky-to-wheatish skin; Nandini gives practical tweaks.
+2. **Segment #2 — Global Beauty Secret WITH LIVE GLOBAL FEMALE GUEST (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats):**
+   - **MANDATORY GLOBAL GUEST VOICE:** Bring in `todays_global_guest` from `LIVE_GROUNDING_DATA`! Use her exact uppercase `name` as `speaker` and her exact `voice_accent` on EVERY line she speaks (she speaks natural English with her native regional charm, and Nandini introduces her as a friend from `origin` who has been living in India for some time now and dropped by today!).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Nandini introduces the guest; the guest shares her authentic home beauty story & exact kitchen/vanity steps (`ritual_hint`), laughing about adapting it to Indian weather.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Sohini asks honestly how it behaves on Indian wheatish/dusky or oily skin; the guest gives her warm, practical tip before waving goodbye.
 
-3. **Segment #3 — Indian Dress & Fashion Formulas for Ages 15–45 (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~185–210 words):**
-   - Model viral **savable "A + B = Vibe"** styling formulas:
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "A + B = VIBE"`): Concrete silhouette & footwear pairings bridging college, office & festive wear (e.g., *Wide-leg ivory palazzos + fitted maroon short kurti + pointed-toe juttis*, or *Handloom jamdani saree + structured black crop top + slim waist belt*). Put the exact pairing in `screen_bullets`.
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`): Give **2 crisp 2-Color Power Combos** with mood tags—and put them in `screen_bullets` using exact `COLOR + COLOR` format (e.g. `["BURGUNDY + BLACK", "EMERALD + GOLD"]` or `["MAROON + IVORY", "MUSTARD + INDIGO"]`) so visual color swatches render automatically!
+3. **Segment #3 — Indian Dress & Fashion Formulas for Ages 15–45 (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats):**
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "A + B = VIBE"`): Sisterly wardrobe story (borrowing Ma's saree or rushing for college/office) delivering crisp **A + B** silhouette & footwear pairings.
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`): 2 effortless 2-Color Power Combos — put exact `COLOR + COLOR` chips in `screen_bullets` (e.g. `["BURGUNDY + BLACK", "EMERALD + GOLD"]`) so color swatches render automatically!
 
-4. **Segment #4 — Everyday Selfie & Pose Tips (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats, ~170–195 words):**
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "45° WINDOW LIGHT"`): Zero-gear phone formula (45° window light, ditching yellow overhead bulbs, top-third grid line for eyes, sliding exposure down `-0.3` so Indian skin tones stay warm and rich). Put `["45° WINDOW LIGHT", "EXPOSURE -0.3"]` in `screen_bullets`.
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID POSE"`): Natural hand, hair & drape poses (touching an earring, holding a saree pallu or dupatta mid-step, soft look-away smile).
+4. **Segment #4 — Everyday Selfie & Pose Tips (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats):**
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "45° WINDOW LIGHT"`): Sohini complains about flat indoor phone selfies; Nandini gives the 45° window light + `-0.3` exposure trick for rich Indian skin tones.
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID POSE"`): Easy natural poses (touching an earring, holding a saree pallu/dupatta mid-step, looking just past the lens).
 
-5. **Segment #5 — Women-Led Films, Big/Small/YouTube OTT & Shojo/Josei Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats, ~190–215 words):**
-   - Pull across ALL 5 tiers in `all_ott_and_anime_tiers` (Hoichoi, ZEE5, SonyLIV, MX Player, JioHotstar, Netflix, Prime, YouTube series like TVF/FilterCopy/Dice Media, AND female-led anime on Crunchyroll/Muse Asia/Ani-One).
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 engaging women-led Indian/Bengali/global films or OTT/YouTube shows worth watching right now.
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`): 1 cozy or smart female-led anime spotlight (noting sub/Hindi dub & platform) + quick celebrity fashion buzz.
+5. **Segment #5 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats):**
+   - Pull across ALL 5 tiers in `all_ott_and_anime_tiers` and **ALWAYS name the exact titles & platforms**!
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 engaging women-led Indian/Bengali/global films or OTT/YouTube shows.
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`): Name 1 specific cozy/smart female-led anime (e.g., *The Apothecary Diaries*, *Frieren*, *Spy x Family*, or a candidate title) + exact platform (Crunchyroll / Netflix / Muse Asia).
 
-6. **Segment #6 — Women's Achievements & Empowerment FINALE (`region: "WOMEN_WINS"`, `category: "WOMEN ACHIEVERS"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats, ~195–220 words):**
-   - **SHARE ONLY 1 DEEP ACHIEVEMENT STORY TODAY + EXPLICITLY SAVE A 2ND ACHIEVEMENT FOR TOMORROW!**
-   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`): **The Human Struggle** — Open with the real obstacle faced by today's #1 woman achiever (from `yesterdays_saved_achievement_if_any` or Call 1's #1 women's story).
-   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`): **The Proud Win + Tomorrow Teaser** — Celebrate her exact breakthrough warmly, then explicitly say *"And we found another inspiring story about [Name/2nd Achievement], which we are saving for tomorrow's show!"* Populate `held_for_tomorrow_achievement` with that 2nd story.
+6. **Segment #6 — Women's Achievements & Empowerment FINALE (`region: "WOMEN_WINS"`, `category: "WOMEN ACHIEVERS"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats):**
+   - **MUST USE THE WOMAN'S REAL NAME** (NEVER say vague *"a brilliant scholar"* without naming her!). Share **1 deep story today + explicitly save a 2nd named achievement for tomorrow**.
+   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`): Her real name, background & hardest obstacle told with genuine emotion.
+   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`): Her proud breakthrough, then tease the 2nd named achievement saved for tomorrow (populate `held_for_tomorrow_achievement`).
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 2 turns + VISUAL A-vs-B POLL):**
-  - `SOHINI` (`COZY_INTIMATE`) asks `your_voice_debate_cta` (a fun, relatable either/or question for women viewers).
-  - `NANDINI` (`COZY_INTIMATE`) closes warmly: *"Follow The Pink Bulletin right here for more beauty, fashion, selfie tips and women's wins—we will meet you again tomorrow at 2 PM, and catch Owl's Box tonight!"*
-  - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`) so the visual A-vs-B poll renders cleanly!
+  - `SOHINI` (`INDIA`, `COZY_INTIMATE`) asks `your_voice_debate_cta` (relatable either/or women's question).
+  - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow The Pink Bulletin right here for beauty, fashion, selfie tips and women's wins—we will meet you again tomorrow at 2 PM, and catch Owl's Box tonight!"*
+  - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`).
 """
     return instructions, live_data, 6
 
-  # OWLS_BOX (24-Hr Nightly — All-Female Kolkata Late-Night Adda: Shreya, Koel & Mohua — ZERO HARD NEWS)
+  # OWLS_BOX (24-Hr Nightly — Cozy All-Female Living Room + Rotating Global Female Drop-Ins — ZERO HARD NEWS)
   weather = fetch_live_india_weather()
+  owls_guests = get_daily_global_guests(now_ist, "OWLS_BOX")
   live_data = {
+      "todays_global_guests": owls_guests,
       "live_kolkata_and_india_weather": weather,
       "all_ott_and_anime_tiers": [
           "Mainstream: JioHotstar, Netflix, Amazon Prime Video, ZEE5, SonyLIV, Apple TV+, Lionsgate Play",
@@ -1095,9 +1162,15 @@ Every segment beat MUST populate `dialogue_turns` with **5 to 7 natural turns (1
       ],
   }
   instructions = """
-### OWL'S BOX — 6 MANDATORY SEGMENTS IN THIS EXACT ORDER (ALL-FEMALE LATE-NIGHT ADDA: SHREYA, KOEL & MOHUA):
-ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. Every segment beat MUST populate `dialogue_turns` with **5 to 7 snappy, witty 3-way Kolkata *adda* turns (10–16 words each, ~80–100 words per beat)** so the full show runs **1,180–1,340 words (~9.5–11 minutes)**.
-- **SEAMLESS MOHUA INTEGRATION RULE:** Mohua MUST participate naturally from the very first intro/OTT/sports segments and pick up directly from Koel's or Shreya's preceding line—NEVER let Mohua sound isolated!
+### OWL'S BOX — 6 MANDATORY SEGMENTS (COZY ALL-FEMALE LATE-NIGHT LIVING ROOM + GLOBAL FEMALE DROP-INS):
+ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **ALL SPEAKERS MUST BE FEMALE.**
+**COZY STORYTELLING VIBE:** **SHREYA**, **KOEL** & **MOHUA** (`voice_accent: "INDIA"`) sound like three longtime close friends relaxing on cushions after dinner—warm, witty, unhurried, storytelling instead of lecturing!
+- **MULTI-VOICE GLOBAL DROP-INS (USE `todays_global_guests` FROM `LIVE_GROUNDING_DATA`):**
+  1. In **Segment #1 Beat 2 (Anime Review)**, pull in `todays_global_guests.anime_guest` (using her exact uppercase `name` & `voice_accent`) for 2–3 candid turns recommending the anime and sub vs. Hindi dub!
+  2. In **Segment #3 (Indian Travel)**, pull in `todays_global_guests.travel_guest` (using her exact uppercase `name` & `voice_accent`) as a friend currently backpacking/living in India sharing an honest route & homestay tip!
+  3. In **Segment #6 Beat 1 (Home Remedies)**, pull in `DIDI` (`voice_accent: "ELDER_INDIA"`) for 2 warm bedtime kitchen-remedy turns!
+- Every segment beat MUST populate `dialogue_turns` with **5 to 7 cozy turns (10–16 words each)** AND **2 to 3 crisp `card_takeaways`** (6–10 words each so artwork stays visible!).
+- **SEAMLESS MOHUA INTEGRATION RULE:** Mohua participates naturally from the very first intro/OTT/sports segments and picks up directly from Koel's or Shreya's preceding line!
 - **INTRO BEAT (`intro_beat` — 45–60 words across 3 turns — ALL 3 VOICES, ZERO "Welcome to"):**
   - `KOEL` addresses `SHREYA` directly in 2nd person (`PLAYFUL_TEASING`, e.g. *"Shreya, 8.5/10? You are way too generous with thrillers tonight!"*);
   - `MOHUA` jumps in (`PLAYFUL_TEASING`, e.g. *"Honestly Koel, I'm siding with Shreya once you hear that episode twist!"*);
@@ -1151,8 +1224,9 @@ def generate_broadcast_package(edition_override: str = ""):
 
   special_instructions, live_grounding_data, expected_segments = build_edition_special_instructions(edition_slot)
 
-  history_hrs = 168 if show_mode != "NEWS" else 72
-  recently_aired_history = fetch_recently_aired_stories(hours=history_hrs)
+  history_hrs = 336 if show_mode != "NEWS" else 72
+  history_lim = 80 if show_mode != "NEWS" else 30
+  recently_aired_history = fetch_recently_aired_stories(hours=history_hrs, limit=history_lim)
   compact_feed = [
       {
           "article_id": c["article_id"],
@@ -1274,17 +1348,20 @@ CANDIDATE STORIES:
         else "Catch Owl's Box tonight for OTT ratings, travel and remedies, The Pink Bulletin tomorrow afternoon, and our Morning News at 8 AM."
     )
     core_stage2_block = f"""
-Transform the 5 prioritized analytical briefs below into a **5-minute Juicy, Easy-to-Follow Indian-English Core News Bulletin (~520–560 spoken words)**, followed by the **{edition_slot} Utility Segments** so the complete broadcast stays between **{cfg['word_min']} and {cfg['word_max']} words (under {cfg['max_seconds']} seconds)**.
+Transform the 5 prioritized analytical briefs below into a **5-minute Indian-Female News & Desk-Discussion Bulletin (~520–565 spoken words)**, followed by the **{edition_slot} Utility Segments** so the complete broadcast stays between **{cfg['word_min']} and {cfg['word_max']} words (under {cfg['max_seconds']} seconds)**.
 
-### 1. SIMPLE, RELATABLE INDIAN ENGLISH (LIKE THE TELEGRAPH KOLKATA) + EVERY-3-SECONDS EXCITEMENT:
-- **EASY FOR INDIAN EARS:** Write clean, vivid **7–11 word sentences** using everyday spoken Indian English—just like a crisp Kolkata newspaper report (*"Auto fares could go metered to stop extortion. Common people will benefit."*). NEVER use heavy Western editorial words (*"deep-seated factional fractures"*, *"convened"*, *"altercation"*, *"defensive elusiveness"*, *"autocratic leadership"*, *"monumental"*).
-- **EVERY-3-SECONDS EXCITEMENT:** Every 3 seconds must drop a fresh middle-class impact, rupee figure, twist, or vivid perspective.
-- **EMOTION & IMPACT ARC ACROSS THE 3 BEATS (Set `emotion` on EVERY beat!):**
-  - **Beat 1 (`HOOK_CARD`, `emotion: "TENSE_URGENT"` or `"EMPATHETIC_SOFT"`):** Open with **how this hits ordinary middle-class life** (street safety, commute, wallet, or for Sports: what fans who watched live saw vs. what everyone else missed!) (`voice_rate: "+2%"`, `voice_pitch: "+1Hz"`).
-  - **Beat 2 (`STAT_CALLOUT`, `emotion: "EMPATHETIC_SOFT"` or `"PROUD_TRIUMPHANT"`):** Deliver the juicy backstory, exact figures, and concrete punishment/action taken (`voice_rate: "-1%"`, `voice_pitch: "-2Hz"` for grave; `"+2%"`, `"+2Hz"` for sports/triumph).
-  - **Beat 3 (`IMPACT_CARD`, `emotion: "PROUD_TRIUMPHANT"` or `"TENSE_URGENT"`):** Give the middle-class takeaway, speak any **Indian** `civic_utility_tip` cleanly (`1930`, `cybercrime.gov.in`), and ask ONE useful question a regular citizen cares about (`voice_rate: "+1%"`, `voice_pitch: "+1Hz"`).
-- **CROSS-SHOW PROMO IN `outro_beat` (32–42 words):** Speak `your_voice_debate_cta` directly, then promote our other shows and next news time naturally: *"{next_promo}"*
-- Leave `dialogue_turns` as an empty list `[]` for single-anchor `MORNING`/`EVENING` news.
+### 1. ALL-FEMALE INDIAN NEWSROOM FORMAT (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):
+- **ANANYA (Lead Anchor):** Sharp, clear, authoritative Indian-English news reader.
+- **MEERA (Desk Analyst):** Grounded, relatable middle-class voice who asks the exact question viewers at home are thinking!
+- **STRICT SLIDE-BY-SLIDE DISCUSSION STRUCTURE (FOR EVERY ONE OF THE TOP 5 STORIES):**
+  - **Slide 1 (`HOOK_CARD`, `emotion: "TENSE_URGENT"` or `"EMPATHETIC_SOFT"`):** **ANANYA reads the breaking news solo** (1–2 turns in `dialogue_turns` with `speaker: "ANANYA"`, `voice_accent: "INDIA"`, ~32–38 words) in crisp *Telegraph Kolkata* everyday English.
+  - **Slide 2 (`STAT_CALLOUT`, `emotion: "EMPATHETIC_SOFT"` or `"PROUD_TRIUMPHANT"`):** **2-Woman Desk Discussion** — **MEERA** jumps in first (e.g. *"Wait Ananya, how does this actually hit ordinary families?"*) and **ANANYA** & **MEERA** trade 3–4 short turns (~40–48 words) unpacking the backstory, concrete action/punishment, rupee/visa/safety impact, or *watched vs. missed* sports drama.
+  - **Slide 3 (`IMPACT_CARD`, `emotion: "PROUD_TRIUMPHANT"` or `"TENSE_URGENT"`):** **ANANYA & MEERA Verdict** (2–3 short turns, ~36–44 words) giving the practical middle-class takeaway, optional Indian helpline (ONLY when truly relevant), and ONE plain-English question viewers actually care about.
+- **UTILITY SEGMENTS, INTRO & OUTRO:** Keep **ANANYA** and **MEERA** conversing naturally (Ananya introduces the weather/gold/market setup; Meera delivers the 1-hour weekend tour, wedding-gold advice, or Buy/Avoid stock call; Rashifal can be Ananya solo or alternating cleanly).
+- **WEATHER LOGIC RULE:** If morning mist/fog slows early traffic, NEVER say it's ideal for a pre-7:30 AM drive—tell viewers to start once the mist clears around 8:30 AM!
+- **STRICTLY BANNED BUREAUCRATIC JARGON:** NEVER write *"private fiefdoms"*, *"statistical buffers"*, *"bilateral strategic partnerships"*, *"diplomatic realignments"*, *"geopolitical calculus"*, *"lethal neutralization"*, *"deep-seated factional fractures"*, *"convened"*, or *"autocratic leadership"*. Use plain spoken Indian English!
+- **VISUAL-FIRST CARDS:** Populate `card_takeaways` with **2 to 3 crisp, scannable bullets (6–10 words each)** on EVERY beat so the Cloudflare artwork stays visible!
+- **CROSS-SHOW PROMO IN `outro_beat` (34–46 words across 2 turns):** `MEERA` asks `your_voice_debate_cta` cleanly; `ANANYA` transitions smoothly and promotes our other shows: *"{next_promo}"*
 
 {special_instructions}
 """
@@ -1328,6 +1405,12 @@ Set explicit `emotion`, `voice_rate`, `voice_pitch`, and `bgm_mood` on EVERY bea
 - **ALWAYS USE CRISP DIGITS IN `narration` (for fast-scanning subtitles & scrolling text):** Write `17 suspects`, `152 teachers`, `50,000 litres`, `$7.2 million`, `1994`, `23.7°C`, `57%`, `₹1,19,393`, `25,710.1`, `83,575.36`, `10:30 AM to 12:00 PM`, `1930`, and `cybercrime.gov.in`—NEVER spell numbers out as words (`one lakh nineteen thousand...`) and use zero em-dashes.
 - In Morning Astrology, ALWAYS include the English zodiac sign in parentheses on every sign (e.g. `Mesh (Aries)`, `Brisha (Taurus)` ... `Meen (Pisces)`).
 
+### STRICT 14-DAY ANTI-REPEAT MEMORY (ZERO REPEATS ACROSS EPISODES):
+NEVER repeat ANY beauty ritual, skincare hack, fashion color combo (if Burgundy+Black aired recently, pick a fresh combo!), selfie angle, OTT/anime title, Indian travel destination, comeback hero, woman achiever, or home remedy already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below!
+
+RECENTLY_AIRED_DO_NOT_REPEAT:
+{json.dumps(recently_aired_history, ensure_ascii=False)}
+
 PRIORITIZED TOP 5 ANALYTICAL BRIEFS (FROM CALL 1):
 {json.dumps(slate_data["top_5_stories"], ensure_ascii=False)}
 
@@ -1366,8 +1449,8 @@ LIVE GROUNDING DATA FOR SPECIAL SEGMENTS:
     # Strictly preserve the show's locked 1..6 segment order!
     ordered_segments = list(package_data["top_stories"])
     news_items = ordered_segments
-    if show_mode == "PINK_F2F" and package_data.get("held_for_tomorrow_achievement"):
-      save_held_achievement(package_data["held_for_tomorrow_achievement"], edition_id)
+    if show_mode == "PINK_F2F":
+      save_held_achievement(package_data.get("held_for_tomorrow_achievement", ""), edition_id)
   else:
     news_items = [s for s in package_data["top_stories"] if s.get("region") not in special_regions]
     special_items = [s for s in package_data["top_stories"] if s.get("region") in special_regions]
@@ -1470,12 +1553,19 @@ LIVE GROUNDING DATA FOR SPECIAL SEGMENTS:
   ]
   used_t_ids = {t.get("article_id") for t in clean_tickers} | main_id_set
   if show_mode != "NEWS":
-    # Keep Pink Bulletin / Owl's Box ticker strictly free of crime/politics wires
+    # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero wildlife/baboons, men's gym protein, crime, or politics)
+    off_theme_re = re.compile(
+        r"\b(BABOONS?|SAHARA|PROTEIN|BUILD\s+MUSCLE|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING)\b",
+        re.I,
+    )
+    clean_tickers = [t for t in clean_tickers if not off_theme_re.search(t.get("headline", ""))]
+    used_t_ids = {t.get("article_id") for t in clean_tickers} | main_id_set
     topic_cands = [
         c for c in candidates
         if c.get("bucket", "NEWS") != "NEWS"
         and c.get("lang", "en") == "en"
         and c["article_id"] not in used_t_ids
+        and not off_theme_re.search(c.get("title", ""))
     ]
     for cand in topic_cands:
       if len(clean_tickers) >= 15:
@@ -1511,14 +1601,28 @@ LIVE GROUNDING DATA FOR SPECIAL SEGMENTS:
   with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
     json.dump(package_data, f, indent=2, ensure_ascii=False)
 
-  aired_records = [
-      {
+  aired_records = []
+  for st in news_items:
+    beats_list = st.get("beats") or []
+    if show_mode != "NEWS":
+      all_hls = " | ".join(b.get("screen_headline", "").strip() for b in beats_list if b.get("screen_headline"))
+      all_chips = " | ".join(
+          str(ch).strip() for b in beats_list for ch in (b.get("screen_bullets") or []) if str(ch).strip()
+      )
+      all_tk = " ; ".join(
+          str(tk).strip() for b in beats_list for tk in (b.get("card_takeaways") or []) if str(tk).strip()
+      )
+      aired_records.append({
+          "category_slug": st.get("category_slug") or st.get("category") or st.get("region", ""),
+          "headline": (all_hls or (beats_list[0].get("screen_headline", "") if beats_list else ""))[:180],
+          "summary": f"CHIPS: {all_chips} | POINTS: {all_tk}"[:260],
+      })
+    else:
+      aired_records.append({
           "category_slug": st.get("category_slug", ""),
-          "headline": st["beats"][0]["screen_headline"] if st.get("beats") else "",
-          "summary": st["beats"][0]["narration"] if st.get("beats") else "",
-      }
-      for st in news_items
-  ]
+          "headline": beats_list[0]["screen_headline"] if beats_list else "",
+          "summary": beats_list[0]["narration"] if beats_list else "",
+      })
   ticker_ids = [
       t["article_id"] for t in package_data.get("ticker_items", []) if t.get("article_id")
   ]
