@@ -425,6 +425,11 @@ EDITION_STYLE_ROTATION = [
 
 
 def _pick_unique_edition_style(edition_id: str) -> str:
+  eid_up = (edition_id or "").upper()
+  if "PINK" in eid_up:
+    return "luxe modern fashion-magazine editorial illustration with warm rose-gold, champagne highlights, soft window-light glow, and rich plum-burgundy shadows"
+  if "OWLS" in eid_up:
+    return "cozy late-night neo-noir graphic illustration with warm lantern amber, midnight indigo shadows, and vibrant cyan highlights"
   seed_int = int(hashlib.md5((edition_id or "daily").encode("utf-8")).hexdigest()[:8], 16)
   return EDITION_STYLE_ROTATION[seed_int % len(EDITION_STYLE_ROTATION)]
 
@@ -761,14 +766,32 @@ def render_led_wall_card(
       x_word += int(draw.textlength(word + " ", font=font_title))
     y_cur += line_step
 
-  # --- FIXED 2 COMPACT DATA CHIPS (y=258..310) ---
+  # --- FIXED 2 COMPACT DATA CHIPS (y=258..310) + COLOR SWATCHES ON FASHION CARDS ---
+  swatch_rgb = {
+      "BURGUNDY": (128, 0, 32), "MAROON": (128, 0, 24), "BLACK": (18, 18, 22),
+      "IVORY": (248, 244, 232), "OFF-WHITE": (245, 240, 228), "WHITE": (252, 252, 252),
+      "EMERALD": (16, 138, 86), "GREEN": (24, 132, 68), "GOLD": (235, 188, 52),
+      "MUSTARD": (222, 168, 28), "YELLOW": (245, 206, 38), "INDIGO": (48, 46, 148),
+      "NAVY": (24, 44, 108), "BLUE": (36, 112, 212), "SKY": (110, 198, 248),
+      "TERRACOTTA": (196, 86, 56), "RUST": (182, 68, 34), "ROSE": (232, 110, 148),
+      "PINK": (244, 136, 178), "MAGENTA": (192, 28, 108), "TEAL": (22, 138, 142),
+      "PEACH": (248, 178, 146), "BEIGE": (224, 202, 172), "CREAM": (246, 236, 210),
+      "OLIVE": (108, 126, 52), "PURPLE": (124, 52, 168), "PLUM": (108, 28, 84),
+      "RED": (205, 28, 42), "CORAL": (244, 108, 92), "LAVENDER": (196, 168, 240),
+  }
   chips = [str(b).strip().upper() for b in (beat.get("screen_bullets") or []) if str(b).strip()][:2]
   chip_x = margin_x
   chip_y = 258
   for c_idx, chip_txt in enumerate(chips):
     if len(chip_txt) > 34:
       chip_txt = chip_txt[:31].rstrip() + "..."
-    cw = int(draw.textlength(chip_txt, font=font_chip)) + 30
+    matched_swatches = (
+        [swatch_rgb[k] for k in swatch_rgb if re.search(rf"\b{re.escape(k)}\b", chip_txt)][:2]
+        if region_key == "FASHION"
+        else []
+    )
+    sw_extra = (len(matched_swatches) * 28 + 8) if matched_swatches else 0
+    cw = int(draw.textlength(chip_txt, font=font_chip)) + 30 + sw_extra
     if chip_x + cw > w - margin_x:
       if c_idx > 0:
         break
@@ -776,15 +799,36 @@ def render_led_wall_card(
     fill_c = theme["bg"] if c_idx == 0 else theme["pill_bg"]
     txt_c = (255, 238, 100) if c_idx == 0 else (165, 248, 255)
     draw.rounded_rectangle([chip_x, chip_y, chip_x + cw, chip_y + 48], radius=10, fill=fill_c, outline=theme["accent"], width=2)
-    draw.text((chip_x + 15, chip_y + 9), chip_txt, font=font_chip, fill=txt_c)
+    tx_cursor = chip_x + 15
+    for sc in matched_swatches:
+      draw.rounded_rectangle([tx_cursor, chip_y + 12, tx_cursor + 22, chip_y + 34], radius=5, fill=sc, outline=(255, 255, 255), width=2)
+      tx_cursor += 28
+    if matched_swatches:
+      tx_cursor += 6
+    draw.text((tx_cursor, chip_y + 9), chip_txt, font=font_chip, fill=txt_c)
     chip_x += cw + 14
 
-  # --- CLEAN BOTTOM BAR (y=1042..1106) ---
+  # --- CLEAN BOTTOM BAR (y=1042..1106) + VISUAL GOLDEN STARS FOR /10 RATINGS ---
   hero_stat = (beat.get("hero_stat") or "KEY UPDATE").upper()
   bar_y = h - 86
-  stat_w = min(460, int(draw.textlength(hero_stat, font=font_badge)) + 34)
+  m_rate10 = re.search(r"(\d+(?:\.\d+)?)\s*/\s*10", hero_stat)
+  stars_extra = 128 if m_rate10 else 0
+  stat_w = min(540, int(draw.textlength(hero_stat, font=font_badge)) + 34 + stars_extra)
   draw.rounded_rectangle([margin_x, bar_y, margin_x + stat_w, h - 22], radius=10, fill=theme["bg"], outline=theme["accent"], width=2)
   draw.text((margin_x + 17, bar_y + 16), hero_stat, font=font_badge, fill=theme["highlight"])
+  if m_rate10:
+    score_5 = max(0.0, min(5.0, float(m_rate10.group(1)) / 2.0))
+    sx0 = margin_x + int(draw.textlength(hero_stat, font=font_badge)) + 30
+    sy0 = bar_y + 32
+    for st_i in range(5):
+      cx = sx0 + st_i * 23
+      pts = []
+      for p_i in range(10):
+        ang = math.radians(-90 + p_i * 36)
+        rr = 9 if p_i % 2 == 0 else 4
+        pts.append((cx + math.cos(ang) * rr, sy0 + math.sin(ang) * rr))
+      st_col = (255, 218, 40) if (st_i + 0.5) <= score_5 else (110, 110, 125)
+      draw.polygon(pts, fill=st_col)
 
   meta_x = margin_x + stat_w + 14
   meta_txt = edition_footer_label.upper()
@@ -902,14 +946,14 @@ def enrich_timeline_with_briefings(timeline: dict):
         p = p.strip()
         if p:
           items.append(("item", p))
-      # Only append a civic helpline tip on regular news Beat 3 when a concrete helpline/URL isn't already spoken
+      # Only append a civic helpline tip on regular news Beat 3 when Beat 3 hasn't already spoken a helpline/URL
       if (
           1 <= rk <= 5
           and reg not in special_regions
           and bid.endswith("_3")
           and tip
-          and re.search(r"\b(1930|112|100|108|\.gov\.in|\.nic\.in)\b", tip, re.I)
-          and not re.search(r"\b(1930|112|100|108|\.gov\.in|\.nic\.in)\b", narr, re.I)
+          and re.search(r"\b(1800[\s-]?\d+|1930|1933|1915|1070|112|100|108|\.gov\.in|\.nic\.in)\b", tip, re.I)
+          and not re.search(r"\b(1800[\s-]?\d+|1930|1933|1915|1070|112|100|108|helpline|\.gov\.in|\.nic\.in)\b", narr, re.I)
       ):
         items.append(("tip", tip.strip()))
 
@@ -1056,13 +1100,18 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
 
   cartoon_prompts: dict[int, str] = {}
   studio_accent_hex = "#06B6D4"
+  slot_for_theme = (timeline.get("edition_slot") or "").upper()
   if missing_stories and cf_state["accounts"]:
     cartoon_prompts, studio_accent_hex = generate_cartoon_prompts_with_gemini(
         missing_stories, edition_id=timeline.get("edition_id", "")
     )
-    os.makedirs("build", exist_ok=True)
-    with open(os.path.join("build", "studio_theme.json"), "w", encoding="utf-8") as tf:
-      json.dump({"studio_accent_hex": studio_accent_hex}, tf)
+  if slot_for_theme == "PINK_BULLETIN":
+    studio_accent_hex = "#F472B6"
+  elif slot_for_theme == "OWLS_BOX":
+    studio_accent_hex = "#A855F7"
+  os.makedirs("build", exist_ok=True)
+  with open(os.path.join("build", "studio_theme.json"), "w", encoding="utf-8") as tf:
+    json.dump({"studio_accent_hex": studio_accent_hex}, tf)
 
   story_bg_map: dict[int, str] = {}
   for aid, rep_beat in sorted(rep_beat_by_art.items()):
@@ -1390,6 +1439,13 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
       y += line_h
     y += item_gap
 
+  poll_boxes: list[str] = []
+  if beat.get("beat_id") == "beat_99_outro":
+    ab_chips = [str(c).strip() for c in (beat.get("screen_bullets") or []) if str(c).strip()][:2]
+    if len(ab_chips) == 2 and ab_chips[0].upper().startswith("A:") and ab_chips[1].upper().startswith("B:"):
+      poll_boxes = ab_chips
+      y += 120
+
   content_h = y + pad_bot
   total_h = max(vh, content_h)
   strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
@@ -1397,6 +1453,27 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
   for tx, ty, txt, fnt, col in draw_ops:
     s_draw.text((tx + 3, ty + 3), txt, font=fnt, fill=(4, 8, 16, 215), stroke_width=4, stroke_fill=(4, 8, 16, 215))
     s_draw.text((tx, ty), txt, font=fnt, fill=col, stroke_width=3, stroke_fill=(5, 9, 18, 255))
+
+  if poll_boxes:
+    box_y1 = max(pad_top + 20, y - 108)
+    box_y2 = box_y1 + 92
+    half_w = (vw - 44) // 2
+    font_poll = load_font(30, bold=True)
+    styles = [
+        ((158, 22, 86, 235), (255, 224, 110, 255)),
+        ((24, 52, 118, 235), (165, 248, 255, 255)),
+    ]
+    for p_idx, p_txt in enumerate(poll_boxes):
+      bx1 = 16 + p_idx * (half_w + 12)
+      bx2 = bx1 + half_w
+      bg_c, fg_c = styles[p_idx]
+      s_draw.rounded_rectangle([bx1, box_y1, bx2, box_y2], radius=14, fill=bg_c, outline=(255, 218, 95, 255), width=3)
+      plines = wrap_text(s_draw, p_txt.upper(), font_poll, half_w - 24)[:2]
+      py = box_y1 + (14 if len(plines) == 2 else 28)
+      for pl in plines:
+        pw = s_draw.textlength(pl, font=font_poll)
+        s_draw.text((bx1 + max(10, int((half_w - pw) / 2)), py), pl, font=font_poll, fill=fg_c)
+        py += 34
 
   strip.save(out_png)
   max_scroll = max(0, content_h - vh)

@@ -97,9 +97,9 @@ def main():
   steps = [
       (
           1,
-          "Ingest Live RSS & Wire Feeds (India + World)",
+          f"Ingest Live Feeds ({slot} Edition Only)",
           "step1_ingest_news.py",
-          [],
+          [slot],
           ["news_pipeline.db"],
       ),
       (

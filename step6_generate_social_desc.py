@@ -79,8 +79,16 @@ class Option2FacebookPost(BaseModel):
   )
   your_voice_question: str = Field(
       description=(
-          "ONE nuanced either/or civic debate question on Story #1 (NO engagement bait like 'like/share/tag a friend')."
+          "ONE practical, relatable middle-class question on Story #1 (NO academic jargon and NO engagement bait)."
       )
+  )
+  helpful_resources: List[str] = Field(
+      default_factory=list,
+      description=(
+          "2 to 3 verified Indian/West Bengal citizen help portals or helplines matching today's stories "
+          "(e.g. 'Cyber Fraud: 1930 | cybercrime.gov.in', 'Kolkata Police: 100', 'IMD Weather: mausam.imd.gov.in', "
+          "'WB Tourism: wbtdcl.com', 'Consumer Helpline: 1915'). NEVER include US/foreign helplines."
+      ),
   )
   bottom_entity_hashtags: List[str] = Field(
       description=(
@@ -149,14 +157,19 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     summ = item.summary.replace("**", "").strip()
     headline_lines.append(f"{em} {slug}: {summ}")
 
+  res_list = [r.replace("**", "").strip() for r in (payload.helpful_resources or []) if r and r.strip()][:3]
+  if not res_list and slot_up in ("MORNING", "EVENING"):
+    res_list = ["Kolkata Police: 100", "Cyber Fraud: 1930 (cybercrime.gov.in)", "IMD Weather: mausam.imd.gov.in"]
+  resources_block = ("USEFUL HELPLINES & PORTALS: " + " • ".join(res_list)) if res_list else ""
+
   voice_q = payload.your_voice_question.replace("**", "").strip()
   cta_block = f"YOUR VOICE MATTERS: {voice_q} Share your view below."
   if slot_up == "PINK_BULLETIN":
-    follow_line = "Follow The Pink Bulletin for daily weather & global beauty, Indian fashion, selfie tips and women's stories — same time tomorrow."
+    follow_line = "Follow The Pink Bulletin for daily weather & global beauty, Indian fashion, selfie tips & women's wins (2 PM) | Owl's Box tonight | Evening News at 7 PM."
   elif slot_up == "OWLS_BOX":
-    follow_line = "Follow Owl's Box for late-night OTT & anime ratings, sports, Indian travel, weather and home remedies — same place, same time tomorrow."
+    follow_line = "Follow Owl's Box (Nightly) for OTT & anime ratings, sports, travel & remedies | Morning News at 8 AM | The Pink Bulletin at 2 PM."
   else:
-    follow_line = "Follow for more Kolkata, Bengal, India and world news."
+    follow_line = "Next up: The Pink Bulletin (2 PM), Evening News (7 PM) & Owl's Box (Nightly). Follow for daily Kolkata, Bengal & India updates."
   bottom_tags_line = build_bottom_hashtags(package, payload.bottom_entity_hashtags)
 
   sec_title = (
@@ -166,33 +179,42 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
 
   def _compose(h_lines: List[str]) -> str:
     headlines_section = f"{sec_title}\n\n" + "\n\n".join(h_lines)
-    return "\n\n".join([
-        f"{top_tags_line}\n{header_line}",
-        lead_block,
-        headlines_section,
-        cta_block,
-        follow_line,
-        bottom_tags_line,
-    ]).strip()
+    parts = [f"{top_tags_line}\n{header_line}", lead_block, headlines_section]
+    if resources_block:
+      parts.append(resources_block)
+    parts.extend([cta_block, follow_line, bottom_tags_line])
+    return "\n\n".join(parts).strip()
 
   full_text = _compose(headline_lines)
   if len(full_text) <= MAX_FB_CHARS:
     return full_text
 
-  # Proportionally trim longest headline items cleanly at sentence boundaries so CTA & tags are NEVER cut
+  # Trim longest headline items at full sentence boundaries first (avoiding ugly mid-sentence '...' cuts)
   trimmed = list(headline_lines)
   while len(_compose(trimmed)) > MAX_FB_CHARS:
+    multi_sent = [
+        i for i, ln in enumerate(trimmed)
+        if len(re.findall(r"[.!?](?:\s|$)", ln)) >= 2 and len(ln) > 95
+    ]
+    if multi_sent:
+      longest_idx = max(multi_sent, key=lambda i: len(trimmed[i]))
+      line = trimmed[longest_idx]
+      sents = re.split(r"(?<=[.!?])\s+", line.strip())
+      if len(sents) >= 2:
+        trimmed[longest_idx] = " ".join(sents[:-1]).strip()
+        continue
+
     longest_idx = max(range(len(trimmed)), key=lambda i: len(trimmed[i]))
     line = trimmed[longest_idx]
-    if len(line) <= 110:
+    if len(line) <= 90:
       break
-    cut = line[: len(line) - 45]
-    last_dot = max(cut.rfind("."), cut.rfind("?"), cut.rfind("!"))
-    if last_dot > 65:
-      trimmed[longest_idx] = cut[: last_dot + 1]
+    cut = line[: len(line) - 35]
+    last_sep = max(cut.rfind("."), cut.rfind("?"), cut.rfind("!"), cut.rfind(","), cut.rfind(";"))
+    if last_sep > 55:
+      trimmed[longest_idx] = cut[:last_sep].rstrip(",; ") + "."
     else:
       sp = cut.rfind(" ")
-      trimmed[longest_idx] = (cut[:sp].rstrip() + "...") if sp > 40 else cut
+      trimmed[longest_idx] = (cut[:sp].rstrip(",; ") + ".") if sp > 45 else cut
 
   return _compose(trimmed)
 
@@ -212,19 +234,20 @@ def generate_descriptions():
   keys = load_gemini_keys()
   prompt = f"""
 You are the Senior Social Media Editor for a high-trust Indian digital news desk (Kolkata, West Bengal, India & World).
-Generate structured fields for our Option 2 **Facebook Reels & Video Description** targeting **1,850 to 2,140 total characters**.
+Generate structured fields for our Option 2 **Facebook Reels & Video Description** targeting **1,750 to 2,060 total characters** (STRICT hard cap: 2,190 chars including headers, helplines, schedule & tags).
 
 STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 1. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
    - Use Story #1 to write a tight ALL-CAPS **3–6 word (under 42 characters)** catchphrase so it stays visible above Facebook's mobile fold (matching `package.lead_boom_catchphrase` if present).
-   - Write 3 crisp factual sentences clarifying exact status (include any `fact_safety_caveat`), ending with a sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
-2. **`top_headlines` (Definite Categories — ZERO Timestamps, ~25–38 words per item):**
-   - For `MORNING`/`EVENING`, cover Stories #2–#5 + all special segments.
-   - For `PINK_BULLETIN`, cover Weather Beauty, Global Beauty, Indian Fashion (A+B formula), Selfie Tips, Women-Led OTT/Anime, and the Women's Achievement spotlight + tomorrow's teased achievement using fitting emojis (`💄`, `👗`, `📸`, `🎬`, `🌸`, `🏆`).
-   - For `OWLS_BOX`, cover OTT & Anime `/10` ratings, Sports, Indian Travel, Weather, Comeback Story, Home Remedies, and all 12 Bengali/English Rashi signs using fitting emojis (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`).
-   - Keep exact numbers, dates, legal caveats (*"The allegations remain under investigation"*), and civic utility/helplines (*"Never install APKs from unknown links. Report cyber fraud at 1930 or cybercrime.gov.in."*).
-   - For Kolkata Gold & Silver, include the buyer caveat (*"prices vary by source, jeweller, taxes and making charges"*).
-   - If Rashifal/Astrology is present, list all 12 Bengali/English Rashi signs (`Mesh (Aries)` to `Meen (Pisces)`) in one ultra-compact 35–45 word summary so nothing gets trimmed.
+   - Write **2–3 tight, complete sentences (under 45 words total)** clarifying exact status (include any `fact_safety_caveat`) and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
+2. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
+   - Write in simple, crisp Indian English focused on middle-class impact.
+   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather/1-Hr Weekend Tour + Occasion Gold/Silver + Dalal Street Buy/Avoid watch + Rashifal.
+   - For `PINK_BULLETIN`, cover Weather Beauty, Global Beauty, Indian Fashion (A+B formula), Selfie Tips, Women-Led OTT/Anime, and the Women's Achievement spotlight + tomorrow's teased achievement (`💄`, `👗`, `📸`, `🎬`, `🌸`, `🏆`).
+   - For `OWLS_BOX`, cover OTT & Anime `/10` ratings, Sports, Indian Travel, Weather, Comeback Story, Home Remedies, and Rashifal (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`).
+   - For Kolkata Gold & Silver, include occasion buying utility + brief jeweller GST/making-charges caveat.
+   - If Rashifal is present, keep it ultra-compact (~32–42 words) listing Rahu Kaal + concise highlights across all 12 signs (`Mesh` to `Meen`) so nothing gets cut.
+   - Populate `helpful_resources` with 2–3 verified Indian/Bengal citizen helplines or official portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 3. **Zero Engagement Bait & Zero Markdown:**
    - NEVER include `**`, `##`, timestamps, file names, or `"like, share, tag a friend"`.
    - `your_voice_question` must be ONE nuanced either/or civic debate question on Story #1 (use `package.your_voice_debate_cta` if provided).

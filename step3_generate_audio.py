@@ -59,7 +59,7 @@ VOICE_CANDIDATES = [
     "en-IN-AartiNeural",
     "en-IN-AnanyaNeural",
 ]
-DEFAULT_RATE = "+5%"
+DEFAULT_RATE = "+1%"
 DEFAULT_PITCH = "+0Hz"
 MAX_REEL_SECONDS = 300.0
 
@@ -136,31 +136,35 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bInfosys\b", "In-foh-sis"),
     (r"\bbuy-side\b", "buy side"),
     (r"\btrade pact\b", "trade pakt"),
-    # Bengali Rashi + English Zodiac pronunciations with pause so 'Mesh (Aries)' never blurs into 'May Sheries'
+    # Crisp Bengali Rashi + English Zodiac pronunciations (prevents 'Kenya', 'Briha', 'Karkota', 'Dhunu')
+    (r"\bRahu\s*Kaal\b", "Raa-hoo Kaal"),
     (r"\bMesh\s*\(Aries\)", "Maysh, Air-eez"),
-    (r"\bBrisha\s*\(Taurus\)", "Bree-sha, Taw-rus"),
-    (r"\bMithun\s*\(Gemini\)", "Mith-oon, Jem-in-eye"),
-    (r"\bKarkat\s*\(Cancer\)", "Kahr-kot, Kan-ser"),
-    (r"\bSingha\s*\(Leo\)", "Shing-ho, Lee-oh"),
-    (r"\bKanya\s*\(Virgo\)", "Kahn-yaa, Vur-go"),
+    (r"\b(?:Brisha|Vrishabha|Vrishab)\s*\(Taurus\)", "Bree-sho, Taw-rus"),
+    (r"\bMithun\s*\(Gemini\)", "Mee-thoon, Jem-in-eye"),
+    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kor-kot, Kan-ser"),
+    (r"\b(?:Singha|Singh)\s*\(Leo\)", "Shing-ho, Lee-oh"),
+    (r"\bKanya\s*\(Virgo\)", "Kon-yaa, Vur-go"),
     (r"\bTula\s*\(Libra\)", "Too-laa, Lee-brah"),
-    (r"\bVrishchik\s*\(Scorpio\)", "Vrish-chik, Skor-pee-oh"),
-    (r"\bDhanu\s*\(Sagittarius\)", "Dhuh-noo, Saj-ih-tair-ee-us"),
-    (r"\bMakar\s*\(Capricorn\)", "Muh-kor, Kap-rih-korn"),
-    (r"\bKumbha\s*\(Aquarius\)", "Koom-bha, Uh-kwair-ee-us"),
-    (r"\bMeen\s*\(Pisces\)", "Meen, Pie-seez"),
+    (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Brish-chik, Skor-pee-oh"),
+    (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dho-noo, Saj-ih-tair-ee-us"),
+    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mo-kor, Kap-rih-korn"),
+    (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bho, Uh-kwair-ee-us"),
+    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
     (r"\bMesh\b", "Maysh"),
-    (r"\bBrisha\b", "Bree-sha"),
-    (r"\bMithun\b", "Mith-oon"),
-    (r"\bKarkat\b", "Kahr-kot"),
+    (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-sho"),
+    (r"\bMithun\b", "Mee-thoon"),
+    (r"\b(?:Karkat|Kark)\b", "Kor-kot"),
     (r"\bSingha\b", "Shing-ho"),
-    (r"\bKanya\b", "Kahn-yaa"),
+    (r"\bKanya\b", "Kon-yaa"),
     (r"\bTula\b", "Too-laa"),
-    (r"\bVrishchik\b", "Vrish-chik"),
-    (r"\bDhanu\b", "Dhuh-noo"),
-    (r"\bMakar\b", "Muh-kor"),
-    (r"\bKumbha\b", "Koom-bha"),
+    (r"\b(?:Vrishchik|Vrishchika)\b", "Brish-chik"),
+    (r"\b(?:Dhanu|Dhunu)\b", "Dho-noo"),
+    (r"\b(?:Makar|Makur|Makara)\b", "Mo-kor"),
+    (r"\b(?:Kumbha|Kumbh)\b", "Koom-bho"),
     (r"\bMeen\b", "Meen"),
+    (r"\bTMC\b", "T. M. C."),
+    (r"\bBJP\b", "B. J. P."),
+    (r"\bCPIM\b", "C. P. I. M."),
     (r"\bAries\b", "Air-eez"),
     (r"\bTaurus\b", "Taw-rus"),
     (r"\bGemini\b", "Jem-in-eye"),
@@ -205,10 +209,34 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bKurseong\b", "Kahr-shong"),
     (r"\bShojo\b", "Show-joh"),
     (r"\bJosei\b", "Joh-say"),
+    (r"\bKyoto\b", "Kee-oh-toh"),
+    (r"\bghassoul\b", "gah-sool"),
+    (r"\bhalud\b", "ho-lood"),
+    (r"\bchandan\b", "chon-don"),
+    (r"\bpallu\b", "pah-loo"),
+    (r"\bdupatta\b", "doo-pah-taa"),
+    (r"\bjuttis?\b", "joo-tee"),
+    (r"\bkurtis?\b", "koor-tee"),
+    (r"\bpalazzos?\b", "pah-laa-zoh"),
+    (r"\bmulmul\b", "mul-mul"),
+    (r"\bkantha\b", "kaan-thaa"),
+    (r"\bniacinamide\b", "nye-uh-sin-uh-mide"),
+    (r"\bhyaluronic\b", "high-uh-loo-ron-ik"),
+    (r"\bceramides?\b", "seh-ruh-mide"),
+    (r"\bSPF\b", "S. P. F."),
     (r"\bMuse Asia\b", "Myooz Asia"),
     (r"\bMuse India\b", "Myooz India"),
     (r"\bKyiv\b", "Kee-yiv"),
     (r"\bDhaka\b", "Dhaa-kaa"),
+    (r"\bTaki\b", "Taa-kee"),
+    (r"\bBawali\b", "Baa-waa-lee"),
+    (r"\bPoush\b", "Powsh"),
+    (r"\bOwl'?s\s+Box\b", "Ow-ulz Box"),
+    (r"\bPMAY(?:-G)?\b", "P. M. A. Y."),
+    (r"\bMHRC\b", "M. H. R. C."),
+    (r"\bTier[-\s]?(?:I|1)\b", "Tier One"),
+    (r"\bTier[-\s]?(?:II|2)\b", "Tier Two"),
+    (r"\b1800-(\d+)-(\d+)\b", r"1800, \1, \2"),
     (r"\bshawl\b", "shaawl"),
     (r"\bworn canines\b", "damaged canine teeth"),
     (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
@@ -259,34 +287,34 @@ def get_sub_perceptual_jitter(identifier: str, param_name: str, min_val: float, 
 
 
 def clamp_prosody(rate_str: str, pitch_str: str, beat_id: str = "") -> tuple[str, str]:
-  """Keeps prosody within tight broadcast bounds [-2Hz..+3Hz] so the anchor sounds like one consistent person."""
+  """Keeps news prosody unhurried (-2% to +5%) and clear for Indian-English listeners."""
   m_rate = re.search(r"([+-]?\d+)", str(rate_str or ""))
-  r_val = float(int(m_rate.group(1)) if m_rate else 5)
-  r_val += get_sub_perceptual_jitter(beat_id, "rate", -0.8, 1.0)
-  r_int = max(1, min(9, int(round(r_val))))
+  r_val = float(int(m_rate.group(1)) if m_rate else 1)
+  r_val += get_sub_perceptual_jitter(beat_id, "rate", -0.6, 0.7)
+  r_int = max(-2, min(5, int(round(r_val))))
 
   m_pitch = re.search(r"([+-]?\d+)", str(pitch_str or ""))
   p_val = float(int(m_pitch.group(1)) if m_pitch else 0)
-  p_int = max(-2, min(3, int(round(p_val))))
+  p_int = max(-2, min(2, int(round(p_val))))
 
   return f"{r_int:+d}%", f"{p_int:+d}Hz"
 
 
 def shape_sentence_prosody(sentence: str, base_rate: str, base_pitch: str) -> Tuple[str, str, float]:
-  """Subtle broadcast inflection on ? and ! without changing vocal identity."""
+  """Subtle broadcast inflection on ? and ! while preserving unhurried Indian-English pacing."""
   m_r = re.search(r"([+-]?\d+)", base_rate)
-  r_base = int(m_r.group(1)) if m_r else 5
+  r_base = int(m_r.group(1)) if m_r else 1
   m_p = re.search(r"([+-]?\d+)", base_pitch)
   p_base = int(m_p.group(1)) if m_p else 0
 
   tail = sentence.strip().rstrip("\"'”’)] ")
   if tail.endswith("?"):
-    hz = max(-2, min(3, p_base + 1))
-    rt = max(1, min(9, r_base - 2))
+    hz = max(-2, min(2, p_base + 1))
+    rt = max(-2, min(5, r_base - 1))
     return f"{rt:+d}%", f"{hz:+d}Hz", 0.08
   if tail.endswith("!"):
-    hz = max(-2, min(3, p_base + 1))
-    rt = max(1, min(9, r_base + 1))
+    hz = max(-2, min(2, p_base + 1))
+    rt = max(-2, min(5, r_base + 1))
     return f"{rt:+d}%", f"{hz:+d}Hz", 0.07
   return f"{r_base:+d}%", f"{p_base:+d}Hz", 0.05
 
@@ -332,29 +360,20 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
   if slot == "PINK_BULLETIN":
     sohini_pitch = -2 if v1_in == v0 else -1
     cast = {
-        "NANDINI": (v0, 3, +1),
-        "SOHINI": (v1_in, 4, sohini_pitch),
-        "ANCHOR": (v0, 3, +1),
+        "NANDINI": (v0, 1, +0),
+        "SOHINI": (v1_in, 2, sohini_pitch),
+        "ANCHOR": (v0, 1, +0),
     }
   elif slot == "OWLS_BOX":
-    # Strictly Indian-English female voices for all 3 hosts (differentiated by pitch & rate if 2 voices active)
     mohua_pitch = +3 if v2_in in (v0, v1_in) else +2
     cast = {
-        "SHREYA": (v0, 6, +0),
-        "KOEL": (v1_in, 7, -2),
-        "MOHUA": (v2_in, 4, mohua_pitch),
-        "ANCHOR": (v0, 6, +0),
-    }
-  elif slot == "OWLS_BOX":
-    # Lively 3-voice Kolkata late-night adda: Shreya, Koel & Mohua
-    cast = {
-        "SHREYA": (v0, 6, +1),
-        "KOEL": (v1, 7, -1),
-        "MOHUA": (v2, 5, +2),
-        "ANCHOR": (v0, 6, +1),
+        "SHREYA": (v0, 4, +0),
+        "KOEL": (v1_in, 5, -2),
+        "MOHUA": (v2_in, 2, mohua_pitch),
+        "ANCHOR": (v0, 4, +0),
     }
   else:
-    cast = {"ANCHOR": (v0, 5, 0)}
+    cast = {"ANCHOR": (v0, 1, 0)}
 
   print(f"[Step 3 | Voice Cast] {slot} -> {cast}", flush=True)
   return cast
@@ -685,6 +704,7 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: NewsCap,Arial,46,&H00FFFFFF,&H0000D7FF,&H000D1117,&HAA000000,-1,0,0,0,100,100,0,0,3,3,0,2,60,60,{SUBTITLE_MARGIN_V},1
+Style: SpeakerPill,Arial,30,&H00FFFFFF,&H00FFFFFF,&H00120818,&HCC2A0C22,-1,0,0,0,100,100,1,0,3,10,0,7,44,44,1414,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -724,6 +744,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if spk and spk != "ANCHOR":
       c_hex = SPEAKER_ASS_COLORS.get(spk, "&H00D7FF&")
       caption_text = f"{{\\c{c_hex}}}{spk.title()}:{{\\c&H00FFFFFF&}} {caption_text}"
+      lines.append(
+          f"Dialogue: 1,{format_ass_time(start_t)},{format_ass_time(end_t)},SpeakerPill,,0,0,0,,{{\\an7\\pos(44,1414)\\c{c_hex}}}●  {spk}"
+      )
     lines.append(
         f"Dialogue: 0,{format_ass_time(start_t)},{format_ass_time(end_t)},NewsCap,,0,0,0,,{caption_text}"
     )
@@ -822,8 +845,8 @@ async def run_audio_pipeline():
       er, ep, _ = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
       m_r = re.search(r"([+-]?\d+)", str(v_rate))
       m_p = re.search(r"([+-]?\d+)", str(v_pitch))
-      adj_rate = f"{max(1, min(9, (int(m_r.group(1)) if m_r else 5) + er)):+d}%"
-      adj_pitch = f"{max(-2, min(3, (int(m_p.group(1)) if m_p else 0) + ep)):+d}Hz"
+      adj_rate = f"{max(-2, min(5, (int(m_r.group(1)) if m_r else 1) + er)):+d}%"
+      adj_pitch = f"{max(-2, min(2, (int(m_p.group(1)) if m_p else 0) + ep)):+d}Hz"
       w_cnt = len(str(beat.get("narration", "")).split())
       print(
           f"[Step 3 | Beat {idx}/{len(beats)}] Synthesizing {beat['beat_id']} "
@@ -903,9 +926,9 @@ async def run_audio_pipeline():
     special_cap_sec = 0.0
     edition_max_sec = news_cap_sec
   else:
-    special_caps = {"MORNING": 180.0, "EVENING": 180.0}
+    special_caps = {"MORNING": 215.0, "EVENING": 215.0}
     news_cap_sec = 300.0
-    special_cap_sec = special_caps.get(slot, 180.0)
+    special_cap_sec = special_caps.get(slot, 215.0)
     edition_max_sec = news_cap_sec + special_cap_sec
 
   def render_section_audio(section_beats: List[dict], tag: str, cap_sec: float) -> tuple[str, float]:

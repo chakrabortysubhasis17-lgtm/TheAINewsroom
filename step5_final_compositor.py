@@ -2,6 +2,8 @@ import json
 import os
 import subprocess
 import time
+import wave
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 TIMELINE_JSON = os.path.join("build", "timeline.json")
@@ -11,11 +13,15 @@ SUBTITLES_ASS = os.path.join("build", "broadcast_subtitles.ass")
 
 BGM_SEGMENTS_DIR = os.path.join("build", "bgm_segments")
 MASTER_BGM_WAV = os.path.join("build", "master_bgm.wav")
+MASTER_SFX_WAV = os.path.join("build", "master_sfx.wav")
+SFX_DIR = r"D:\Projects\AINewsroom\sfx"
 
 TICKER_PNG = os.path.join("build", "ticker_strip.png")
 TICKER_BADGE_PNG = os.path.join("build", "ticker_badge.png")
 TOP_HEADER_PNG = os.path.join("build", "top_header.png")
 TWINKLE_DOT_PNG = os.path.join("build", "live_twinkle_dot.png")
+CHAPTER_FILL_PNG = os.path.join("build", "chapter_fill.png")
+CHAPTER_GRID_PNG = os.path.join("build", "chapter_grid.png")
 
 OUTPUT_DIR = "output"
 
@@ -60,17 +66,25 @@ def load_font(size: int, bold: bool = True):
 def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str):
   img = Image.new("RGBA", (CANVAS_W, HEADER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
+  slot_u = (edition_slot or "").upper()
+
+  if slot_u == "PINK_BULLETIN":
+    hdr_fill, hdr_out, pill_fill = (48, 12, 34, 242), (244, 114, 182, 255), (190, 24, 93, 255)
+  elif slot_u == "OWLS_BOX":
+    hdr_fill, hdr_out, pill_fill = (24, 14, 56, 242), (168, 85, 247, 255), (109, 40, 217, 255)
+  else:
+    hdr_fill, hdr_out, pill_fill = (10, 18, 36, 238), (65, 125, 215, 255), (215, 24, 40, 255)
 
   draw.rounded_rectangle(
       [24, 4, CANVAS_W - 24, HEADER_H - 4],
       radius=14,
-      fill=(10, 18, 36, 238),
-      outline=(65, 125, 215, 255),
+      fill=hdr_fill,
+      outline=hdr_out,
       width=2,
   )
 
-  # Red LIVE pill
-  draw.rounded_rectangle([38, 14, 178, HEADER_H - 14], radius=10, fill=(215, 24, 40, 255))
+  # LIVE pill
+  draw.rounded_rectangle([38, 14, 178, HEADER_H - 14], radius=10, fill=pill_fill)
   font_live = load_font(33, bold=True)
   draw.text((84, 26), "LIVE", font=font_live, fill=(255, 255, 255, 255))
 
@@ -107,14 +121,134 @@ def build_twinkle_dot_png(out_png: str):
   img.save(out_png)
 
 
-def build_ticker_badge_png(out_png: str, label: str = "TOP WIRES"):
+def build_ticker_badge_png(out_png: str, label: str = "TOP WIRES", edition_slot: str = ""):
   badge_w = 236
-  img = Image.new("RGBA", (badge_w, TICKER_H), (122, 6, 20, 255))
+  slot_u = (edition_slot or "").upper()
+  bg_col = (112, 14, 62, 255) if slot_u == "PINK_BULLETIN" else ((46, 16, 101, 255) if slot_u == "OWLS_BOX" else (122, 6, 20, 255))
+  img = Image.new("RGBA", (badge_w, TICKER_H), bg_col)
   draw = ImageDraw.Draw(img)
   draw.rectangle([badge_w - 5, 0, badge_w, TICKER_H], fill=(245, 180, 35, 255))
   font_badge = load_font(30, bold=True)
   draw.text((18, 27), label, font=font_badge, fill=(255, 255, 255, 255))
   img.save(out_png)
+
+
+def build_chapter_progress_pngs(timeline: dict, edition_slot: str, fill_png: str, grid_png: str):
+  """Generates a sleek 8px Instagram-Stories segmented chapter progress bar."""
+  slot_u = (edition_slot or "").upper()
+  fill_col = (244, 114, 182, 255) if slot_u == "PINK_BULLETIN" else ((251, 191, 36, 255) if slot_u == "OWLS_BOX" else (245, 180, 35, 255))
+  Image.new("RGBA", (CANVAS_W, 8), fill_col).save(fill_png)
+
+  grid = Image.new("RGBA", (CANVAS_W, 8), (0, 0, 0, 0))
+  g_draw = ImageDraw.Draw(grid)
+  total_d = max(1.0, float(timeline.get("total_duration_sec", 1.0)))
+  seen_ranks = set()
+  for b in timeline.get("beats", []):
+    rk = b.get("story_rank", 0)
+    if rk not in seen_ranks:
+      seen_ranks.add(rk)
+      sx = int((float(b.get("start_sec", 0.0)) / total_d) * CANVAS_W)
+      if 6 < sx < CANVAS_W - 6:
+        g_draw.rectangle([sx - 2, 0, sx + 2, 8], fill=(8, 12, 22, 255))
+  grid.save(grid_png)
+
+
+def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> bool:
+  """Mixes subtle, beat-synced cues from D:\\Projects\\AINewsroom\\sfx via NumPy (zero extra packages)."""
+  sfx_root = SFX_DIR if os.path.isdir(SFX_DIR) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "sfx")
+  if not os.path.isdir(sfx_root):
+    return False
+
+  sr = 48000
+  total_dur = max(1.0, float(timeline.get("total_duration_sec", 1.0)))
+  total_samples = int(total_dur * sr) + sr
+  mix = np.zeros((total_samples, 2), dtype=np.float32)
+  pcm_cache: dict[str, np.ndarray] = {}
+  slot_u = (edition_slot or "").upper()
+
+  def load_sfx(fname: str) -> np.ndarray | None:
+    if fname in pcm_cache:
+      return pcm_cache[fname]
+    fpath = os.path.join(sfx_root, fname)
+    if not os.path.isfile(fpath):
+      return None
+    try:
+      raw = subprocess.check_output(
+          [
+              "ffmpeg", "-v", "error", "-i", fpath, "-t", "2.0",
+              "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", "2", "pipe:1",
+          ]
+      )
+      arr = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
+      if len(arr) > 4800:
+        fade_n = min(len(arr) // 3, int(0.14 * sr))
+        arr[-fade_n:] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)[:, None]
+      pcm_cache[fname] = arr
+      return arr
+    except Exception:
+      return None
+
+  def pick_beat_sfx(b: dict, is_new_segment: bool, b_idx: int) -> tuple[str, float]:
+    bid = str(b.get("beat_id", ""))
+    reg = str(b.get("region", "")).upper()
+    emo = str(b.get("emotion", "")).upper()
+    if bid == "beat_00_intro":
+      return ("intimate.mp3", 0.24) if slot_u == "PINK_BULLETIN" else ("intro.mp3", 0.20)
+    if bid == "beat_99_outro":
+      return ("heartwarm.mp3", 0.22) if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else ("chime.mp3", 0.18)
+    if not is_new_segment:
+      if reg in ("WOMEN_WINS", "COMEBACK") and emo == "PROUD_TRIUMPHANT":
+        return ("achievement.mp3", 0.18)
+      if slot_u == "PINK_BULLETIN":
+        return ("swish.mp3", 0.13)
+      return (f"whoosh{(b_idx % 3) + 1}.mp3", 0.14)
+    if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION"):
+      return ("sparkle.mp3", 0.20)
+    if reg in ("SELFIE", "ASTROLOGY", "REMEDY"):
+      return ("chime.mp3", 0.18)
+    if reg in ("WOMEN_WINS", "COMEBACK"):
+      return ("heartwarm.mp3", 0.20)
+    if reg in ("OTT", "ANIME"):
+      return ("interface.mp3", 0.18)
+    if reg in ("BULLION", "MARKETS"):
+      return ("coin.mp3", 0.18)
+    if reg == "SPORTS_OTT":
+      return ("cheer.mp3", 0.14)
+    if reg == "CULINARY":
+      return ("cooking.mp3", 0.14)
+    if reg in ("WEATHER", "TRAVEL"):
+      return ("wind.mp3", 0.13)
+    if b.get("story_rank") == 1:
+      return ("alert.mp3", 0.16)
+    return (f"whoosh{(b_idx % 3) + 1}.mp3", 0.16)
+
+  placed = 0
+  prev_rk = None
+  for idx, b in enumerate(timeline.get("beats", [])):
+    rk = b.get("story_rank")
+    is_new_seg = rk != prev_rk
+    prev_rk = rk
+    fname, vol = pick_beat_sfx(b, is_new_seg, idx)
+    arr = load_sfx(fname)
+    if arr is None or len(arr) == 0:
+      continue
+    pos = max(0, int(float(b.get("start_sec", 0.0)) * sr))
+    end = min(total_samples, pos + len(arr))
+    if end > pos:
+      mix[pos:end] += arr[: end - pos] * vol
+      placed += 1
+
+  if placed == 0:
+    return False
+
+  pcm16 = (np.clip(mix[: int(total_dur * sr)], -0.95, 0.95) * 32767.0).astype(np.int16)
+  with wave.open(out_wav, "wb") as wf:
+    wf.setnchannels(2)
+    wf.setsampwidth(2)
+    wf.setframerate(sr)
+    wf.writeframes(pcm16.tobytes())
+  print(f"[Step 5B | SFX] Placed {placed} subtle SFX cues from {sfx_root} -> {out_wav}", flush=True)
+  return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000
 
 
 def build_ticker_strip(headlines: list[str], out_png: str) -> int:
@@ -217,80 +351,101 @@ def render_final_broadcast():
 
   final_reel_mp4 = os.path.join(OUTPUT_DIR, f"{edition_id}_reel.mp4")
 
-  print(f"Step 5A: Building {edition_slot} LIVE header, twinkling dot & ticker...")
+  slot_u = edition_slot.upper()
+  print(f"Step 5A: Building {edition_slot} LIVE header, twinkling dot, ticker & chapter bar...")
   build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
   build_twinkle_dot_png(TWINKLE_DOT_PNG)
-  badge_lbl = "HIGHLIGHTS" if edition_slot.upper() in ("PINK_BULLETIN", "OWLS_BOX") else "TOP WIRES"
-  build_ticker_badge_png(TICKER_BADGE_PNG, label=badge_lbl)
+  badge_lbl = "HIGHLIGHTS" if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else "TOP WIRES"
+  build_ticker_badge_png(TICKER_BADGE_PNG, label=badge_lbl, edition_slot=edition_slot)
   strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
+  build_chapter_progress_pngs(timeline, edition_slot, CHAPTER_FILL_PNG, CHAPTER_GRID_PNG)
 
-  print("Step 5B: Assembling timeline-synced situational BGM track...")
+  print("Step 5B: Assembling timeline-synced situational BGM & micro-SFX tracks...")
   has_bgm = build_situational_bgm_track(timeline, MASTER_BGM_WAV)
+  has_sfx = build_synced_sfx_track(timeline, edition_slot, MASTER_SFX_WAV)
 
   ass_rel = SUBTITLES_ASS.replace("\\", "/")
   x_expr = f"-mod(t*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
-
   dur_str = f"{total_duration:.3f}"
+
+  ticker_hex = "#9D174D@0.96" if slot_u == "PINK_BULLETIN" else ("#3B0764@0.96" if slot_u == "OWLS_BOX" else "#B80D24@0.96")
+  wave_col = "0xF9A8D4" if slot_u == "PINK_BULLETIN" else ("0xFBBF24" if slot_u == "OWLS_BOX" else "0x38BDF8")
+
+  # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
+  cmd = [
+      "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
+      "-i", os.path.abspath(RAW_STUDIO_MP4),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
+      "-i", os.path.abspath(MASTER_AUDIO_MP3),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
+  ]
+  next_idx = 8
+  bgm_idx = None
+  sfx_idx = None
+  if has_bgm:
+    bgm_idx = next_idx
+    cmd.extend(["-i", os.path.abspath(MASTER_BGM_WAV)])
+    next_idx += 1
+  if has_sfx:
+    sfx_idx = next_idx
+    cmd.extend(["-i", os.path.abspath(MASTER_SFX_WAV)])
+    next_idx += 1
+
   video_chain = (
+      f"[5:a]aformat=channel_layouts=stereo,asplit=3[vox_main][vox_sc][vox_wf];"
+      f"[vox_wf]showwaves=s=720x34:mode=cline:rate=30:colors={wave_col},format=rgba,"
+      f"colorkey=0x000000:0.12:0.15[wf_bar];"
       f"[0:v]subtitles='{ass_rel}'[v_sub];"
-      f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
+      f"[v_sub][wf_bar]overlay=x=180:y=1542:shortest=1[v_wf];"
+      f"[v_wf][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
       f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
       f"[v_hdr][dot_pulse]overlay=x=46:y={HEADER_Y + 28}:shortest=1[v_dot];"
-      f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color=#B80D24@0.96:t=fill,"
-      f"drawbox=x=0:y={TICKER_Y + TICKER_H}:w=1080:h=4:color=#F5B423:t=fill[v_bar];"
+      f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
+      f"drawbox=x=0:y={TICKER_Y + TICKER_H}:w=1080:h=4:color=#F5B423:t=fill,"
+      f"drawbox=x=0:y=264:w=1080:h=8:color=#0F172A@0.85:t=fill[v_bar];"
       f"[3:v]crop=w={strip_width + 844}:h={TICKER_H}:x=0:y=0[tk_trim];"
       f"[v_bar][tk_trim]overlay=x='236{x_expr}':y={TICKER_Y}:shortest=1[v_scroll];"
-      f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_out];"
+      f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_b1];"
+      f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=264:shortest=1[v_b2];"
+      f"[v_b2][7:v]overlay=x=0:y=264:shortest=1[v_out];"
   )
 
-  if has_bgm:
-    # '=' preserves full +6 dB voice loudness while sidechain ducks BGM cleanly for noisy metro playback
-    bgm_vol = "0.22" if edition_slot.upper() == "PINK_BULLETIN" else "0.30"
-    audio_chain = (
-        f"[5:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-        f"[6:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
+  mix_inputs = ["[vox_main]"]
+  audio_parts = []
+  if bgm_idx is not None:
+    bgm_vol = "0.20" if slot_u == "PINK_BULLETIN" else "0.28"
+    audio_parts.append(
+        f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
         f"[bgm_base][vox_sc]sidechaincompress=threshold=0.05:ratio=3.5:attack=20:release=150[bgm_ducked];"
-        f"[vox_main][bgm_ducked]amerge=inputs=2,pan=stereo|c0=c0+c2|c1=c1+c3[a_out]"
     )
-    cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
-        "-i", os.path.abspath(RAW_STUDIO_MP4),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
-        "-i", os.path.abspath(MASTER_AUDIO_MP3),
-        "-i", os.path.abspath(MASTER_BGM_WAV),
-        "-filter_complex", video_chain + audio_chain,
-        "-map", "[v_out]", "-map", "[a_out]",
-        "-t", dur_str,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k",
-        os.path.abspath(final_reel_mp4),
-    ]
+    mix_inputs.append("[bgm_ducked]")
   else:
-    audio_chain = (
-        f"aevalsrc='0.012*sin(2*PI*110*t)*exp(-4*mod(t\\,0.5)) + 0.006*sin(2*PI*220*t)*exp(-8*mod(t\\,0.25))':"
-        f"s=48000:d={dur_str}[bed];"
-        f"[5:a]aformat=channel_layouts=stereo[vox_st];"
-        f"[bed]aformat=channel_layouts=stereo,volume=0.30[bed_st];"
-        f"[vox_st][bed_st]amerge=inputs=2,pan=stereo|c0=c0+c2|c1=c1+c3[a_out]"
+    audio_parts.append(f"[vox_sc]anullsink;")
+
+  if sfx_idx is not None:
+    audio_parts.append(f"[{sfx_idx}:a]aformat=channel_layouts=stereo[sfx_st];")
+    mix_inputs.append("[sfx_st]")
+
+  if len(mix_inputs) == 1:
+    audio_parts.append("[vox_main]anull[a_out]")
+  else:
+    audio_parts.append(
+        f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=0:normalize=0[a_out]"
     )
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", os.path.abspath(RAW_STUDIO_MP4),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
-        "-i", os.path.abspath(MASTER_AUDIO_MP3),
-        "-filter_complex", video_chain + audio_chain,
-        "-map", "[v_out]", "-map", "[a_out]",
-        "-t", dur_str,
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "192k",
-        os.path.abspath(final_reel_mp4),
-    ]
+
+  audio_chain = "".join(audio_parts)
+  cmd.extend([
+      "-filter_complex", video_chain + audio_chain,
+      "-map", "[v_out]", "-map", "[a_out]",
+      "-t", dur_str,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "192k",
+      os.path.abspath(final_reel_mp4),
+  ])
 
   t_comp = time.perf_counter()
   print(

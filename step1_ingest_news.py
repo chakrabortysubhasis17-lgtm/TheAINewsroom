@@ -4,6 +4,7 @@ from email.utils import parsedate_to_datetime
 import hashlib
 import re
 import sqlite3
+import sys
 import time
 from urllib.parse import urljoin, urlparse
 
@@ -169,24 +170,25 @@ RSS_FEEDS = {
     ),
 }
 
-# Topic-Bucketed Feeds for The Pink Bulletin (24h) & Owl's Box (24h)
+# Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX)
 # Format: "Source Name": (url, region, lang_code, bucket)
 TOPIC_RSS_FEEDS = {
     # Women's Achievements & Empowerment
     "The Better India": ("https://thebetterindia.com/feed/", "INDIA", "en", "WOMEN_WINS"),
-    "SheThePeople": ("https://www.shethepeople.tv/feed/", "INDIA", "en", "WOMEN_WINS"),
+    "YourStory": ("https://yourstory.com/feed", "INDIA", "en", "WOMEN_WINS"),
     # Beauty, Skincare & Indian Fashion
     "IE Lifestyle": ("https://indianexpress.com/section/lifestyle/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "TOI Lifestyle": ("https://timesofindia.indiatimes.com/rssfeeds/2886704.cms", "INDIA", "en", "BEAUTY_FASHION"),
-    "Elle India": ("https://elle.in/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "HT Lifestyle": ("https://www.hindustantimes.com/feeds/rss/lifestyle/rssfeed.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "Femina India": ("https://www.femina.in/feeds/rss.xml", "INDIA", "en", "BEAUTY_FASHION"),
     # Big, Regional, Indie & YouTube OTT + Films + Anime
     "IE Entertainment": ("https://indianexpress.com/section/entertainment/feed/", "INDIA", "en", "OTT_ANIME"),
     "TOI Entertainment": ("https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms", "INDIA", "en", "OTT_ANIME"),
-    "Scroll Reel": ("https://scroll.in/reel/rss", "INDIA", "en", "OTT_ANIME"),
+    "HT Entertainment": ("https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml", "INDIA", "en", "OTT_ANIME"),
     "Anime News Network": ("https://www.animenewsnetwork.com/all/rss.xml?ann-edition=in", "WORLD", "en", "OTT_ANIME"),
     "YT TVF": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCNJcSUSzUeFm8W9P7UUlSeQ", "INDIA", "en", "OTT_ANIME"),
-    "YT Girliyapa": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCd42524c9_7d7b89_k31y6A", "INDIA", "en", "OTT_ANIME"),
-    "YT Hoichoi": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCo5wM3m23e-wM5fM6_iK9_g", "WEST_BENGAL", "bn", "OTT_ANIME"),
+    "YT FilterCopy": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC7IMq6ogUu2UFwyYlIi3VOg", "INDIA", "en", "OTT_ANIME"),
+    "YT Dice Media": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCb629-s197s660x53h3q7rA", "INDIA", "en", "OTT_ANIME"),
     "YT Muse Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCGbshtvS9t-8CW11W7TooQg", "WORLD", "en", "OTT_ANIME"),
     "YT Ani-One Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC0wNSTMWIL3qaorLx0jie6A", "WORLD", "en", "OTT_ANIME"),
     # Sports & Comebacks
@@ -195,43 +197,31 @@ TOPIC_RSS_FEEDS = {
     "The Bridge Sports": ("https://thebridge.in/feed", "INDIA", "en", "SPORTS"),
     "Khel Now": ("https://khelnow.com/feed", "INDIA", "en", "SPORTS"),
     # New Indian Travel Destinations
-    "IE Travel": ("https://indianexpress.com/section/auto-travel/feed/", "INDIA", "en", "TRAVEL"),
-    "Outlook Traveller": ("https://www.outlooktraveller.com/stories.rss", "INDIA", "en", "TRAVEL"),
-    "Curly Tales": ("https://curlytales.com/feed/", "INDIA", "en", "TRAVEL"),
+    "HT Travel": ("https://www.hindustantimes.com/feeds/rss/lifestyle/travel/rssfeed.xml", "INDIA", "en", "TRAVEL"),
+    "TOI Travel": ("https://timesofindia.indiatimes.com/rssfeeds/3942693.cms", "INDIA", "en", "TRAVEL"),
+    "India Today Travel": ("https://www.indiatoday.in/rss/1206550", "INDIA", "en", "TRAVEL"),
 }
 
-# Sites without official public RSS feeds (scraped via shared Playwright browser)
+# Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
 # Format: "Source Name": (url, region, lang_code, min_chars)
 HTML_SCRAPE_SOURCES = {
-    "Anandabazar Patrika": (
-        "https://www.anandabazar.com/west-bengal",
+    "Sangbad Pratidin": (
+        "https://www.sangbadpratidin.in/bengal/",
         "WEST_BENGAL",
         "bn",
         18,
     ),
-    "The Telegraph Kolkata": (
-        "https://www.telegraphindia.com/west-bengal",
+    "Ei Samay": (
+        "https://eisamay.com/west-bengal-news",
         "WEST_BENGAL",
-        "en",
-        28,
-    ),
-    "PTI News": (
-        "https://www.ptinews.com/home",
-        "INDIA",
-        "en",
-        28,
+        "bn",
+        18,
     ),
     "Dainik Jagran": (
         "https://www.jagran.com/news/national-news-hindi.html",
         "INDIA",
         "hi",
         20,
-    ),
-    "Malayala Manorama": (
-        "https://www.manoramaonline.com/news/latest-news.html",
-        "INDIA",
-        "ml",
-        18,
     ),
     "Eenadu": (
         "https://www.eenadu.net/latest-news",
@@ -250,12 +240,6 @@ HTML_SCRAPE_SOURCES = {
         "INDIA",
         "mr",
         18,
-    ),
-    "USA Today": (
-        "https://www.usatoday.com/news/",
-        "WORLD",
-        "en",
-        28,
     ),
     "Yomiuri Shimbun": (
         "https://www.yomiuri.co.jp/national/",
@@ -460,7 +444,45 @@ def fetch_jikan_airing_anime(limit: int = 12) -> list[dict]:
           "fetched_at": now_iso,
       })
   except Exception as exc:
-    print(f"[Jikan Warning] Anime fetch skipped: {exc}")
+    print(f"[Jikan Warning] Timed out ({str(exc)[:60]}); querying AniList GraphQL...", flush=True)
+    try:
+      q = """
+      query {
+        Page(page: 1, perPage: 12) {
+          media(type: ANIME, sort: TRENDING_DESC, status: RELEASING) {
+            title { english romaji }
+            averageScore
+            genres
+            siteUrl
+            description(asHtml: false)
+          }
+        }
+      }
+      """
+      r = requests.post("https://graphql.anilist.co", json={"query": q}, timeout=10).json()
+      for m in (((r.get("data") or {}).get("Page") or {}).get("media") or []):
+        t_obj = m.get("title") or {}
+        title = clean_text(t_obj.get("english") or t_obj.get("romaji") or "")
+        url = str(m.get("siteUrl") or "").strip()
+        if not title or not url:
+          continue
+        sc = round(float(m["averageScore"]) / 10.0, 1) if m.get("averageScore") else "N/A"
+        genres = ", ".join((m.get("genres") or [])[:4])
+        syn = clean_text(str(m.get("description") or ""))[:420]
+        out.append({
+            "article_id": make_id(url, title),
+            "source": "AniList Trending",
+            "region": "WORLD",
+            "lang": "en",
+            "bucket": "OTT_ANIME",
+            "title": f"Anime: {title} (Score {sc}/10 | {genres})",
+            "summary": syn,
+            "url": url,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+    except Exception as exc2:
+      print(f"[AniList Warning] Fallback skipped: {str(exc2)[:60]}")
   return out
 
 
@@ -772,47 +794,76 @@ def purge_old_articles(conn: sqlite3.Connection, hours: int = 24, keep_aired_day
   return deleted
 
 
-def run_ingestion():
+def run_ingestion(edition_slot: str = ""):
+  slot_up = (edition_slot or "").strip().upper()
+  if slot_up in ("PINK", "PINK_BULLETIN", "AFTERNOON"):
+    mode = "PINK_BULLETIN"
+  elif slot_up in ("OWLS", "OWLS_BOX", "NIGHTLY"):
+    mode = "OWLS_BOX"
+  elif slot_up in ("MORNING", "EVENING"):
+    mode = "NEWS"
+  else:
+    hr = datetime.now(IST).hour
+    mode = "NEWS" if ((5 <= hr < 12) or (17 <= hr < 21)) else ("PINK_BULLETIN" if 12 <= hr < 17 else "OWLS_BOX")
+
   conn = init_db()
   purged = purge_old_articles(conn, hours=24)
   if purged:
     print(f"Purged {purged} stale articles older than 24 hours from {DB_PATH}.")
   all_fetched: list[dict] = []
 
-  total_rss = len(RSS_FEEDS)
-  print(f"[Step 1] Fetching {total_rss} multilingual RSS feeds concurrently...", flush=True)
-  with ThreadPoolExecutor(max_workers=12) as pool:
-    futures = {
-        pool.submit(parse_single_rss, name, url, region, lang): name
-        for name, (url, region, lang) in RSS_FEEDS.items()
-    }
-    done_cnt = 0
-    for fut in as_completed(futures):
-      done_cnt += 1
-      src_name = futures[fut]
-      res = fut.result()
-      all_fetched.extend(res)
-      print(f"[Step 1 | RSS {done_cnt}/{total_rss}] {src_name}: {len(res)} fresh (<24h) items", flush=True)
+  if mode == "NEWS":
+    # Hard-News Editions (MORNING / EVENING): fetch ONLY hard-news RSS + HTML portals (zero wasted topic calls)
+    total_rss = len(RSS_FEEDS)
+    print(f"[Step 1 | {mode}] Fetching {total_rss} hard-news RSS feeds...", flush=True)
+    with ThreadPoolExecutor(max_workers=12) as pool:
+      futures = {
+          pool.submit(parse_single_rss, name, url, region, lang): name
+          for name, (url, region, lang) in RSS_FEEDS.items()
+      }
+      done_cnt = 0
+      for fut in as_completed(futures):
+        done_cnt += 1
+        src_name = futures[fut]
+        res = fut.result()
+        all_fetched.extend(res)
+        print(f"[Step 1 | RSS {done_cnt}/{total_rss}] {src_name}: {len(res)} fresh (<24h) items", flush=True)
 
-  print(f"[Step 1] Fetching {len(TOPIC_RSS_FEEDS)} lifestyle/OTT/sports/travel topic feeds...", flush=True)
-  with ThreadPoolExecutor(max_workers=10) as t_pool:
-    t_futs = {
-        t_pool.submit(parse_single_rss, name, url, region, lang, bucket, 72.0): name
-        for name, (url, region, lang, bucket) in TOPIC_RSS_FEEDS.items()
-    }
-    for fut in as_completed(t_futs):
-      res = fut.result()
-      all_fetched.extend(res)
-      print(f"[Step 1 | Topic RSS] {t_futs[fut]}: {len(res)} items", flush=True)
+    print(f"[Step 1 | {mode}] Scraping {len(HTML_SCRAPE_SOURCES)} regional newspaper portals...", flush=True)
+    all_fetched.extend(scrape_all_html_sources())
+  else:
+    # Show Editions (PINK_BULLETIN / OWLS_BOX): fetch ONLY relevant topic buckets + local Kolkata/India English RSS
+    wanted_buckets = (
+        {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME"}
+        if mode == "PINK_BULLETIN"
+        else {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS"}
+    )
+    scoped_topics = {k: v for k, v in TOPIC_RSS_FEEDS.items() if v[3] in wanted_buckets}
+    print(f"[Step 1 | {mode}] Fetching {len(scoped_topics)} show-specific topic feeds ({sorted(wanted_buckets)})...", flush=True)
+    with ThreadPoolExecutor(max_workers=10) as t_pool:
+      t_futs = {
+          t_pool.submit(parse_single_rss, name, url, region, lang, bucket, 72.0): name
+          for name, (url, region, lang, bucket) in scoped_topics.items()
+      }
+      for fut in as_completed(t_futs):
+        res = fut.result()
+        all_fetched.extend(res)
+        print(f"[Step 1 | Topic RSS] {t_futs[fut]}: {len(res)} items", flush=True)
 
-  jikan_items = fetch_jikan_airing_anime()
-  reddit_items = fetch_reddit_community_feeds()
-  print(f"[Step 1 | Community & Anime] Jikan Anime: {len(jikan_items)} | Reddit India Pulse: {len(reddit_items)}", flush=True)
-  all_fetched.extend(jikan_items)
-  all_fetched.extend(reddit_items)
+    local_rss = {k: v for k, v in RSS_FEEDS.items() if v[2] == "en" and v[1] in ("WEST_BENGAL", "INDIA")}
+    with ThreadPoolExecutor(max_workers=8) as l_pool:
+      l_futs = {
+          l_pool.submit(parse_single_rss, name, url, region, lang, "NEWS", 24.0): name
+          for name, (url, region, lang) in local_rss.items()
+      }
+      for fut in as_completed(l_futs):
+        all_fetched.extend(fut.result())
 
-  print(f"[Step 1] Scraping {len(HTML_SCRAPE_SOURCES)} HTML newspaper portals...", flush=True)
-  all_fetched.extend(scrape_all_html_sources())
+    jikan_items = fetch_jikan_airing_anime()
+    reddit_items = fetch_reddit_community_feeds()
+    print(f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Community Pulse: {len(reddit_items)}", flush=True)
+    all_fetched.extend(jikan_items)
+    all_fetched.extend(reddit_items)
 
   print(f"[Step 1] Saving {len(all_fetched)} fetched articles into {DB_PATH}...", flush=True)
   new_items = save_articles(conn, all_fetched)
@@ -833,4 +884,5 @@ def run_ingestion():
 
 
 if __name__ == "__main__":
-  run_ingestion()
+  arg_slot = sys.argv[1] if len(sys.argv) > 1 else ""
+  run_ingestion(arg_slot)
