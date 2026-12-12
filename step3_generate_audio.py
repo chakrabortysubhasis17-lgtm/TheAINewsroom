@@ -149,7 +149,7 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dho-noo, Saj-ih-tair-ee-us"),
     (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mo-kor, Kap-rih-korn"),
     (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bhaa, Uh-kwair-ee-us"),
-    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Mee-n, Pie-seez"),
+    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
     (r"\bMesh\b", "Maysh"),
     (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-sho"),
     (r"\bMithun\b", "Mee-thoon"),
@@ -161,7 +161,7 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\b(?:Dhanu|Dhunu)\b", "Dho-noo"),
     (r"\b(?:Makar|Makur|Makara)\b", "Mo-kor"),
     (r"\b(?:Kumbha|Kumbh)\b", "Koom-bhaa"),
-    (r"\bMeen\b", "Mee-n"),
+    (r"\bMeen\b", "Meen"),
     (r"\bTMC\b", "T. M. C."),
     (r"\bBJP\b", "B. J. P."),
     (r"\bCPIM\b", "C. P. I. M."),
@@ -1004,6 +1004,8 @@ async def run_audio_pipeline():
         "screen_headline": beat["screen_headline"],
         "screen_bullets": beat.get("screen_bullets", []),
         "card_takeaways": beat.get("card_takeaways", []),
+        "visual_stats": beat.get("visual_stats", []),
+        "weather_grid": beat.get("weather_grid", []),
         "narration": beat.get("narration", ""),
         "dialogue_turns": turns,
         "start_sec": beat_start,
@@ -1071,8 +1073,11 @@ async def run_audio_pipeline():
     news_mp3, news_scale = render_section_audio(news_beats, "show", news_cap_sec)
     special_mp3, special_scale = "", 1.0
   else:
-    news_beats = [b for b in timeline_beats if b.get("region") not in special_regions and b.get("beat_id") != "beat_99_outro"]
-    special_beats = [b for b in timeline_beats if b.get("region") in special_regions or b.get("beat_id") == "beat_99_outro"]
+    news_beats = [
+        b for b in timeline_beats
+        if b.get("beat_id") == "beat_00_intro" or 1 <= int(b.get("story_rank", 0)) <= 5
+    ]
+    special_beats = [b for b in timeline_beats if b not in news_beats]
     news_mp3, news_scale = render_section_audio(news_beats, "news", news_cap_sec)
     special_mp3, special_scale = render_section_audio(special_beats, "special", special_cap_sec)
 

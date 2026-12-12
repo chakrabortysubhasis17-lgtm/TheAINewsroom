@@ -480,6 +480,7 @@ You are the Executive Visual Editor for a premier Indian digital news broadcast 
 2. Every story MUST have a distinct, unmistakable visual subject—NEVER generic crowds or random standing people.
 3. Keep all backgrounds deep, moody, full-bleed dark tones edge-to-edge (midnight navy, deep slate, burnt amber shadows).
 4. **PURELY VISUAL SCENES (ZERO WORDS ON PROPS):** Describe only plain blank architectural walls, smooth unmarked podiums, unlabelled first-aid boxes, and physical objects—NEVER include signs, badges with words, podium plaques, shopfronts, banners, newspapers, screens with writing, speech bubbles, logos, or any readable letters.
+5. **EXACT SUBJECT GENDER & IDENTITY:** Match the exact gender of named athletes or heroes (e.g., if women's cricket or female players like Sune Luus, Laura Wolvaardt, or Smriti Mandhana are mentioned, illustrate **female athletes**—NEVER bearded men!).
 
 SEGMENTS TO ILLUSTRATE:
 {json.dumps(story_items, ensure_ascii=False)}
@@ -859,6 +860,8 @@ def enrich_timeline_with_briefings(timeline: dict):
   # Fallback load from broadcast_package.json so --start-step 4 works immediately even on older timeline.json
   pkg_narration: dict[str, str] = {}
   pkg_takeaways: dict[str, list[str]] = {}
+  pkg_visual_stats: dict[str, list[str]] = {}
+  pkg_weather_grid: dict[str, list[dict]] = {}
   pkg_tips: dict[int, tuple[str, str]] = {}
   if os.path.isfile(PACKAGE_JSON):
     try:
@@ -878,6 +881,10 @@ def enrich_timeline_with_briefings(timeline: dict):
           pkg_narration[bid_k] = b.get("narration", "")
           if b.get("card_takeaways"):
             pkg_takeaways[bid_k] = list(b["card_takeaways"])
+          if b.get("visual_stats"):
+            pkg_visual_stats[bid_k] = list(b["visual_stats"])
+          if b.get("weather_grid"):
+            pkg_weather_grid[bid_k] = list(b["weather_grid"])
     except Exception:
       pass
 
@@ -925,6 +932,10 @@ def enrich_timeline_with_briefings(timeline: dict):
     reg = str(b.get("region", "")).upper()
     if not b.get("narration"):
       b["narration"] = pkg_narration.get(bid, "")
+    if not b.get("visual_stats") and pkg_visual_stats.get(bid):
+      b["visual_stats"] = pkg_visual_stats[bid]
+    if not b.get("weather_grid") and pkg_weather_grid.get(bid):
+      b["weather_grid"] = pkg_weather_grid[bid]
 
     # Lock main title at the exact same position across all beats of each regular news story
     if rk in story_locked_title and reg not in special_regions:
@@ -983,7 +994,8 @@ def enrich_timeline_with_briefings(timeline: dict):
       beat_hl = str(b.get("screen_headline", "")).strip()
       if beat_hl and beat_hl.upper() != str(b.get("locked_title", "")).strip().upper():
         b["briefing_kicker"] = beat_hl.upper()
-      for t in b["dialogue_turns"][:3]:
+      turn_slice = b["dialogue_turns"] if "ASTROLOGY" in reg else b["dialogue_turns"][:3]
+      for t in turn_slice:
         spk = str(t.get("speaker", "")).upper()
         ln = str(t.get("line", "")).strip()
         if ln:
@@ -1509,13 +1521,180 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
       poll_boxes = ab_chips
       y += 120
 
+  # Determine lower-half frosted-glass infographic widget (eliminates dead lower-card space!)
+  reg_up = str(beat.get("region", "")).upper()
+  w_grid = beat.get("weather_grid") or []
+  v_stats = [str(s).strip() for s in (beat.get("visual_stats") or []) if str(s).strip()][:4]
+
+  ott_score_str = ""
+  if reg_up in ("OTT", "ANIME") and beat.get("beat_id") not in ("beat_00_intro", "beat_99_outro"):
+    score_haystack = " ".join(
+        v_stats + [str(beat.get("hero_stat", ""))]
+        + [str(c) for c in (beat.get("screen_bullets") or [])]
+        + [str(beat.get("narration", ""))]
+    )
+    m_sc = re.search(r"(\d+(?:\.\d+)?)\s*(?:/\s*10|out\s+of\s+10)", score_haystack, re.I)
+    if m_sc:
+      ott_score_str = m_sc.group(1)
+
+  widget_kind = ""
+  widget_h = 0
+  if beat.get("beat_id") not in ("beat_00_intro", "beat_99_outro"):
+    if w_grid:
+      widget_kind = "WEATHER_GRID"
+      w_rows_cnt = (len(w_grid) + 1) // 2
+      row_h_w = 64 if w_rows_cnt <= 3 else 54
+      widget_h = 56 + w_rows_cnt * row_h_w + 18
+    elif ott_score_str:
+      widget_kind = "OTT_RATING"
+      widget_h = 264
+    elif v_stats:
+      widget_kind = "DATA_CARD"
+      widget_h = 56 + len(v_stats) * 54 + 18
+
   content_h = y + pad_bot
+  if widget_kind:
+    content_h = max(content_h, y + 18 + widget_h + 14)
   total_h = max(vh, content_h)
   strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
   s_draw = ImageDraw.Draw(strip)
   for tx, ty, txt, fnt, col in draw_ops:
     s_draw.text((tx + 3, ty + 3), txt, font=fnt, fill=(4, 8, 16, 215), stroke_width=4, stroke_fill=(4, 8, 16, 215))
     s_draw.text((tx, ty), txt, font=fnt, fill=col, stroke_width=3, stroke_fill=(5, 9, 18, 255))
+
+  if widget_kind:
+    wx1, wx2 = 16, vw - 16
+    wy1 = max(y + 14, total_h - widget_h - 14)
+    wy2 = wy1 + widget_h
+    panel_fill = (10, 16, 32, 214)
+    border_col = (255, 214, 10, 235)
+    s_draw.rounded_rectangle([wx1, wy1, wx2, wy2], radius=16, fill=panel_fill, outline=border_col, width=3)
+
+    font_whdr = load_font(26, bold=True)
+    font_wlbl = load_font(25, bold=True)
+    font_wval = load_font(27, bold=True)
+
+    if widget_kind == "WEATHER_GRID":
+      s_draw.rounded_rectangle([wx1 + 3, wy1 + 3, wx2 - 3, wy1 + 48], radius=13, fill=(14, 72, 128, 235))
+      s_draw.text((wx1 + 20, wy1 + 11), "LIVE TEMPERATURES  •  MIN (NIGHT) / MAX (DAY)", font=font_whdr, fill=(255, 232, 95, 255))
+      w_rows_cnt = (len(w_grid) + 1) // 2
+      row_h_w = 64 if w_rows_cnt <= 3 else 54
+      col_w_w = (wx2 - wx1 - 36) // 2
+      for wi, w_item in enumerate(w_grid[:8]):
+        r_i, c_i = divmod(wi, 2)
+        cx1 = wx1 + 12 + c_i * (col_w_w + 12)
+        cy1 = wy1 + 58 + r_i * row_h_w
+        cy2 = cy1 + row_h_w - 8
+        s_draw.rounded_rectangle([cx1, cy1, cx1 + col_w_w, cy2], radius=10, fill=(18, 30, 56, 225), outline=(90, 185, 255, 160), width=2)
+        city_txt = str(w_item.get("city", "")).upper()
+        min_txt = str(w_item.get("min_c", "--"))
+        max_txt = str(w_item.get("max_c", "--"))
+        ty_c = cy1 + max(6, (row_h_w - 36) // 2)
+        s_draw.text((cx1 + 14, ty_c), city_txt, font=font_wlbl, fill=(248, 250, 255, 255))
+        temp_right = f"{min_txt} / {max_txt}"
+        tw_r = s_draw.textlength(temp_right, font=font_wval)
+        s_draw.text((cx1 + col_w_w - int(tw_r) - 14, ty_c - 1), min_txt, font=font_wval, fill=(135, 240, 255, 255))
+        mw_min = s_draw.textlength(min_txt + " ", font=font_wval)
+        s_draw.text((cx1 + col_w_w - int(tw_r) - 14 + int(mw_min), ty_c - 1), f"/ {max_txt}", font=font_wval, fill=(255, 218, 90, 255))
+
+    elif widget_kind == "OTT_RATING":
+      # Left: Giant Rating Score + 5 Gleaming Golden Stars
+      left_w = 308
+      s_draw.rounded_rectangle([wx1 + 14, wy1 + 14, wx1 + 14 + left_w, wy2 - 14], radius=14, fill=(44, 14, 58, 235), outline=(255, 214, 10, 220), width=2)
+      f_big = load_font(86, bold=True)
+      f_ten = load_font(38, bold=True)
+      w_big = s_draw.textlength(ott_score_str, font=f_big)
+      w_ten = s_draw.textlength("/10", font=f_ten)
+      sx_num = wx1 + 14 + max(12, int((left_w - (w_big + w_ten + 4)) / 2))
+      s_draw.text((sx_num, wy1 + 36), ott_score_str, font=f_big, fill=(255, 226, 55, 255))
+      s_draw.text((sx_num + int(w_big) + 4, wy1 + 78), "/10", font=f_ten, fill=(225, 235, 250, 255))
+
+      score_5 = max(0.0, min(5.0, float(ott_score_str) / 2.0))
+      st_y = wy1 + 178
+      st_x0 = wx1 + 14 + (left_w - 4 * 50) // 2
+      for si in range(5):
+        scx = st_x0 + si * 50
+        pts = []
+        for pi in range(10):
+          ang = math.radians(-90 + pi * 36)
+          rr = 20 if pi % 2 == 0 else 9
+          pts.append((scx + math.cos(ang) * rr, st_y + math.sin(ang) * rr))
+        st_fill = (255, 218, 40, 255) if (si + 0.5) <= score_5 else (95, 100, 120, 220)
+        s_draw.polygon(pts, fill=st_fill)
+
+      # Right: Platform, Audio & Verdict rows
+      rx1 = wx1 + 14 + left_w + 16
+      rx2 = wx2 - 14
+      detail_rows = [r for r in v_stats if not r.upper().startswith("RATING:")][:3]
+      if not detail_rows:
+        chips_fb = [str(c).strip() for c in (beat.get("screen_bullets") or []) if str(c).strip() and "/10" not in str(c)]
+        detail_rows = [
+            f"PLATFORM: {chips_fb[0] if chips_fb else 'OTT STREAMING'}",
+            f"CATEGORY: {str(beat.get('category', 'REVIEW')).upper()}",
+            f"VERDICT: {str(beat.get('hero_stat', 'WORTH A WATCH')).upper()}",
+        ]
+      row_step = (widget_h - 32) // max(1, len(detail_rows))
+      for di, drow in enumerate(detail_rows):
+        ry1 = wy1 + 16 + di * row_step
+        ry2 = ry1 + row_step - 10
+        s_draw.rounded_rectangle([rx1, ry1, rx2, ry2], radius=10, fill=(20, 26, 52, 225), outline=(140, 175, 240, 140), width=2)
+        if ":" in drow:
+          lbl, val = drow.split(":", 1)
+          lbl, val = lbl.strip().upper(), val.strip()
+        else:
+          lbl, val = "INFO", drow.strip()
+        s_draw.text((rx1 + 14, ry1 + 10), lbl, font=load_font(20, bold=True), fill=(255, 224, 90, 255))
+        max_rw = rx2 - rx1 - 28
+        rv_sz = 27
+        rv_font = font_wval
+        while rv_sz > 19 and s_draw.textlength(val, font=rv_font) > max_rw:
+          rv_sz -= 1
+          rv_font = load_font(rv_sz, bold=True)
+        if s_draw.textlength(val, font=rv_font) > max_rw:
+          while len(val) > 8 and s_draw.textlength(val + "...", font=rv_font) > max_rw:
+            val = val[:-1]
+          val = val.rstrip() + "..."
+        s_draw.text((rx1 + 14, ry1 + 34), val, font=rv_font, fill=(250, 252, 255, 255))
+
+    elif widget_kind == "DATA_CARD":
+      hdr_map = {
+          "SPORTS_OTT": ("MATCH SCORECARD & KEY STATS", (22, 62, 148, 235)),
+          "TRAVEL": ("HOW TO REACH FROM KOLKATA", (12, 92, 108, 235)),
+          "MARKETS": ("DALAL STREET KEY LEVELS", (12, 96, 64, 235)),
+          "BULLION": ("KOLKATA GOLD & SILVER DESK", (132, 74, 12, 235)),
+      }
+      hdr_txt, hdr_bg = hdr_map.get(reg_up, ("KEY DETAILS AT A GLANCE", (32, 46, 86, 235)))
+      s_draw.rounded_rectangle([wx1 + 3, wy1 + 3, wx2 - 3, wy1 + 48], radius=13, fill=hdr_bg)
+      s_draw.text((wx1 + 20, wy1 + 11), hdr_txt, font=font_whdr, fill=(255, 234, 95, 255))
+      for di, drow in enumerate(v_stats[:4]):
+        ry1 = wy1 + 58 + di * 54
+        ry2 = ry1 + 46
+        s_draw.rounded_rectangle([wx1 + 14, ry1, wx2 - 14, ry2], radius=10, fill=(18, 28, 52, 225), outline=(120, 175, 235, 140), width=2)
+        if ":" in drow:
+          lbl, val = drow.split(":", 1)
+          lbl, val = lbl.strip().upper(), val.strip()
+        else:
+          lbl, val = "DETAIL", drow.strip()
+        lbl_sz = 25
+        lbl_font = font_wlbl
+        while lbl_sz > 18 and s_draw.textlength(lbl, font=lbl_font) > 261:
+          lbl_sz -= 1
+          lbl_font = load_font(lbl_sz, bold=True)
+        lbl_w = max(210, min(285, int(s_draw.textlength(lbl, font=lbl_font)) + 28))
+        s_draw.rounded_rectangle([wx1 + 16, ry1 + 2, wx1 + 16 + lbl_w, ry2 - 2], radius=8, fill=(32, 46, 84, 240))
+        s_draw.text((wx1 + 28, ry1 + (46 - lbl_sz) // 2 - 1), lbl, font=lbl_font, fill=(255, 224, 90, 255))
+        vx = wx1 + 16 + lbl_w + 16
+        max_vw = (wx2 - 26) - vx
+        val_font = font_wval
+        v_sz = 27
+        while v_sz > 20 and s_draw.textlength(val, font=val_font) > max_vw:
+          v_sz -= 1
+          val_font = load_font(v_sz, bold=True)
+        if s_draw.textlength(val, font=val_font) > max_vw:
+          while len(val) > 10 and s_draw.textlength(val + "...", font=val_font) > max_vw:
+            val = val[:-1]
+          val = val.rstrip() + "..."
+        s_draw.text((vx, ry1 + (46 - v_sz) // 2 - 1), val, font=val_font, fill=(250, 252, 255, 255))
 
   if poll_boxes:
     box_y1 = max(pad_top + 20, y - 108)

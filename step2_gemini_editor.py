@@ -84,7 +84,7 @@ EDITION_CONFIG = {
         "news_count": 6,
         "word_min": 1180,
         "word_max": 1340,
-        "bonus_label": "All-Female Late-Night Adda (Shreya, Koel & Mohua): OTT & Anime (/10) + Sports + Indian Travel + Weather Adda + Comeback Story + Home Remedies & 12-Rashi",
+        "bonus_label": "Gender-Neutral Late-Night Adda for Everyone (Shreya, Koel & Mohua): OTT & Anime (/10) + Sports + Indian Travel + Weather Adda + Comeback Story + Bonus Remedies & 12-Rashi",
     },
 }
 
@@ -629,6 +629,17 @@ class VisualBeat(BaseModel):
           "STRICTLY 2 to 3 crisp, scannable key-point bullets (6-11 words each) displayed on the LED card so the "
           "background artwork stays visible (e.g. 'Soak 2 spoons rice 30 min, strain clear', 'Buy Axis Bank on dips near ₹1,440'). "
           "NEVER copy the full spoken paragraph here."
+      ),
+  )
+  visual_stats: List[str] = Field(
+      default_factory=list,
+      description=(
+          "3 to 4 structured 'LABEL: VALUE' rows rendered inside the card's lower frosted-glass infographic panel! "
+          "MANDATORY ON: OTT/ANIME (['RATING: 8.5/10', 'PLATFORM: Prime Video', 'AUDIO: Hindi / Sub', 'VERDICT: Must Watch']); "
+          "SPORTS (['MATCH: Ind-W vs SA-W Test', 'SCORE: Ind 103/6 (Day 4)', 'STARS: Sune Luus & Wolvaardt', 'RESULT: Thrilling Draw']); "
+          "TRAVEL (['FROM KOLKATA: ~180 km', 'BY CAR: 4 - 4.5 hrs (NH16)', 'TRAIN / BUS: 3.5 hrs from Howrah', 'BEST STAY: Eco Beach Homestays']); "
+          "MARKETS/BULLION (['NIFTY 50: 25,921', 'BUY ON DIPS: Axis Bank ₹1,440', 'AVOID: Infosys ₹1,204', 'GOLD 24K: ₹1,21,473/10g']). "
+          "Leave [] on WEATHER (auto-filled with all live city temperatures in Python)."
       ),
   )
   narration: str = Field(
@@ -1453,7 +1464,9 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
   }
   instructions = """
 ### OWL'S BOX — CONTINUOUS LATE-NIGHT STORY ARC (SEGMENTS 1–5) + SEGMENT 6 BONUS WIND-DOWN:
-ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **ALL SPEAKERS MUST BE FEMALE.**
+ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES ARE FEMALE, BUT CONTENT HAS ZERO GENDER FILTERS!**
+- **UNIVERSAL GENDER-NEUTRAL AUDIENCE (CRITICAL DIFFERENCE FROM THE PINK BULLETIN):** Unlike *The Pink Bulletin* (which is strictly for girls & women), **Owl's Box is for EVERYONE**—guys, girls, college crowds, working folks, and night owls! Address all listeners naturally (*"everyone"*, *"folks"*, *"night owls"*).
+- **UNFILTERED GENRES & TOPICS:** Cover gritty crime thrillers, action, sci-fi, comedy, shonen/seinen anime, men's AND women's sports, road trips/treks/bike routes, comeback heroes of ANY gender, and universal late-night remedies (throat, acidity, eye strain, winter chill)—NEVER skew the topic mix toward a women-only lens!
 **TRUE LOCAL ADDA, HOLIDAY MOOD & PLAYFUL SQUABBLING:** **SHREYA**, **KOEL** & **MOHUA** (`voice_accent: "INDIA"`) meet on these cushions **EVERY SINGLE NIGHT**—NEVER say *"long time no see"*!
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On **Weekdays**, start with tired-day banter (*"How was your boss today?"*, *"Did your manager leave early?"*). On **Saturday**, tease whoever had a working Saturday vs. holiday. On **Sunday**, cozy full-holiday vibe (zero boss/office complaints, maybe teasing about Monday alarms).
 - **AFFECTIONATE MOCK QUARRELING & SIMPLE LOCAL ENGLISH:** Include warm friend squabbles (*"Excuse me, you gave that terrible show 8 out of 10 last week!"*, *"Who ate all the chanachur?"*, *"Stop spoiling the ending!"*, *"Wait, seriously?"*). Keep global guests' lines short (6–10 plain words) and explain any unfamiliar term inline so every local listener catches it effortlessly!
@@ -1469,17 +1482,20 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **ALL SPEAKERS MU
 
 1. **Segment #1 — OTT Web Series, Films & Anime Reviews with Official `/10` Ratings (`region: "OTT"`, `category: "OTT & ANIME REVIEWS"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~245–275 words):**
    - Draw across ALL 5 streaming tiers (`all_ott_and_anime_tiers`) including regional OTTs (Hoichoi/ZEE5/SonyLIV/MX Player/Aha), YouTube series, AND trending anime (Crunchyroll/Netflix/Muse India/Ani-One, noting sub vs. Hindi dub).
+   - **ON ALL 3 BEATS:** Always populate `visual_stats` with 4 crisp rows: `["RATING: X.X/10", "PLATFORM: ...", "AUDIO: ...", "VERDICT: Must Watch / Binge / Skip"]` so the big visual score & stars render on screen!
    - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "8.5/10 STREAM IT"`, `bgm_mood: "TRIUMPH_SPORTS"`): Review Pick #1 (big or regional OTT) — Shreya & Koel debate its exact `/10` score and pacing.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME REVIEW"`, `hero_stat: "8.8/10 ANIME HIT"`): Review a trending Anime (from Jikan/ANN/Reddit candidates) with explicit `/10` rating, Hindi dub/sub note, and watch platform (Crunchyroll / Muse India YouTube / Netflix).
-   - Beat 3 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "STREAM OR SKIP?"`): Review a 3rd sleeper gem (small/regional OTT or YouTube series) with `/10` verdict and Mohua's personal pick.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME REVIEW"`, `hero_stat: "8.8/10 ANIME HIT"`): Review a trending Anime with explicit `/10` rating, Hindi dub/sub note, and watch platform.
+   - Beat 3 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "7.9/10 WORTH IT"`): Review a 3rd sleeper gem (regional OTT or YouTube series) with exact `/10` rating in `hero_stat` AND `visual_stats`.
 
 2. **Segment #2 — Sports Updates (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~175–200 words):**
-   - Beat 1 (`HOOK_CARD`, `TENSE_URGENT`, `bgm_mood: "TRIUMPH_SPORTS"`): Cricket, ISL/Kolkata football (Mohun Bagan, East Bengal), chess, or Indian athletics thriller from today's sports candidates—Koel leads with fan energy, Mohua & Shreya react.
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`): Quick tactical takeaway + friendly rivalry banter.
+   - **ON BOTH BEATS:** Populate `visual_stats` with a crisp 4-row scorecard (`["MATCH: ...", "SCORE: ...", "KEY STARS: ...", "RESULT / STATUS: ..."]`) using exact scores/numbers from the full article!
+   - Beat 1 (`HOOK_CARD`, `TENSE_URGENT`, `bgm_mood: "TRIUMPH_SPORTS"`): Cricket, ISL/Kolkata football (Mohun Bagan, East Bengal), chess, or Indian athletics thriller—Koel leads with fan energy, Mohua & Shreya react.
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`): Quick tactical takeaway + friendly rivalry banter + key stat rows in `visual_stats`.
 
 3. **Segment #3 — New Travel Destinations in India (`region: "TRAVEL"`, `category: "INDIAN TRAVEL"`, `source_article_id: "SPECIAL_OWLS_TRAVEL"` | 2 beats, ~180–205 words):**
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Mohua picks up off the weekend vibe to pitch 1–2 emerging/offbeat Indian destinations (e.g., Sittong/North Bengal, Ziro Valley, Spiti, Gandikota, Varkala, or candidate feed pick) with exact route & best season.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Koel & Shreya ask practical questions (travel time from Kolkata/metro, budget, homestay/food highlight) like friends actually planning the trip.
+   - **ON BOTH BEATS:** Populate `visual_stats` with exact **From-Kolkata Commute Info**: `["FROM KOLKATA: ~XXX km", "BY CAR / DRIVE: X hrs via ...", "TRAIN / BUS / FLIGHT: Best option & time", "BEST STAY / BUDGET: ..."]`!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Mohua pitches 1–2 emerging/offbeat Indian destinations with exact distance & best commute from Kolkata.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Koel, Shreya & today's global travel guest discuss drive time, train/flight shortcut, budget, and homestay/food highlight.
 
 4. **Segment #4 — Kolkata, Bengal & India Weather in Late-Night *Adda* Tone (`region: "WEATHER"`, `category: "WEATHER ADDA"`, `source_article_id: "SPECIAL_OWLS_WEATHER"` | 2 beats, ~165–190 words):**
    - Grounded strictly in `live_kolkata_and_india_weather` (exact °C temps, humidity %, rain %)!
@@ -1549,12 +1565,12 @@ Select **5 Topic-Matched Source Briefs** from the candidates below to fuel today
 """
   elif show_mode == "OWLS_ADDA":
     call1_role_header = f"""
-You are the Chief Showrunner for **{show_name}** (All-Female Late-Night Adda — ZERO Hard News).
-Select **5 Non-Political Source Briefs** matching Owl's Box pillars:
-- Brief #1 & #2: **2 Trending OTT Web Series / Films / Anime Titles** (across big OTTs, Hoichoi/regional, YouTube series, and Jikan/Crunchyroll/Muse India anime).
-- Brief #3: **1 High-Energy Sports Story** (cricket, ISL/Mohun Bagan/East Bengal football, chess, or athletics).
-- Brief #4: **1 Offbeat / Emerging Indian Travel Destination** (Northeast, Himalayas, Bengal eco-trails, or coastal spots).
-- Brief #5: **1 Inspiring Comeback Story** (athlete, creator, or hero overcoming major hardship to triumph).
+You are the Chief Showrunner for **{show_name}** (Gender-Neutral Late-Night Adda for Everyone — ZERO Hard News, ZERO Gender Filters).
+Select **5 Non-Political, Mass-Appeal Source Briefs** matching Owl's Box pillars (for ALL genders, distinct from The Pink Bulletin's women-only curation):
+- Brief #1 & #2: **2 Trending OTT Web Series / Films / Anime Titles** across ALL genres (thrillers, action, sci-fi, comedy, shonen/seinen anime, Hoichoi/regional, YouTube series)—NEVER limit to women-centric titles!
+- Brief #3: **1 High-Energy Sports Story** (men's or women's cricket, ISL/Mohun Bagan/East Bengal/global football, chess, F1, or athletics).
+- Brief #4: **1 Offbeat / Emerging Indian Travel Destination** (road trips, treks, Northeast, Himalayas, Bengal coastal/eco trails, or solo/group escapes).
+- Brief #5: **1 Inspiring Comeback Story** (hero, athlete, or creator of ANY gender overcoming major hardship to triumph).
 - STRICTLY EXCLUDE partisan politics, murders, encounters, arrests, scams, and war casualties.
 """
   else:
@@ -1708,7 +1724,7 @@ Perform **Stage 2B: Cold Open Hook, Local Utility Segments (#6 & #7), Outro & Pa
 
 ### 3. UTILITY SEGMENTS (#6 & #7 — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
-- Populate `dialogue_turns`, synced `narration`, and **2–3 plain `card_takeaways`** (5–9 words each) on every beat!
+- Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), AND 3–4 `visual_stats` (`LABEL: VALUE` rows) on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` — auto-filled with live temperatures)!
 
 ### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS):
 - `MEERA` asks `your_voice_debate_cta` cleanly in simple local English (grounded in Story #1's real conflict); `ANANYA` promotes our other shows naturally: *"{next_promo}"*
@@ -1810,14 +1826,18 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     if show_mode == "PINK_F2F":
       save_held_achievement(package_data.get("held_for_tomorrow_achievement", ""), edition_id)
   else:
-    news_items = [s for s in package_data["top_stories"] if s.get("region") not in special_regions]
-    special_items = [s for s in package_data["top_stories"] if s.get("region") in special_regions]
-    rank_score_map = {b["source_article_id"]: (b["rank"], b["trp_score"]) for b in slate_data["top_5_stories"]}
+    news_items = list(deep_news_list)
+    special_items = list(util_res["utility_segments"])
+    brief_map = {b["source_article_id"]: b for b in slate_data["top_5_stories"]}
     for st in news_items:
-      if st.get("source_article_id") in rank_score_map:
-        locked_r, locked_s = rank_score_map[st["source_article_id"]]
-        st["story_rank"] = locked_r
-        st["trp_score"] = locked_s
+      b_src = brief_map.get(st.get("source_article_id", ""))
+      if b_src:
+        st["story_rank"] = b_src["rank"]
+        st["trp_score"] = b_src["trp_score"]
+        if st.get("region") in special_regions:
+          st["region"] = b_src.get("region", "INDIA")
+      elif st.get("region") in special_regions:
+        st["region"] = "INDIA"
     news_items.sort(key=lambda s: int(s.get("story_rank", 99)))
     ordered_segments = news_items + special_items
 
@@ -1857,9 +1877,8 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     reg = st.get("region", "INDIA")
     if reg not in special_regions:
       reg_label = reg.replace("_", " ")
-      for b_idx, beat in enumerate(st.get("beats", [])):
-        if b_idx < 2:
-          beat["screen_tag"] = f"{reg_label} • {idx} OF {total_news}"
+      for beat in st.get("beats", []):
+        beat["screen_tag"] = f"{reg_label} • {idx} OF {total_news}"
     else:
       for b_idx, beat in enumerate(st.get("beats", [])):
         if show_mode in ("PINK_F2F", "OWLS_ADDA"):
@@ -1893,6 +1912,67 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
         elif reg == "OTT" and b_idx == 1 and edition_slot in ("PINK_BULLETIN", "OWLS_BOX"):
           beat["beat_region"] = "ANIME"
           beat["beat_category"] = "ANIME SPOTLIGHT"
+
+  # Deterministically attach ALL live city temperatures (MIN / MAX °C) to every WEATHER beat
+  w_src = (
+      live_grounding_data.get("live_kolkata_and_india_weather")
+      or live_grounding_data.get("kolkata_and_regional_weather")
+      or {}
+  )
+  if w_src:
+    def _build_temp_rows(city_keys: list[tuple[str, str]]) -> list[dict]:
+      rows = []
+      for full_k, short_lbl in city_keys:
+        info = w_src.get(full_k)
+        if not info:
+          continue
+        t_min = info.get("last_night_or_tonight_chill_min_c")
+        max_key = "tomorrow_afternoon_warm_max_c" if edition_slot == "EVENING" else "today_afternoon_warm_max_c"
+        t_max = info.get(max_key) or info.get("today_afternoon_warm_max_c")
+        if t_min is None and t_max is None:
+          continue
+        rows.append({
+            "city": short_lbl,
+            "min_c": f"{float(t_min):.1f}°" if t_min is not None else "--",
+            "max_c": f"{float(t_max):.1f}°C" if t_max is not None else "--",
+        })
+      return rows
+
+    east_cities = [
+        ("Kolkata (South Bengal)", "KOLKATA"),
+        ("Siliguri & North Bengal", "SILIGURI"),
+        ("Darjeeling (WB Hills)", "DARJEELING"),
+        ("Gangtok (Sikkim Hills)", "GANGTOK"),
+        ("Guwahati (Northeast)", "GUWAHATI"),
+        ("Patna (East Plains)", "PATNA"),
+    ]
+    india_cities = [
+        ("New Delhi (North)", "NEW DELHI"),
+        ("Mumbai (West)", "MUMBAI"),
+        ("Bengaluru (South)", "BENGALURU"),
+        ("Chennai (South)", "CHENNAI"),
+        ("Shimla (Himachal Hills)", "SHIMLA"),
+        ("Manali (Himachal Hills)", "MANALI"),
+    ]
+    headline_8 = [
+        ("Kolkata (South Bengal)", "KOLKATA"),
+        ("Siliguri & North Bengal", "SILIGURI"),
+        ("Darjeeling (WB Hills)", "DARJEELING"),
+        ("New Delhi (North)", "NEW DELHI"),
+        ("Mumbai (West)", "MUMBAI"),
+        ("Bengaluru (South)", "BENGALURU"),
+        ("Chennai (South)", "CHENNAI"),
+        ("Shimla (Himachal Hills)", "SHIMLA"),
+    ]
+    weather_beats = [
+        beat for st in ordered_segments for beat in st.get("beats", [])
+        if str(beat.get("beat_region") or st.get("region", "")).upper() == "WEATHER"
+    ]
+    if len(weather_beats) >= 2:
+      weather_beats[0]["weather_grid"] = _build_temp_rows(east_cities)
+      weather_beats[1]["weather_grid"] = _build_temp_rows(india_cities)
+    elif len(weather_beats) == 1:
+      weather_beats[0]["weather_grid"] = _build_temp_rows(headline_8)
 
   main_ids = []
   for st in ordered_segments:

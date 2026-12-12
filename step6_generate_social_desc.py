@@ -250,7 +250,7 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Write in warm, simple everyday Indian English for local Kolkata/India readers (keep authentic remedy/show names intact, explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
    - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Occasion Gold/Silver + Dalal Street (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Rashifal.
    - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS write the EXACT full OTT & anime title (e.g. *The Apothecary Diaries*, not just a character name!), name today's global guest ritual, A+B fashion combo, selfie setting, and named woman achiever + tomorrow's teaser. Leave `helpful_resources` as `[]`.
-   - For `OWLS_BOX`, write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel spot, weather, comeback hero, and `🌿 BONUS: REMEDIES & RASHI` (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—zero gender filters), write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel commute from Kolkata, weather, comeback hero of any gender, and `🌿 BONUS: REMEDIES & RASHI` (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 3. **Zero Engagement Bait & Zero Markdown:**
    - NEVER include `**`, `##`, timestamps, file names, or `"like, share, tag a friend"`.
@@ -260,6 +260,7 @@ BROADCAST DATA:
 {json.dumps({
     "edition_slot": package.get("edition_slot", "DAILY"),
     "edition_date_display": package.get("edition_date_display", ""),
+    "today_weekday": datetime.now(IST).strftime("%A"),
     "lead_boom_catchphrase": package.get("lead_boom_catchphrase", ""),
     "lead_teaser_summary": package.get("lead_teaser_summary", ""),
     "your_voice_debate_cta": package.get("your_voice_debate_cta", ""),
@@ -273,6 +274,9 @@ BROADCAST DATA:
             "civic_utility_tip": st.get("civic_utility_tip", ""),
             "headline": st["beats"][0]["screen_headline"] if st.get("beats") else "",
             "bullets": [b for beat in st.get("beats", []) for b in beat.get("screen_bullets", [])][:6],
+            "card_takeaways": [t for beat in st.get("beats", []) for t in beat.get("card_takeaways", [])][:6],
+            "visual_stats": [v for beat in st.get("beats", []) for v in beat.get("visual_stats", [])][:8],
+            "weather_grid": [w for beat in st.get("beats", []) for w in beat.get("weather_grid", [])][:12],
             "narration": " ".join(beat.get("narration", "") for beat in st.get("beats", [])),
         }
         for st in package.get("top_stories", [])
