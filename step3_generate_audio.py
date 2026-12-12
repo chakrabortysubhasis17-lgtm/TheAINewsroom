@@ -227,7 +227,12 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bTaki\b", "Taa-kee"),
     (r"\bBawali\b", "Baa-waa-lee"),
     (r"\bPoush\b", "Po-ush"),
-    (r"\bOwl'?s\s+Box\b", "Owls Box"),
+    (r"\bOwl'?s\s+Box\b", "Owlz Box"),
+    (r"\bTrinamool\b", "Tree-no-mool"),
+    (r"\bJoka\b", "Joh-kaa"),
+    (r"\bKaliachak\b", "Kaa-lee-aa-chok"),
+    (r"\bSebashray\b", "Shay-baa-shroy"),
+    (r"\bbaobab\b", "bay-oh-bab"),
     (r"\bPMAY(?:-G)?\b", "P. M. A. Y."),
     (r"\bMHRC\b", "M. H. R. C."),
     (r"\bTier[-\s]?(?:I|1)\b", "Tier One"),
@@ -251,23 +256,23 @@ EMOTION_PROSODY = {
 # Verified Free All-Female Global Edge-TTS Voice Roster (ONLY used for PINK_BULLETIN & OWLS_BOX guests)
 # Each accent maps to ordered candidates (primary -> clean regional English fallback) + (rate_offset, pitch_offset)
 GLOBAL_FEMALE_VOICES: dict[str, tuple[list[str], int, int]] = {
-    "KOREA": (["ko-KR-SunHiNeural", "en-SG-LunaNeural", "en-HK-YanNeural"], -3, +0),
-    "JAPAN": (["ja-JP-NanamiNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -3, +0),
-    "CHINA": (["zh-CN-XiaoxiaoMultilingualNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -1, +0),
-    "FRANCE": (["fr-FR-VivienneMultilingualNeural", "en-GB-SoniaNeural"], 0, +0),
-    "GERMANY": (["de-DE-SeraphinaMultilingualNeural", "en-GB-SoniaNeural"], 0, +0),
-    "UK": (["en-GB-SoniaNeural", "en-GB-LibbyNeural"], +1, +0),
-    "IRELAND": (["en-IE-EmilyNeural", "en-GB-SoniaNeural"], +1, +0),
-    "SINGAPORE": (["en-SG-LunaNeural", "en-HK-YanNeural"], +1, +0),
-    "HONG_KONG": (["en-HK-YanNeural", "en-SG-LunaNeural"], +1, +0),
-    "PHILIPPINES": (["en-PH-RosaNeural", "en-SG-LunaNeural"], +1, +0),
-    "NIGERIA": (["en-NG-EzinneNeural", "en-ZA-LeahNeural"], +0, +0),
-    "KENYA": (["en-KE-AsiliaNeural", "en-TZ-ImaniNeural", "en-ZA-LeahNeural"], +0, +0),
-    "SOUTH_AFRICA": (["en-ZA-LeahNeural", "en-GB-SoniaNeural"], +1, +0),
-    "AUSTRALIA": (["en-AU-NatashaNeural", "en-NZ-MollyNeural"], +1, +0),
-    "NEW_ZEALAND": (["en-NZ-MollyNeural", "en-AU-NatashaNeural"], +1, +0),
-    "CANADA": (["en-CA-ClaraNeural", "en-US-AvaMultilingualNeural"], +1, +0),
-    "USA": (["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural"], +1, +0),
+    "KOREA": (["ko-KR-SunHiNeural", "en-SG-LunaNeural", "en-HK-YanNeural"], -5, +0),
+    "JAPAN": (["ja-JP-NanamiNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -5, +0),
+    "CHINA": (["zh-CN-XiaoxiaoMultilingualNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -4, +0),
+    "FRANCE": (["fr-FR-VivienneMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
+    "GERMANY": (["de-DE-SeraphinaMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
+    "UK": (["en-GB-SoniaNeural", "en-GB-LibbyNeural"], -2, +0),
+    "IRELAND": (["en-IE-EmilyNeural", "en-GB-SoniaNeural"], -2, +0),
+    "SINGAPORE": (["en-SG-LunaNeural", "en-HK-YanNeural"], -2, +0),
+    "HONG_KONG": (["en-HK-YanNeural", "en-SG-LunaNeural"], -2, +0),
+    "PHILIPPINES": (["en-PH-RosaNeural", "en-SG-LunaNeural"], -2, +0),
+    "NIGERIA": (["en-NG-EzinneNeural", "en-ZA-LeahNeural"], -5, +0),
+    "KENYA": (["en-KE-AsiliaNeural", "en-TZ-ImaniNeural", "en-ZA-LeahNeural"], -5, +0),
+    "SOUTH_AFRICA": (["en-ZA-LeahNeural", "en-GB-SoniaNeural"], -3, +0),
+    "AUSTRALIA": (["en-AU-NatashaNeural", "en-NZ-MollyNeural"], -2, +0),
+    "NEW_ZEALAND": (["en-NZ-MollyNeural", "en-AU-NatashaNeural"], -2, +0),
+    "CANADA": (["en-CA-ClaraNeural", "en-US-AvaMultilingualNeural"], -2, +0),
+    "USA": (["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural"], -2, +0),
     "ELDER_INDIA": (["en-IN-NeerjaNeural"], -3, -3),
 }
 
@@ -446,10 +451,18 @@ async def resolve_global_guest_voice(accent: str, fallback: tuple[str, int, int]
 
 
 async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, locked_voice: str) -> bool:
-  """Retries exclusively with locked_voice so the speaker identity never switches mid-story."""
-  for attempt in range(1, 5):
+  """Retries with locked_voice, relaxing pitch/rate on retries for strict regional neural voices."""
+  safe_txt = re.sub(r"[*_<>]", "", text).replace("&", " and ")
+  safe_txt = re.sub(r"\s+", " ", safe_txt).strip()
+  param_plan = [
+      (rate, pitch),
+      (rate, "+0Hz"),
+      ("+0%", "+0Hz"),
+      ("+0%", "+0Hz"),
+  ]
+  for attempt, (use_rate, use_pitch) in enumerate(param_plan, start=1):
     try:
-      comm = edge_tts.Communicate(text, voice=locked_voice, rate=rate, pitch=pitch)
+      comm = edge_tts.Communicate(safe_txt, voice=locked_voice, rate=use_rate, pitch=use_pitch)
       if TTS_BURST_LIMITER:
         async with TTS_BURST_LIMITER:
           await asyncio.wait_for(comm.save(out_path), timeout=35.0)
@@ -457,10 +470,10 @@ async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, lock
         await asyncio.wait_for(comm.save(out_path), timeout=35.0)
       if os.path.isfile(out_path) and os.path.getsize(out_path) > 400:
         return True
-      print(f"     [TTS Retry {attempt}/4] Empty audio returned; retrying...", flush=True)
+      print(f"     [TTS Retry {attempt}/4] Empty audio returned ({locked_voice}, {use_rate}, {use_pitch}); retrying...", flush=True)
     except Exception as exc:
-      print(f"     [TTS Retry {attempt}/4] Clause failed ({str(exc)[:90]}); retrying...", flush=True)
-      await asyncio.sleep(0.4 * attempt)
+      print(f"     [TTS Retry {attempt}/4] Clause failed ({locked_voice}, {use_rate}, {use_pitch}: {str(exc)[:80]}); retrying...", flush=True)
+      await asyncio.sleep(0.5 * attempt)
   return False
 
 
@@ -676,7 +689,7 @@ async def synthesize_dialogue_beat(
       r_int = max(-2, min(5, base_r + er))
       p_int = max(-2, min(2, base_p + ep))
     else:
-      r_int = max(-4, min(6, base_r + er))
+      r_int = max(-6, min(4, base_r + er))
       p_int = max(-3, min(3, base_p + ep))
     rate_str = f"{r_int:+d}%"
     pitch_str = f"{p_int:+d}Hz"
@@ -687,6 +700,18 @@ async def synthesize_dialogue_beat(
     t_clean = f"{out_mp3}.t_{t_idx}.mp3"
 
     ok = await _tts_save_clause(spoken_line, t_raw, rate_str, pitch_str, voice_id)
+    if not ok:
+      fallback_voices: list[str] = []
+      if accent in GLOBAL_FEMALE_VOICES:
+        fallback_voices.extend(v for v in GLOBAL_FEMALE_VOICES[accent][0] if v != voice_id)
+      anchor_v = voice_cast["ANCHOR"][0]
+      if anchor_v not in fallback_voices and anchor_v != voice_id:
+        fallback_voices.append(anchor_v)
+      for fb_v in fallback_voices:
+        print(f"     [TTS Fallback] Switching {spk} turn from {voice_id} -> {fb_v}...", flush=True)
+        ok = await _tts_save_clause(spoken_line, t_raw, "+0%", "+0Hz", fb_v)
+        if ok:
+          break
     if not ok:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 

@@ -36,6 +36,21 @@ RSS_FEEDS = {
         "WEST_BENGAL",
         "en",
     ),
+    "HT Kolkata": (
+        "https://www.hindustantimes.com/feeds/rss/cities/kolkata-news/rssfeed.xml",
+        "WEST_BENGAL",
+        "en",
+    ),
+    "ABP Ananda Kolkata": (
+        "https://bengali.abplive.com/news/kolkata/feed",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "ABP Ananda District": (
+        "https://bengali.abplive.com/district/feed",
+        "WEST_BENGAL",
+        "bn",
+    ),
     # --- Priority 2: National India (English + Regional Languages) ---
     "The Hindu": (
         "https://www.thehindu.com/news/national/feeder/default.rss",
@@ -54,6 +69,36 @@ RSS_FEEDS = {
     ),
     "Hindustan Times": (
         "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
+        "INDIA",
+        "en",
+    ),
+    "India Today India": (
+        "https://www.indiatoday.in/rss/1206578",
+        "INDIA",
+        "en",
+    ),
+    "India Today Nation": (
+        "https://www.indiatoday.in/rss/1206514",
+        "INDIA",
+        "en",
+    ),
+    "LiveMint News": (
+        "https://www.livemint.com/rss/news",
+        "INDIA",
+        "en",
+    ),
+    "LiveMint Markets": (
+        "https://www.livemint.com/rss/markets",
+        "INDIA",
+        "en",
+    ),
+    "ABP Live India": (
+        "https://www.abplive.com/news/india/feed",
+        "INDIA",
+        "en",
+    ),
+    "The Wire": (
+        "https://thewire.in/feed/",
         "INDIA",
         "en",
     ),
@@ -80,6 +125,11 @@ RSS_FEEDS = {
     # --- Priority 3: Global World (English + International Languages) ---
     "Al Jazeera": (
         "https://www.aljazeera.com/xml/rss/all.xml",
+        "WORLD",
+        "en",
+    ),
+    "India Today World": (
+        "https://www.indiatoday.in/rss/1206577",
         "WORLD",
         "en",
     ),
@@ -176,13 +226,24 @@ TOPIC_RSS_FEEDS = {
     # Women's Achievements & Empowerment
     "The Better India": ("https://thebetterindia.com/feed/", "INDIA", "en", "WOMEN_WINS"),
     "YourStory": ("https://yourstory.com/feed", "INDIA", "en", "WOMEN_WINS"),
+    "India Today Big Story": ("https://www.indiatoday.in/rss/1206614", "INDIA", "en", "WOMEN_WINS"),
+    "ABP Live Trending": ("https://www.abplive.com/trending/feed", "INDIA", "en", "WOMEN_WINS"),
     # Beauty, Skincare & Indian Fashion
+    "Vogue India": ("https://www.vogue.in/feed/rss", "INDIA", "en", "BEAUTY_FASHION"),
+    "ABP Fashion": ("https://www.abplive.com/lifestyle/fashion/feed", "INDIA", "en", "BEAUTY_FASHION"),
+    "ABP Lifestyle": ("https://www.abplive.com/lifestyle/feed", "INDIA", "en", "BEAUTY_FASHION"),
+    "India Today Leisure": ("https://www.indiatoday.in/rss/1206551", "INDIA", "en", "BEAUTY_FASHION"),
     "IE Lifestyle": ("https://indianexpress.com/section/lifestyle/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "TOI Lifestyle": ("https://timesofindia.indiatimes.com/rssfeeds/2886704.cms", "INDIA", "en", "BEAUTY_FASHION"),
     "HT Lifestyle": ("https://www.hindustantimes.com/feeds/rss/lifestyle/rssfeed.xml", "INDIA", "en", "BEAUTY_FASHION"),
     "Femina Lifestyle": ("https://www.femina.in/feeds/feeds-lifestyle.xml", "INDIA", "en", "BEAUTY_FASHION"),
     # Big, Regional, Indie & YouTube OTT + Films + Anime
     "Pinkvilla": ("https://www.pinkvilla.com/rss.xml", "INDIA", "en", "OTT_ANIME"),
+    "ABP OTT": ("https://www.abplive.com/entertainment/ott/feed", "INDIA", "en", "OTT_ANIME"),
+    "India Today Showbuzz": ("https://www.indiatoday.in/rss/1837848", "INDIA", "en", "OTT_ANIME"),
+    "Koimoi": ("https://www.koimoi.com/feed", "INDIA", "en", "OTT_ANIME"),
+    "Bollywood Hungama News": ("https://www.bollywoodhungama.com/rss/news.xml", "INDIA", "en", "OTT_ANIME"),
+    "Bollywood Hungama Reviews": ("https://www.bollywoodhungama.com/rss/movie_reviews.xml", "INDIA", "en", "OTT_ANIME"),
     "IE Entertainment": ("https://indianexpress.com/section/entertainment/feed/", "INDIA", "en", "OTT_ANIME"),
     "TOI Entertainment": ("https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms", "INDIA", "en", "OTT_ANIME"),
     "HT Entertainment": ("https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml", "INDIA", "en", "OTT_ANIME"),
@@ -193,14 +254,19 @@ TOPIC_RSS_FEEDS = {
     "YT Muse Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCGbshtvS9t-8CW11W7TooQg", "WORLD", "en", "OTT_ANIME"),
     "YT Ani-One Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC0wNSTMWIL3qaorLx0jie6A", "WORLD", "en", "OTT_ANIME"),
     # Sports & Comebacks
+    "ESPNcricinfo India": ("https://www.espncricinfo.com/rss/content/story/feeds/6.xml", "INDIA", "en", "SPORTS"),
+    "India Today Sports": ("https://www.indiatoday.in/rss/1206550", "INDIA", "en", "SPORTS"),
+    "ABP Sports": ("https://www.abplive.com/sports/feed", "INDIA", "en", "SPORTS"),
+    "LiveMint Sports": ("https://www.livemint.com/rss/sports", "INDIA", "en", "SPORTS"),
     "IE Sports": ("https://indianexpress.com/section/sports/feed/", "INDIA", "en", "SPORTS"),
     "TOI Sports": ("https://timesofindia.indiatimes.com/rssfeeds/4719148.cms", "INDIA", "en", "SPORTS"),
     "The Bridge Sports": ("https://thebridge.in/feed", "INDIA", "en", "SPORTS"),
     "Khel Now": ("https://khelnow.com/feed", "INDIA", "en", "SPORTS"),
-    # New Indian Travel Destinations
+    # New Indian Travel & Food Destinations
+    "ABP Travel": ("https://www.abplive.com/lifestyle/travel/feed", "INDIA", "en", "TRAVEL"),
+    "ABP Food": ("https://www.abplive.com/lifestyle/food/feed", "INDIA", "en", "TRAVEL"),
     "HT Travel": ("https://www.hindustantimes.com/feeds/rss/lifestyle/travel/rssfeed.xml", "INDIA", "en", "TRAVEL"),
     "TOI Travel": ("https://timesofindia.indiatimes.com/rssfeeds/3942693.cms", "INDIA", "en", "TRAVEL"),
-    "India Today Travel": ("https://www.indiatoday.in/rss/1206550", "INDIA", "en", "TRAVEL"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)

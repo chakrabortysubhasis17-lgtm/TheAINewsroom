@@ -206,6 +206,8 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
       if slot_u == "PINK_BULLETIN":
         return ("swish.mp3", 0.13)
       return (f"whoosh{(b_idx % 3) + 1}.mp3", 0.14)
+    if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == 6:
+      return ("heartwarm.mp3", 0.22)
     if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION"):
       return ("sparkle.mp3", 0.20)
     if reg in ("SELFIE", "ASTROLOGY", "REMEDY"):

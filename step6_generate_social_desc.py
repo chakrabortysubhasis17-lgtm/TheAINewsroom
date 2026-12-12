@@ -154,6 +154,9 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   for item in payload.top_headlines:
     em = item.emoji.strip() or "🔴"
     slug = item.category_slug.replace("**", "").strip().upper().rstrip(":")
+    slug = re.sub(r"\b(\w+)\s+\1\b", r"\1", slug)
+    if slug == "BEAUTY" and em == "💄":
+      slug = "WEATHER BEAUTY"
     summ = item.summary.replace("**", "").strip()
     headline_lines.append(f"{em} {slug}: {summ}")
 
@@ -244,10 +247,10 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Use Story #1 to write a tight ALL-CAPS **3–6 word (under 42 characters)** catchphrase so it stays visible above Facebook's mobile fold (matching `package.lead_boom_catchphrase` if present).
    - Write **2–3 tight, complete sentences (under 45 words total)** clarifying exact status (include any `fact_safety_caveat`) and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
 2. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
-   - Write in simple, crisp Indian English focused on middle-class impact.
-   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather/1-Hr Weekend Tour + Occasion Gold/Silver + Dalal Street Buy/Avoid watch + Rashifal.
-   - For `PINK_BULLETIN`, write warm, save-worthy bullets naming today's exact global guest ritual, exact A+B fashion combo, exact selfie setting, exact named OTT & anime titles, and the named woman achiever + tomorrow's teaser (`💄`, `🌸`, `👗`, `📸`, `🎬`, `🏆`). NEVER write robotic disclaimers like *"Always patch test"* or *"legal platforms"*, and leave `helpful_resources` as `[]`.
-   - For `OWLS_BOX`, write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel spot, weather, comeback hero, home remedies, and Rashifal (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
+   - Write in warm, simple everyday Indian English for local Kolkata/India readers (keep authentic remedy/show names intact, explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
+   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Occasion Gold/Silver + Dalal Street (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Rashifal.
+   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS write the EXACT full OTT & anime title (e.g. *The Apothecary Diaries*, not just a character name!), name today's global guest ritual, A+B fashion combo, selfie setting, and named woman achiever + tomorrow's teaser. Leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX`, write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel spot, weather, comeback hero, and `🌿 BONUS: REMEDIES & RASHI` (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 3. **Zero Engagement Bait & Zero Markdown:**
    - NEVER include `**`, `##`, timestamps, file names, or `"like, share, tag a friend"`.

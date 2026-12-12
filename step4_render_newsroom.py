@@ -866,6 +866,8 @@ def enrich_timeline_with_briefings(timeline: dict):
         pkg = json.load(pf)
       if pkg.get("intro_beat"):
         pkg_narration["beat_00_intro"] = pkg["intro_beat"].get("narration", "")
+        if pkg["intro_beat"].get("card_takeaways"):
+          pkg_takeaways["beat_00_intro"] = list(pkg["intro_beat"]["card_takeaways"])
       if pkg.get("outro_beat"):
         pkg_narration["beat_99_outro"] = pkg["outro_beat"].get("narration", "")
       for st in pkg.get("top_stories", []):
@@ -879,19 +881,43 @@ def enrich_timeline_with_briefings(timeline: dict):
     except Exception:
       pass
 
+  micro_toc_map = {
+      "BEAUTY_WEATHER": "WEATHER BEAUTY",
+      "FASHION": "INDIAN FASHION",
+      "BEAUTY_GLOBAL": "GLOBAL GUEST",
+      "SELFIE": "SELFIE TIPS",
+      "OTT": "OTT & ANIME",
+      "ANIME": "OTT & ANIME",
+      "WOMEN_WINS": "BONUS STORY",
+      "SPORTS_OTT": "SPORTS ADDA",
+      "TRAVEL": "INDIAN TRAVEL",
+      "WEATHER": "WEATHER ADDA",
+      "COMEBACK": "COMEBACK",
+      "REMEDY": "BONUS NIGHT",
+  }
   story_locked_title: dict[int, tuple[str, list[str]]] = {}
   intro_lineup: list[str] = []
+  micro_toc_pills: list[str] = []
   for b in timeline["beats"]:
     rk = int(b.get("story_rank", 0))
     reg = str(b.get("region", "")).upper()
     if is_dialogue_show:
       if 1 <= rk <= 6 and rk not in story_locked_title:
         story_locked_title[rk] = (b.get("screen_headline", ""), b.get("highlight_words") or [])
-        intro_lineup.append(f"{rk}. {b.get('category', '').strip()}: {b.get('screen_headline', '').strip()}")
+        short_lbl = micro_toc_map.get(reg, str(b.get("category", reg)).upper())
+        if rk == 6 and "BONUS" not in short_lbl:
+          short_lbl = "BONUS STORY" if slot_up == "PINK_BULLETIN" else "BONUS NIGHT"
+        micro_toc_pills.append(f"{rk}. {short_lbl}")
     else:
       if 1 <= rk <= 5 and reg not in special_regions and rk not in story_locked_title:
         story_locked_title[rk] = (b.get("screen_headline", ""), b.get("highlight_words") or [])
         intro_lineup.append(f"{rk}. {b.get('screen_headline', '').strip()}")
+
+  if slot_up == "EVENING":
+    micro_toc_pills = [
+        "1. BENGAL DESK", "2. INDIA WATCH", "3. WORLD IMPACT",
+        "4. STOCKS & GOLD", "5. CHILL & DINNER", "6. TOMORROW WATCH",
+    ]
 
   for b in timeline["beats"]:
     bid = b["beat_id"]
@@ -912,14 +938,20 @@ def enrich_timeline_with_briefings(timeline: dict):
     items: list[tuple[str, str]] = []  # (kind: 'kicker'|'item'|'tip', text)
 
     if bid == "beat_00_intro":
-      if slot_up == "PINK_BULLETIN":
-        b["briefing_kicker"] = "TODAY ON THE PINK BULLETIN"
-      elif slot_up == "OWLS_BOX":
-        b["briefing_kicker"] = "TONIGHT IN OWL'S BOX"
+      intro_tks = [str(x).strip() for x in (b.get("card_takeaways") or pkg_takeaways.get("beat_00_intro") or []) if str(x).strip()][:2]
+      if intro_tks:
+        for tk in intro_tks:
+          items.append(("item", tk))
       else:
-        b["briefing_kicker"] = "TOP STORIES IN THIS EDITION"
-      for hl in intro_lineup:
-        items.append(("item", hl))
+        # Fallback: first 2 crisp sentences of the opening hook (never an empty frame!)
+        for s in re.split(r"(?<=[.!?])\s+", str(b.get("narration", "")).strip())[:2]:
+          if s.strip():
+            items.append(("item", s.strip()))
+      if micro_toc_pills:
+        # Store clean labels for ONE slim single-line bottom strip (zero KBC boxes!)
+        b["intro_strip_text"] = "  •  ".join(re.sub(r"^\d+\.\s*", "", p) for p in micro_toc_pills[:6])
+      else:
+        b["intro_strip_text"] = "BENGAL  •  INDIA  •  WORLD  •  RASHIFAL  •  WEATHER  •  GOLD & STOCKS"
     elif bid == "beat_99_outro":
       b["briefing_kicker"] = "GOOD NIGHT & SPREAD LOVE" if slot_up == "OWLS_BOX" else "YOUR VOICE MATTERS"
       if b.get("dialogue_turns"):
@@ -1419,7 +1451,7 @@ def build_3d_card_flip_frames(
 
 
 def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tuple[int, int]:
-  """Renders floating news/dialogue items (36px compact on 6-item intro, 45px on story beats)."""
+  """Renders visual-first 2-3 takeaways (plus one slim single-line bottom strip on intro, zero KBC grid)."""
   is_intro = beat.get("beat_id") == "beat_00_intro"
   font_kicker = load_font(34 if is_intro else 38, bold=True)
   font_body = load_font(36 if is_intro else 45, bold=True)
@@ -1505,6 +1537,20 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
         pw = s_draw.textlength(pl, font=font_poll)
         s_draw.text((bx1 + max(10, int((half_w - pw) / 2)), py), pl, font=font_poll, fill=fg_c)
         py += 34
+
+  intro_strip = str(beat.get("intro_strip_text") or "").strip()
+  if is_intro and intro_strip:
+    bar_h = 42
+    by1 = max(content_h + 6, vh - bar_h - 10)
+    if by1 + bar_h <= total_h:
+      s_draw.rounded_rectangle([14, by1, vw - 14, by1 + bar_h], radius=10, fill=(10, 16, 32, 205), outline=(255, 214, 10, 160), width=2)
+      f_sz = 22
+      f_strip = load_font(f_sz, bold=True)
+      while f_sz > 15 and s_draw.textlength(intro_strip, font=f_strip) > (vw - 52):
+        f_sz -= 1
+        f_strip = load_font(f_sz, bold=True)
+      sw = s_draw.textlength(intro_strip, font=f_strip)
+      s_draw.text((max(24, int((vw - sw) / 2)), by1 + (bar_h - f_sz) // 2 - 1), intro_strip, font=f_strip, fill=(255, 232, 120, 255))
 
   strip.save(out_png)
   max_scroll = max(0, content_h - vh)
