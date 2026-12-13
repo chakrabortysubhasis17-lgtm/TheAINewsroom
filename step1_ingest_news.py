@@ -220,6 +220,242 @@ RSS_FEEDS = {
         "WORLD",
         "pt",
     ),
+    # --- Priority 1B: Additional West Bengal & Kolkata English Dailies ---
+    "The Statesman": (
+        "https://www.thestatesman.com/feed",
+        "WEST_BENGAL",
+        "en",
+    ),
+    "GNews Kolkata English Dailies": (
+        "https://news.google.com/rss/search?q=site:telegraphindia.com+OR+site:millenniumpost.in+OR+site:thestatesman.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WEST_BENGAL",
+        "en",
+    ),
+    # --- Priority 2B: Additional India National, Business & Regional Dailies (35 Added) ---
+    "Economic Times": (
+        "https://economictimes.indiatimes.com/rssfeedstopstories.cms",
+        "INDIA",
+        "en",
+    ),
+    "Business Standard": (
+        "https://www.business-standard.com/rss/home_page_top_stories.rss",
+        "INDIA",
+        "en",
+    ),
+    "Financial Express": (
+        "https://www.financialexpress.com/feed/",
+        "INDIA",
+        "en",
+    ),
+    "Hindu BusinessLine": (
+        "https://www.thehindubusinessline.com/feeder/default.rss",
+        "INDIA",
+        "en",
+    ),
+    "Deccan Chronicle": (
+        "https://www.deccanchronicle.com/rss_feed/",
+        "INDIA",
+        "en",
+    ),
+    "Deccan Herald": (
+        "https://www.deccanherald.com/rss/national.rss",
+        "INDIA",
+        "en",
+    ),
+    "The Tribune": (
+        "https://www.tribuneindia.com/rss/feed?catId=42",
+        "INDIA",
+        "en",
+    ),
+    "New Indian Express": (
+        "https://www.newindianexpress.com/nation/rssfeed/?id=170&getXmlFeed=true",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Metro & City Dailies": (
+        "https://news.google.com/rss/search?q=site:asianage.com+OR+site:dailypioneer.com+OR+site:mid-day.com+OR+site:freepressjournal.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Mirror Network": (
+        "https://news.google.com/rss/search?q=site:mumbaimirror.indiatimes.com+OR+site:bangaloremirror.indiatimes.com+OR+site:ahmedabadmirror.com+OR+site:punemirror.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews Jammu & Kashmir Dailies": (
+        "https://news.google.com/rss/search?q=site:dailyexcelsior.com+OR+site:greaterkashmir.com+OR+site:risingkashmir.com+OR+site:kashmirtimes.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews South East & Goa Dailies": (
+        "https://news.google.com/rss/search?q=site:telanganatoday.com+OR+site:thehansindia.com+OR+site:orissapost.com+OR+site:heraldgoa.in+OR+site:navhindtimes.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews Northeast India Dailies 1": (
+        "https://news.google.com/rss/search?q=site:assamtribune.com+OR+site:theshillongtimes.com+OR+site:arunachaltimes.in+OR+site:sikkimexpress.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews Northeast India Dailies 2": (
+        "https://news.google.com/rss/search?q=site:nagalandpost.com+OR+site:morungexpress.com+OR+site:ifp.co.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Priority 3B: United States & Canada (17 Added) ---
+    "LA Times": (
+        "https://www.latimes.com/world-nation/rss2.0.xml",
+        "WORLD",
+        "en",
+    ),
+    "NY Post": (
+        "https://nypost.com/news/feed/",
+        "WORLD",
+        "en",
+    ),
+    "GNews US National Dailies": (
+        "https://news.google.com/rss/search?q=site:usatoday.com+OR+site:chicagotribune.com+OR+site:bostonglobe.com+OR+site:csmonitor.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "GNews US Regional Dailies 1": (
+        "https://news.google.com/rss/search?q=site:sfchronicle.com+OR+site:seattletimes.com+OR+site:miamiherald.com+OR+site:inquirer.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "GNews US Regional Dailies 2": (
+        "https://news.google.com/rss/search?q=site:houstonchronicle.com+OR+site:dallasnews.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "GNews Canada Major Dailies": (
+        "https://news.google.com/rss/search?q=site:theglobeandmail.com+OR+site:thestar.com+OR+site:nationalpost.com+OR+site:montrealgazette.com+OR+site:vancouversun.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    # --- Priority 3C: United Kingdom & Ireland (11 Added) ---
+    "The Independent UK": (
+        "https://www.independent.co.uk/news/world/rss",
+        "WORLD",
+        "en",
+    ),
+    "Daily Mirror UK": (
+        "https://www.mirror.co.uk/news/world-news/?service=rss",
+        "WORLD",
+        "en",
+    ),
+    "Daily Express UK": (
+        "https://feeds.feedburner.com/daily-express-world-news",
+        "WORLD",
+        "en",
+    ),
+    "Evening Standard": (
+        "https://www.standard.co.uk/rss",
+        "WORLD",
+        "en",
+    ),
+    "Metro UK": (
+        "https://metro.co.uk/news/feed/",
+        "WORLD",
+        "en",
+    ),
+    "The Irish Times": (
+        "https://www.irishtimes.com/arc/outboundfeeds/rss/",
+        "WORLD",
+        "en",
+    ),
+    "GNews UK Scotland & Ireland": (
+        "https://news.google.com/rss/search?q=site:thetimes.com+OR+site:thesun.co.uk+OR+site:scotsman.com+OR+site:heraldscotland.com+OR+site:independent.ie+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    # --- Priority 3D: Asia-Pacific & South Asia (18 Added) ---
+    "South China Morning Post": (
+        "https://www.scmp.com/rss/91/feed",
+        "WORLD",
+        "en",
+    ),
+    "The Straits Times": (
+        "https://www.straitstimes.com/news/world/rss.xml",
+        "WORLD",
+        "en",
+    ),
+    "The Japan Times": (
+        "https://www.japantimes.co.jp/feed/",
+        "WORLD",
+        "en",
+    ),
+    "Bangkok Post": (
+        "https://www.bangkokpost.com/rss/data/topstories.xml",
+        "WORLD",
+        "en",
+    ),
+    "The Star Malaysia": (
+        "https://www.thestar.com.my/rss/News/Nation",
+        "WORLD",
+        "en",
+    ),
+    "Philippine Daily Inquirer": (
+        "https://newsinfo.inquirer.net/feed",
+        "WORLD",
+        "en",
+    ),
+    "Dawn Pakistan": (
+        "https://www.dawn.com/feeds/home",
+        "WORLD",
+        "en",
+    ),
+    "The Daily Star Bangladesh": (
+        "https://www.thedailystar.net/frontpage/rss.xml",
+        "WORLD",
+        "en",
+    ),
+    "GNews East Asia English": (
+        "https://news.google.com/rss/search?q=site:asahi.com/ajw+OR+site:mainichi.jp/english+OR+site:koreaherald.com+OR+site:koreatimes.co.kr+OR+site:chinadaily.com.cn+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "GNews SE Asia & Taiwan": (
+        "https://news.google.com/rss/search?q=site:businesstimes.com.sg+OR+site:taipeitimes.com+OR+site:nst.com.my+OR+site:thejakartapost.com+OR+site:mb.com.ph+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    # --- Priority 3E: Middle East, Africa, South Asia & Oceania (12 Added) ---
+    "Arab News": (
+        "https://www.arabnews.com/rss.xml",
+        "WORLD",
+        "en",
+    ),
+    "The Jerusalem Post": (
+        "https://www.jpost.com/rss/rssfeedsfrontpage.aspx",
+        "WORLD",
+        "en",
+    ),
+    "Sydney Morning Herald": (
+        "https://www.smh.com.au/rss/world.xml",
+        "WORLD",
+        "en",
+    ),
+    "NZ Herald": (
+        "https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml",
+        "WORLD",
+        "en",
+    ),
+    "Mail & Guardian SA": (
+        "https://mg.co.za/feed/",
+        "WORLD",
+        "en",
+    ),
+    "GNews South Asia Neighbors": (
+        "https://news.google.com/rss/search?q=site:dailymirror.lk+OR+site:kathmandupost.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "GNews Middle East & Africa": (
+        "https://news.google.com/rss/search?q=site:gulfnews.com+OR+site:khaleejtimes.com+OR+site:haaretz.com+OR+site:theaustralian.com.au+OR+site:nation.africa+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
 }
 
 # Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX — Tripled Coverage)
@@ -1156,7 +1392,7 @@ def run_ingestion(edition_slot: str = ""):
     # Hard-News Editions (MORNING / EVENING): fetch ONLY hard-news RSS + HTML portals (zero wasted topic calls)
     total_rss = len(RSS_FEEDS)
     print(f"[Step 1 | {mode}] Fetching {total_rss} hard-news RSS feeds...", flush=True)
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    with ThreadPoolExecutor(max_workers=20) as pool:
       futures = {
           pool.submit(parse_single_rss, name, url, region, lang): name
           for name, (url, region, lang) in RSS_FEEDS.items()
@@ -1198,7 +1434,10 @@ def run_ingestion(edition_slot: str = ""):
         all_fetched.extend(res)
         print(f"[Step 1 | Topic RSS] {t_futs[fut]}: {len(res)} items", flush=True)
 
-    local_rss = {k: v for k, v in RSS_FEEDS.items() if v[2] == "en" and v[1] in ("WEST_BENGAL", "INDIA")}
+    local_rss = {
+        k: v for k, v in RSS_FEEDS.items()
+        if v[2] == "en" and v[1] in ("WEST_BENGAL", "INDIA") and not k.startswith("GNews ")
+    }
     with ThreadPoolExecutor(max_workers=8) as l_pool:
       l_futs = {
           l_pool.submit(parse_single_rss, name, url, region, lang, "NEWS", 24.0): name

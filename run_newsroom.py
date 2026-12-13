@@ -164,11 +164,18 @@ def main():
           os.remove(sf)
         except OSError:
           pass
-    cf_bg_dir = os.path.join(BASE_DIR, "build", "cf_backgrounds")
-    if os.path.isdir(cf_bg_dir):
-      import shutil as _shutil
-      _shutil.rmtree(cf_bg_dir, ignore_errors=True)
-    print("[CLEAN] Purged previous edition artifacts & Cloudflare backgrounds before starting fresh run.", flush=True)
+    import shutil as _shutil
+    for stale_dir in (
+        os.path.join(BASE_DIR, "build", "cf_backgrounds"),
+        os.path.join(BASE_DIR, "build", "led_cards"),
+        os.path.join(BASE_DIR, "build", "beat_3d_stills"),
+        os.path.join(BASE_DIR, "build", "beat_3d_clips"),
+        os.path.join(BASE_DIR, "build", "audio_beats"),
+        os.path.join(BASE_DIR, "build", "bgm_segments"),
+    ):
+      if os.path.isdir(stale_dir):
+        _shutil.rmtree(stale_dir, ignore_errors=True)
+    print("[CLEAN] Purged previous edition artifacts, cards, audio & Cloudflare backgrounds.", flush=True)
 
   try:
     for step_num, title, script, step_args, outputs in steps:

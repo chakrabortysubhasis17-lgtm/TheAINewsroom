@@ -1414,6 +1414,9 @@ def enrich_timeline_with_briefings(timeline: dict):
 
 
 def generate_all_led_cards(timeline: dict) -> dict[str, str]:
+  # Wipe previous run's LED cards (including stale *_opener.png from Pink/Owls) so zero cross-show leaks occur
+  if os.path.isdir(CARDS_DIR):
+    shutil.rmtree(CARDS_DIR, ignore_errors=True)
   os.makedirs(CARDS_DIR, exist_ok=True)
   os.makedirs(BG_ART_DIR, exist_ok=True)
   enrich_timeline_with_briefings(timeline)

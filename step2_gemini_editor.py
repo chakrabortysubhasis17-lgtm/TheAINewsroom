@@ -1587,6 +1587,34 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       if ch_s:
         clean_chips.append(ch_s)
     b["screen_bullets"] = clean_chips
+    def _clean_screen_text(txt: str) -> str:
+      s = re.sub(r"\s+", " ", str(txt or "")).strip()
+      # Remove accidental consecutive duplicate words (e.g. 'THE THE', 'BEAUTY BEAUTY')
+      s = re.sub(r"\b([A-Za-z]{2,})\s+\1\b", r"\1", s, flags=re.I)
+      # Fix missing space after comma/colon/semicolon when followed by letters (e.g. 'A:BAN' -> 'A: BAN')
+      s = re.sub(r"([,:;])([A-Za-z])", r"\1 \2", s)
+      # Common proper-noun / LLM slip corrections caught in past runs
+      typo_fixes = (
+          (r"\bSFAVOURITE\b", "FAVOURITE"),
+          (r"\bKALIACHAH\b", "KALIACHAK"),
+          (r"\bINDIAN FASHIONS\b", "INDIAN FASHION"),
+          (r"\bRETRY ANIME\b", "REWATCH ANIME"),
+      )
+      for pat, rep in typo_fixes:
+        s = re.sub(pat, rep, s, flags=re.I)
+      return s
+
+    if b.get("screen_headline"):
+      b["screen_headline"] = _clean_screen_text(b["screen_headline"])
+    if b.get("hero_stat"):
+      b["hero_stat"] = _clean_screen_text(b["hero_stat"])
+    if b.get("screen_bullets"):
+      b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
+    if b.get("card_takeaways"):
+      b["card_takeaways"] = [_clean_screen_text(x) for x in b["card_takeaways"] if str(x).strip()]
+    if b.get("visual_stats"):
+      b["visual_stats"] = [_clean_screen_text(x) for x in b["visual_stats"] if str(x).strip()]
+
     if b.get("narration"):
       b["narration"] = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", b["narration"]))
     for t in b.get("dialogue_turns") or []:
@@ -2043,6 +2071,7 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - **ZERO filler turns:** Every single 3-second turn MUST deliver a **brand-new concrete detail, twist, quote, number, or forward-pull hook** (*"But wait—the real trigger goes deeper..."*, *"And here is the catch nobody noticed..."*, *"Police just revealed..."*) so momentum escalates every 3 seconds and viewers stay hooked expecting more!
 - **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
 - **ZERO HALLUCINATED CARD NUMBERS:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST be verified in `studied_research_brief` AND spoken aloud in that slide's `dialogue_turns`!
+- **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY single word in `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (e.g. never `SFAVOURITE`, never `KALIACHAH`), ZERO misspelled Indian/world names, towns, or scientific terms (copy exact spellings verbatim from `full_articles_dossier`), and ZERO missing spaces or doubled words!
 - **EXACT 3-SLIDE STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE, ~3s PER TURN):**
   - **Slide 1 (`HOOK_CARD` — 3 crisp ~3-sec turns by `ANANYA`, ~34–42 words):** Turn 1 = shock trigger + exact place/time; Turn 2 = concrete scale/human stake; Turn 3 = sharp curiosity cliffhanger pulling into Slide 2!
   - **Slide 2 (`STAT_CALLOUT` — 4 crisp ~3-sec turns between `MEERA` & `ANANYA`, ~44–52 words):** Unpack the hidden friction, backstory, direct quotes, competing claims, and rupee/safety/political fallout—one fresh revelation every 3 seconds!
@@ -2123,6 +2152,10 @@ Perform **Stage 2B: BBC-Style Cold Open Hook, Local Utility Segments (#6 & #7), 
 - `MEERA` asks `your_voice_debate_cta` in plain local English; `ANANYA` promotes our other shows naturally: *"{next_promo}"*
 - **STRICTLY BANNED:** NEVER say `"vote in comments"`, `"cast your vote in our comments"`, or `"drop a comment"`—and NEVER put `VOTE IN COMMENTS` in `hero_stat`!
 - Put **2 concrete A/B stances** in `outro_beat.screen_bullets` (e.g. `["A: BAN ROAD RALLIES", "B: STRICT POLICE ESCORT"]` — NEVER lazy `A: YES IT DOES` / `B: NO IT DOES NOT`!).
+
+### 4B. STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):
+- Proofread EVERY word in `bulletin_title`, `lead_boom_catchphrase`, `intro_beat`, `utility_segments`, and `outro_beat` (`screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`) letter-by-letter!
+- ZERO typos, ZERO glued/stray letters, ZERO doubled words, and exact spellings for every Indian city, stock name, Rashi sign, and dish.
 
 ### 5. ANTI-REPEAT MEMORY:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
@@ -2205,6 +2238,7 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 - **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
 - **BBC-STYLE FRAME-1 HERO:** Set `lead_boom_catchphrase` to **2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars) and put **1 crisp 5–8 word sub-line** in `intro_beat.card_takeaways`.
 - **CRISP DIGITS & EXACT `highlight_words`:** Use exact digits/symbols on cards (`8.5/10`, `45° LIGHT`, `19.6°C`) and ensure every `highlight_words` item exists verbatim inside `screen_headline`.
+- **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY word in `bulletin_title`, `lead_boom_catchphrase`, `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (never `SFAVOURITE`, never `RETRY` when you mean `REWATCH`), ZERO misspelled movie/anime/person/place names (copy exact spellings verbatim from `SOURCE BRIEFS`), and ZERO doubled words!
 - **VOICE ACTING & BGM:** Set explicit `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and situational `sfx_cue` on EVERY beat.
 - **SYNCED PACKAGING FIELDS:** Set punchy `bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, and relatable plain-English `your_voice_debate_cta` (with concrete A:/B: stances in `outro_beat.screen_bullets`—NEVER `A: YES IT DOES`).
 
