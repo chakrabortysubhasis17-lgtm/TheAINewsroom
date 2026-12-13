@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PACKAGE_JSON = os.path.join(BASE_DIR, "broadcast_package.json")
+DOSSIER_JSON = os.path.join(BASE_DIR, "build", "deep_research_dossier.json")
 DESC_TXT = os.path.join(BASE_DIR, "desc.txt")
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -137,11 +138,13 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
 
   slot_up = str(package.get("edition_slot", "")).upper()
   if slot_up == "PINK_BULLETIN":
-    banner_suffix = "THE PINK BULLETIN | BEAUTY, INDIAN FASHION, SELFIE, OTT & WOMEN"
+    banner_suffix = "THE AI NEWSROOM | PINK BULLETIN | BEAUTY, FASHION, SELFIE, OTT & WOMEN"
   elif slot_up == "OWLS_BOX":
-    banner_suffix = "OWL'S BOX | OTT & ANIME RATINGS, SPORTS, TRAVEL, WEATHER & REMEDIES"
+    banner_suffix = "THE AI NEWSROOM | OWL'S BOX | OTT & ANIME, SPORTS, TRAVEL & REMEDIES"
+  elif slot_up == "EVENING":
+    banner_suffix = "THE AI NEWSROOM | QUICK EVENING BITES | BENGAL, INDIA & WORLD NEWS"
   else:
-    banner_suffix = "BENGAL, INDIA & WORLD NEWS"
+    banner_suffix = "THE AI NEWSROOM | MORNING RISER | BENGAL, INDIA & WORLD NEWS"
 
   top_tags_line = " ".join(TOP_WIDENET_TAGS)
   header_line = f"{date_banner} | {banner_suffix}"
@@ -171,11 +174,11 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   voice_q = payload.your_voice_question.replace("**", "").strip()
   cta_block = f"YOUR VOICE MATTERS: {voice_q} Share your view below."
   if slot_up == "PINK_BULLETIN":
-    follow_line = "Follow The Pink Bulletin for daily weather & global beauty, Indian fashion, selfie tips & women's wins (2 PM) | Owl's Box tonight | Evening News at 7 PM."
+    follow_line = "Follow The AI Newsroom: Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly) | Morning Riser (8 AM)."
   elif slot_up == "OWLS_BOX":
-    follow_line = "Follow Owl's Box (Nightly) for OTT & anime ratings, sports, travel & remedies | Morning News at 8 AM | The Pink Bulletin at 2 PM."
+    follow_line = "Follow The AI Newsroom: Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM)."
   else:
-    follow_line = "Next up: The Pink Bulletin (2 PM), Evening News (7 PM) & Owl's Box (Nightly). Follow for daily Kolkata, Bengal & India updates."
+    follow_line = "Follow The AI Newsroom: Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly)."
   bottom_tags_line = build_bottom_hashtags(package, payload.bottom_entity_hashtags)
 
   sec_title = (
@@ -229,9 +232,18 @@ def generate_descriptions():
   if not os.path.isfile(PACKAGE_JSON):
     raise FileNotFoundError(f"Missing {PACKAGE_JSON}")
 
-  print(f"[Step 6] Loading {PACKAGE_JSON} to generate Option 2 Facebook description...", flush=True)
+  print(f"[Step 6] Loading {PACKAGE_JSON} & deep research dossier for Option 2 Facebook description...", flush=True)
   with open(PACKAGE_JSON, "r", encoding="utf-8") as f:
     package = json.load(f)
+
+  dossier_stories: dict = {}
+  if os.path.isfile(DOSSIER_JSON):
+    try:
+      with open(DOSSIER_JSON, "r", encoding="utf-8") as df:
+        dossier_stories = (json.load(df) or {}).get("stories") or {}
+      print(f"[Step 6] Loaded deep multi-source dossier ({len(dossier_stories)} stories) from {DOSSIER_JSON}.", flush=True)
+    except Exception:
+      dossier_stories = {}
 
   from google import genai
   from google.genai import types
@@ -243,20 +255,23 @@ You are the Senior Social Media Editor for a high-trust Indian digital news desk
 Generate structured fields for our Option 2 **Facebook Reels & Video Description** targeting **1,750 to 2,060 total characters** (STRICT hard cap: 2,190 chars including headers, helplines, schedule & tags).
 
 STRICT EDITORIAL & META 2026 ALGORITHM RULES:
-1. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
-   - Use Story #1 to write a tight ALL-CAPS **3–6 word (under 42 characters)** catchphrase so it stays visible above Facebook's mobile fold (matching `package.lead_boom_catchphrase` if present).
-   - Write **2–3 tight, complete sentences (under 45 words total)** clarifying exact status (include any `fact_safety_caveat`) and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
-2. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
-   - Write in warm, simple everyday Indian English for local Kolkata/India readers (keep authentic remedy/show names intact, explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
+1. **USE BOTH THE ARTICULATED REEL SCRIPT AND `deep_research_brief`:**
+   - Every story below includes both our video narration AND our multi-source `deep_research_brief` (exact towns, triggers, verified numbers, named officials, and official caveats).
+   - Use `deep_research_brief` to pack genuine, concrete journalistic value into every bullet while staying 100% consistent with what viewers hear in the video!
+2. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
+   - Use Story #1 to write a tight ALL-CAPS **2–5 word (under 36 characters)** catchphrase matching `package.lead_boom_catchphrase`.
+   - Write **2–3 tight, complete sentences (under 45 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
+3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
+   - Write **sharp, detailed adult journalism using plain everyday Indian English** (simple clear words any Class 6 student can read, while keeping 100% of the serious adult facts, numbers, and nuances—never childish or watered down; keep authentic remedy/show names intact explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
    - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Occasion Gold/Silver + Dalal Street (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Rashifal.
    - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS write the EXACT full OTT & anime title (e.g. *The Apothecary Diaries*, not just a character name!), name today's global guest ritual, A+B fashion combo, selfie setting, and named woman achiever + tomorrow's teaser. Leave `helpful_resources` as `[]`.
    - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—zero gender filters), write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel commute from Kolkata, weather, comeback hero of any gender, and `🌿 BONUS: REMEDIES & RASHI` (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
-   - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
-3. **Zero Engagement Bait & Zero Markdown:**
-   - NEVER include `**`, `##`, timestamps, file names, or `"like, share, tag a friend"`.
-   - `your_voice_question` must be ONE nuanced either/or civic debate question on Story #1 (use `package.your_voice_debate_cta` if provided).
+   - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
+4. **Zero Engagement Bait & Zero Markdown:**
+   - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.
+   - `your_voice_question` must be ONE relatable middle-class either/or question on Story #1 (use `package.your_voice_debate_cta` if provided).
 
-BROADCAST DATA:
+BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
 {json.dumps({
     "edition_slot": package.get("edition_slot", "DAILY"),
     "edition_date_display": package.get("edition_date_display", ""),
@@ -278,6 +293,7 @@ BROADCAST DATA:
             "visual_stats": [v for beat in st.get("beats", []) for v in beat.get("visual_stats", [])][:8],
             "weather_grid": [w for beat in st.get("beats", []) for w in beat.get("weather_grid", [])][:12],
             "narration": " ".join(beat.get("narration", "") for beat in st.get("beats", [])),
+            "deep_research_brief": (dossier_stories.get(str(st.get("story_rank"))) or {}).get("studied_research_brief", {}),
         }
         for st in package.get("top_stories", [])
     ],

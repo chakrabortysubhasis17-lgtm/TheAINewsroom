@@ -8,8 +8,10 @@ import sqlite3
 import sys
 import time
 from typing import Any, List, Optional
+from urllib.parse import quote_plus, urlparse
 
 from bs4 import BeautifulSoup
+import feedparser
 from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
@@ -17,6 +19,7 @@ import requests
 
 DB_PATH = "news_pipeline.db"
 OUTPUT_JSON = "broadcast_package.json"
+DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
 CREDENTIALS_PATH = r"D:\Projects\AINewsroom\api_credentials.json"
 MODEL_CANDIDATES = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -51,16 +54,16 @@ HELD_ACHIEVEMENT_PATH = os.path.join("assets", "pink_held_achievement.json")
 # 12-Hr Hard News (MORNING & EVENING) + 24-Hr Flagship All-Female Shows (PINK_BULLETIN & OWLS_BOX)
 EDITION_CONFIG = {
     "MORNING": {
-        "show_name": "MORNING EDITION",
+        "show_name": "MORNING RISER",
         "mode": "NEWS",
         "max_seconds": 515,
         "news_count": 5,
         "word_min": 860,
         "word_max": 940,
-        "bonus_label": "5m Emotional Top 5 News + 2m Panchang & 12-Rashi + 1.5m Meaningful Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
+        "bonus_label": "5m Deep Top 5 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
     },
     "PINK_BULLETIN": {
-        "show_name": "THE PINK BULLETIN",
+        "show_name": "PINK BULLETIN",
         "mode": "PINK_F2F",
         "max_seconds": 660,
         "news_count": 6,
@@ -69,13 +72,13 @@ EDITION_CONFIG = {
         "bonus_label": "2-Sister Story Arc (1-5: Weather Beauty -> Indian Fashion -> Global Guest -> Selfie -> OTT/Anime) + Bonus #6 Woman Achiever",
     },
     "EVENING": {
-        "show_name": "EVENING EDITION",
+        "show_name": "QUICK EVENING BITES",
         "mode": "NEWS",
         "max_seconds": 515,
         "news_count": 5,
         "word_min": 860,
         "word_max": 940,
-        "bonus_label": "5m Emotional Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m 48-Hr Bengal & India Weather + 0.8m Michelin Dinner & Tomorrow Watchlist",
+        "bonus_label": "5m Deep Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m Bengal & India Weather + 0.8m Comfort Dinner & Tomorrow Watchlist",
     },
     "OWLS_BOX": {
         "show_name": "OWL'S BOX",
@@ -379,8 +382,74 @@ def _extract_full_paragraphs(html: str) -> str:
   return "\n".join(paras)
 
 
-def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PATH):
-  """Fetches 100% UNSHORTENED article text for every Call-1 winning story + merged related URLs."""
+def _build_story_search_query(st: dict, primary_title: str) -> str:
+  raw = f"{st.get('category_slug', '')} {primary_title or st.get('flashpoint_summary', '')}"
+  words = [w for w in re.findall(r"[A-Za-z0-9]{3,}", raw) if w.lower() not in STOPWORDS]
+  unique_w = list(dict.fromkeys(words))[:8]
+  return " ".join(unique_w)
+
+
+def _discover_external_story_sources(
+    st: dict, primary_title: str, seen_domains: set[str], max_extra: int = 4
+) -> List[dict]:
+  """Fans out across Google News RSS (IN English + Bengali for WB) & Bing News RSS for multi-outlet depth."""
+  query = _build_story_search_query(st, primary_title)
+  if len(query) < 6 or max_extra <= 0:
+    return []
+
+  q_enc = quote_plus(query)
+  feed_urls = [
+      ("Google News IN", f"https://news.google.com/rss/search?q={q_enc}+when:2d&hl=en-IN&gl=IN&ceid=IN:en"),
+      ("Bing News", f"https://www.bing.com/news/search?q={q_enc}&format=rss"),
+  ]
+  if str(st.get("region", "")).upper() == "WEST_BENGAL":
+    feed_urls.insert(1, ("Google News BN", f"https://news.google.com/rss/search?q={q_enc}+when:2d&hl=bn&gl=IN&ceid=IN:bn"))
+
+  hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"}
+  ref_txt = f"{primary_title} {st.get('flashpoint_summary', '')} {st.get('category_slug', '')}"
+  ref_low = ref_txt.lower()
+  ref_tok = normalize_tokens(ref_txt)
+
+  discovered: List[dict] = []
+  for feed_lbl, furl in feed_urls:
+    if len(discovered) >= max_extra:
+      break
+    try:
+      resp = requests.get(furl, headers=hdrs, timeout=8)
+      if resp.status_code != 200:
+        continue
+      parsed = feedparser.parse(resp.content)
+      for entry in parsed.entries[:8]:
+        if len(discovered) >= max_extra:
+          break
+        e_title = re.sub(r"\s+", " ", str(entry.get("title") or "")).strip()
+        e_url = str(entry.get("link") or "").strip()
+        if not e_title or not e_url.startswith("http"):
+          continue
+        e_tok = normalize_tokens(e_title)
+        if not (e_tok & ref_tok) and not _fast_headlines_match(e_title.lower(), e_tok, ref_low, ref_tok, threshold=0.25):
+          continue
+        src_obj = entry.get("source")
+        src_name = (src_obj.get("title") if isinstance(src_obj, dict) else getattr(src_obj, "title", "")) or feed_lbl
+        dom = urlparse(e_url).netloc.replace("www.", "").lower()
+        key_dom = src_name.lower() if "google.com" in dom or "bing.com" in dom else dom
+        if key_dom in seen_domains:
+          continue
+        seen_domains.add(key_dom)
+        raw_sum = BeautifulSoup(str(entry.get("summary") or ""), "html.parser").get_text(" ", strip=True)
+        discovered.append({
+            "source": str(src_name).strip(),
+            "title": e_title,
+            "summary": raw_sum[:500],
+            "url": e_url,
+        })
+    except Exception:
+      continue
+  return discovered
+
+
+def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PATH, expand_external: bool = True):
+  """Harvests 4-6 distinct multi-outlet sources per winning story and scrapes 100% UNSHORTENED bodies."""
   if not os.path.isfile(db_path):
     return
   all_ids: List[str] = []
@@ -389,78 +458,146 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
       all_ids.append(st["source_article_id"])
     all_ids.extend(st.get("related_article_ids") or [])
   unique_ids = list(dict.fromkeys(aid for aid in all_ids if aid and not aid.startswith("SPECIAL_")))
-  if not unique_ids:
-    return
 
   conn = sqlite3.connect(db_path)
   conn.row_factory = sqlite3.Row
-  ph = ",".join("?" for _ in unique_ids)
-  rows = conn.execute(
-      f"SELECT article_id, source, title, summary, url FROM articles WHERE article_id IN ({ph})",
-      unique_ids,
-  ).fetchall()
-  conn.close()
-  by_id = {r["article_id"]: dict(r) for r in rows}
+  by_id: dict[str, dict] = {}
+  if unique_ids:
+    ph = ",".join("?" for _ in unique_ids)
+    rows = conn.execute(
+        f"SELECT article_id, source, title, summary, url FROM articles WHERE article_id IN ({ph})",
+        unique_ids,
+    ).fetchall()
+    by_id = {r["article_id"]: dict(r) for r in rows}
 
-  print(f"[Step 2 | Deep Fetch] Fetching FULL UNSHORTENED articles for {len(unique_ids)} winning URL(s)...", flush=True)
+  cutoff_db = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
+  recent_db_rows = [
+      dict(r)
+      for r in conn.execute(
+          "SELECT article_id, source, title, summary, url FROM articles WHERE fetched_at >= ? ORDER BY fetched_at DESC LIMIT 350",
+          (cutoff_db,),
+      ).fetchall()
+  ]
+  conn.close()
+
+  recent_indexed = [(r, str(r.get("title") or "").lower(), normalize_tokens(str(r.get("title") or ""))) for r in recent_db_rows]
+
+  story_sources: dict[int, List[dict]] = {}
+  urls_to_fetch: dict[str, str] = {}
+
+  for s_idx, st in enumerate(stories):
+    rk = int(st.get("rank", s_idx + 1))
+    st_ids = [st.get("source_article_id")] + list(st.get("related_article_ids") or [])
+    items: List[dict] = []
+    seen_domains: set[str] = set()
+    primary_title = ""
+
+    for aid in dict.fromkeys(x for x in st_ids if x in by_id):
+      rec = by_id[aid]
+      if not primary_title:
+        primary_title = str(rec.get("title") or "")
+      dom = urlparse(str(rec.get("url") or "")).netloc.replace("www.", "").lower()
+      if dom:
+        seen_domains.add(dom)
+      items.append({
+          "source": rec.get("source", ""),
+          "title": rec.get("title", ""),
+          "summary": rec.get("summary", ""),
+          "url": str(rec.get("url") or "").strip(),
+      })
+
+    # Internal DB cross-match for any extra outlets covering the same story
+    ref_t = primary_title or str(st.get("flashpoint_summary") or "")
+    ref_low, ref_tok = ref_t.lower(), normalize_tokens(ref_t)
+    if ref_tok:
+      for cand, c_low, c_tok in recent_indexed:
+        if len(items) >= 5:
+          break
+        dom = urlparse(str(cand.get("url") or "")).netloc.replace("www.", "").lower()
+        if not dom or dom in seen_domains:
+          continue
+        if _fast_headlines_match(c_low, c_tok, ref_low, ref_tok, threshold=0.45):
+          seen_domains.add(dom)
+          items.append({
+              "source": cand.get("source", ""),
+              "title": cand.get("title", ""),
+              "summary": cand.get("summary", ""),
+              "url": str(cand.get("url") or "").strip(),
+          })
+
+    # External multi-source RSS fan-out (Google News IN/BN + Bing News)
+    if expand_external and len(items) < 5:
+      ext_items = _discover_external_story_sources(st, primary_title, seen_domains, max_extra=5 - len(items))
+      items.extend(ext_items)
+
+    story_sources[rk] = items[:6]
+    for it in story_sources[rk]:
+      u = it["url"]
+      if u.startswith("http") and "#" not in u and u not in urls_to_fetch:
+        urls_to_fetch[u] = it.get("summary", "")
+
+  print(f"[Step 2 | Multi-Source Deep Fetch] Scraping {len(urls_to_fetch)} distinct URL(s) across {len(stories)} winning stories...", flush=True)
   fetched_body: dict[str, str] = {}
-  playwright_needed: List[tuple[str, str]] = []
+  playwright_needed: List[str] = []
   hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"}
 
-  for aid in unique_ids:
-    rec = by_id.get(aid)
-    if not rec:
-      continue
-    url = str(rec.get("url") or "").strip()
+  for url, fb_sum in urls_to_fetch.items():
     body = ""
-    if url.startswith("http") and "#" not in url:
+    if "news.google.com/" not in url:
       try:
-        resp = requests.get(url, headers=hdrs, timeout=12)
+        resp = requests.get(url, headers=hdrs, timeout=10, allow_redirects=True)
         if resp.status_code == 200:
           body = _extract_full_paragraphs(resp.text)
       except Exception:
         body = ""
     if len(body) >= 450:
-      fetched_body[aid] = body
-    elif url.startswith("http") and "#" not in url:
-      playwright_needed.append((aid, url))
+      fetched_body[url] = body
+    elif len(playwright_needed) < 10:
+      playwright_needed.append(url)
     else:
-      fetched_body[aid] = str(rec.get("summary") or "")
+      fetched_body[url] = body or fb_sum
 
   if playwright_needed:
-    print(f"[Step 2 | Deep Fetch] Using headless browser fallback for {len(playwright_needed)} JS/protected article(s)...", flush=True)
+    print(f"[Step 2 | Deep Fetch] Headless browser fallback for {len(playwright_needed)} JS/redirect URL(s)...", flush=True)
     try:
       from playwright.sync_api import sync_playwright
       with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
         page = browser.new_page(user_agent=hdrs["User-Agent"])
-        for aid, url in playwright_needed:
+        for url in playwright_needed:
           try:
-            page.goto(url, wait_until="domcontentloaded", timeout=18000)
+            page.goto(url, wait_until="domcontentloaded", timeout=15000)
             page.wait_for_timeout(1200)
             body = _extract_full_paragraphs(page.content())
-            fetched_body[aid] = body if len(body) > 120 else str(by_id[aid].get("summary") or "")
+            fetched_body[url] = body if len(body) > 140 else urls_to_fetch.get(url, "")
           except Exception:
-            fetched_body[aid] = str(by_id[aid].get("summary") or "")
+            fetched_body[url] = urls_to_fetch.get(url, "")
         browser.close()
     except Exception:
-      for aid, _ in playwright_needed:
-        fetched_body[aid] = str(by_id[aid].get("summary") or "")
+      for url in playwright_needed:
+        fetched_body[url] = urls_to_fetch.get(url, "")
 
-  for st in stories:
-    st_ids = [st.get("source_article_id")] + list(st.get("related_article_ids") or [])
+  for s_idx, st in enumerate(stories):
+    rk = int(st.get("rank", s_idx + 1))
     dossier = []
-    for aid in dict.fromkeys(x for x in st_ids if x in by_id):
-      rec = by_id[aid]
-      full_txt = fetched_body.get(aid) or str(rec.get("summary") or "")
+    seen_leads: List[tuple[str, set[str]]] = []
+    for it in story_sources.get(rk, []):
+      full_txt = (fetched_body.get(it["url"]) or it.get("summary") or "").strip()
+      if not full_txt:
+        continue
+      lead_snip = full_txt[:320].lower()
+      lead_tok = normalize_tokens(lead_snip)
+      if any(_fast_headlines_match(lead_snip, lead_tok, sl, st_t, threshold=0.78) for sl, st_t in seen_leads):
+        continue
+      seen_leads.append((lead_snip, lead_tok))
       dossier.append({
-          "source": rec.get("source", ""),
-          "headline": rec.get("title", ""),
+          "source": it.get("source", ""),
+          "headline": it.get("title", ""),
           "full_article_text": full_txt,
       })
     st["full_articles_dossier"] = dossier
     total_chars = sum(len(d["full_article_text"]) for d in dossier)
-    print(f"[Step 2 | Deep Fetch] Rank #{st.get('rank')} ({st.get('category_slug', '')}): {len(dossier)} source(s), {total_chars} chars loaded.", flush=True)
+    print(f"[Step 2 | Deep Fetch] Rank #{rk} ({st.get('category_slug', '')}): {len(dossier)} distinct source(s), {total_chars} chars loaded.", flush=True)
 
 
 def clean_and_parse_json(raw_text: str) -> Any:
@@ -566,8 +703,9 @@ class DialogueTurn(BaseModel):
   )
   line: str = Field(
       description=(
-          "Natural 10-16 word conversational line in simple spoken English. ALWAYS write numbers, ratings, temps, and "
-          "percentages as CRISP DIGITS (e.g. '8.5/10', '21.7°C', '80%', '14.4°C', '45°')—NEVER spell numbers out as words."
+          "Crisp 7-12 word (~3 seconds) spoken line in plain, mature everyday Indian English. EVERY SINGLE TURN must "
+          "drop ONE fresh concrete detail, twist, quote, number, or forward-pull hook—ZERO filler, ZERO kiddy tone. "
+          "ALWAYS write numbers, ratings, temps, and percentages as CRISP DIGITS (e.g. '8.5/10', '21.7°C', '80%', '14.4°C', '45°')."
       )
   )
 
@@ -589,6 +727,16 @@ class VisualBeat(BaseModel):
   )
   bgm_mood: str = Field(
       description="Strictly one of: BREAKING_TENSION, DARK_INVESTIGATIVE, TRIUMPH_SPORTS, CULINARY_LIFESTYLE, AMBIENT_NIGHT"
+  )
+  sfx_cue: str = Field(
+      default="",
+      description=(
+          "Optional situational SFX filename from studio library matching this beat's exact action/mood "
+          "(e.g. 'explosion.mp3', 'glass_break.mp3', 'crowd_murmur.mp3', 'slam.mp3', 'wardrum.mp3', 'rain.mp3', "
+          "'thunder.mp3', 'ocean.mp3', 'forest.mp3', 'wind1.mp3', 'car1.mp3', 'steam_engine.mp3', 'market.mp3', "
+          "'coin.mp3', 'cooking1.mp3', 'cheer1.mp3', 'sparkle.mp3', 'chime.mp3', 'clock.mp3', 'paper1.mp3', "
+          "'crickets.mp3', 'gasp.mp3', 'heartwarm.mp3', 'achievement.mp3', 'alert.mp3'). Leave '' if unsure."
+      ),
   )
   dialogue_turns: List[DialogueTurn] = Field(
       default_factory=list,
@@ -732,36 +880,69 @@ class BroadcastPackage(BaseModel):
   ticker_items: List[TickerItem]
 
 
-class DeepNewsBatch(BaseModel):
-  top_5_news: List[MainStoryPackage] = Field(
-      description="Strictly the 5 prioritized news stories articulated into max 3 slides each using 100% of the full unshortened source articles."
+class StudiedResearchBrief(BaseModel):
+  exact_place_time_scale: str = Field(
+      description="Exact town/locality, time/date, radius/distance, and verified scale from the full source articles."
+  )
+  micro_timeline_and_trigger: str = Field(
+      description="Exact sequence of events: what triggered it first -> what happened next -> official/police response."
+  )
+  hidden_friction_and_backstory: str = Field(
+      description="Crucial 'wait, really?' backstory, history, or sticking point missed by shallow headlines."
+  )
+  ground_human_impact: str = Field(
+      description="Concrete impact on ordinary families, commuters, patients, or eyewitnesses."
+  )
+  official_status_and_caveats: str = Field(
+      description="Named officials/agencies, competing claims/quotes, and exact legal/investigation caveats."
+  )
+  verified_key_numbers: List[str] = Field(
+      description="Exact verified numbers/amounts/counts reconciled across outlets (every number on screen MUST come from here)."
+  )
+  visual_facts_for_artwork: str = Field(
+      description="Concrete visual facts for the illustrator: exact setting, day/night light, attire, vehicles, and exact subject gender."
+  )
+
+
+class SingleDeepStoryOutput(BaseModel):
+  studied_research_brief: StudiedResearchBrief = Field(
+      description="BBC-depth 5-layer research dossier extracted from ALL provided unshortened multi-source articles."
+  )
+  story_package: MainStoryPackage = Field(
+      description="Strictly 1 deep news story articulated into max 3 slides in plain local Kolkata/Indian English (ANANYA + MEERA)."
   )
 
 
 class UtilityAndPackagingBatch(BaseModel):
   bulletin_title: str = Field(
-      description="Punchy 4-6 word uppercase hook naming top 2 specific subjects."
+      description="Clean 4-6 word uppercase hook naming top 2 stories (ZERO prefix like 'MORNING BRIEFING:' or 'EVENING EDITION:')."
   )
   lead_boom_catchphrase: str = Field(
-      description="Tight 3-6 word (under 42 chars) ALL-CAPS breaking catchphrase about the REAL deep trigger of Story #1."
+      description="BBC-STYLE GIANT HERO TITLE: STRICTLY 2 to 4 ALL-CAPS words (under 26 chars, e.g. 'SERBIA FACTORY BLAST', 'DIAMOND HARBOUR CLASH')."
   )
   lead_teaser_summary: str = Field(
       description="2-3 crisp plain-English sentences capturing Story #1's exact deep trigger, caveat if needed, and closing curiosity question."
   )
   your_voice_debate_cta: str = Field(
-      description="ONE plain, relatable middle-class either/or question strictly about Story #1's real conflict."
+      description="ONE plain, relatable middle-class either/or question strictly about Story #1's real conflict (ZERO engagement bait)."
   )
   social_caption: str = Field(
       description="Concise 2-sentence plain-English summary of Story #1 + curiosity question."
   )
   intro_beat: VisualBeat = Field(
-      description="FAST 8-12 SECOND COLD HOOK (20-28 words across 2 turns by ANANYA & MEERA) opening directly with Story #1's real deep trigger + today's weekday/holiday check-in. ZERO helpline numbers."
+      description=(
+          "FAST 8-12 SECOND COLD HOOK (20-28 words across 2 turns by ANANYA & MEERA) teasing Story #1 + today's holiday/weekday check-in. "
+          "NEVER repeat Story #1 Beat 1's opening sentence verbatim! Put ONE crisp 5-8 word BBC sub-line in card_takeaways."
+      )
   )
   utility_segments: List[MainStoryPackage] = Field(
-      description="Segments #6 and #7 ONLY (Morning: Rashifal + Weather/Gold/Markets; Evening: Markets/Gold + Weather/Dinner/Watchlist)."
+      description="Segments #6 and #7 ONLY (Morning: ALL 12 Rashis across 4 beats + Weather/Gold/Markets; Evening: Markets/Gold + Weather/Dinner/Watchlist)."
   )
   outro_beat: VisualBeat = Field(
-      description="34-46 words across 2 turns (MEERA asks your_voice_debate_cta; ANANYA promotes The Pink Bulletin, Owl's Box & next news bulletin)."
+      description=(
+          "34-46 words across 2 turns (MEERA asks your_voice_debate_cta; ANANYA promotes The Pink Bulletin, Owl's Box & next news bulletin). "
+          "ZERO Meta engagement bait ('vote in comments', 'drop a comment')! Put 2 concrete A:/B: stances in screen_bullets."
+      )
   )
 
 
@@ -1283,6 +1464,123 @@ def get_day_and_holiday_context(now_ist: datetime, edition_slot: str) -> dict:
   }
 
 
+RASHI_PATTERNS: list[tuple[str, str]] = [
+    ("Mesh (Aries)", r"\b(mesh|aries)\b"),
+    ("Brisha (Taurus)", r"\b(brisha|vrishabha|vrishab|taurus)\b"),
+    ("Mithun (Gemini)", r"\b(mithun|gemini)\b"),
+    ("Karkat (Cancer)", r"\b(karkat|kark|cancer)\b"),
+    ("Singha (Leo)", r"\b(singha|singh|leo)\b"),
+    ("Kanya (Virgo)", r"\b(kanya|virgo)\b"),
+    ("Tula (Libra)", r"\b(tula|libra)\b"),
+    ("Vrishchik (Scorpio)", r"\b(vrishchik|vrishchika|scorpio)\b"),
+    ("Dhanu (Sagittarius)", r"\b(dhanu|dhunu|sagittarius)\b"),
+    ("Makar (Capricorn)", r"\b(makar|makara|capricorn)\b"),
+    ("Kumbha (Aquarius)", r"\b(kumbha|kumbh|aquarius)\b"),
+    ("Meen (Pisces)", r"\b(meen|meena|pisces)\b"),
+]
+
+
+def find_missing_rashis(segments: List[dict]) -> List[str]:
+  """Returns any of the 12 zodiac signs missing across ASTROLOGY beats."""
+  astro_chunks = []
+  for seg in segments:
+    seg_reg = str(seg.get("region", "")).upper()
+    for b in seg.get("beats") or []:
+      b_reg = str(b.get("beat_region") or seg_reg).upper()
+      if "ASTROLOGY" in b_reg or "RASHI" in str(b.get("beat_category") or seg.get("category", "")).upper():
+        astro_chunks.append(str(b.get("narration") or ""))
+        for t in b.get("dialogue_turns") or []:
+          astro_chunks.append(str(t.get("line") or ""))
+  blob = " ".join(astro_chunks)
+  if not blob.strip():
+    return []
+  return [name for name, pat in RASHI_PATTERNS if not re.search(pat, blob, re.I)]
+
+
+def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edition_slot: str):
+  """Deterministic guardrails: strips redundant prefixes, engagement bait, prompt leaks & syncs Market/Bullion widgets."""
+  # 1. Strip redundant header prefix (e.g. 'MORNING BRIEFING: ...')
+  bt = str(package_data.get("bulletin_title") or "").strip()
+  bt = re.sub(r"^(?:MORNING|EVENING|NIGHTLY|AFTERNOON)\s+(?:BRIEFING|EDITION|NEWS|BULLETIN)\s*[:|\-–—]\s*", "", bt, flags=re.I).strip()
+  if bt:
+    package_data["bulletin_title"] = bt
+
+  # 2. Prevent intro_beat from repeating Story #1 Beat 1's opening sentence verbatim
+  intro = package_data.get("intro_beat") or {}
+  stories = package_data.get("top_stories") or []
+  if intro and stories and stories[0].get("beats"):
+    st1_narr = str(stories[0]["beats"][0].get("narration") or "").strip()
+    st1_first = re.split(r"(?<=[.!?])\s+", st1_narr)[0] if st1_narr else ""
+    if st1_first and intro.get("dialogue_turns") and len(intro["dialogue_turns"]) >= 2:
+      last_ln = str(intro["dialogue_turns"][-1].get("line") or "").strip()
+      if last_ln and headlines_match(last_ln, st1_first, threshold=0.65):
+        intro["dialogue_turns"][-1]["line"] = "Let's unpack what really triggered this and everything else you need today."
+        intro["narration"] = " ".join(str(t.get("line") or "").strip() for t in intro["dialogue_turns"])
+
+  # 3. Clean leaked internal prompt words & Meta engagement bait across all beats
+  banned_chip_re = re.compile(r"\b(NO\s+GENDER\s+FILTERS?|GENDER[\s-]+NEUTRAL|VOTE\s+IN\s+COMMENTS?|DROP\s+A\s+COMMENT|COMMENT\s+BELOW)\b", re.I)
+  bait_speech_re = re.compile(r"\b(cast\s+your\s+vote\s+in\s+(?:our\s+)?comments|vote\s+in\s+(?:our\s+)?comments|drop\s+a\s+comment\s+below)\b", re.I)
+
+  all_beats = [b for b in [intro, package_data.get("outro_beat")] if isinstance(b, dict)]
+  for st in stories:
+    all_beats.extend(st.get("beats") or [])
+
+  for b in all_beats:
+    hs = str(b.get("hero_stat") or "").strip()
+    if banned_chip_re.search(hs):
+      b["hero_stat"] = "YOUR VOICE MATTERS" if ("VOTE" in hs.upper() or "COMMENT" in hs.upper()) else "ALL-NIGHT ADDA"
+    clean_chips = []
+    for ch in b.get("screen_bullets") or []:
+      ch_s = str(ch).strip()
+      if banned_chip_re.search(ch_s):
+        ch_s = "ALL-NIGHT ADDA" if "GENDER" in ch_s.upper() else "YOUR VIEW"
+      if ch_s:
+        clean_chips.append(ch_s)
+    b["screen_bullets"] = clean_chips
+    if b.get("narration") and bait_speech_re.search(b["narration"]):
+      b["narration"] = bait_speech_re.sub("share your view", b["narration"])
+    for t in b.get("dialogue_turns") or []:
+      if t.get("line") and bait_speech_re.search(t["line"]):
+        t["line"] = bait_speech_re.sub("share your view", t["line"])
+
+  # 4. Disable widgets on ASTROLOGY (zero scroll collision) & deterministically lock MARKETS/BULLION widgets to live data
+  nse_data = live_grounding_data.get("nse_gainers_losers") or live_grounding_data.get("market_closing_summary") or {}
+  bull_data = live_grounding_data.get("bullion_rates_inr") or live_grounding_data.get("bullion_prices_inr") or {}
+  for st in stories:
+    s_reg = str(st.get("region", "")).upper()
+    for b in st.get("beats") or []:
+      eff_reg = str(b.get("beat_region") or s_reg).upper()
+      if "ASTROLOGY" in eff_reg:
+        b["visual_stats"] = []
+      elif eff_reg == "MARKETS" and nse_data:
+        idx_map = nse_data.get("indices") or {}
+        buys = nse_data.get("buy_recommendations") or []
+        avoids = nse_data.get("sell_avoid_recommendations") or []
+        synced_rows = []
+        if (idx_map.get("NIFTY_50") or {}).get("price"):
+          synced_rows.append(f"NIFTY 50: {idx_map['NIFTY_50']['price']:,.1f}")
+        if (idx_map.get("SENSEX") or {}).get("price"):
+          synced_rows.append(f"SENSEX: {idx_map['SENSEX']['price']:,.1f}")
+        if buys:
+          b0 = buys[0]
+          synced_rows.append(f"BUY ON DIPS: {b0['symbol']} ₹{b0['buy_zone_inr']} (Tgt ₹{b0['near_term_target_inr']})")
+        if avoids:
+          a0 = avoids[0]
+          synced_rows.append(f"AVOID: {a0['symbol']} (₹{a0['current_price_inr']})")
+        if synced_rows:
+          b["visual_stats"] = synced_rows[:4]
+      elif eff_reg == "BULLION" and bull_data and not b.get("visual_stats"):
+        b_rows = []
+        if bull_data.get("gold_24k_10g_inr_est"):
+          b_rows.append(f"GOLD 24K (10G): ₹{bull_data['gold_24k_10g_inr_est']:,}")
+        if bull_data.get("gold_22k_10g_inr_est"):
+          b_rows.append(f"GOLD 22K (10G): ₹{bull_data['gold_22k_10g_inr_est']:,}")
+        if bull_data.get("silver_1kg_inr_est"):
+          b_rows.append(f"SILVER (1 KG): ₹{bull_data['silver_1kg_inr_est']:,}")
+        if b_rows:
+          b["visual_stats"] = b_rows[:4]
+
+
 def save_held_achievement(teaser_text: str, edition_id: str):
   clean = (teaser_text or "").strip()
   if not clean:
@@ -1332,8 +1630,8 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
    - Persona: **Sharp, Relatable Life Coach & Astrologer** (`emotion: "COZY_INTIMATE"`, `voice_rate: "+0%"`, `voice_pitch: "+0Hz"`, `bgm_mood: "CULINARY_LIFESTYLE"`).
    - **ZERO robotic transitions** (NEVER say *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"*).
    - Make every sign exciting and practical—give **1 smart win to grab** or **1 trap to dodge** today (money, boss/office, family, or travel).
-   - ALWAYS spell every sign EXACTLY as shown below across **4 beats** (3 signs per beat, **56–64 words per beat**):
-     - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window + **Mesh (Aries)**, **Brisha (Taurus)**, **Mithun (Gemini)**
+   - **MANDATORY 12-SIGN COVERAGE (NEVER SKIP A SINGLE SIGN!):** Leave `visual_stats: []` on ALL 4 Rashifal beats and write crisp direct sign lines (ZERO filler lines like *"Moving to Karkat..."*). Every beat MUST cover its exact 3 signs:
+     - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window AND speak ALL THREE signs: **Mesh (Aries)**, **Brisha (Taurus)**, **Mithun (Gemini)**!
      - Beat 2 (`STAT_CALLOUT`, `hero_stat: "12 RASHI GUIDE"`): **Karkat (Cancer)**, **Singha (Leo)**, **Kanya (Virgo)**
      - Beat 3 (`IMPACT_CARD`): **Tula (Libra)**, **Vrishchik (Scorpio)**, **Dhanu (Sagittarius)**
      - Beat 4 (`IMPACT_CARD`): **Makar (Capricorn)**, **Kumbha (Aquarius)**, **Meen (Pisces)** + 1 fun practical question.
@@ -1341,7 +1639,7 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
    - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Winter Hills & 1-Hr Escape** — Use ONLY `last_night_or_tonight_chill_min_c` for the chill and `today_afternoon_warm_max_c` for afternoon warmth (NEVER call afternoon max a "chill"!). Mention Kolkata/Bengal + North/South/West + Darjeeling/Shimla, explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold & Silver Utility** — Cite 24K/22K Gold per 10g & Silver per kg, driven through `upcoming_gold_occasion` in warm local talk (*"Buying a wedding gift this week? Wait till you see gold prices..."* + jeweller GST/making-charges note).
-     - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then recommend 1–2 `buy_recommendations` (citing `buy_zone_inr` & `near_term_target_inr`) AND 1–2 `sell_avoid_recommendations`, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
+     - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
 """
     return instructions, live_data, 7
 
@@ -1365,7 +1663,7 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
 Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** and **MEERA** obeying `day_and_holiday_context` (light affectionate teasing allowed—e.g. Meera teasing Ananya about weekend laziness or skipping cooking! NEVER mention "shutting your laptop" on Saturday/Sunday!):
 6. **Segment #6 — Dalal Street & Occasion Gold (~1.2 mins / ~140–160 words | `region: "BULLION"`, `category: "STOCKS & GOLD"`, `source_article_id: "SPECIAL_BULLION"`):**
    - Emit **2 crisp conversational beats** (`ANANYA` + `MEERA`, **68–78 words per beat**, `bgm_mood: "BREAKING_TENSION"`):
-     - Beat 1 (`HOOK_CARD`, `emotion: "TENSE_URGENT"`): **OBEY `day_and_holiday_context.market_calendar_rule`!** On Sat/Sun, NEVER say *"tomorrow's open"*—say *"Markets are closed this weekend; here's Friday's close and Monday's watchlist"*! Cite Nifty/Sensex levels, then Meera recommends **1–2 Buy-on-Dips picks** (`buy_recommendations` with `buy_zone_inr` & `near_term_target_inr`) AND **1–2 Sell/Avoid stocks** (`sell_avoid_recommendations`), closing with *"for educational study only"*. Put `BUY:` / `AVOID:` chips in `screen_bullets`!
+     - Beat 1 (`HOOK_CARD`, `emotion: "TENSE_URGENT"`): **OBEY `day_and_holiday_context.market_calendar_rule`!** On Sat/Sun, NEVER say *"tomorrow's open"*—say *"Markets are closed this weekend; here's Friday's close and Monday's watchlist"*! Cite Nifty/Sensex levels, then Meera **MUST speak the exact #1 stock from `buy_recommendations` (with exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put `BUY:` / `AVOID:` chips in `screen_bullets`!
      - Beat 2 (`STAT_CALLOUT`, `emotion: "COZY_INTIMATE"`): Bridge naturally to family gifting (*"Buying a wedding gift soon? Look at gold rates..."*)—cite 24K/22K Gold & Silver tied to `upcoming_gold_occasion` + GST/making charges note.
 7. **Segment #7 — Tonight's Chill, Comfort Dinner & Tomorrow's Watchlist (~1.8 mins / ~215–240 words | `region: "WEATHER"`, `category: "WEATHER & TONIGHT"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 vivid connected beats** (**70–80 words per beat**):
@@ -1405,7 +1703,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 - **FAST 8–12 SECOND COLD HOOK (`intro_beat` — STRICTLY 22–32 WORDS ACROSS 2 TURNS — ZERO PROGRAM INDEX!):**
   - Turn 1 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Daily check-in matched to `day_and_holiday_context` + playful nudge straight into `todays_story_situation` (e.g., *"Hey Didi, listen na—biye bari is in 3 days, what are you even wearing? And my skin feels so tight!"*).
   - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Affectionate tease + open loop (*"First stop stealing my hot water in the shower! Sit down, we're fixing your whole prep right now."*).
-  - Put **2 short hook takeaways** in `intro_beat.card_takeaways` so Frame 1 has zero empty space!
+  - Set `lead_boom_catchphrase` to **2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars, e.g. `BIYE BARI GLOW?`, `WINTER SKIN FIX`) and put **1 crisp 5–8 word sub-line** in `intro_beat.card_takeaways` (BBC-style clean Frame-1 hero!).
 
 1. **Segment #1 — Weather Beauty Fix (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats):**
    - **LEAD WITH THE FIX & MISTAKE FIRST (NEVER open with a dry weather report!):**
@@ -1440,7 +1738,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 2 turns + VISUAL A-vs-B POLL):**
   - `SOHINI` (`INDIA`, `COZY_INTIMATE`) asks `your_voice_debate_cta` (relatable either/or women's question).
-  - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow The Pink Bulletin right here for beauty, fashion, selfie tips and women's wins—we will meet you again tomorrow at 2 PM, and catch Owl's Box tonight!"*
+  - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow Pink Bulletin on The AI Newsroom for beauty, fashion, selfie tips and women's wins—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM and Owl's Box tonight!"*
   - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`).
 """
     return instructions, live_data, 6
@@ -1509,7 +1807,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
 6. **Segment #6 — BONUS WIND-DOWN: Bedtime Home Remedies & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "BONUS WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Open with a warm bonus pivot (*"Before we call it a night, time for our bonus bedtime ritual with Didi..."*).
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`): Mohua shares 2 safe, seasonal Indian kitchen/Ayurvedic wellness remedies (matched to today's live weather/late-night screen fatigue), briefly noting kitchen remedies support daily wellness and never replace a doctor.
-   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`): All 3 voices riff briskly through all **12 Zodiac Signs** for tomorrow morning using `Bengali Rashi (English Sign)` (`Mesh (Aries)` through `Meen (Pisces)`).
+   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): All 3 voices MUST name **EVERY SINGLE ONE of the 12 Zodiac Signs individually**—4 signs per speaker (`SHREYA`: Mesh, Brisha, Mithun, Karkat; `KOEL`: Singha, Kanya, Tula, Vrishchik; `MOHUA`: Dhanu, Makar, Kumbha, Meen)—NEVER skip Makar, Kumbha, or Meen, and NEVER print `NO GENDER FILTERS` on any card chip!
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 3 MANDATORY TURNS — ALL 3 VOICES):**
   - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Invites everyone to meet right here, **same place, same time tomorrow** on **Owl's Box**, and spreads warm love.
@@ -1590,7 +1888,7 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 - **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional newspaper covering the same event.
 - **Mandatory West Bengal Presence:** At least **1 to 2 of the Top 5 stories MUST be `WEST_BENGAL`** whenever West Bengal candidates are present.
 - **Freshness & Story #1 Lead Rule:** Reject stale/archival events older than 24 hours. Story #1 MUST have an active shock verb (*Arrests, Bans, Slashes, Strikes, Exposes, Clashes, Fires*) and a named person, city, or institution.
-- **Exclusions:** Exclude dry portal launches, routine rural scheme PR, corporate share tables, gold/fuel lists, and coaching PR from the Top 5 News.
+- **Editorial Worthiness Audit (Think Like a Chief Editor):** Spend maximum judgment picking ONLY stories that genuinely matter to everyday Kolkata, Bengal, and Indian households—high real-life impact (safety, bills, jobs, travel, courts, major clashes, global shocks with clear ripple effects), strong emotional/human stakes, and real multi-source momentum. Reject minor police blotters, vague unnamed rumours, dry portal/app launches, routine PR ceremonies, share tables, and filler press notes.
 
 ### 2. MANDATORY DEBATE, HUMAN STAKE & HISTORICAL DEPTH EXTRACTION (FOR EACH OF THE TOP 5):
 - **HEALTH:** Contrast ignored past failures vs urgent action now, centered on ordinary families.
@@ -1652,48 +1950,85 @@ CANDIDATE STORIES:
   # Fetch 100% UNSHORTENED full article text for the 5 winning briefs + merged URLs before Call 2!
   enrich_winners_with_full_articles(slate_data["top_5_stories"])
 
+  deep_research_dossier: dict[str, Any] = {"edition_id": edition_id, "stories": {}}
+
   if show_mode == "NEWS":
     day_ctx = live_grounding_data.get("day_and_holiday_context") or get_day_and_holiday_context(now_ist, edition_slot)
     next_promo = (
-        "Catch The Pink Bulletin this afternoon at 2 PM for sisterly beauty, fashion and selfie adda, Owl's Box tonight, and our Evening News at 7 PM."
+        "Catch Pink Bulletin this afternoon at 2 PM for beauty, fashion and selfie tips, Quick Evening Bites at 7 PM, and Owl's Box tonight on The AI Newsroom."
         if edition_slot == "MORNING"
-        else "Catch Owl's Box tonight for cozy OTT ratings, travel and remedies, The Pink Bulletin tomorrow at 2 PM, and Morning News at 8 AM."
+        else "Catch Owl's Box tonight for OTT ratings, travel and remedies, Morning Riser tomorrow at 8 AM, and Pink Bulletin at 2 PM on The AI Newsroom."
     )
 
-    # --- CALL 2A: DEEP NEWS ARTICULATION (100% UNSHORTENED ARTICLES -> 5 STORIES, MAX 3 SLIDES EACH) ---
-    call2a_prompt = f"""
-You are the Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
-Perform **Stage 2A: Deep Investigative News Articulation** for the **5 Prioritized Stories ONLY** (do NOT generate Intro, Outro, Weather, Gold, Markets, or Rashifal yet—those happen in Call 2B!).
+    # --- STAGE 2A: PER-STORY DEEP-DIVE STUDIED ARTICULATION (1 FOCUSED CALL PER WINNING STORY) ---
+    deep_news_list: List[dict] = []
+    for s_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
+      rk = int(brief.get("rank", s_idx))
+      slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
+      per_story_prompt = f"""
+You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
+Deep-dive into **Story #{rk} of 5 ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
 
-### 1. DIG INTO THE FULL UNSHORTENED ARTICLES (`full_articles_dossier`):
-- Read **EVERY SINGLE PARAGRAPH** of `full_articles_dossier` for each story!
-- **NEVER summarize just the headline!** Extract the **real underlying trigger, eyewitness/police claims, named people, exact quotes, and competing sides** (for example: if a convoy attack started after allegations of a vehicle hitting pedestrians, lead with THAT exact trigger!).
-- Keep real terms/names intact, explaining any legal/technical term inline in simple everyday Indian English.
+### STEP 1 — FILL `studied_research_brief` FIRST (BBC 5-LAYER DEPTH CHECKLIST):
+Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
+1. **Exact Geography, Time & Scale** (exact town/locality, hour, radius, exact verified count—reconcile conflicting counts across outlets!).
+2. **Micro-Timeline & Root Trigger** (what actually set it off first -> what happened next -> official/police response).
+3. **Hidden Friction & Backstory** (the crucial *"wait, really?"* detail, history, rival claims, or sticking point missed by shallow headlines).
+4. **Ground Human Impact** (concrete effect on families, commuters, patients, taxpayers, or eyewitnesses).
+5. **Official Status, Caveats & Verified Numbers** (every number on a card MUST appear in `verified_key_numbers`!).
+6. **Visual Facts for Artwork** (exact location, daylight vs night, attire, subject gender—never substitute men for women!).
 
-### 2. LOCAL KOLKATA/INDIAN EVERYDAY ENGLISH + ALL-FEMALE INDIAN DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):
-- **TONED DOWN TO LOCALS:** Write crisp, plain spoken Indian English (7–11 word sentences, zero UPSC/Western law-textbook words like *"surveillance networks"*, *"criminally liable"*, *"geopolitical calculus"*, *"bilateral realignments"*, *"private fiefdoms"*, *"statistical buffers"*).
-- **SLIDE-BY-SLIDE DISCUSSION (MAX 3 SLIDES PER STORY, ~105–125 WORDS PER STORY TOTAL):**
-  - **Slide 1 (`HOOK_CARD`):** **ANANYA** reads the deep breaking trigger solo (1–2 turns in `dialogue_turns`, ~34–40 words).
-  - **Slide 2 (`STAT_CALLOUT`):** **MEERA** jumps in (*"Wait Ananya, what actually set this off?"*) and **ANANYA & MEERA** trade 3–4 short, plain-English turns unpacking the full backstory, quotes, competing claims, and rupee/safety/visa impact (~40–48 words).
-  - **Slide 3 (`IMPACT_CARD`):** **ANANYA & MEERA** wrap with the grounded local takeaway, optional Indian helpline (ONLY if genuinely relevant—never forced!), and ONE plain question an ordinary citizen actually cares to debate (~34–42 words).
-- **VISUAL-FIRST CARDS:** Populate `card_takeaways` with **2 to 3 ultra-plain bullets (5–9 words each)** on every slide; use crisp digits on `hero_stat`, `screen_bullets`, and `narration`; sync `narration` with joined `dialogue_turns`.
-- **DAY & HOLIDAY AWARENESS:** {json.dumps(day_ctx, ensure_ascii=False)}
+### STEP 2 — WRITE `story_package` (FULL ADULT DEPTH + SIMPLE VOCABULARY + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
+- **ALL-FEMALE ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY).**
+- **SIMPLE WORDS, FULL ADULT JOURNALISM (NEVER KIDS' NEWS!):**
+  - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, rival claims, geopolitics, exact quotes, and real human stakes. NEVER water down facts, NEVER simplify the news into a children's story, and NEVER use a childish or teacher-like tone!
+  - Use **plain, clean everyday Indian English** whose *words* are simple enough for a Class 6 student to follow effortlessly, delivered with **sharp, credible, prime-time adult authority**.
+  - Swap stiff jargon for direct plain words (`allegations` -> `claims`, `detonations` -> `loud blasts`, `evacuated` -> `moved to safety`, `bilateral` -> `two-country`, `escalation` -> `rising tension`, `retaliation` -> `hitting back`, `infrastructure` -> `roads and buildings`, `accountability` -> `responsibility`). Keep real names, sections, and global terms intact, clarifying any technical word inline in 4–6 plain words.
+- **EVERY-3-SECONDS INTEREST ITERATION RULE ("EXPECTING MORE"):**
+  - Every turn in `dialogue_turns` MUST be **7 to 12 words (~3 seconds)**!
+  - **ZERO filler turns:** Every single 3-second turn MUST deliver a **brand-new concrete detail, twist, quote, number, or forward-pull hook** (*"But wait—the real trigger goes deeper..."*, *"And here is the catch nobody noticed..."*, *"Police just revealed..."*) so momentum escalates every 3 seconds and viewers stay hooked expecting more!
+- **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
+- **ZERO HALLUCINATED CARD NUMBERS:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST be verified in `studied_research_brief` AND spoken aloud in that slide's `dialogue_turns`!
+- **EXACT 3-SLIDE STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE, ~3s PER TURN):**
+  - **Slide 1 (`HOOK_CARD` — 3 crisp ~3-sec turns by `ANANYA`, ~34–42 words):** Turn 1 = shock trigger + exact place/time; Turn 2 = concrete scale/human stake; Turn 3 = sharp curiosity cliffhanger pulling into Slide 2!
+  - **Slide 2 (`STAT_CALLOUT` — 4 crisp ~3-sec turns between `MEERA` & `ANANYA`, ~44–52 words):** Unpack the hidden friction, backstory, direct quotes, competing claims, and rupee/safety/political fallout—one fresh revelation every 3 seconds!
+  - **Slide 3 (`IMPACT_CARD` — 3–4 crisp ~3-sec turns between `ANANYA` & `MEERA`, ~36–44 words):** Official action/next flashpoint, optional Indian helpline (ONLY if genuinely relevant), and ONE sharp adult citizen debate question.
+- **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; populate 2–3 ultra-plain `card_takeaways` (5–9 words each), exact `highlight_words` from `screen_headline`, optional `visual_stats` (3 crisp `LABEL: VALUE` rows on data-heavy stories), and a situational `sfx_cue`.
+- **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 
-5 WINNING STORIES WITH COMPLETE UNSHORTENED SOURCE ARTICLES:
-{json.dumps(slate_data["top_5_stories"], ensure_ascii=False)}
+STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
+{json.dumps(brief, ensure_ascii=False)}
 """
-    print(f"[{edition_id}] GEMINI CALL 2A/3: Deep News Articulation (Full Unshortened Articles)...", flush=True)
-    deep_news_res = call_gemini_structured(
-        keys=keys,
-        prompt=call2a_prompt,
-        schema_cls=DeepNewsBatch,
-        validator_fn=lambda d: len(d.get("top_5_news", [])) >= 5,
-        stage_label="Gemini Call 2A - Deep News",
-        temperature=0.45,
-    )
-    deep_news_list = list(deep_news_res["top_5_news"])
+      print(f"[{edition_id}] GEMINI CALL 2A ({rk}/5): Deep-Dive Studied Articulation -> {slug_lbl}...", flush=True)
+      story_out = call_gemini_structured(
+          keys=keys,
+          prompt=per_story_prompt,
+          schema_cls=SingleDeepStoryOutput,
+          validator_fn=lambda d: bool(d.get("story_package", {}).get("beats")) and bool(d.get("studied_research_brief")),
+          stage_label=f"Gemini Call 2A ({rk}/5) - {slug_lbl}",
+          temperature=0.42,
+      )
+      st_pkg = story_out["story_package"]
+      st_pkg["story_rank"] = rk
+      st_pkg["source_article_id"] = brief.get("source_article_id", st_pkg.get("source_article_id", ""))
+      st_pkg["related_article_ids"] = brief.get("related_article_ids", st_pkg.get("related_article_ids", []))
+      st_pkg["trp_score"] = brief.get("trp_score", st_pkg.get("trp_score", 70))
+      st_pkg["region"] = brief.get("region", st_pkg.get("region", "INDIA"))
+      deep_news_list.append(st_pkg)
+      deep_research_dossier["stories"][str(rk)] = {
+          "category_slug": st_pkg.get("category_slug", slug_lbl),
+          "region": st_pkg.get("region", "INDIA"),
+          "studied_research_brief": story_out["studied_research_brief"],
+      }
 
-    # Compact summary of the 5 deep stories so Call 2B builds a killer Intro, Utility Segments & Outro
+    os.makedirs(os.path.dirname(DOSSIER_JSON), exist_ok=True)
+    with open(DOSSIER_JSON, "w", encoding="utf-8") as df:
+      json.dump(deep_research_dossier, df, indent=2, ensure_ascii=False)
+    print(f"[Step 2 | Dossier] Saved 5 BBC-depth research briefs -> {DOSSIER_JSON}", flush=True)
+
+    st1_beat1_narr = deep_news_list[0]["beats"][0]["narration"] if (deep_news_list and deep_news_list[0].get("beats")) else ""
+    st1_first_sent = re.split(r"(?<=[.!?])\s+", st1_beat1_narr.strip())[0] if st1_beat1_narr else ""
+
     deep_hooks_summary = [
         {
             "rank": st.get("story_rank"),
@@ -1703,32 +2038,38 @@ Perform **Stage 2A: Deep Investigative News Articulation** for the **5 Prioritiz
             "headline": st["beats"][0]["screen_headline"] if st.get("beats") else "",
             "lead_narration": st["beats"][0]["narration"] if st.get("beats") else "",
             "closing_question": st["beats"][-1]["narration"] if st.get("beats") else "",
+            "studied_brief": deep_research_dossier["stories"].get(str(st.get("story_rank")), {}).get("studied_research_brief", {}),
         }
         for st in deep_news_list
     ]
 
-    # --- CALL 2B: INTRO HOOK, LOCAL UTILITY SEGMENTS (#6-#7) & OUTRO ---
+    # --- CALL 2B: BBC-STYLE INTRO HOOK, LOCAL UTILITY SEGMENTS (#6-#7) & OUTRO ---
     call2b_prompt = f"""
 You are the Showrunner & Voice Director for **{show_name}** (`{edition_slot}` | {edition_date_display}).
-Perform **Stage 2B: Cold Open Hook, Local Utility Segments (#6 & #7), Outro & Packaging**.
+Perform **Stage 2B: BBC-Style Cold Open Hook, Local Utility Segments (#6 & #7), Outro & Packaging**.
 
 ### 1. DAY, HOLIDAY & MARKET CALENDAR RULE (STRICTLY OBEY!):
 {json.dumps(day_ctx, ensure_ascii=False)}
-- **LOCAL TONE & LIGHT BANTER:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) warm, chatty, and super easy for local Indian listeners. Include light-hearted teasing/rapport in the utility segments (e.g., teasing about Sunday laziness, working Saturdays, or skipping cooking—ZERO "shut your laptop" or "boss" talk on Sunday!).
+- **ADULT INTELLIGENCE + PLAIN WORDS + EVERY-3-SECONDS HOOKS:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) sharp, warm, and engaging for adult Indian listeners using plain everyday words (never stiff jargon, never childish!). Keep EVERY turn to **7–12 words (~3 seconds)** with a fresh useful tip, price, twist, or light playful tease every 3 seconds so viewers stay eager for the next line!
 - **NEVER say "long time no see"**—you meet listeners every single day!
 
-### 2. FAST 8–12 SECOND COLD HOOK (`intro_beat` — 20–28 WORDS ACROSS 2 TURNS):
-- Open directly with **Story #1's REAL deep trigger** from `DEEP_NEWS_HOOKS` below + today's weekday/holiday check-in (`ANANYA` + `MEERA`).
-- Populate `intro_beat.card_takeaways` with **2 crisp 5–8 word curiosity hooks** so Frame 1 looks full and exciting!
-- ZERO greetings (*"Welcome"*, *"Good morning/evening"*), ZERO helpline numbers, ZERO 6-item program index.
+### 2. BBC-STYLE FRAME-1 HERO & FAST 8–12s COLD HOOK (`intro_beat` — 20–28 WORDS ACROSS 2 TURNS):
+- Set `lead_boom_catchphrase` to **STRICTLY 2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars, BBC style—e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`).
+- Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING BRIEFING:` or `EVENING EDITION:`).
+- Put **1 crisp 5–8 word BBC sub-line** in `intro_beat.card_takeaways`.
+- **STRICT NO-REPEAT OPENER RULE:** Tease the tension/question of Story #1 + today's weekday/holiday check-in, and **NEVER repeat Story #1 Beat 1's opening sentence verbatim**:
+  - FORBIDDEN TO REPEAT VERBATIM: `"{st1_first_sent}"`
+- ZERO greetings (*"Welcome"*, *"Good morning/evening"*), ZERO helpline numbers, ZERO 6-item spoken agenda.
 
 ### 3. UTILITY SEGMENTS (#6 & #7 — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
-- Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), AND 3–4 `visual_stats` (`LABEL: VALUE` rows) on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` — auto-filled with live temperatures)!
+- Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
+- **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
 
-### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS):
-- `MEERA` asks `your_voice_debate_cta` cleanly in simple local English (grounded in Story #1's real conflict); `ANANYA` promotes our other shows naturally: *"{next_promo}"*
-- Put 2 short `A:` / `B:` poll choices in `outro_beat.screen_bullets` if fitting.
+### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS — ZERO META ENGAGEMENT BAIT!):
+- `MEERA` asks `your_voice_debate_cta` in plain local English; `ANANYA` promotes our other shows naturally: *"{next_promo}"*
+- **STRICTLY BANNED:** NEVER say `"vote in comments"`, `"cast your vote in our comments"`, or `"drop a comment"`—and NEVER put `VOTE IN COMMENTS` in `hero_stat`!
+- Put **2 concrete A/B stances** in `outro_beat.screen_bullets` (e.g. `["A: BAN ROAD RALLIES", "B: STRICT POLICE ESCORT"]` — NEVER lazy `A: YES IT DOES` / `B: NO IT DOES NOT`!).
 
 ### 5. ANTI-REPEAT MEMORY:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
@@ -1739,14 +2080,28 @@ DEEP NEWS HOOKS ALREADY ARTICULATED (FROM CALL 2A):
 LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 {json.dumps(live_grounding_data, ensure_ascii=False)}
 """
-    print(f"[{edition_id}] GEMINI CALL 2B/3: Intro Hook, Local Utility Segments & Packaging...", flush=True)
+    print(f"[{edition_id}] GEMINI CALL 2B: BBC Intro Hook, Local Utility Segments & Packaging...", flush=True)
+    rashi_checks_2b = [0]
+
+    def _validate_2b(d: dict) -> bool:
+      if len(d.get("utility_segments", [])) < 2 or not d.get("intro_beat"):
+        return False
+      if edition_slot == "MORNING":
+        missing = find_missing_rashis(d.get("utility_segments", []))
+        if missing:
+          rashi_checks_2b[0] += 1
+          print(f"[Step 2 | Rashifal Check] Missing signs in Call 2B: {missing} (attempt {rashi_checks_2b[0]}/3)", flush=True)
+          if rashi_checks_2b[0] < 3:
+            return False
+      return True
+
     util_res = call_gemini_structured(
         keys=keys,
         prompt=call2b_prompt,
         schema_cls=UtilityAndPackagingBatch,
-        validator_fn=lambda d: len(d.get("utility_segments", [])) >= 2 and bool(d.get("intro_beat")),
+        validator_fn=_validate_2b,
         stage_label="Gemini Call 2B - Utility & Packaging",
-        temperature=0.50,
+        temperature=0.48,
     )
     package_data = {
         "bulletin_title": util_res["bulletin_title"],
@@ -1761,10 +2116,29 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
         "ticker_items": slate_data.get("ticker_items", []),
     }
   else:
+    for b_idx_d, brief in enumerate(slate_data["top_5_stories"], start=1):
+      snippets = [
+          f"{doc.get('source', '')}: {doc.get('headline', '')} — {doc.get('full_article_text', '')[:500]}"
+          for doc in (brief.get("full_articles_dossier") or [])[:3]
+      ]
+      deep_research_dossier["stories"][str(b_idx_d)] = {
+          "category_slug": brief.get("category_slug", ""),
+          "region": brief.get("region", ""),
+          "studied_research_brief": {
+              "exact_place_time_scale": brief.get("flashpoint_summary", ""),
+              "hidden_friction_and_backstory": brief.get("untold_backstory_and_debate", ""),
+              "verified_key_numbers": brief.get("key_metrics_or_facts", []),
+              "source_excerpts": snippets,
+          },
+      }
+    os.makedirs(os.path.dirname(DOSSIER_JSON), exist_ok=True)
+    with open(DOSSIER_JSON, "w", encoding="utf-8") as df:
+      json.dump(deep_research_dossier, df, indent=2, ensure_ascii=False)
+
     core_stage2_block = f"""
 Build the complete **{show_name}** broadcast using ONLY the **6 Exact Ordered Segments** defined below (total spoken length **{cfg['word_min']} to {cfg['word_max']} words**, under **{cfg['max_seconds']} seconds**).
-- **NATURAL ADDA RHYTHM:** Mix short 2–5 word playful reactions (*"Wait, seriously?"*, *"Don't lie!"*, *"Same here, yaar!"*) with casual 8–13 word spoken lines in simple everyday local Indian English!
-- **ALWAYS populate `dialogue_turns`, synced `narration`, AND 2–3 plain `card_takeaways` (5–9 words each) on `intro_beat`, all segment beats, and `outro_beat`.**
+- **ADULT ADDA DEPTH + PLAIN WORDS + EVERY-3-SECONDS HOOKS:** Keep full grown-up depth, smart tips, honest ratings, and playful teasing—never childish or dumbed down! Use **plain, clear everyday Indian English** (keep foreign remedies like *baobab oil* or *Kyoto rice water* intact, explained inline in 5 plain words). Keep EVERY turn to **3–12 words (~2–3 seconds)** so a fresh tip, rating, twist, or teasing reaction lands every 3 seconds and keeps viewers expecting more!
+- **ALWAYS populate `dialogue_turns`, synced `narration`, situational `sfx_cue`, AND 2–3 plain `card_takeaways` (5–9 words each) on all segment beats (and 1 crisp 5–8 word BBC sub-line on `intro_beat.card_takeaways`).**
 
 {special_instructions}
 """
@@ -1775,10 +2149,11 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 {core_stage2_block}
 
 ### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH & DAILY-CONTINUITY RULES:
-- **STRICTLY BANNED PHRASES:** NEVER say *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
+- **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
+- **BBC-STYLE FRAME-1 HERO:** Set `lead_boom_catchphrase` to **2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars) and put **1 crisp 5–8 word sub-line** in `intro_beat.card_takeaways`.
 - **CRISP DIGITS & EXACT `highlight_words`:** Use exact digits/symbols on cards (`8.5/10`, `45° LIGHT`, `19.6°C`) and ensure every `highlight_words` item exists verbatim inside `screen_headline`.
-- **VOICE ACTING & BGM:** Set explicit `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), and `bgm_mood` on EVERY beat.
-- **SYNCED PACKAGING FIELDS:** Set punchy `bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, and relatable plain-English `your_voice_debate_cta`.
+- **VOICE ACTING & BGM:** Set explicit `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and situational `sfx_cue` on EVERY beat.
+- **SYNCED PACKAGING FIELDS:** Set punchy `bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, and relatable plain-English `your_voice_debate_cta` (with concrete A:/B: stances in `outro_beat.screen_bullets`—NEVER `A: YES IT DOES`).
 
 ### STRICT 14-DAY ANTI-REPEAT MEMORY (ZERO REPEATS ACROSS EPISODES):
 NEVER repeat ANY beauty ritual, fashion color combo, selfie angle, OTT/anime title, travel spot, comeback hero, woman achiever, or home remedy already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below!
@@ -1786,18 +2161,32 @@ NEVER repeat ANY beauty ritual, fashion color combo, selfie angle, OTT/anime tit
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
 
-SOURCE BRIEFS WITH COMPLETE UNSHORTENED ARTICLES (FROM CALL 1):
+SOURCE BRIEFS WITH COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES (FROM CALL 1):
 {json.dumps(slate_data["top_5_stories"], ensure_ascii=False)}
 
 LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHER):
 {json.dumps(live_grounding_data, ensure_ascii=False)}
 """
     print(f"[{edition_id}] GEMINI CALL 2/2: Local Adda Articulation, Banter & Multi-Voice Direction...", flush=True)
+    rashi_checks_owls = [0]
+
+    def _validate_show(d: dict) -> bool:
+      if len(d.get("top_stories", [])) < expected_segments:
+        return False
+      if edition_slot == "OWLS_BOX":
+        missing = find_missing_rashis(d.get("top_stories", []))
+        if missing:
+          rashi_checks_owls[0] += 1
+          print(f"[Step 2 | Owl's Box Rashifal Check] Missing signs: {missing} (attempt {rashi_checks_owls[0]}/3)", flush=True)
+          if rashi_checks_owls[0] < 3:
+            return False
+      return True
+
     package_data = call_gemini_structured(
         keys=keys,
         prompt=call2_prompt,
         schema_cls=BroadcastPackage,
-        validator_fn=lambda d: len(d.get("top_stories", [])) >= expected_segments,
+        validator_fn=_validate_show,
         stage_label="Gemini Call 2 - Articulation",
         temperature=0.55,
     )
@@ -1974,6 +2363,8 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     elif len(weather_beats) == 1:
       weather_beats[0]["weather_grid"] = _build_temp_rows(headline_8)
 
+  sanitize_package_hygiene(package_data, live_grounding_data, edition_slot)
+
   main_ids = []
   for st in ordered_segments:
     main_ids.append(st["source_article_id"])
@@ -1996,7 +2387,9 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   if show_mode != "NEWS":
     # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero wildlife/baboons, men's gym protein, crime, or politics)
     off_theme_re = re.compile(
-        r"\b(BABOONS?|SAHARA|PROTEIN|BUILD\s+MUSCLE|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING)\b",
+        r"\b(BABOONS?|SAHARA|PROTEIN|BUILD\s+MUSCLE|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|"
+        r"TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING|SEPSIS|DIES|DIED|DEATH|DEAD|HOSPITAL|PREMATURE|SUICIDE|CRASH|KILLED|"
+        r"INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE)\b",
         re.I,
     )
     clean_tickers = [t for t in clean_tickers if not off_theme_re.search(t.get("headline", ""))]

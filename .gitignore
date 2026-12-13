@@ -1,5 +1,6 @@
 [Bb]uild/
 [Oo]utput/
+[Aa]ssets/
 __pycache__/
 .pipeline_cache/
 api_credentials*.json

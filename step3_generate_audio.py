@@ -135,31 +135,36 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\broshogollas?\b", "rosho-golla"),
     (r"\bInfosys\b", "In-foh-sis"),
     (r"\bbuy-side\b", "buy side"),
-    (r"\btrade pact\b", "trade pakt"),
-    # Crisp Bengali Rashi + English Zodiac pronunciations (prevents 'Kenya', 'Briha', 'Karkota', 'Dhunu')
+    (r"\btrade pact\b", "trade packed"),
+    (r"\bbed tea\b", "bed, tea"),
+    (r"\bcadres?\b", "kaa-ders"),
+    (r"\bNaraku\b", "Naa-raa-koo"),
+    (r"\bTalsari\b", "Taal-shaa-ree"),
+    (r"\bZuri\b", "Zoo-ree"),
+    # Crisp Bengali Rashi + English Zodiac pronunciations (prevents 'Kenya', 'Brisco', 'Korot', 'Mokot', 'Dhun')
     (r"\bRahu\s*Kaal\b", "Raa-hoo Kaal"),
     (r"\bMesh\s*\(Aries\)", "Maysh, Air-eez"),
-    (r"\b(?:Brisha|Vrishabha|Vrishab)\s*\(Taurus\)", "Bree-sho, Taw-rus"),
+    (r"\b(?:Brisha|Vrishabha|Vrishab)\s*\(Taurus\)", "Bree-shaa, Taw-rus"),
     (r"\bMithun\s*\(Gemini\)", "Mee-thoon, Jem-in-eye"),
-    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kor-kot, Kan-ser"),
+    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kahr-kaht, Kan-ser"),
     (r"\b(?:Singha|Singh)\s*\(Leo\)", "Shing-ho, Lee-oh"),
     (r"\bKanya\s*\(Virgo\)", "Kon-yaa, Vur-go"),
     (r"\bTula\s*\(Libra\)", "Too-laa, Lee-brah"),
     (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Brish-chik, Skor-pee-oh"),
-    (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dho-noo, Saj-ih-tair-ee-us"),
-    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mo-kor, Kap-rih-korn"),
+    (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dhaa-noo, Saj-ih-tair-ee-us"),
+    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Muh-kur, Kap-rih-korn"),
     (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bhaa, Uh-kwair-ee-us"),
     (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
     (r"\bMesh\b", "Maysh"),
-    (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-sho"),
+    (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-shaa"),
     (r"\bMithun\b", "Mee-thoon"),
-    (r"\b(?:Karkat|Kark)\b", "Kor-kot"),
+    (r"\b(?:Karkat|Kark)\b", "Kahr-kaht"),
     (r"\bSingha\b", "Shing-ho"),
     (r"\bKanya\b", "Kon-yaa"),
     (r"\bTula\b", "Too-laa"),
     (r"\b(?:Vrishchik|Vrishchika)\b", "Brish-chik"),
-    (r"\b(?:Dhanu|Dhunu)\b", "Dho-noo"),
-    (r"\b(?:Makar|Makur|Makara)\b", "Mo-kor"),
+    (r"\b(?:Dhanu|Dhunu)\b", "Dhaa-noo"),
+    (r"\b(?:Makar|Makur|Makara)\b", "Muh-kur"),
     (r"\b(?:Kumbha|Kumbh)\b", "Koom-bhaa"),
     (r"\bMeen\b", "Meen"),
     (r"\bTMC\b", "T. M. C."),
@@ -227,7 +232,7 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bTaki\b", "Taa-kee"),
     (r"\bBawali\b", "Baa-waa-lee"),
     (r"\bPoush\b", "Po-ush"),
-    (r"\bOwl'?s\s+Box\b", "Owlz Box"),
+    (r"\bOwl['’]?s\s+Box\b", "Owlz Box"),
     (r"\bTrinamool\b", "Tree-no-mool"),
     (r"\bJoka\b", "Joh-kaa"),
     (r"\bKaliachak\b", "Kaa-lee-aa-chok"),
@@ -256,8 +261,8 @@ EMOTION_PROSODY = {
 # Verified Free All-Female Global Edge-TTS Voice Roster (ONLY used for PINK_BULLETIN & OWLS_BOX guests)
 # Each accent maps to ordered candidates (primary -> clean regional English fallback) + (rate_offset, pitch_offset)
 GLOBAL_FEMALE_VOICES: dict[str, tuple[list[str], int, int]] = {
-    "KOREA": (["ko-KR-SunHiNeural", "en-SG-LunaNeural", "en-HK-YanNeural"], -5, +0),
-    "JAPAN": (["ja-JP-NanamiNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -5, +0),
+    "KOREA": (["en-SG-LunaNeural", "en-HK-YanNeural", "en-PH-RosaNeural"], -2, +1),
+    "JAPAN": (["en-HK-YanNeural", "en-SG-LunaNeural", "en-PH-RosaNeural"], -2, +1),
     "CHINA": (["zh-CN-XiaoxiaoMultilingualNeural", "en-HK-YanNeural", "en-SG-LunaNeural"], -4, +0),
     "FRANCE": (["fr-FR-VivienneMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
     "GERMANY": (["de-DE-SeraphinaMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
@@ -323,11 +328,11 @@ def get_sub_perceptual_jitter(identifier: str, param_name: str, min_val: float, 
 
 
 def clamp_prosody(rate_str: str, pitch_str: str, beat_id: str = "") -> tuple[str, str]:
-  """Keeps news prosody unhurried (-2% to +5%) and clear for Indian-English listeners."""
+  """Keeps broadcast pacing crisp, warm, and engaging (-1% to +4%) for Indian ears."""
   m_rate = re.search(r"([+-]?\d+)", str(rate_str or ""))
   r_val = float(int(m_rate.group(1)) if m_rate else 1)
-  r_val += get_sub_perceptual_jitter(beat_id, "rate", -0.6, 0.7)
-  r_int = max(-2, min(5, int(round(r_val))))
+  r_val += get_sub_perceptual_jitter(beat_id, "rate", -0.5, 0.6)
+  r_int = max(-1, min(4, int(round(r_val))))
 
   m_pitch = re.search(r"([+-]?\d+)", str(pitch_str or ""))
   p_val = float(int(m_pitch.group(1)) if m_pitch else 0)
@@ -478,18 +483,18 @@ async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, lock
 
 
 def enhance_beat_vocal_eq(raw_mp3: str, enhanced_mp3: str, intimate_mode: bool = False):
-  """Applies close-mic warm EQ for Pink Bulletin or broadcast presence EQ for News/Owl's Box."""
-  warm_g = "3.0" if intimate_mode else "2.0"
-  pres_g = "2.1" if intimate_mode else "3.4"
+  """Applies warm, crisp, authoritative Indian broadcast EQ (engaging, never harsh or sleepy)."""
+  warm_g = "3.0" if intimate_mode else "2.3"
+  pres_g = "2.1" if intimate_mode else "2.9"
   af = (
       "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
       "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-50dB,"
       "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-50dB,areverse,"
       "highpass=f=85,"
-      f"equalizer=f=195:t=q:w=1.2:g={warm_g},"
+      f"equalizer=f=190:t=q:w=1.2:g={warm_g},"
       f"equalizer=f=2450:t=q:w=1.4:g={pres_g},"
-      "equalizer=f=3500:t=q:w=1.5:g=2.2,"
-      "equalizer=f=6500:t=q:w=2.0:g=-2.6,"
+      "equalizer=f=3500:t=q:w=1.5:g=1.8,"
+      "equalizer=f=6300:t=q:w=2.0:g=-2.8,"
       "acompressor=threshold=-22dB:ratio=3.2:attack=12:release=90:makeup=4.0dB,"
       "afade=t=in:st=0:d=0.006,areverse,afade=t=in:st=0:d=0.012,areverse,"
       "alimiter=limit=0.96:attack=5:release=50:level=disabled"
@@ -866,13 +871,16 @@ def build_ordered_beats(package: dict) -> List[dict]:
   intro["story_rank"] = 0
   if slot_up == "PINK_BULLETIN":
     intro["region"] = "PINK_BULLETIN"
-    intro["category"] = "THE PINK BULLETIN"
+    intro["category"] = "PINK BULLETIN"
   elif slot_up == "OWLS_BOX":
     intro["region"] = "OWLS_BOX"
-    intro["category"] = "OWL'S BOX ADDA"
+    intro["category"] = "OWL'S BOX"
+  elif slot_up == "EVENING":
+    intro["region"] = "INDIA & WORLD"
+    intro["category"] = "QUICK EVENING BITES"
   else:
     intro["region"] = "INDIA & WORLD"
-    intro["category"] = f"{slot_up} BRIEFING"
+    intro["category"] = "MORNING RISER"
   intro["pause_after"] = 0.14
   ordered.append(intro)
 
@@ -997,6 +1005,7 @@ async def run_audio_pipeline():
         "voice_rate": v_rate,
         "voice_pitch": v_pitch,
         "bgm_mood": beat.get("bgm_mood", "BREAKING_TENSION"),
+        "sfx_cue": beat.get("sfx_cue", ""),
         "hero_stat": beat.get("hero_stat", "KEY UPDATE"),
         "highlight_words": beat.get("highlight_words", []),
         "camera_angle": beat["camera_angle"],

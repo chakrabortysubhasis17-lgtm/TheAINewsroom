@@ -1,10 +1,11 @@
 import json
 import os
+import re
 import subprocess
 import time
 import wave
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 TIMELINE_JSON = os.path.join("build", "timeline.json")
 RAW_STUDIO_MP4 = os.path.join("build", "studio_3d_raw.mp4")
@@ -15,6 +16,7 @@ BGM_SEGMENTS_DIR = os.path.join("build", "bgm_segments")
 MASTER_BGM_WAV = os.path.join("build", "master_bgm.wav")
 MASTER_SFX_WAV = os.path.join("build", "master_sfx.wav")
 SFX_DIR = r"D:\Projects\AINewsroom\sfx"
+LOGO_PATH = r"D:\Projects\AINewsroom\logo.png"
 
 TICKER_PNG = os.path.join("build", "ticker_strip.png")
 TICKER_BADGE_PNG = os.path.join("build", "ticker_badge.png")
@@ -63,7 +65,44 @@ def load_font(size: int, bold: bool = True):
   return ImageFont.load_default()
 
 
-def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str):
+def load_header_logo_badge(size: int = 64) -> Image.Image | None:
+  """Auto-crops the golden circular AI emblem from logo.png with an anti-aliased circular mask."""
+  logo_file = LOGO_PATH if os.path.isfile(LOGO_PATH) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png")
+  if not os.path.isfile(logo_file):
+    return None
+  try:
+    raw = Image.open(logo_file).convert("RGBA")
+    rw, rh = raw.size
+    px = raw.load()
+    min_x, min_y, max_x, max_y = rw, rh, 0, 0
+    step = max(1, rw // 256)
+    for yy in range(0, int(rh * 0.78), step):
+      for xx in range(0, rw, step):
+        r, g, b, a = px[xx, yy]
+        if a > 120 and r > 180 and g > 115 and b < 95:
+          if xx < min_x: min_x = xx
+          if xx > max_x: max_x = xx
+          if yy < min_y: min_y = yy
+          if yy > max_y: max_y = yy
+    if max_x > min_x + 40 and max_y > min_y + 40:
+      pad = max(6, int((max_x - min_x) * 0.04))
+      cx, cy = (min_x + max_x) // 2, (min_y + max_y) // 2
+      half = max(max_x - min_x, max_y - min_y) // 2 + pad
+      crop_box = (max(0, cx - half), max(0, cy - half), min(rw, cx + half), min(rh, cy + half))
+    else:
+      crop_box = (int(rw * 0.22), int(rh * 0.16), int(rw * 0.78), int(rh * 0.72))
+    badge = raw.crop(crop_box).resize((size, size), Image.Resampling.LANCZOS)
+    mask_hi = Image.new("L", (size * 4, size * 4), 0)
+    ImageDraw.Draw(mask_hi).ellipse([2, 2, size * 4 - 3, size * 4 - 3], fill=255)
+    mask = mask_hi.resize((size, size), Image.Resampling.LANCZOS)
+    badge.putalpha(ImageChops.multiply(badge.getchannel("A"), mask))
+    return badge
+  except Exception:
+    return None
+
+
+def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -> int:
+  """Builds clean broadcast header with 'THE AI NEWSROOM' text badge (no logo) + Show Name pill."""
   img = Image.new("RGBA", (CANVAS_W, HEADER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
   slot_u = (edition_slot or "").upper()
@@ -75,35 +114,49 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str):
   else:
     hdr_fill, hdr_out, pill_fill = (10, 18, 36, 238), (65, 125, 215, 255), (215, 24, 40, 255)
 
-  draw.rounded_rectangle(
-      [24, 4, CANVAS_W - 24, HEADER_H - 4],
-      radius=14,
-      fill=hdr_fill,
-      outline=hdr_out,
-      width=2,
-  )
+  draw.rounded_rectangle([24, 4, CANVAS_W - 24, HEADER_H - 4], radius=14, fill=hdr_fill, outline=hdr_out, width=2)
 
-  # LIVE pill
-  draw.rounded_rectangle([38, 14, 178, HEADER_H - 14], radius=10, fill=pill_fill)
-  font_live = load_font(33, bold=True)
-  draw.text((84, 26), "LIVE", font=font_live, fill=(255, 255, 255, 255))
+  # Left: Text Channel Wordmark ("THE AI NEWSROOM") — replaces circular logo image
+  font_brand = load_font(22, bold=True)
+  brand_txt = "THE AI NEWSROOM"
+  brand_w = int(draw.textlength(brand_txt, font=font_brand)) + 24
+  draw.rounded_rectangle([36, 16, 36 + brand_w, HEADER_H - 16], radius=9, fill=(20, 32, 62, 255), outline=(245, 180, 35, 235), width=2)
+  draw.text((48, 31), brand_txt, font=font_brand, fill=(255, 255, 255, 255))
 
-  # Gold Edition Pill (MORNING / PINK BULLETIN / EVENING / OWL'S BOX)
-  slot_map = {"PINK_BULLETIN": "PINK BULLETIN", "OWLS_BOX": "OWL'S BOX"}
-  slot_txt = slot_map.get((edition_slot or "").upper(), (edition_slot or "DAILY").upper())
-  font_slot = load_font(25, bold=True)
-  slot_w = int(draw.textlength(slot_txt, font=font_slot)) + 28
-  slot_x2 = CANVAS_W - 38
+  # LIVE pill with twinkling dot
+  live_x1 = 36 + brand_w + 10
+  live_x2 = live_x1 + 114
+  dot_x = live_x1 + 8
+  draw.rounded_rectangle([live_x1, 16, live_x2, HEADER_H - 16], radius=9, fill=pill_fill)
+  draw.text((live_x1 + 42, 29), "LIVE", font=load_font(27, bold=True), fill=(255, 255, 255, 255))
+
+  # Right: Gold Show Name Pill (MORNING RISER / PINK BULLETIN / QUICK EVENING BITES / OWL'S BOX)
+  slot_map = {
+      "MORNING": "MORNING RISER",
+      "PINK_BULLETIN": "PINK BULLETIN",
+      "EVENING": "QUICK EVENING BITES",
+      "OWLS_BOX": "OWL'S BOX",
+  }
+  slot_txt = slot_map.get(slot_u, (edition_slot or "DAILY").upper())
+  s_font_sz = 21 if len(slot_txt) > 15 else 24
+  font_slot = load_font(s_font_sz, bold=True)
+  slot_w = int(draw.textlength(slot_txt, font=font_slot)) + 24
+  slot_x2 = CANVAS_W - 36
   slot_x1 = slot_x2 - slot_w
   draw.rounded_rectangle([slot_x1, 18, slot_x2, HEADER_H - 18], radius=8, fill=(245, 180, 35, 255))
-  draw.text((slot_x1 + 14, 30), slot_txt, font=font_slot, fill=(15, 23, 42, 255))
+  draw.text((slot_x1 + 12, 31 + (24 - s_font_sz) // 2), slot_txt, font=font_slot, fill=(15, 23, 42, 255))
 
-  # Center Bulletin Title (shrink font gently from 31px to 24px before truncating)
-  clean_title = bulletin_title.upper()
-  max_title_w = slot_x1 - 208
-  t_size = 31
+  # Center Bulletin Title (auto-fit between LIVE pill & Show Name pill)
+  title_x = live_x2 + 12
+  clean_title = re.sub(
+      r"^(?:MORNING|EVENING|NIGHTLY|AFTERNOON)\s+(?:BRIEFING|EDITION|NEWS|BULLETIN|RISER)\s*[:|\-–—]\s*",
+      "",
+      bulletin_title.upper(),
+  ).strip()
+  max_title_w = slot_x1 - (title_x + 12)
+  t_size = 26
   font_title = load_font(t_size, bold=True)
-  while t_size > 24 and draw.textlength(clean_title, font=font_title) > max_title_w:
+  while t_size > 19 and draw.textlength(clean_title, font=font_title) > max_title_w:
     t_size -= 1
     font_title = load_font(t_size, bold=True)
   if draw.textlength(clean_title, font=font_title) > max_title_w:
@@ -111,9 +164,10 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str):
     while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
       words.pop()
     clean_title = " ".join(words).rstrip(",:-") + "..."
-  draw.text((196, 27 + (31 - t_size) // 2), clean_title, font=font_title, fill=(242, 248, 255, 255))
+  draw.text((title_x, 29 + (26 - t_size) // 2), clean_title, font=font_title, fill=(242, 248, 255, 255))
 
   img.save(out_png)
+  return dot_x
 
 
 def build_twinkle_dot_png(out_png: str):
@@ -192,41 +246,114 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     except Exception:
       return None
 
-  def pick_beat_sfx(b: dict, is_new_segment: bool, b_idx: int) -> tuple[str, float]:
+  def _pick_existing(candidates: list[str], fallback: str = "whoosh1.mp3") -> str:
+    for fn in candidates:
+      if fn and os.path.isfile(os.path.join(sfx_root, fn)):
+        return fn
+    return fallback
+
+  def pick_beat_sfx_plan(b: dict, is_new_segment: bool, b_idx: int) -> list[tuple[str, float, float]]:
+    """Returns [(filename, volume, offset_ratio)] — situational entry cue + optional subtle mid-beat accent."""
     bid = str(b.get("beat_id", ""))
     reg = str(b.get("region", "")).upper()
     emo = str(b.get("emotion", "")).upper()
+    dur = float(b.get("duration_sec", 5.0))
+    txt = f"{b.get('screen_headline', '')} {b.get('category', '')} {b.get('narration', '')}".lower()
+    cue_hint = os.path.basename(str(b.get("sfx_cue") or "").strip())
+
     if bid == "beat_00_intro":
-      return ("intimate.mp3", 0.24) if slot_u == "PINK_BULLETIN" else ("intro.mp3", 0.20)
-    if bid == "beat_99_outro":
-      return ("heartwarm.mp3", 0.22) if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else ("chime.mp3", 0.18)
-    if not is_new_segment:
-      if reg in ("WOMEN_WINS", "COMEBACK") and emo == "PROUD_TRIUMPHANT":
-        return ("achievement.mp3", 0.18)
       if slot_u == "PINK_BULLETIN":
-        return ("swish.mp3", 0.13)
-      return (f"whoosh{(b_idx % 3) + 1}.mp3", 0.14)
-    if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == 6:
-      return ("heartwarm.mp3", 0.22)
-    if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION"):
-      return ("sparkle.mp3", 0.20)
-    if reg in ("SELFIE", "ASTROLOGY", "REMEDY"):
-      return ("chime.mp3", 0.18)
-    if reg in ("WOMEN_WINS", "COMEBACK"):
-      return ("heartwarm.mp3", 0.20)
-    if reg in ("OTT", "ANIME"):
-      return ("interface.mp3", 0.18)
-    if reg in ("BULLION", "MARKETS"):
-      return ("coin.mp3", 0.18)
-    if reg == "SPORTS_OTT":
-      return ("cheer.mp3", 0.14)
-    if reg == "CULINARY":
-      return ("cooking.mp3", 0.14)
-    if reg in ("WEATHER", "TRAVEL"):
-      return ("wind.mp3", 0.13)
-    if b.get("story_rank") == 1:
-      return ("alert.mp3", 0.16)
-    return (f"whoosh{(b_idx % 3) + 1}.mp3", 0.16)
+        return [(_pick_existing(["intimate.mp3", "sparkle.mp3"]), 0.25, 0.0)]
+      if slot_u == "OWLS_BOX":
+        return [(_pick_existing(["crickets.mp3", "intro.mp3"]), 0.22, 0.0)]
+      return [(_pick_existing(["intro.mp3", "alert.mp3"]), 0.24, 0.0)]
+    if bid == "beat_99_outro":
+      return [(_pick_existing(["heartwarm.mp3", "chime.mp3"]), 0.24, 0.0)]
+
+    # 1. Explicit Gemini situational cue if verified on disk
+    entry_file = ""
+    entry_vol = 0.20
+    if cue_hint.endswith(".mp3") and os.path.isfile(os.path.join(sfx_root, cue_hint)):
+      entry_file = cue_hint
+      entry_vol = 0.21 if is_new_segment else 0.15
+
+    # 2. Content-aware semantic mapping across your full SFX folder
+    if not entry_file:
+      if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == 6 and is_new_segment:
+        entry_file, entry_vol = _pick_existing(["heartwarm.mp3", "chime.mp3"]), 0.24
+      elif re.search(r"\b(blast|explosion|detonat|bomb|fire|missile|strike)\b", txt):
+        entry_file, entry_vol = _pick_existing(["explosion.mp3", "rumble.mp3", "impact.mp3"]), 0.19
+      elif re.search(r"\b(brick|shatter|smash|window|glass|crash|accident|collis)\b", txt):
+        entry_file, entry_vol = _pick_existing(["glass_break.mp3", "impact.mp3", "thud.mp3"]), 0.19
+      elif re.search(r"\b(gunshot|shoot|firing|encounter|bullet)\b", txt):
+        entry_file, entry_vol = _pick_existing(["impact.mp3", "alert.mp3"]), 0.19
+      elif re.search(r"\b(protest|clash|mob|rally|convoy|march|crowd|standoff)\b", txt):
+        entry_file, entry_vol = _pick_existing(["crowd_murmur.mp3", "wardrum.mp3", "alert.mp3"]), 0.18
+      elif re.search(r"\b(court|judge|verdict|bill|law|assembly|parliament|summon|arrest|ban)\b", txt):
+        entry_file, entry_vol = _pick_existing(["slam.mp3", f"paper{(b_idx % 4) + 1}.mp3", "gong.mp3"]), 0.20
+      elif re.search(r"\b(war|army|defence|defense|border|ceasefire|troops|military)\b", txt):
+        entry_file, entry_vol = _pick_existing(["wardrum.mp3", "rumble.mp3", "alert.mp3"]), 0.18
+      elif re.search(r"\b(heavy\s+rain|cyclone|thunder|storm|lightning)\b", txt):
+        entry_file, entry_vol = _pick_existing(["thunder.mp3", "heavyrain.mp3", "rain.mp3"]), 0.18
+      elif re.search(r"\b(rain|drizzle|monsoon|wet|umbrella)\b", txt):
+        entry_file, entry_vol = _pick_existing(["rain.mp3", "drip.mp3", "wind1.mp3"]), 0.17
+      elif re.search(r"\b(beach|coast|sea|digha|mandarmani|ocean|wave|boat|river)\b", txt):
+        entry_file, entry_vol = _pick_existing(["ocean.mp3", "splash.mp3", "wind2.mp3"]), 0.18
+      elif re.search(r"\b(hill|mountain|darjeeling|shimla|manali|forest|valley|trek|sittong|ziro)\b", txt):
+        entry_file, entry_vol = _pick_existing(["forest.mp3", f"wind{(b_idx % 3) + 1}.mp3"]), 0.18
+      elif re.search(r"\b(train|metro|railway|sealdah|howrah|express)\b", txt):
+        entry_file, entry_vol = _pick_existing(["steam_engine.mp3", "car1.mp3"]), 0.16
+      elif re.search(r"\b(drive|traffic|highway|commute|taxi|car|road\s+trip)\b", txt):
+        entry_file, entry_vol = _pick_existing([f"car{(b_idx % 2) + 1}.mp3", "wind1.mp3"]), 0.16
+      elif reg == "MARKETS" or re.search(r"\b(nifty|sensex|stock|dalal\s+street|shares|market)\b", txt):
+        entry_file, entry_vol = _pick_existing(["market.mp3", "coin.mp3", "interface.mp3"]), 0.19
+      elif reg == "BULLION" or re.search(r"\b(gold|silver|jewell|bullion|24k|22k)\b", txt):
+        entry_file, entry_vol = _pick_existing(["coin.mp3", "sparkle.mp3", "chime.mp3"]), 0.21
+      elif reg == "CULINARY" or re.search(r"\b(dinner|cook|recipe|kitchen|fry|spice|dish|khichdi|biryani|snack)\b", txt):
+        entry_file, entry_vol = _pick_existing([f"cooking{(b_idx % 3) + 1}.mp3", "cooking.mp3", "dishes.mp3"]), 0.18
+      elif reg == "SPORTS_OTT" or re.search(r"\b(cricket|football|goal|match|wicket|test|century|medal|trophy|won)\b", txt):
+        entry_file, entry_vol = _pick_existing([f"cheer{(b_idx % 3) + 1}.mp3", "cheer.mp3", "achievement.mp3"]), 0.17
+      elif reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION"):
+        entry_file, entry_vol = _pick_existing(["sparkle.mp3", "swish.mp3"]), 0.21
+      elif reg == "SELFIE":
+        entry_file, entry_vol = _pick_existing(["interface.mp3", "sparkle.mp3", "chime.mp3"]), 0.20
+      elif reg == "ASTROLOGY":
+        entry_file, entry_vol = _pick_existing(["chime.mp3", "bells.mp3", "sparkle.mp3"]), 0.19
+      elif reg == "REMEDY":
+        entry_file, entry_vol = _pick_existing(["heartwarm.mp3", "crackle.mp3", "chime.mp3"]), 0.19
+      elif reg in ("WOMEN_WINS", "COMEBACK"):
+        entry_file, entry_vol = _pick_existing(["achievement.mp3" if emo == "PROUD_TRIUMPHANT" else "heartwarm.mp3", "bells.mp3"]), 0.21
+      elif reg in ("OTT", "ANIME"):
+        entry_file, entry_vol = _pick_existing(["interface.mp3", "levelup.mp3", "teleport.mp3"]), 0.19
+      elif reg in ("WEATHER", "TRAVEL"):
+        entry_file, entry_vol = _pick_existing([f"wind{(b_idx % 3) + 1}.mp3", "wind.mp3"]), 0.16
+      elif reg == "WELLNESS" or re.search(r"\b(tomorrow|watchlist|deadline|morning|schedule)\b", txt):
+        entry_file, entry_vol = _pick_existing(["clock.mp3", "chime.mp3"]), 0.18
+      elif is_new_segment and b.get("story_rank") == 1:
+        entry_file, entry_vol = _pick_existing(["alert.mp3", "impact.mp3"]), 0.20
+      elif not is_new_segment:
+        entry_file, entry_vol = _pick_existing(["swish.mp3" if slot_u == "PINK_BULLETIN" else f"whoosh{(b_idx % 4) + 1}.mp3"]), 0.15
+      else:
+        entry_file, entry_vol = _pick_existing([f"whoosh{(b_idx % 4) + 1}.mp3", "whoosh.mp3"]), 0.18
+
+    cues: list[tuple[str, float, float]] = [(entry_file, entry_vol, 0.0)]
+
+    # 3. Subtle mid-beat accent cue on longer beats (>= 9.5s)
+    if dur >= 9.5:
+      mid_file, mid_vol = "", 0.13
+      if emo == "PROUD_TRIUMPHANT" and reg in ("WOMEN_WINS", "COMEBACK", "SPORTS_OTT"):
+        mid_file, mid_vol = _pick_existing(["reward.mp3", "bells.mp3"]), 0.15
+      elif emo == "TENSE_URGENT" and reg in ("WEST_BENGAL", "INDIA", "WORLD"):
+        mid_file, mid_vol = _pick_existing(["heartbeat.mp3", f"paper{(b_idx % 4) + 1}.mp3"]), 0.13
+      elif emo == "PLAYFUL_TEASING" and slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
+        mid_file, mid_vol = _pick_existing(["gasp.mp3" if b_idx % 2 == 0 else "sparkle.mp3"]), 0.13
+      elif reg == "CULINARY":
+        mid_file, mid_vol = _pick_existing(["dishes.mp3", "crackle.mp3"]), 0.13
+      elif reg == "WEATHER" and slot_u == "OWLS_BOX":
+        mid_file, mid_vol = _pick_existing(["crickets.mp3", "wind2.mp3"]), 0.12
+      if mid_file and mid_file != entry_file:
+        cues.append((mid_file, mid_vol, 0.42))
+    return cues
 
   placed = 0
   prev_rk = None
@@ -234,15 +361,17 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     rk = b.get("story_rank")
     is_new_seg = rk != prev_rk
     prev_rk = rk
-    fname, vol = pick_beat_sfx(b, is_new_seg, idx)
-    arr = load_sfx(fname)
-    if arr is None or len(arr) == 0:
-      continue
-    pos = max(0, int(float(b.get("start_sec", 0.0)) * sr))
-    end = min(total_samples, pos + len(arr))
-    if end > pos:
-      mix[pos:end] += arr[: end - pos] * vol
-      placed += 1
+    b_start = float(b.get("start_sec", 0.0))
+    b_dur = float(b.get("duration_sec", 4.0))
+    for fname, vol, off_ratio in pick_beat_sfx_plan(b, is_new_seg, idx):
+      arr = load_sfx(fname)
+      if arr is None or len(arr) == 0:
+        continue
+      pos = max(0, int((b_start + b_dur * off_ratio) * sr))
+      end = min(total_samples, pos + len(arr))
+      if end > pos:
+        mix[pos:end] += arr[: end - pos] * vol
+        placed += 1
 
   if placed == 0:
     return False
@@ -358,8 +487,8 @@ def render_final_broadcast():
   final_reel_mp4 = os.path.join(OUTPUT_DIR, f"{edition_id}_reel.mp4")
 
   slot_u = edition_slot.upper()
-  print(f"Step 5A: Building {edition_slot} LIVE header, twinkling dot, ticker & chapter bar...")
-  build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
+  print(f"Step 5A: Building {edition_slot} LIVE header, logo bug, twinkling dot, ticker & chapter bar...")
+  dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
   build_twinkle_dot_png(TWINKLE_DOT_PNG)
   badge_lbl = "HIGHLIGHTS" if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else "TOP WIRES"
   build_ticker_badge_png(TICKER_BADGE_PNG, label=badge_lbl, edition_slot=edition_slot)
@@ -405,7 +534,7 @@ def render_final_broadcast():
       f"[0:v]subtitles='{ass_rel}'[v_sub];"
       f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
       f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
-      f"[v_hdr][dot_pulse]overlay=x=46:y={HEADER_Y + 28}:shortest=1[v_dot];"
+      f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + 28}:shortest=1[v_dot];"
       f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
       f"drawbox=x=0:y={TICKER_Y + TICKER_H}:w=1080:h=4:color=#F5B423:t=fill,"
       f"drawbox=x=0:y=264:w=1080:h=8:color=#0F172A@0.85:t=fill[v_bar];"
@@ -419,10 +548,10 @@ def render_final_broadcast():
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.16" if slot_u == "PINK_BULLETIN" else ("0.18" if slot_u == "OWLS_BOX" else "0.26")
+    bgm_vol = "0.24" if slot_u == "PINK_BULLETIN" else ("0.26" if slot_u == "OWLS_BOX" else "0.33")
     audio_parts.append(
         f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
-        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.05:ratio=3.5:attack=20:release=150[bgm_ducked];"
+        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.06:ratio=2.5:attack=25:release=180[bgm_ducked];"
     )
     mix_inputs.append("[bgm_ducked]")
   else:

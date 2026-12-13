@@ -156,6 +156,7 @@ def main():
         os.path.join(BASE_DIR, "build", "chapter_grid.png"),
         os.path.join(BASE_DIR, "build", "studio_3d_raw.mp4"),
         os.path.join(BASE_DIR, "build", "studio_theme.json"),
+        os.path.join(BASE_DIR, "build", "deep_research_dossier.json"),
     ]
     for sf in stale_files:
       if os.path.isfile(sf):
