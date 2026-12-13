@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 from typing import List, Tuple
+import unicodedata
 
 import edge_tts
 
@@ -236,9 +237,22 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bTrinamool\b", "Tree-no-mool"),
     (r"\bJoka\b", "Joe-kaa"),
     (r"\bDissanayake\b", "Dis-saa-naa-ya-kay"),
+    (r"\bBandaranaike\b", "Baan-daa-raa-naa-yuh-kay"),
     (r"\bEetha\b", "Ee-thaa"),
     (r"\bSohini\b", "So-hee-nee"),
     (r"\bnon-chalky\b", "light, non chalky"),
+    (r"\bchic\b", "sheek"),
+    (r"\bIndo-western\b", "Indo western"),
+    (r"\bFIRs\b", "F. I. R. s"),
+    (r"\bFIR\b", "F. I. R."),
+    (r"\bMadhyamgram\b", "Mod-dhom-graam"),
+    (r"\bhosiery\b", "hoh-zhee-uh-ree"),
+    (r"\bMysaa\b", "My-saa"),
+    (r"\bVansda\b", "Vaan-sdaa"),
+    (r"\bNihar\b", "Nee-haar"),
+    (r"\bAnganwadi\b", "Aang-un-waa-dee"),
+    (r"\bCupic\b", "Choo-pich"),
+    (r"\bBaric\b", "Baa-rich"),
     # NSE Stock Ticker Symbols -> natural spoken company names (prevents 'invi' for INFY)
     (r"\bINFY\b", "Infosys"),
     (r"\bAXISBANK\b", "Axis Bank"),
@@ -332,7 +346,15 @@ def sanitize_tts_text(text: str) -> str:
 
 
 def apply_tts_phonetics(clean_text: str) -> str:
-  spoken = clean_text
+  # Strip foreign diacritics (Čupić -> Cupic, Barič -> Baric) while preserving ₹ and ° so Edge-TTS never garbles names
+  norm_chars = []
+  for ch in clean_text:
+    if ch in ("₹", "°", "’", "‘", "“", "”"):
+      norm_chars.append(ch)
+    else:
+      decomposed = unicodedata.normalize("NFKD", ch)
+      norm_chars.append("".join(c for c in decomposed if not unicodedata.combining(c)))
+  spoken = "".join(norm_chars)
   for pattern, replacement in _TTS_PHONETIC_RULES:
     spoken = re.sub(pattern, replacement, spoken)
   return spoken
@@ -698,7 +720,7 @@ async def synthesize_dialogue_beat(
 
   for t_idx, turn in enumerate(turns):
     spk = str(turn.get("speaker") or "ANCHOR").strip().upper()
-    emo = str(turn.get("emotion") or "COZY_INTIMATE").strip().upper()
+    emo = "COZY_INTIMATE" if beat_id == "beat_99_outro" else str(turn.get("emotion") or "COZY_INTIMATE").strip().upper()
     accent = str(turn.get("voice_accent") or "INDIA").strip().upper()
     line_raw = re.sub(r"^[A-Za-z]+\s*:\s*", "", str(turn.get("line") or "").strip()).strip()
     if not line_raw:

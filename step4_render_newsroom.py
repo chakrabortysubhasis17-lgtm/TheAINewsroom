@@ -1518,6 +1518,12 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
     if narr_snip and "story_context" not in grouped_stories[aid]:
       grouped_stories[aid]["story_context"] = narr_snip[:520]
 
+  male_detect_re = re.compile(
+      r"\b(rohit|kohli|virat|bumrah|dhoni|shubman|gill|pandya|jadeja|suryakumar|messi|ronaldo|gukesh|"
+      r"praggnanandhaa|men'?s\s+(?:cricket|hockey|football|team)|dissanayake|modi|trump|putin|adhikari|"
+      r"zelensky|macron|netanyahu|male\s+athlete|firefighter|worker\s+trapped)\b",
+      re.I,
+  )
   for aid, g_info in grouped_stories.items():
     blob = " ".join(
         g_info.get("headlines", []) + g_info.get("details", [])
@@ -1525,6 +1531,8 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
     )
     if g_info["region"] in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "WOMEN_WINS") or female_detect_re.search(blob):
       g_info["gender_lock"] = "FEMALE_ONLY"
+    elif male_detect_re.search(blob):
+      g_info["gender_lock"] = "MALE_ONLY"
 
   news_cnt = len(news_rank_to_id)
   extra_cnt = len(extra_key_to_id)
@@ -1926,10 +1934,16 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
     strip.save(out_png)
     return vh, 0
 
-  font_kicker = load_font(38, bold=True, style="display")
-  font_body = load_font(44, bold=True, style="body")
-  line_h = 44 if is_intro else 56
-  item_gap = 8 if is_intro else 14
+  _reg_pre = str(beat.get("region", "")).upper()
+  _has_widget = (
+      beat.get("beat_id") not in ("beat_00_intro", "beat_99_outro")
+      and "ASTROLOGY" not in _reg_pre
+      and bool(beat.get("weather_grid") or beat.get("visual_stats") or _reg_pre in ("OTT", "ANIME"))
+  )
+  font_kicker = load_font(32 if _has_widget else 38, bold=True, style="display")
+  font_body = load_font(36 if _has_widget else 44, bold=True, style="body")
+  line_h = 44 if _has_widget else 56
+  item_gap = 7 if _has_widget else 14
   pad_x = 16
   pad_top = 16
   pad_bot = 26
@@ -1945,8 +1959,8 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str) -> tupl
   if kicker:
     for kl in wrap_text(d_draw, kicker, font_kicker, max_w + 26):
       draw_ops.append((pad_x, y, kl, font_kicker, (255, 232, 40, 255)))
-      y += 48
-    y += 12
+      y += 38 if _has_widget else 48
+    y += 6 if _has_widget else 12
 
   for kind, txt in (beat.get("briefing_items") or []):
     wrapped = wrap_text(d_draw, txt, font_body, max_w)

@@ -774,9 +774,9 @@ class VisualBeat(BaseModel):
   card_takeaways: List[str] = Field(
       default_factory=list,
       description=(
-          "STRICTLY 2 to 3 crisp, scannable key-point bullets (6-11 words each) displayed on the LED card so the "
-          "background artwork stays visible (e.g. 'Soak 2 spoons rice 30 min, strain clear', 'Buy Axis Bank on dips near ₹1,440'). "
-          "NEVER copy the full spoken paragraph here."
+          "STRICTLY 2 to 3 crisp viewer-facing facts, tips, or ratings (5-9 words each, using CRISP DIGITS like '45°', '-0.3', '8.5/10'). "
+          "NEVER write script stage directions, transitions, or prompt rules here (BANNED: 'Both sisters laugh...', 'Notice our friend...', "
+          "'Transition smoothly...', 'Zero male superhero...', 'Now let us...', 'Okay X is sorted...')."
       ),
   )
   visual_stats: List[str] = Field(
@@ -1610,8 +1610,18 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       b["hero_stat"] = _clean_screen_text(b["hero_stat"])
     if b.get("screen_bullets"):
       b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
+    meta_bullet_re = re.compile(
+        r"(transition\s+smoothly|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
+        r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|notice\s+our\s+global\s+friend|"
+        r"saved\s+for\s+tomorrow'?s\s+bulletin)",
+        re.I,
+    )
+    if b.get("screen_headline"):
+      b["screen_headline"] = re.sub(r"\s+AND\s+TOMORROW\s+TEASE\b", "", b["screen_headline"], flags=re.I).strip()
     if b.get("card_takeaways"):
-      b["card_takeaways"] = [_clean_screen_text(x) for x in b["card_takeaways"] if str(x).strip()]
+      cleaned_tks = [_clean_screen_text(x) for x in b["card_takeaways"] if str(x).strip()]
+      filtered_tks = [x for x in cleaned_tks if not meta_bullet_re.search(x)]
+      b["card_takeaways"] = filtered_tks or cleaned_tks[:2]
     if b.get("visual_stats"):
       b["visual_stats"] = [_clean_screen_text(x) for x in b["visual_stats"] if str(x).strip()]
 
@@ -2070,7 +2080,7 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - Every turn in `dialogue_turns` MUST be **7 to 12 words (~3 seconds)**!
   - **ZERO filler turns:** Every single 3-second turn MUST deliver a **brand-new concrete detail, twist, quote, number, or forward-pull hook** (*"But wait—the real trigger goes deeper..."*, *"And here is the catch nobody noticed..."*, *"Police just revealed..."*) so momentum escalates every 3 seconds and viewers stay hooked expecting more!
 - **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
-- **ZERO HALLUCINATED CARD NUMBERS:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST be verified in `studied_research_brief` AND spoken aloud in that slide's `dialogue_turns`!
+- **ZERO HALLUCINATED NUMBERS OR TITLES:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST be verified in `studied_research_brief` AND spoken aloud in `dialogue_turns`! Copy exact political offices/titles (e.g. Chief Minister, Leader of Opposition, former CM) strictly verbatim from `full_articles_dossier`—NEVER guess or swap offices!
 - **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY single word in `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (e.g. never `SFAVOURITE`, never `KALIACHAH`), ZERO misspelled Indian/world names, towns, or scientific terms (copy exact spellings verbatim from `full_articles_dossier`), and ZERO missing spaces or doubled words!
 - **EXACT 3-SLIDE STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE, ~3s PER TURN):**
   - **Slide 1 (`HOOK_CARD` — 3 crisp ~3-sec turns by `ANANYA`, ~34–42 words):** Turn 1 = shock trigger + exact place/time; Turn 2 = concrete scale/human stake; Turn 3 = sharp curiosity cliffhanger pulling into Slide 2!
@@ -2479,7 +2489,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     off_theme_re = re.compile(
         r"\b(BABOONS?|SAHARA|PROTEIN|BUILD\s+MUSCLE|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|"
         r"TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING|SEPSIS|DIES|DIED|DEATH|DEAD|HOSPITAL|PREMATURE|SUICIDE|CRASH|KILLED|"
-        r"INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE)\b",
+        r"INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE|ACCUSES|JAGAN|SHARMILA|REDDY|PROPERTY\s+SHARE|MINISTER|MLA|ELECTION|COURT|FIR)\b",
         re.I,
     )
     clean_tickers = [t for t in clean_tickers if not off_theme_re.search(t.get("headline", ""))]
