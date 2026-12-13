@@ -2,11 +2,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
+import json
+import os
 import re
 import sqlite3
 import sys
 import time
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote_plus, urljoin, urlparse
 
 import warnings
 from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
@@ -220,53 +222,155 @@ RSS_FEEDS = {
     ),
 }
 
-# Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX)
+# Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX — Tripled Coverage)
 # Format: "Source Name": (url, region, lang_code, bucket)
 TOPIC_RSS_FEEDS = {
-    # Women's Achievements & Empowerment
+    # --- 1. WOMEN_WINS & INSPIRING COMEBACKS (14 Feeds) ---
     "The Better India": ("https://thebetterindia.com/feed/", "INDIA", "en", "WOMEN_WINS"),
     "YourStory": ("https://yourstory.com/feed", "INDIA", "en", "WOMEN_WINS"),
-    "India Today Big Story": ("https://www.indiatoday.in/rss/1206614", "INDIA", "en", "WOMEN_WINS"),
     "ABP Live Trending": ("https://www.abplive.com/trending/feed", "INDIA", "en", "WOMEN_WINS"),
-    # Beauty, Skincare & Indian Fashion
+    "SheThePeople": ("https://www.shethepeople.tv/rss", "INDIA", "en", "WOMEN_WINS"),
+    "The Hindu Society": ("https://www.thehindu.com/society/feeder/default.rss", "INDIA", "en", "WOMEN_WINS"),
+    "IE Trending India": ("https://indianexpress.com/section/trending/trending-in-india/feed/", "INDIA", "en", "WOMEN_WINS"),
+    "IE Sunday Eye": ("https://indianexpress.com/section/express-sunday-eye/feed/", "INDIA", "en", "WOMEN_WINS"),
+    "News18 Viral": ("https://www.news18.com/commonfeeds/v1/eng/rss/viral.xml", "INDIA", "en", "WOMEN_WINS"),
+    "Oneindia Feature": ("https://www.oneindia.com/rss/feeds/feature-fb.xml", "INDIA", "en", "WOMEN_WINS"),
+    "NDTV Top Stories": ("https://feeds.feedburner.com/ndtvnews-top-stories", "INDIA", "en", "WOMEN_WINS"),
+    "GNews Women Achievers India": ("https://news.google.com/rss/search?q=Indian+woman+achiever+OR+scientist+OR+founder+wins+award+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
+    "GNews Bengal Women Wins": ("https://news.google.com/rss/search?q=West+Bengal+OR+Kolkata+woman+achiever+OR+doctor+OR+athlete+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "WOMEN_WINS"),
+    "GNews Inspiring Comebacks": ("https://news.google.com/rss/search?q=India+inspiring+comeback+story+OR+overcomes+injury+OR+odds+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
+    "GNews Rural Grassroots Heroes": ("https://news.google.com/rss/search?q=India+grassroots+hero+OR+Padma+OR+rural+innovator+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
+
+    # --- 2. INDIAN & GLOBAL BEAUTY, SKINCARE, SELFIE & FASHION (All 70 Publishers Covered) ---
+    # Indian Direct RSS
     "Vogue India": ("https://www.vogue.in/feed/rss", "INDIA", "en", "BEAUTY_FASHION"),
+    "Pinkvilla Fashion & Beauty": ("https://www.pinkvilla.com/rss.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "MissMalini": ("https://www.missmalini.com/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "StyleCraze": ("https://www.stylecraze.com/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "Homegrown India": ("https://homegrown.co.in/feed", "INDIA", "en", "BEAUTY_FASHION"),
     "ABP Fashion": ("https://www.abplive.com/lifestyle/fashion/feed", "INDIA", "en", "BEAUTY_FASHION"),
     "ABP Lifestyle": ("https://www.abplive.com/lifestyle/feed", "INDIA", "en", "BEAUTY_FASHION"),
     "India Today Leisure": ("https://www.indiatoday.in/rss/1206551", "INDIA", "en", "BEAUTY_FASHION"),
     "IE Lifestyle": ("https://indianexpress.com/section/lifestyle/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "IE Life Style Sub": ("https://indianexpress.com/section/lifestyle/life-style/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "TOI Lifestyle": ("https://timesofindia.indiatimes.com/rssfeeds/2886704.cms", "INDIA", "en", "BEAUTY_FASHION"),
     "HT Lifestyle": ("https://www.hindustantimes.com/feeds/rss/lifestyle/rssfeed.xml", "INDIA", "en", "BEAUTY_FASHION"),
-    "Femina Lifestyle": ("https://www.femina.in/feeds/feeds-lifestyle.xml", "INDIA", "en", "BEAUTY_FASHION"),
-    # Big, Regional, Indie & YouTube OTT + Films + Anime
+    "The Hindu Life & Style": ("https://www.thehindu.com/life-and-style/feeder/default.rss", "INDIA", "en", "BEAUTY_FASHION"),
+    "Oneindia Health & Beauty": ("https://www.oneindia.com/rss/feeds/news-health-fb.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "News18 Lifestyle": ("https://www.news18.com/commonfeeds/v1/eng/rss/lifestyle.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    # Indian Grouped Site Bundles (Covers all remaining Indian 1–35 sites)
+    "GNews Indian Ecomm Beauty Hubs": ("https://news.google.com/rss/search?q=site:nykaa.com+OR+site:nykaafashion.com+OR+site:purplle.com+OR+site:tirabeauty.com+OR+site:myntra.com+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Glossy Magazines": ("https://news.google.com/rss/search?q=site:elle.in+OR+site:bazaarindia.in+OR+site:grazia.co.in+OR+site:cosmo.in+OR+site:femina.in+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Women Lifestyle": ("https://news.google.com/rss/search?q=site:thevoiceoffashion.com+OR+site:idiva.com+OR+site:popxo.com+OR+site:hauterrfly.com+OR+site:herzindagi.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Beauty & Culture": ("https://news.google.com/rss/search?q=site:bebeautiful.in+OR+site:vervemagazine.in+OR+site:lbb.in+OR+site:manifestmagazine.in+OR+site:fashionlady.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Bridal & Wedding": ("https://news.google.com/rss/search?q=site:bridestoday.in+OR+site:wedmegood.com+OR+site:weddingsutra.com+OR+site:shaadiwish.com+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Beauty Blogs": ("https://news.google.com/rss/search?q=site:cherryontopblog.com+OR+site:vanitynoapologies.com+OR+site:makeupandbeauty.com+OR+site:corallista.com+OR+site:indianbeautyforever.com+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Bollywood Style Watch": ("https://news.google.com/rss/search?q=site:bollywoodhungama.com+fashion+OR+style+OR+beauty+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Bengal Handloom Saree": ("https://news.google.com/rss/search?q=Jamdani+OR+Tant+OR+Kantha+OR+Kolkata+fashion+saree+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "BEAUTY_FASHION"),
+    "GNews Selfie & Pose Guide": ("https://news.google.com/rss/search?q=selfie+lighting+tips+OR+smartphone+portrait+pose+tips+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Ayurveda & Kitchen Care": ("https://news.google.com/rss/search?q=Indian+kitchen+remedy+OR+Ayurvedic+hair+skin+wellness+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    # Global Fashion & Beauty Direct RSS (Conde Nast, Hearst & Penske)
+    "WWD": ("https://wwd.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Vogue US": ("https://www.vogue.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Vogue UK": ("https://www.vogue.co.uk/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Allure": ("https://www.allure.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Harper's Bazaar US": ("https://www.harpersbazaar.com/rss/all.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Elle US": ("https://www.elle.com/rss/all.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Glamour": ("https://www.glamour.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Cosmopolitan US": ("https://www.cosmopolitan.com/rss/all.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Vanity Fair Style": ("https://www.vanityfair.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Town & Country": ("https://www.townandcountrymag.com/rss/all.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    # Global Fashion & Beauty Grouped Site Bundles (Covers all remaining Global 36–70 sites)
+    "GNews Global Fashion Business": ("https://news.google.com/rss/search?q=site:businessoffashion.com+OR+site:glossy.co+OR+site:fashionista.com+OR+site:beautyindependent.com+OR+site:wmagazine.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Global Skincare Guides": ("https://news.google.com/rss/search?q=site:byrdie.com+OR+site:refinery29.com+OR+site:intothegloss.com+OR+site:temptalia.com+OR+site:wellandgood.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Global Trend & Style": ("https://news.google.com/rss/search?q=site:whowhatwear.com+OR+site:marieclaire.com+OR+site:instyle.com+OR+site:graziadaily.co.uk+OR+site:thezoereport.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Global Streetwear Culture": ("https://news.google.com/rss/search?q=site:highsnobiety.com+OR+site:hypebae.com+OR+site:dazeddigital.com+OR+site:i-d.co+OR+site:papermag.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Global Beauty Editorial": ("https://news.google.com/rss/search?q=site:repeller.com+OR+site:thecut.com+OR+site:coveteur.com+OR+site:popsugar.com+OR+site:mindbodygreen.com+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Global Beauty Rituals": ("https://news.google.com/rss/search?q=Korean+OR+Japanese+OR+French+skincare+beauty+ritual+glow+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+
+    # --- 3. INDIAN & GLOBAL OTT, STREAMING, CINEMA & ANIME (All 30 OTT Publishers + Anime News) ---
+    "OTTplay": ("https://www.ottplay.com/rss", "INDIA", "en", "OTT_ANIME"),
     "Pinkvilla": ("https://www.pinkvilla.com/rss.xml", "INDIA", "en", "OTT_ANIME"),
     "ABP OTT": ("https://www.abplive.com/entertainment/ott/feed", "INDIA", "en", "OTT_ANIME"),
     "India Today Showbuzz": ("https://www.indiatoday.in/rss/1837848", "INDIA", "en", "OTT_ANIME"),
     "Koimoi": ("https://www.koimoi.com/feed", "INDIA", "en", "OTT_ANIME"),
     "Bollywood Hungama News": ("https://www.bollywoodhungama.com/rss/news.xml", "INDIA", "en", "OTT_ANIME"),
-    "Bollywood Hungama Reviews": ("https://www.bollywoodhungama.com/rss/movie_reviews.xml", "INDIA", "en", "OTT_ANIME"),
+    "Bollywood Life": ("https://www.bollywoodlife.com/feed/", "INDIA", "en", "OTT_ANIME"),
+    "Filmfare": ("https://www.filmfare.com/feeds/feeds.xml", "INDIA", "en", "OTT_ANIME"),
     "IE Entertainment": ("https://indianexpress.com/section/entertainment/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Web Series": ("https://indianexpress.com/section/entertainment/web-series/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Movie Reviews": ("https://indianexpress.com/section/entertainment/movie-review/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Regional Cinema": ("https://indianexpress.com/section/entertainment/regional/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Tamil Cinema": ("https://indianexpress.com/section/entertainment/tamil/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Telugu Cinema": ("https://indianexpress.com/section/entertainment/telugu/feed/", "INDIA", "en", "OTT_ANIME"),
     "TOI Entertainment": ("https://timesofindia.indiatimes.com/rssfeeds/1081479906.cms", "INDIA", "en", "OTT_ANIME"),
     "HT Entertainment": ("https://www.hindustantimes.com/feeds/rss/entertainment/rssfeed.xml", "INDIA", "en", "OTT_ANIME"),
+    "The Hindu Entertainment": ("https://www.thehindu.com/entertainment/feeder/default.rss", "INDIA", "en", "OTT_ANIME"),
+    "NDTV Movies": ("https://feeds.feedburner.com/ndtvmovies-latest", "INDIA", "en", "OTT_ANIME"),
+    "News18 Showsha": ("https://www.news18.com/commonfeeds/v1/eng/rss/entertainment.xml", "INDIA", "en", "OTT_ANIME"),
+    "Oneindia OTT": ("https://www.oneindia.com/rss/feeds/tag-ott-fb.xml", "INDIA", "en", "OTT_ANIME"),
+    "Oneindia Entertainment": ("https://www.oneindia.com/rss/feeds/news-entertainment-fb.xml", "INDIA", "en", "OTT_ANIME"),
+    "Variety": ("https://variety.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Deadline": ("https://deadline.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Hollywood Reporter Movies": ("https://www.hollywoodreporter.com/c/movies/feed/", "WORLD", "en", "OTT_ANIME"),
+    "IndieWire": ("https://www.indiewire.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Collider": ("https://collider.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Screen Rant": ("https://screenrant.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "What's on Netflix": ("https://www.whats-on-netflix.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Decider": ("https://decider.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "TVLine": ("https://tvline.com/feed/", "WORLD", "en", "OTT_ANIME"),
     "Anime News Network": ("https://www.animenewsnetwork.com/all/rss.xml?ann-edition=in", "WORLD", "en", "OTT_ANIME"),
+    "Anime Corner": ("https://animecorner.me/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Otaku USA Anime": ("https://otakuusamagazine.com/anime/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Crunchyroll News": ("https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss", "WORLD", "en", "OTT_ANIME"),
+    "GNews Indian OTT Critics": ("https://news.google.com/rss/search?q=site:ottplay.com+OR+site:storyboard18.com+OR+site:filmcompanion.in+OR+site:peepingmoon.com+OR+site:filmibeat.com+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "GNews Bengali Binodon": ("https://news.google.com/rss/search?q=site:anandabazar.com/entertainment+OR+site:sangbadpratidin.in/entertainment+when:10d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "OTT_ANIME"),
+    "GNews Global OTT & Critics": ("https://news.google.com/rss/search?q=site:netflix.com/tudum+OR+site:vulture.com+OR+site:ew.com+OR+site:rottentomatoes.com+OR+site:imdb.com+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "OTT_ANIME"),
+    "GNews UK Streaming TV": ("https://news.google.com/rss/search?q=site:digitalspy.com+OR+site:radiotimes.com+streaming+OR+Netflix+OR+review+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "OTT_ANIME"),
+    "GNews Bengali OTT Hoichoi": ("https://news.google.com/rss/search?q=Hoichoi+OR+Addatimes+OR+Klikk+Bengali+web+series+film+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "OTT_ANIME"),
+    "GNews India Streaming Drops": ("https://news.google.com/rss/search?q=Netflix+India+OR+Prime+Video+OR+JioHotstar+OR+SonyLIV+ZEE5+web+series+review+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "GNews Women Led OTT India": ("https://news.google.com/rss/search?q=women-led+Indian+web+series+OR+film+Netflix+Prime+ZEE5+Hoichoi+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "GNews YouTube Web Series": ("https://news.google.com/rss/search?q=TVF+OR+FilterCopy+OR+Dice+Media+OR+Girliyapa+new+series+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
     "YT TVF": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCNJcSUSzUeFm8W9P7UUlSeQ", "INDIA", "en", "OTT_ANIME"),
     "YT FilterCopy": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC7IMq6lLHbptAnSucW1pClA", "INDIA", "en", "OTT_ANIME"),
     "YT Dice Media": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCC89oVFqenaffhBoyqxd6qw", "INDIA", "en", "OTT_ANIME"),
-    "YT Muse Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCGbshtvS9t-8CW11W7TooQg", "WORLD", "en", "OTT_ANIME"),
-    "YT Ani-One Asia": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC0wNSTMWIL3qaorLx0jie6A", "WORLD", "en", "OTT_ANIME"),
-    # Sports & Comebacks
+
+    # --- 4. SPORTS & COMEBACKS (19 Feeds) ---
     "ESPNcricinfo India": ("https://www.espncricinfo.com/rss/content/story/feeds/6.xml", "INDIA", "en", "SPORTS"),
     "India Today Sports": ("https://www.indiatoday.in/rss/1206550", "INDIA", "en", "SPORTS"),
     "ABP Sports": ("https://www.abplive.com/sports/feed", "INDIA", "en", "SPORTS"),
     "LiveMint Sports": ("https://www.livemint.com/rss/sports", "INDIA", "en", "SPORTS"),
     "IE Sports": ("https://indianexpress.com/section/sports/feed/", "INDIA", "en", "SPORTS"),
+    "IE Cricket": ("https://indianexpress.com/section/sports/cricket/feed/", "INDIA", "en", "SPORTS"),
+    "IE Football": ("https://indianexpress.com/section/sports/football/feed/", "INDIA", "en", "SPORTS"),
     "TOI Sports": ("https://timesofindia.indiatimes.com/rssfeeds/4719148.cms", "INDIA", "en", "SPORTS"),
+    "The Hindu Sport": ("https://www.thehindu.com/sport/feeder/default.rss", "INDIA", "en", "SPORTS"),
+    "News18 Sports": ("https://www.news18.com/commonfeeds/v1/eng/rss/sports.xml", "INDIA", "en", "SPORTS"),
+    "Oneindia Sports": ("https://www.oneindia.com/rss/feeds/news-sports-fb.xml", "INDIA", "en", "SPORTS"),
+    "Oneindia Cricket": ("https://www.oneindia.com/rss/feeds/news-sports-cricket-fb.xml", "INDIA", "en", "SPORTS"),
+    "NDTV Sports": ("https://feeds.feedburner.com/ndtvsports-latest", "INDIA", "en", "SPORTS"),
+    "RevSportz": ("https://revsportz.in/feed/", "INDIA", "en", "SPORTS"),
+    "India.com Sports": ("https://www.india.com/sports/feed/", "INDIA", "en", "SPORTS"),
     "The Bridge Sports": ("https://thebridge.in/feed", "INDIA", "en", "SPORTS"),
     "Khel Now": ("https://khelnow.com/feed", "INDIA", "en", "SPORTS"),
-    # New Indian Travel & Food Destinations
+    "GNews Kolkata Football ISL": ("https://news.google.com/rss/search?q=Mohun+Bagan+OR+East+Bengal+OR+ISL+football+match+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "SPORTS"),
+    "GNews Chess Hockey F1 India": ("https://news.google.com/rss/search?q=Gukesh+OR+Praggnanandhaa+OR+Indian+hockey+OR+badminton+OR+athletics+OR+F1+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "SPORTS"),
+
+    # --- 5. NEW INDIAN TRAVEL, OFFBEAT ESCAPES & FOOD (14 Feeds) ---
     "ABP Travel": ("https://www.abplive.com/lifestyle/travel/feed", "INDIA", "en", "TRAVEL"),
     "ABP Food": ("https://www.abplive.com/lifestyle/food/feed", "INDIA", "en", "TRAVEL"),
     "HT Travel": ("https://www.hindustantimes.com/feeds/rss/lifestyle/travel/rssfeed.xml", "INDIA", "en", "TRAVEL"),
     "TOI Travel": ("https://timesofindia.indiatimes.com/rssfeeds/3942693.cms", "INDIA", "en", "TRAVEL"),
+    "Conde Nast Traveler": ("https://www.cntraveler.com/feed/rss", "WORLD", "en", "TRAVEL"),
+    "Inditales India Travel": ("https://www.inditales.com/feed/", "INDIA", "en", "TRAVEL"),
+    "Trawell India Blog": ("https://www.trawell.in/blog/feed/", "INDIA", "en", "TRAVEL"),
+    "Travel Tales India": ("https://www.traveltalesfromindia.in/feed/", "INDIA", "en", "TRAVEL"),
+    "The Travel Curry": ("https://thetravelcurry.com/feed/", "INDIA", "en", "TRAVEL"),
+    "GNews Offbeat India Travel": ("https://news.google.com/rss/search?q=offbeat+destination+India+OR+Northeast+India+OR+Himalayas+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
+    "GNews Bengal Weekend Trips": ("https://news.google.com/rss/search?q=West+Bengal+OR+Kolkata+weekend+getaway+OR+North+Bengal+OR+Sikkim+OR+Digha+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
+    "GNews CNTraveller Outlook": ("https://news.google.com/rss/search?q=site:cntraveller.in+OR+site:outlooktraveller.com+India+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
+    "GNews Indian Winter Treks": ("https://news.google.com/rss/search?q=India+winter+trek+OR+snow+destination+OR+road+trip+2026+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
+    "GNews Indian Regional Food": ("https://news.google.com/rss/search?q=Bengali+winter+food+OR+Indian+regional+street+food+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
@@ -480,48 +584,54 @@ def parse_single_rss(
   return items
 
 
-def fetch_jikan_airing_anime(limit: int = 12) -> list[dict]:
-  """Fetches trending airing anime via AniList GraphQL first (fast/reliable), falling back to Jikan."""
+def fetch_jikan_airing_anime(limit: int = 24) -> list[dict]:
+  """Fetches both trending airing AND top-scored seasonal anime via AniList GraphQL, falling back to Jikan."""
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
-  try:
-    q = f"""
-    query {{
-      Page(page: 1, perPage: {limit}) {{
-        media(type: ANIME, sort: TRENDING_DESC, status: RELEASING) {{
-          title {{ english romaji }}
-          averageScore
-          genres
-          siteUrl
-          description(asHtml: false)
+  seen_urls: set[str] = set()
+  for sort_mode, src_lbl, status_clause in [
+      ("TRENDING_DESC", "AniList Trending", "status: RELEASING"),
+      ("SCORE_DESC", "AniList Top Rated", "status: RELEASING, popularity_greater: 15000"),
+  ]:
+    try:
+      q = f"""
+      query {{
+        Page(page: 1, perPage: {limit // 2}) {{
+          media(type: ANIME, sort: {sort_mode}, {status_clause}) {{
+            title {{ english romaji }}
+            averageScore
+            genres
+            siteUrl
+            description(asHtml: false)
+          }}
         }}
       }}
-    }}
-    """
-    r = requests.post("https://graphql.anilist.co", json={"query": q}, timeout=10).json()
-    for m in (((r.get("data") or {}).get("Page") or {}).get("media") or []):
-      t_obj = m.get("title") or {}
-      title = clean_text(t_obj.get("english") or t_obj.get("romaji") or "")
-      url = str(m.get("siteUrl") or "").strip()
-      if not title or not url:
-        continue
-      sc = round(float(m["averageScore"]) / 10.0, 1) if m.get("averageScore") else "N/A"
-      genres = ", ".join((m.get("genres") or [])[:4])
-      syn = clean_text(str(m.get("description") or ""))[:420]
-      out.append({
-          "article_id": make_id(url, title),
-          "source": "AniList Trending",
-          "region": "WORLD",
-          "lang": "en",
-          "bucket": "OTT_ANIME",
-          "title": f"Anime: {title} (Score {sc}/10 | {genres})",
-          "summary": syn,
-          "url": url,
-          "published_at": now_iso,
-          "fetched_at": now_iso,
-      })
-  except Exception as exc:
-    print(f"[AniList Warning] Primary fetch failed ({str(exc)[:60]}); falling back to Jikan...", flush=True)
+      """
+      r = requests.post("https://graphql.anilist.co", json={"query": q}, timeout=10).json()
+      for m in (((r.get("data") or {}).get("Page") or {}).get("media") or []):
+        t_obj = m.get("title") or {}
+        title = clean_text(t_obj.get("english") or t_obj.get("romaji") or "")
+        url = str(m.get("siteUrl") or "").strip()
+        if not title or not url or url in seen_urls:
+          continue
+        seen_urls.add(url)
+        sc = round(float(m["averageScore"]) / 10.0, 1) if m.get("averageScore") else "N/A"
+        genres = ", ".join((m.get("genres") or [])[:4])
+        syn = clean_text(str(m.get("description") or ""))[:420]
+        out.append({
+            "article_id": make_id(url, title),
+            "source": src_lbl,
+            "region": "WORLD",
+            "lang": "en",
+            "bucket": "OTT_ANIME",
+            "title": f"Anime: {title} (Score {sc}/10 | {genres})",
+            "summary": syn,
+            "url": url,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+    except Exception as exc:
+      print(f"[AniList Warning] {sort_mode} fetch failed ({str(exc)[:60]})...", flush=True)
 
   if not out:
     try:
@@ -555,52 +665,214 @@ def fetch_jikan_airing_anime(limit: int = 12) -> list[dict]:
   return out
 
 
+YT_CACHE_PATH = os.path.join("assets", "yt_channel_cache.json")
+
+# Official YouTube Anime Channels: (label, handle_or_channel_id, region)
+YOUTUBE_ANIME_CHANNELS = [
+    # --- Official India & South Asia Channels (8) ---
+    ("YT Muse India", "@MuseIndia", "INDIA"),
+    ("YT Muse Asia", "UCGbshtvS9t-8CW11W7TooQg", "WORLD"),
+    ("YT Ani-One India", "@AniOneIN", "INDIA"),
+    ("YT Ani-One Asia", "UC0wNSTMWIL3qaorLx0jie6A", "WORLD"),
+    ("YT Ani-Mi Asia", "@AniMiAsia", "WORLD"),
+    ("YT Anime Times", "@AnimeTimesOfficial", "WORLD"),
+    ("YT Tropics Anime Asia", "@TropicsAnimeAsia", "WORLD"),
+    ("YT Crunchyroll India", "@CrunchyrollIndia", "INDIA"),
+    # --- Global Studio & Distributor Channels (17) ---
+    ("YT It's Anime (REMOW)", "@ItsAnimeJP", "WORLD"),
+    ("YT Anime! on TMS Official", "@AnimeonTMSOfficialChannel", "WORLD"),
+    ("YT GundamInfo", "@GundamInfo", "WORLD"),
+    ("YT JUMP Channel", "@jumpchannel", "WORLD"),
+    ("YT Crunchyroll", "@crunchyroll", "WORLD"),
+    ("YT Crunchyroll Dubs", "@CrunchyrollDubs", "WORLD"),
+    ("YT Nozomi Entertainment", "@nozomient", "WORLD"),
+    ("YT RetroCrush", "@RetroCrushTV", "WORLD"),
+    ("YT VIZ Media", "@vizmedia", "WORLD"),
+    ("YT Toei Animation World", "@ToeiAnimationWorld", "WORLD"),
+    ("YT BANDAI SPIRITS", "@BANDAISPIRITS", "WORLD"),
+    ("YT D4DJ English", "@D4DJ_global", "WORLD"),
+    ("YT BanG Dream! EN", "@bang_dream_gbp_EN", "WORLD"),
+    ("YT Pokemon Asia Official", "@PokemonAsiaOfficial", "INDIA"),
+    ("YT Pokemon Asia Hindi", "@PokemonAsiaHindi", "INDIA"),
+    ("YT Beyblade Official", "@BeybladeOfficial", "WORLD"),
+    ("YT Cardfight!! Vanguard", "@CARDFIGHTVanguard", "WORLD"),
+    ("YT Yu-Gi-Oh! Official", "@yugioh", "WORLD"),
+]
+
+
+def _resolve_yt_channel_id(handle_or_id: str, cache: dict) -> str:
+  if handle_or_id.startswith("UC") and len(handle_or_id) >= 22:
+    return handle_or_id
+  if handle_or_id in cache:
+    return cache[handle_or_id]
+  try:
+    resp = requests.get(
+        f"https://www.youtube.com/{handle_or_id}",
+        headers={
+            "User-Agent": HEADERS["User-Agent"],
+            "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+417",
+        },
+        timeout=7,
+    )
+    if resp.status_code == 200:
+      for pat in (
+          r'"externalId"\s*:\s*"(UC[A-Za-z0-9_-]{22})"',
+          r'channel_id=(UC[A-Za-z0-9_-]{22})',
+          r'itemprop="identifier"\s+content="(UC[A-Za-z0-9_-]{22})"',
+      ):
+        m = re.search(pat, resp.text)
+        if m:
+          cache[handle_or_id] = m.group(1)
+          return m.group(1)
+  except Exception:
+    pass
+  cache[handle_or_id] = ""
+  return ""
+
+
+def fetch_youtube_anime_channels() -> list[dict]:
+  """Fetches latest episodes/drops from all 25 official India + Global YouTube anime channels (cached IDs + fallback)."""
+  cache: dict[str, str] = {}
+  if os.path.isfile(YT_CACHE_PATH):
+    try:
+      with open(YT_CACHE_PATH, "r", encoding="utf-8") as cf:
+        cache = json.load(cf) or {}
+    except Exception:
+      cache = {}
+
+  dirty = False
+  resolved_list: list[tuple[str, str, str]] = []
+  for label, h_or_id, reg in YOUTUBE_ANIME_CHANNELS:
+    before = h_or_id in cache
+    cid = _resolve_yt_channel_id(h_or_id, cache)
+    if not before and h_or_id in cache:
+      dirty = True
+    resolved_list.append((label, cid, reg))
+
+  if dirty:
+    os.makedirs(os.path.dirname(YT_CACHE_PATH), exist_ok=True)
+    try:
+      with open(YT_CACHE_PATH, "w", encoding="utf-8") as cf:
+        json.dump(cache, cf, indent=2, ensure_ascii=False)
+    except OSError:
+      pass
+
+  out: list[dict] = []
+
+  def _fetch_one(label: str, cid: str, reg: str) -> list[dict]:
+    if cid:
+      items = parse_single_rss(
+          label,
+          f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}",
+          reg,
+          "en",
+          "OTT_ANIME",
+          336.0,
+      )
+      if items:
+        return items[:8]
+    # Resilient Google News fallback if a handle wasn't resolvable or had no upload in 14d
+    clean_lbl = label.replace("YT ", "").strip()
+    q_enc = quote_plus(f'"{clean_lbl}" anime YouTube when:14d')
+    return parse_single_rss(
+        label,
+        f"https://news.google.com/rss/search?q={q_enc}&hl=en-IN&gl=IN&ceid=IN:en",
+        reg,
+        "en",
+        "OTT_ANIME",
+        336.0,
+    )[:5]
+
+  with ThreadPoolExecutor(max_workers=14) as yt_pool:
+    futs = [yt_pool.submit(_fetch_one, lbl, cid, reg) for lbl, cid, reg in resolved_list]
+    for fut in as_completed(futs):
+      out.extend(fut.result())
+
+  return out
+
+
 def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list[dict]:
-  """Pulls weekly top Indian community posts via fast Reddit Atom/RSS feeds (scoped to active show buckets)."""
+  """Pulls Indian community pulse via Reddit JSON/RSS with automatic Google News subreddit fallback (never 0)."""
   subreddits = [
       ("r/IndianSkincareAddicts", "INDIA", "BEAUTY_FASHION"),
       ("r/IndianFashionAddicts", "INDIA", "BEAUTY_FASHION"),
+      ("r/IndianMakeupAddicts", "INDIA", "BEAUTY_FASHION"),
       ("r/IndianOTTbestof", "INDIA", "OTT_ANIME"),
       ("r/AnimeMirchi", "INDIA", "OTT_ANIME"),
+      ("r/IndianCinema", "INDIA", "OTT_ANIME"),
       ("r/IndianSports", "INDIA", "SPORTS"),
       ("r/SoloTravel_India", "INDIA", "TRAVEL"),
+      ("r/TwoXIndia", "INDIA", "WOMEN_WINS"),
   ]
   if wanted_buckets:
     subreddits = [s for s in subreddits if s[2] in wanted_buckets]
 
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
-  r_headers = {"User-Agent": "Mozilla/5.0 (compatible; AINewsroomRSS/2.0)"}
+  r_headers = {"User-Agent": "windows:AINewsroomPulse:v2.1 (by /u/ainewsroom_desk)"}
+
   for sub, region, bucket in subreddits:
+    got_sub = False
+    # 1. Try old.reddit JSON API (cleaner & less aggressively rate-limited than www.reddit .rss)
     try:
       resp = requests.get(
-          f"https://www.reddit.com/{sub}/top/.rss?t=week",
+          f"https://old.reddit.com/{sub}/top.json?t=week&limit=10",
           headers=r_headers,
-          timeout=5,
+          timeout=6,
       )
-      if resp.status_code != 200:
-        continue
-      feed = feedparser.parse(resp.content)
-      for entry in feed.entries[:8]:
-        title = clean_text(entry.get("title", ""))
-        url = str(entry.get("link") or "").strip()
-        if len(title) < 15 or not url:
-          continue
-        body = clean_text(entry.get("summary", ""))[:400]
-        out.append({
-            "article_id": make_id(url, title),
-            "source": sub,
-            "region": region,
-            "lang": "en",
-            "bucket": bucket,
-            "title": title,
-            "summary": body,
-            "url": url,
-            "published_at": now_iso,
-            "fetched_at": now_iso,
-        })
+      if resp.status_code == 200:
+        children = ((resp.json().get("data") or {}).get("children") or [])
+        for ch in children:
+          d = ch.get("data") or {}
+          title = clean_text(str(d.get("title") or ""))
+          plink = str(d.get("permalink") or "").strip()
+          url = f"https://www.reddit.com{plink}" if plink else str(d.get("url") or "").strip()
+          if len(title) < 15 or not url:
+            continue
+          body = clean_text(str(d.get("selftext") or ""))[:420]
+          out.append({
+              "article_id": make_id(url, title),
+              "source": sub,
+              "region": region,
+              "lang": "en",
+              "bucket": bucket,
+              "title": title,
+              "summary": body,
+              "url": url,
+              "published_at": now_iso,
+              "fetched_at": now_iso,
+          })
+          got_sub = True
     except Exception:
-      continue
+      pass
+
+    # 2. Automatic Google News fallback indexing that exact subreddit if Reddit returns 429/403
+    if not got_sub:
+      try:
+        sub_slug = sub.replace("r/", "")
+        g_url = f"https://news.google.com/rss/search?q=site:reddit.com/r/{sub_slug}+when:14d&hl=en-IN&gl=IN&ceid=IN:en"
+        g_resp = requests.get(g_url, headers=HEADERS, timeout=7)
+        if g_resp.status_code == 200:
+          g_feed = feedparser.parse(g_resp.content)
+          for entry in g_feed.entries[:6]:
+            title = clean_text(entry.get("title", ""))
+            url = str(entry.get("link") or "").strip()
+            if len(title) < 15 or not url:
+              continue
+            out.append({
+                "article_id": make_id(url, title),
+                "source": sub,
+                "region": region,
+                "lang": "en",
+                "bucket": bucket,
+                "title": title,
+                "summary": clean_text(entry.get("summary", ""))[:400],
+                "url": url,
+                "published_at": now_iso,
+                "fetched_at": now_iso,
+            })
+      except Exception:
+        continue
   return out
 
 
@@ -908,9 +1180,17 @@ def run_ingestion(edition_slot: str = ""):
     )
     scoped_topics = {k: v for k, v in TOPIC_RSS_FEEDS.items() if v[3] in wanted_buckets}
     print(f"[Step 1 | {mode}] Fetching {len(scoped_topics)} show-specific topic feeds ({sorted(wanted_buckets)})...", flush=True)
-    with ThreadPoolExecutor(max_workers=10) as t_pool:
+    with ThreadPoolExecutor(max_workers=18) as t_pool:
       t_futs = {
-          t_pool.submit(parse_single_rss, name, url, region, lang, bucket, 72.0): name
+          t_pool.submit(
+              parse_single_rss,
+              name,
+              url,
+              region,
+              lang,
+              bucket,
+              336.0 if (name.startswith(("YT ", "GNews ")) or bucket in ("TRAVEL", "WOMEN_WINS")) else 96.0,
+          ): name
           for name, (url, region, lang, bucket) in scoped_topics.items()
       }
       for fut in as_completed(t_futs):
@@ -928,9 +1208,15 @@ def run_ingestion(edition_slot: str = ""):
         all_fetched.extend(fut.result())
 
     jikan_items = fetch_jikan_airing_anime()
+    yt_anime_items = fetch_youtube_anime_channels()
     reddit_items = fetch_reddit_community_feeds(wanted_buckets=wanted_buckets)
-    print(f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Community Pulse: {len(reddit_items)}", flush=True)
+    print(
+        f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Official YT Anime (25 ch): {len(yt_anime_items)} | "
+        f"Community Pulse: {len(reddit_items)}",
+        flush=True,
+    )
     all_fetched.extend(jikan_items)
+    all_fetched.extend(yt_anime_items)
     all_fetched.extend(reddit_items)
 
   print(f"[Step 1] Saving {len(all_fetched)} fetched articles into {DB_PATH}...", flush=True)

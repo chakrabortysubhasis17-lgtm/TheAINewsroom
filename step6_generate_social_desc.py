@@ -48,7 +48,12 @@ SECTION_HASHTAG_MAP = {
 
 class HeadlineItem(BaseModel):
   emoji: str = Field(
-      description="Single clean category emoji: '🔴' (Bengal/India/Crime/Politics), '🌍' (World), '📉' (Markets), '💰' (Gold/Silver), '☀️' (Weather), '🔮' (Rashifal), '🍽️' (Culinary), '🏏' (Sports), '🩺' (Wellness)"
+      description=(
+          "Single clean category emoji: '🔴' (Bengal/India/Crime/Politics), '🌍' (World), '📉' (Markets), '💰' (Gold/Silver), "
+          "'🌦️' (Weather), '🔮' (Rashifal), '🍽️' (Culinary), '🏏' (Sports), '🎬' (OTT/Anime/Films), '🏔️' (Travel), "
+          "'🔥' (Comeback/Discovery), '🌿' (Home Remedies/Bonus Wind-Down), '💄' (Weather Beauty), '👗' (Indian Fashion), "
+          "'🌸' (Global Beauty), '📸' (Selfie Tips), '🏆' (Women Achievers), '⏰' (Tomorrow Watchlist)"
+      )
   )
   category_slug: str = Field(
       description="ALL-CAPS 1-3 word subject slug (e.g. 'NADIMUL HAQUE', 'MALDA DOUBLE MURDER', 'CYBER FRAUD', 'ISRAEL', 'MARKETS', 'KOLKATA GOLD & SILVER')"
@@ -153,14 +158,58 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   teaser = payload.lead_teaser.replace("**", "").strip()
   lead_block = f"{boom} {teaser}"
 
+  def _pick_exact_emoji(slug_u: str, summ_u: str, raw_em: str, slot_code: str) -> str:
+    txt = f"{slug_u} {summ_u}"
+    if any(k in slug_u for k in ("OTT", "ANIME", "FILM", "MOVIE", "SERIES", "SHOW", "EETHA")):
+      return "🎬"
+    if any(k in slug_u for k in ("GLOBAL BEAUTY", "AUSTRALIAN", "KOREAN", "JAPANESE", "FRENCH", "KENYAN")):
+      return "🌸"
+    if any(k in slug_u for k in ("WEATHER BEAUTY", "SKINCARE", "SKIN", "GLOW")):
+      return "💄"
+    if any(k in slug_u for k in ("FASHION", "SAREE", "STYLE", "DRESS", "KURTI")):
+      return "👗"
+    if "SELFIE" in slug_u or "POSE" in slug_u:
+      return "📸"
+    if any(k in slug_u for k in ("WOMEN", "ACHIEVER", "KISAN", "EMPOWER")):
+      return "🏆"
+    if any(k in slug_u for k in ("RASHI", "ASTRO", "HOROSCOPE", "PANCHANG")):
+      return "🔮"
+    if any(k in slug_u for k in ("REMEDY", "REMEDIES", "WIND-DOWN", "AYURVED", "BEDTIME")):
+      return "🌿"
+    if any(k in slug_u for k in ("TRAVEL", "ESCAPE", "SONAMARG", "DARJEELING", "DIGHA", "GETAWAY", "HILL")):
+      return "🏔️"
+    if any(k in slug_u for k in ("SPORTS", "CRICKET", "HOCKEY", "FOOTBALL", "ISL", "WORLD CUP", "MATCH")):
+      return "🏏"
+    if any(k in slug_u for k in ("COMEBACK", "DISCOVERY", "GECKO", "HERO")):
+      return "🔥"
+    if any(k in slug_u for k in ("DINNER", "CULINARY", "RECIPE", "KHICHDI")):
+      return "🍽️"
+    if "WATCHLIST" in slug_u or "TOMORROW" in slug_u:
+      return "⏰"
+    if any(k in slug_u for k in ("GOLD", "SILVER", "BULLION")):
+      return "💰"
+    if any(k in slug_u for k in ("MARKET", "NIFTY", "SENSEX", "STOCK", "DALAL")):
+      return "📉"
+    if "WEATHER" in slug_u or "CHILL" in slug_u or "TEMPERATURE" in txt:
+      return "🌦️"
+    if any(k in slug_u for k in ("SERBIA", "UKRAINE", "RUSSIA", "ISRAEL", "IRAN", "US ", "WORLD", "CANADA")):
+      return "🌍"
+    clean_raw = raw_em.strip()
+    if clean_raw and clean_raw != "🩺":
+      return clean_raw
+    return "✨" if slot_code in ("PINK_BULLETIN", "OWLS_BOX") else "🔴"
+
+  chai_clean_re = re.compile(r"\b(grab\s+your\s+warm\s+cup\s+of\s+chai|warm\s+cup\s+of\s+chai|cup\s+of\s+chai|over\s+chai)\b", re.I)
+  lead_block = chai_clean_re.sub("settle in for the night", lead_block)
+
   headline_lines = []
   for item in payload.top_headlines:
-    em = item.emoji.strip() or "🔴"
     slug = item.category_slug.replace("**", "").strip().upper().rstrip(":")
     slug = re.sub(r"\b(\w+)\s+\1\b", r"\1", slug)
+    summ = chai_clean_re.sub("a cozy evening", item.summary.replace("**", "").strip())
+    em = _pick_exact_emoji(slug, summ.upper(), item.emoji, slot_up)
     if slug == "BEAUTY" and em == "💄":
       slug = "WEATHER BEAUTY"
-    summ = item.summary.replace("**", "").strip()
     headline_lines.append(f"{em} {slug}: {summ}")
 
   if slot_up in ("MORNING", "EVENING"):
@@ -263,9 +312,9 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Write **2–3 tight, complete sentences (under 45 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
 3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
    - Write **sharp, detailed adult journalism using plain everyday Indian English** (simple clear words any Class 6 student can read, while keeping 100% of the serious adult facts, numbers, and nuances—never childish or watered down; keep authentic remedy/show names intact explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
-   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Occasion Gold/Silver + Dalal Street (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Rashifal.
-   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS write the EXACT full OTT & anime title (e.g. *The Apothecary Diaries*, not just a character name!), name today's global guest ritual, A+B fashion combo, selfie setting, and named woman achiever + tomorrow's teaser. Leave `helpful_resources` as `[]`.
-   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—zero gender filters), write cozy, enticing bullets naming exact OTT & anime `/10` ratings, sports, Indian travel commute from Kolkata, weather, comeback hero of any gender, and `🌿 BONUS: REMEDIES & RASHI` (`🎬`, `🏏`, `🏔️`, `🌦️`, `🔥`, `🌿`, `🔮`), and leave `helpful_resources` as `[]`.
+   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Markets & Gold (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner AND Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
+   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS name EVERY OTT film/show AND anime title covered in the video, today's global guest ritual, A+B fashion combo, selfie setting, AND both today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), follow the EXACT video order and ALWAYS include ALL reviewed OTT & anime titles with their exact `/10` ratings (`🎬`), sports (`🏏`), Indian travel commute from Kolkata (`🏔️`), weather (`🌦️`), comeback/discovery hero (`🔥`), AND both bedtime home remedies + 12-Rashi Sneak Peek (`🌿` / `🔮`). Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait & Zero Markdown:**
    - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.
@@ -279,6 +328,7 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
     "lead_boom_catchphrase": package.get("lead_boom_catchphrase", ""),
     "lead_teaser_summary": package.get("lead_teaser_summary", ""),
     "your_voice_debate_cta": package.get("your_voice_debate_cta", ""),
+    "held_for_tomorrow_achievement": package.get("held_for_tomorrow_achievement", ""),
     "stories": [
         {
             "rank": st.get("story_rank"),
@@ -376,7 +426,7 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
       if dk in active_keys:
         active_keys.remove(dk)
 
-  with open(DESC_TXT, "w", encoding="utf-8") as out:
+  with open(DESC_TXT, "w", encoding="utf-8-sig") as out:
     out.write(facebook_desc.strip() + "\n")
     out.flush()
 

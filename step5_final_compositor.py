@@ -387,7 +387,15 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
 
 
 def build_ticker_strip(headlines: list[str], out_png: str) -> int:
-  cleaned = [h.strip().upper() for h in headlines if h and h.strip()]
+  cleaned = []
+  for h in headlines:
+    if not h:
+      continue
+    # Strip emojis & unsupported non-Latin glyphs so Arial Bold never renders '□□□' boxes
+    safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h))
+    safe_h = re.sub(r"\s+", " ", safe_h).strip().upper()
+    if len(safe_h) >= 12:
+      cleaned.append(safe_h)
   if not cleaned:
     cleaned = ["STAY TUNED FOR BREAKING NATIONAL AND INTERNATIONAL UPDATES"]
 

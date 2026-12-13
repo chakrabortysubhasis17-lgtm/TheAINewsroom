@@ -454,11 +454,25 @@ def load_cloudflare_accounts() -> list[tuple[str, str]]:
 
 class CartoonScenePrompt(BaseModel):
   story_rank: int
+  subject_age_sex_ethnicity: str = Field(
+      description=(
+          "EXACT character/subject demographics whenever people appear (e.g. '58-year-old Sri Lankan man with short grey-streaked hair', "
+          "'Two 28-year-old Bengali Indian women standing side-by-side', '26-year-old Maharashtrian Indian woman classical Lavani dancer', "
+          "or 'No people — pure landscape/object/chart'). NEVER guess wrong gender or age!"
+      )
+  )
+  subject_attire_and_features: str = Field(
+      description=(
+          "Exact clothing, facial expression, hairstyle, and iconic physical features of the person or landmark "
+          "(e.g. 'vibrant nine-yard crimson nauvari silk saree, golden temple jewelry, ghungroo anklets, expressive smile' or "
+          "'crisp dark charcoal formal blazer over white collared shirt, calm dignified expression, standing before New Delhi Kartavya Path arches')."
+      )
+  )
   visual_scene: str = Field(
       description=(
-          "HYPER-DETAILED, subject-first 75-110 word visual prompt for Flux Schnell describing exact foreground action, "
-          "characters (exact age, gender, attire, expressions), authentic Indian/Kolkata or world landmarks/setting, "
-          "specific physical props, camera angle/lens depth, time-of-day lighting, and color palette. Positive visual descriptions only."
+          "HYPER-DETAILED, subject-first 65-95 word visual scene for Flux Schnell combining foreground action, authentic "
+          "Indian/Kolkata or world landmark setting, tactile props, medium-wide framing with generous top headroom so heads "
+          "sit cleanly in the center-middle safe zone, true time-of-day lighting, and color palette. Positive visual descriptions only."
       )
   )
 
@@ -517,10 +531,11 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
   prompt = f"""
 You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
 1. Pick one cohesive editorial illustration style (`edition_art_style`, e.g. "{suggested_style}") and vibrant `studio_accent_hex`.
-2. For EACH segment below, craft a **VERY DETAILED, SUBJECT-FIRST, 75 to 110 word `visual_scene`** tailored for Cloudflare Flux Schnell (keeping total prompt cleanly under 230 tokens) so the single clear image tells the entire story in 0.5 seconds like BBC News!
+2. For EACH segment below, fill **`subject_age_sex_ethnicity`**, **`subject_attire_and_features`**, and a **VERY DETAILED, SUBJECT-FIRST, 65 to 95 word `visual_scene`** (total prompt cleanly under 230 tokens) so the single clear image matches the real person, culture, and place accurately!
 
-### ULTRA-DETAILED CLOUDFLARE FLUX SCHNELL PROMPT ARCHITECTURE (FOLLOW ALL 5 LAYERS IN EVERY `visual_scene`):
-1. **Subject & Exact Action (First 15 words):** Place the unmistakably recognizable main subject right up front with exact physical action, posture, and emotion (e.g., *"A damaged white SUV motorcade halted on a bustling Kolkata avenue as commuters shield themselves beside shattered glass..."*, *"Two determined women cricketers in blue and green team jerseys mid-stride on a sunlit stadium pitch..."*).
+### ULTRA-DETAILED CLOUDFLARE FLUX SCHNELL PROMPT ARCHITECTURE (FOLLOW ALL 5 LAYERS):
+1. **Exact Age, Sex, Ethnicity & Appearance First:** Whenever real people or cultural figures appear, lock their EXACT age, biological sex, nationality/ethnicity, hairstyle, and authentic regional attire in `subject_age_sex_ethnicity` and `subject_attire_and_features` (e.g., Sri Lankan President Dissanayake = *58-year-old Sri Lankan man in formal dark suit*, NOT women; Lavani biopic *Eetha* = *Indian woman Lavani dancer in nine-yard nauvari silk saree on warm stage*, NOT a random studio trophy; Indian Fashion = *Two 25–35 year old Indian women standing side-by-side modeling both named outfits*).
+2. **Safe-Zone Composition (No Cropped Heads!):** Always frame people in a **medium-wide shot positioned in the center-middle of the frame with generous open headroom above** so headlines never slice off faces or hair!
 2. **Authentic Local/Global Environment & Landmarks:** Ground every frame in real visual architecture from `visual_facts` & `story_context` (Kolkata yellow taxis, Howrah Bridge iron trusses, Calcutta High Court red-brick colonial arches, Serbian industrial factory complex, Himalayan orange orchards, cozy South Kolkata living room).
 3. **Specific Attire, Objects & Foreground Details:** Describe authentic clothing (cotton jamdani saree, crisp Nehru jacket, firefighter turnout gear, brass mortar & fresh tulsi/turmeric) and tactile foreground props that make the scene unmistakable.
 4. **Camera Composition & Focal Clarity:** Specify exact shot framing (dramatic 35mm medium-wide editorial shot, shallow depth of field, clear central focal subject, uncluttered background sky/walls with smooth unmarked blank surfaces).
@@ -580,20 +595,30 @@ SEGMENTS TO ILLUSTRATE:
           scenes = parsed.get("scenes", []) if isinstance(parsed, dict) else []
           art_style = str(parsed.get("edition_art_style", "crisp stylized broadcast editorial illustration")).strip()
           accent_hex = str(parsed.get("studio_accent_hex", "#06B6D4")).strip()
-          scene_map = {
-              int(item["story_rank"]): str(item["visual_scene"]).strip()
-              for item in scenes
-              if isinstance(item, dict) and item.get("visual_scene")
-          }
+          scene_map: dict[int, str] = {}
+          for item in scenes:
+            if not isinstance(item, dict) or not item.get("visual_scene"):
+              continue
+            rk_i = int(item["story_rank"])
+            demo = str(item.get("subject_age_sex_ethnicity") or "").strip()
+            attire = str(item.get("subject_attire_and_features") or "").strip()
+            vis = str(item["visual_scene"]).strip()
+            parts_p = []
+            if demo and not demo.lower().startswith("no people"):
+              parts_p.append(demo)
+            if attire:
+              parts_p.append(attire)
+            parts_p.append(vis)
+            scene_map[rk_i] = ", ".join(parts_p)
           if expected_ranks.issubset(scene_map.keys()):
             print(f"     [Art Style Locked] {art_style} | Studio Accent: {accent_hex}", flush=True)
             final_prompts = {}
             for r, vis in scene_map.items():
               reg_r = region_by_rank.get(r, "INDIA")
               if reg_r in BRIGHT_NATURAL_REGIONS:
-                light_tail = "bright luminous natural lighting, vivid true-to-life colors, crisp editorial focus centered in frame, clean unmarked surfaces"
+                light_tail = "medium-wide framing with generous top headroom, bright luminous natural lighting, vivid true-to-life colors, clean unmarked surfaces"
               else:
-                light_tail = "crisp high-contrast cinematic broadcast editorial lighting, sharp iconic focal subject centered in frame, clean unmarked surfaces"
+                light_tail = "medium-wide framing with generous top headroom, crisp high-contrast cinematic broadcast editorial lighting, clean unmarked surfaces"
               final_prompts[r] = f"{vis}, {art_style}, {light_tail}"
             return final_prompts, accent_hex
           print(
@@ -737,6 +762,53 @@ def is_bbc_news_opener_beat(beat: dict) -> bool:
   return (1 <= rk <= 5) and bid.endswith("_1") and (reg not in SPECIAL_REGIONS_CARD)
 
 
+def is_show_segment_opener_beat(beat: dict, edition_slot: str) -> bool:
+  """Beat 1 of every segment (1-6) on Pink Bulletin & Owl's Box gets a 3.0s BBC Segment Opener before flipping to details."""
+  slot_u = (edition_slot or "").upper()
+  bid = str(beat.get("beat_id", ""))
+  rk = int(beat.get("story_rank", 0))
+  return (slot_u in ("PINK_BULLETIN", "OWLS_BOX")) and (1 <= rk <= 6) and bid.endswith("_1")
+
+
+def build_intro_collage_image(bg_paths: list[str], out_jpg: str) -> str:
+  """Builds a crisp 2x2 or 2x3 visual collage from today's segment images for the Show Opener wireframe box."""
+  valid = [p for p in bg_paths if p and os.path.isfile(p)]
+  if not valid:
+    return ""
+  cols = 2
+  rows = 3 if len(valid) >= 6 else 2
+  tiles = valid[: cols * rows]
+  cw, ch = 948, 764
+  gap = 8
+  tw = (cw - gap * (cols + 1)) // cols
+  th = (ch - gap * (rows + 1)) // rows
+  canvas = Image.new("RGB", (cw, ch), (10, 16, 30))
+  c_draw = ImageDraw.Draw(canvas)
+
+  for idx, p in enumerate(tiles):
+    r, c = divmod(idx, cols)
+    tx = gap + c * (tw + gap)
+    ty = gap + r * (th + gap)
+    try:
+      im = Image.open(p).convert("RGB")
+      iw, ih = im.size
+      scale = max(tw / iw, th / ih)
+      nw, nh = int(iw * scale), int(ih * scale)
+      im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+      # Upper-center crop so faces in collage tiles are never sliced off
+      left = max(0, (nw - tw) // 2)
+      top = max(0, int((nh - th) * 0.25))
+      im = im.crop((left, top, left + tw, top + th))
+      canvas.paste(im, (tx, ty))
+      c_draw.rectangle([tx, ty, tx + tw - 1, ty + th - 1], outline=(245, 196, 40), width=2)
+    except Exception:
+      continue
+
+  os.makedirs(os.path.dirname(out_jpg), exist_ok=True)
+  canvas.save(out_jpg, "JPEG", quality=94)
+  return out_jpg
+
+
 def _draw_channel_wordmark(draw: ImageDraw.ImageDraw, x_right: int, y_top: int, accent_bg: tuple):
   """Draws crisp BBC-style 'THE AI NEWSROOM' text badge (no logo graphic)."""
   f_wm = load_font(22, bold=True, style="display")
@@ -752,13 +824,14 @@ def render_led_wall_card(
     out_png: str,
     bg_image_path: str = "",
     edition_footer_label: str = "THE AI NEWSROOM",
+    force_bbc_opener: bool = False,
 ):
-  """Full-Height Broadcast Card (1032x1128): Wireframe Show Opener -> BBC News Opener -> Deep Detail Cards."""
+  """Full-Height Broadcast Card (1032x1128): Wireframe Show Opener -> BBC Segment/News Opener -> Deep Detail Cards."""
   w, h = CARD_W, CARD_H
   bid = str(beat.get("beat_id", ""))
-  is_intro = bid == "beat_00_intro"
-  is_outro = bid == "beat_99_outro"
-  is_news_opener = is_bbc_news_opener_beat(beat)
+  is_intro = (bid == "beat_00_intro") and not force_bbc_opener
+  is_outro = (bid == "beat_99_outro") and not force_bbc_opener
+  is_news_opener = force_bbc_opener or is_bbc_news_opener_beat(beat)
   raw_reg = str(beat.get("region", "")).upper()
   if raw_reg in THEMES:
     region_key = raw_reg
@@ -903,13 +976,14 @@ def render_led_wall_card(
       img = Image.new("RGB", (w, h), theme["panel"])
 
     draw = ImageDraw.Draw(img)
-    draw.rectangle([0, 0, w - 1, h - 1], outline=(220, 24, 42), width=10)
+    op_border = theme["accent"] if region_key in SPECIAL_REGIONS_CARD else (220, 24, 42)
+    draw.rectangle([0, 0, w - 1, h - 1], outline=op_border, width=10)
 
     tag_text = (beat.get("screen_tag") or "BREAKING").upper()
     tag_w = int(draw.textlength(tag_text, font=font_badge)) + 32
     draw.rounded_rectangle([margin_x, 24, margin_x + tag_w, 76], radius=10, fill=theme["bg"], outline=theme["accent"], width=3)
     draw.text((margin_x + 16, 34), tag_text, font=font_badge, fill=(255, 255, 255))
-    _draw_channel_wordmark(draw, w - margin_x, 24, (186, 18, 36))
+    _draw_channel_wordmark(draw, w - margin_x, 24, theme["bg"] if region_key in SPECIAL_REGIONS_CARD else (186, 18, 36))
 
     headline_txt = (beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").upper()
     hl_tokens = {
@@ -918,8 +992,13 @@ def render_led_wall_card(
         for tok in str(phrase).split()
         if len(tok) > 2
     }
-    op_sz = 94
-    font_op = load_font(op_sz, bold=True, style="display")
+    op_style = (
+        "editorial_italic"
+        if region_key in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE")
+        else ("serif" if region_key in ("MARKETS", "BULLION") else "display")
+    )
+    op_sz = 94 if op_style == "display" else 88
+    font_op = load_font(op_sz, bold=True, style=op_style)
     op_lines = wrap_text(draw, headline_txt, font_op, content_w)
     while len(op_lines) > 2 and op_sz > 58:
       op_sz -= 6
@@ -1529,18 +1608,35 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
   }.get(slot_raw, slot_raw)
   footer_label = f"{date_disp} • {slot_disp}"
 
+  # Build multi-story visual collage for the Show Opener (beat_00_intro) using today's segment images
+  collage_sources = [story_bg_map[aid] for aid in sorted(story_bg_map) if aid != 99 and story_bg_map.get(aid)]
+  intro_collage_jpg = build_intro_collage_image(
+      collage_sources, os.path.abspath(os.path.join(BG_ART_DIR, "intro_collage.jpg"))
+  )
+
   print(f"[Step 4A] Rendering {len(timeline['beats'])} full-height LED wall card PNGs...", flush=True)
   card_map = {}
   for c_idx, beat in enumerate(timeline["beats"], start=1):
     aid = beat_to_art_id[beat["beat_id"]]
+    bg_use = intro_collage_jpg if (beat["beat_id"] == "beat_00_intro" and intro_collage_jpg) else story_bg_map.get(aid, "")
     png_path = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}.png"))
     render_led_wall_card(
         beat,
         png_path,
-        bg_image_path=story_bg_map.get(aid, ""),
+        bg_image_path=bg_use,
         edition_footer_label=footer_label,
     )
     card_map[beat["beat_id"]] = png_path
+    # Also render a dedicated BBC-style Segment Opener card for Beat 1 of every Pink Bulletin / Owl's Box segment!
+    if is_show_segment_opener_beat(beat, slot_raw):
+      opener_png = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}_opener.png"))
+      render_led_wall_card(
+          beat,
+          opener_png,
+          bg_image_path=story_bg_map.get(aid, ""),
+          edition_footer_label=footer_label,
+          force_bbc_opener=True,
+      )
   print(f"[Step 4A] All {len(card_map)} LED cards saved to {CARDS_DIR}.", flush=True)
   return card_map
 
@@ -1724,6 +1820,13 @@ for idx, b in enumerate(beats, start=1):
     scene.render.filepath = out_png
     print(f"[Blender Keyframe {idx}/{len(beats)}] Rendering {b['beat_id']} ({b.get('card_style')})...", flush=True)
     bpy.ops.render.render(write_still=True)
+
+    opener_card = os.path.join(cards_dir, f"{b['beat_id']}_opener.png")
+    if os.path.isfile(opener_card):
+        tex_node.image = bpy.data.images.load(opener_card, check_existing=True)
+        scene.render.filepath = os.path.join(stills_dir, f"{b['beat_id']}_opener.png")
+        print(f"[Blender Keyframe {idx}/{len(beats)}] Rendering {b['beat_id']}_opener (BBC Segment Opener)...", flush=True)
+        bpy.ops.render.render(write_still=True)
 
 rects_path = os.path.join(os.path.dirname(timeline_path), "beat_rects.json")
 with open(rects_path, "w", encoding="utf-8") as rf:
@@ -2112,6 +2215,7 @@ def animate_beat_clip_ffmpeg(
     out_mp4: str,
     zoom_direction: int = 1,
     prev_end_still_png: str = "",
+    opener_still_png: str = "",
 ) -> str:
   dur = max(0.5, float(duration_sec))
   vx1, vy1, vw, vh = compute_viewport_rect(card_rect)
@@ -2153,13 +2257,16 @@ def animate_beat_clip_ffmpeg(
   else:
     end_still = start_still
 
+  use_seg_opener = bool(opener_still_png and os.path.isfile(opener_still_png) and dur > 5.0)
+  first_target_still = opener_still_png if use_seg_opener else start_still
+
   flip_dur = 0.0
   flip_mp4 = ""
   if prev_end_still_png and os.path.isfile(prev_end_still_png) and dur > 1.2:
     flip_frames_cnt = 12  # 0.40s @ 30fps
     flip_dur = flip_frames_cnt / OUTPUT_FPS
     flip_dir = out_mp4 + "_flip_frames"
-    build_3d_card_flip_frames(prev_end_still_png, start_still, flip_dir, num_frames=flip_frames_cnt)
+    build_3d_card_flip_frames(prev_end_still_png, first_target_still, flip_dir, num_frames=flip_frames_cnt)
     flip_mp4 = out_mp4 + "_flip.mp4"
     subprocess.run(
         [
@@ -2171,7 +2278,43 @@ def animate_beat_clip_ffmpeg(
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
 
-  hold_dur = max(0.3, dur - flip_dur)
+  opener_mp4 = ""
+  mid_flip_mp4 = ""
+  opener_dur = 0.0
+  mid_flip_dur = 0.0
+  if use_seg_opener:
+    opener_dur = min(3.0, max(1.8, (dur - flip_dur) * 0.22))
+    opener_mp4 = out_mp4 + "_opener.mp4"
+    op_fx = (
+        f"scale=w='trunc({CANVAS_W}*(1+0.012*t/{opener_dur:.3f})/2)*2':"
+        f"h='trunc({CANVAS_H}*(1+0.012*t/{opener_dur:.3f})/2)*2':eval=frame,"
+        f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-loop", "1", "-framerate", str(OUTPUT_FPS),
+            "-t", f"{opener_dur:.3f}", "-i", opener_still_png, "-vf", op_fx,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-pix_fmt", "yuv420p", opener_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+    mid_frames = 10  # 0.33s snappy 3D flip into detail/widget card
+    mid_flip_dur = mid_frames / OUTPUT_FPS
+    mid_dir = out_mp4 + "_midflip_frames"
+    build_3d_card_flip_frames(opener_still_png, start_still, mid_dir, num_frames=mid_frames)
+    mid_flip_mp4 = out_mp4 + "_midflip.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-framerate", str(OUTPUT_FPS),
+            "-i", os.path.join(mid_dir, "flip_%03d.png"),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
+            "-pix_fmt", "yuv420p", mid_flip_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  hold_dur = max(0.4, dur - flip_dur - opener_dur - mid_flip_dur)
   # Subtle 1.2% camera drift keeps all 4 sleek yellow frame borders cleanly visible at every frame
   if zoom_direction >= 0:
     scale_expr = f"1+0.012*t/{hold_dur:.3f}"
@@ -2184,7 +2327,8 @@ def animate_beat_clip_ffmpeg(
       f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
   )
 
-  hold_mp4 = out_mp4 + "_hold.mp4" if flip_mp4 else out_mp4
+  has_prefix_parts = bool(flip_mp4 or opener_mp4)
+  hold_mp4 = out_mp4 + "_hold.mp4" if has_prefix_parts else out_mp4
   if max_scroll > 0:
     # Fit screen first (~1.4s hold), then smoothly scroll up with feathered edges, then pause at bottom (~1.1s)
     t0 = min(1.4, hold_dur * 0.22)
@@ -2223,11 +2367,12 @@ def animate_beat_clip_ffmpeg(
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
 
-  if flip_mp4:
+  if has_prefix_parts:
     pair_list = out_mp4 + "_pair.txt"
     with open(pair_list, "w", encoding="utf-8") as pf:
-      pf.write(f"file '{os.path.abspath(flip_mp4).replace(chr(92), '/')}'\n")
-      pf.write(f"file '{os.path.abspath(hold_mp4).replace(chr(92), '/')}'\n")
+      for part_mp4 in (flip_mp4, opener_mp4, mid_flip_mp4, hold_mp4):
+        if part_mp4 and os.path.isfile(part_mp4):
+          pf.write(f"file '{os.path.abspath(part_mp4).replace(chr(92), '/')}'\n")
     subprocess.run(
         ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", pair_list, "-c", "copy", out_mp4],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
@@ -2283,6 +2428,7 @@ def run_newsroom_render():
   for idx, b in enumerate(beats_list):
     t_clip = time.perf_counter()
     still_png = os.path.join(stills_dir, f"{b['beat_id']}.png")
+    opener_still = os.path.join(stills_dir, f"{b['beat_id']}_opener.png")
     clip_mp4 = os.path.join(clips_dir, f"{b['beat_id']}.mp4")
     rect = beat_rects.get(b["beat_id"], default_rect)
     print(
@@ -2297,6 +2443,7 @@ def run_newsroom_render():
         clip_mp4,
         zoom_direction=(1 if idx % 2 == 0 else -1),
         prev_end_still_png=prev_end_still,
+        opener_still_png=(opener_still if os.path.isfile(opener_still) else ""),
     )
     print(
         f"[Step 4C | Clip {idx + 1}/{len(beats_list)}] OK: {b['beat_id']} rendered in {time.perf_counter() - t_clip:.1f}s",

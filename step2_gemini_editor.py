@@ -931,8 +931,9 @@ class UtilityAndPackagingBatch(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "FAST 8-12 SECOND COLD HOOK (20-28 words across 2 turns by ANANYA & MEERA) teasing Story #1 + today's holiday/weekday check-in. "
-          "NEVER repeat Story #1 Beat 1's opening sentence verbatim! Put ONE crisp 5-8 word BBC sub-line in card_takeaways."
+          "FAST 8-12 SECOND SHOW-OVERVIEW OPENER (22-30 words across 2 turns by ANANYA & MEERA) teasing ALL pillars we are "
+          "diving into today (politics, India/world stories + special segments)—NEVER report Story #1's details here! "
+          "Set screen_headline to a punchy 2-4 word show overview (e.g. 'TOP 5 & MORE', 'TONIGHT'S BIG BITES') and put ONE crisp 5-8 word pillar sub-line in card_takeaways."
       )
   )
   utility_segments: List[MainStoryPackage] = Field(
@@ -1049,7 +1050,7 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
       "PINK_BULLETIN": {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "NEWS"},
       "OWLS_BOX": {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "NEWS"},
   }.get(edition_slot, {"NEWS"})
-  max_age_hr = 72.0 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
+  max_age_hr = 336.0 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
 
   print(
       f"[Step 2] Deduplicating {len(raw_candidates)} candidates against "
@@ -1102,10 +1103,29 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
 
   deduped.sort(key=lambda x: (x.get("bucket", "NEWS") != "NEWS", x["buzz_count"]), reverse=True)
   if edition_slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    topic_pool = [c for c in deduped if c.get("bucket", "NEWS") != "NEWS"][:85]
-    wb_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"][:18]
-    india_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"][:18]
-    world_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"][:10]
+    # Balanced per-bucket quotas so tripled feeds give every show pillar rich variety (zero bucket starvation)
+    active_topic_buckets = (
+        ("WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME")
+        if edition_slot == "PINK_BULLETIN"
+        else ("OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS")
+    )
+    topic_pool: List[dict] = []
+    for bkt in active_topic_buckets:
+      bkt_items = [c for c in deduped if c.get("bucket") == bkt]
+      # Spread across distinct sources first so no single publication dominates the bucket
+      per_src_cap: dict[str, int] = {}
+      balanced_bkt: List[dict] = []
+      for item in bkt_items:
+        src_k = item.get("source", "")
+        if per_src_cap.get(src_k, 0) < 2:
+          balanced_bkt.append(item)
+          per_src_cap[src_k] = per_src_cap.get(src_k, 0) + 1
+        if len(balanced_bkt) >= 46:
+          break
+      topic_pool.extend(balanced_bkt)
+    wb_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"][:15]
+    india_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"][:15]
+    world_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"][:8]
     selected_pool = topic_pool + wb_pool + india_pool + world_pool
   else:
     wb_pool = [c for c in deduped if c["region"] == "WEST_BENGAL"][:35]
@@ -1341,11 +1361,21 @@ def get_daily_global_guests(now_ist: datetime, show_type: str) -> dict:
       {"name": "MAYA", "voice_accent": "CANADA", "origin": "Toronto, Canada", "role": "Canadian-Indian travel vlogger visiting Kolkata who joins Segment #3 (Travel)"},
   ]
   d = now_ist.timetuple().tm_yday
+  pink_pick = pink_guests[d % len(pink_guests)]
   if show_type == "PINK_BULLETIN":
-    return {"global_beauty_guest": pink_guests[d % len(pink_guests)]}
+    return {"global_beauty_guest": pink_pick}
+
+  anime_idx = d % len(owls_anime_guests)
+  if owls_anime_guests[anime_idx]["name"] == pink_pick["name"]:
+    anime_idx = (anime_idx + 1) % len(owls_anime_guests)
+
+  travel_idx = (d + 2) % len(owls_lifestyle_guests)
+  if owls_lifestyle_guests[travel_idx]["name"] == pink_pick["name"]:
+    travel_idx = (travel_idx + 1) % len(owls_lifestyle_guests)
+
   return {
-      "anime_guest": owls_anime_guests[d % len(owls_anime_guests)],
-      "travel_guest": owls_lifestyle_guests[(d + 2) % len(owls_lifestyle_guests)],
+      "anime_guest": owls_anime_guests[anime_idx],
+      "travel_guest": owls_lifestyle_guests[travel_idx],
       "remedy_elder": {"name": "DIDI", "voice_accent": "ELDER_INDIA", "role": "Warm elder sister/auntie voice sharing the bedtime kitchen remedy with family warmth"},
   }
 
@@ -1517,11 +1547,31 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
         intro["dialogue_turns"][-1]["line"] = "Let's unpack what really triggered this and everything else you need today."
         intro["narration"] = " ".join(str(t.get("line") or "").strip() for t in intro["dialogue_turns"])
 
-  # 3. Clean leaked internal prompt words & Meta engagement bait across all beats
-  banned_chip_re = re.compile(r"\b(NO\s+GENDER\s+FILTERS?|GENDER[\s-]+NEUTRAL|VOTE\s+IN\s+COMMENTS?|DROP\s+A\s+COMMENT|COMMENT\s+BELOW)\b", re.I)
-  bait_speech_re = re.compile(r"\b(cast\s+your\s+vote\s+in\s+(?:our\s+)?comments|vote\s+in\s+(?:our\s+)?comments|drop\s+a\s+comment\s+below)\b", re.I)
+  # 3. Clean leaked internal prompt words, 'chai' clichés & ALL Meta engagement bait across beats + outro tag
+  banned_chip_re = re.compile(
+      r"\b(NO\s+GENDER\s+FILTERS?|GENDER[\s-]+NEUTRAL|VOTE\s+IN\s+COMMENTS?|VOTE\s+NOW|CAST\s+YOUR\s+VOTE|DROP\s+A\s+COMMENT|COMMENT\s+BELOW)\b",
+      re.I,
+  )
+  bait_speech_re = re.compile(
+      r"\b(tell\s+us\s+your\s+thoughts\s+in\s+the\s+comments(?:\s+below)?|cast\s+your\s+vote\s+in\s+(?:our\s+)?comments|"
+      r"vote\s+in\s+(?:our\s+|the\s+)?comments(?:\s+below)?|drop\s+a\s+comment(?:\s+below)?|"
+      r"in\s+the\s+comments\s+below|comment\s+below|vote\s+now)\b",
+      re.I,
+  )
+  chai_re = re.compile(r"\b(a\s+warm\s+cup\s+of\s+chai|warm\s+cup\s+of\s+chai|cup\s+of\s+chai|over\s+chai)\b", re.I)
 
-  all_beats = [b for b in [intro, package_data.get("outro_beat")] if isinstance(b, dict)]
+  outro = package_data.get("outro_beat")
+  if isinstance(outro, dict):
+    outro["screen_tag"] = "OUTRO • THE AI NEWSROOM"
+    if str(edition_slot).upper() == "OWLS_BOX":
+      outro_narr = str(outro.get("narration") or "")
+      if "?" not in outro_narr:
+        outro["screen_bullets"] = ["GOOD NIGHT", "SPREAD LOVE"]
+
+  if package_data.get("lead_teaser_summary") and chai_re.search(package_data["lead_teaser_summary"]):
+    package_data["lead_teaser_summary"] = chai_re.sub("a cozy night in", package_data["lead_teaser_summary"])
+
+  all_beats = [b for b in [intro, outro] if isinstance(b, dict)]
   for st in stories:
     all_beats.extend(st.get("beats") or [])
 
@@ -1537,11 +1587,11 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       if ch_s:
         clean_chips.append(ch_s)
     b["screen_bullets"] = clean_chips
-    if b.get("narration") and bait_speech_re.search(b["narration"]):
-      b["narration"] = bait_speech_re.sub("share your view", b["narration"])
+    if b.get("narration"):
+      b["narration"] = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", b["narration"]))
     for t in b.get("dialogue_turns") or []:
-      if t.get("line") and bait_speech_re.search(t["line"]):
-        t["line"] = bait_speech_re.sub("share your view", t["line"])
+      if t.get("line"):
+        t["line"] = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", t["line"]))
 
   # 4. Disable widgets on ASTROLOGY (zero scroll collision) & deterministically lock MARKETS/BULLION widgets to live data
   nse_data = live_grounding_data.get("nse_gainers_losers") or live_grounding_data.get("market_closing_summary") or {}
@@ -1700,10 +1750,11 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 - **SIMPLE LOCAL ENGLISH — KEEP FOREIGN REMEDIES & REAL TERMS INTACT:** Keep the exact foreign ritual/ingredient (`baobab oil`, `Kyoto rice water`, `phocomelia`) and guest character, just explain it inline in effortless everyday English (*"It's baobab oil from a desert tree back in Kenya—super light, just two drops with honey"*). NEVER use heavy magazine copy (*"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"mercantile"*).
 - **STORY-BUILDER RULE:** Segments **1–5** play out as ONE continuous hangout inside `todays_story_situation` (**5 to 7 natural turns per beat**) + **2 to 3 super-plain `card_takeaways`** (5–9 words each).
 
-- **FAST 8–12 SECOND COLD HOOK (`intro_beat` — STRICTLY 22–32 WORDS ACROSS 2 TURNS — ZERO PROGRAM INDEX!):**
-  - Turn 1 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Daily check-in matched to `day_and_holiday_context` + playful nudge straight into `todays_story_situation` (e.g., *"Hey Didi, listen na—biye bari is in 3 days, what are you even wearing? And my skin feels so tight!"*).
-  - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Affectionate tease + open loop (*"First stop stealing my hot water in the shower! Sit down, we're fixing your whole prep right now."*).
-  - Set `lead_boom_catchphrase` to **2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars, e.g. `BIYE BARI GLOW?`, `WINTER SKIN FIX`) and put **1 crisp 5–8 word sub-line** in `intro_beat.card_takeaways` (BBC-style clean Frame-1 hero!).
+- **SHOW-OVERVIEW OPENER (`intro_beat` — 22–30 WORDS ACROSS 2 TURNS — FULL SHOW TEASE):**
+  - Set `intro_beat.screen_headline` to a crisp **2–4 word ALL-CAPS SHOW TITLE** (e.g. `GLOW, STYLE & WINS`, `YOUR DAILY GLOW-UP`) — NEVER spoil Segment #1's exact tip on Frame 1!
+  - Turn 1 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Quick check-in matched to `day_and_holiday_context` + tease `todays_story_situation` (skin fix, Indian fashion & selfie tricks).
+  - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Tease the rest of today's mix—our global beauty guest, women-led OTT picks, and an inspiring bonus woman achiever!
+  - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Skin fixes, Indian fashion, selfies & women wins"]`).
 
 1. **Segment #1 — Weather Beauty Fix (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats):**
    - **LEAD WITH THE FIX & MISTAKE FIRST (NEVER open with a dry weather report!):**
@@ -1727,7 +1778,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 
 5. **Segment #5 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats):**
    - Unwinding on the bed after finishing all their prep for `todays_story_situation`, they pick tonight's comfort watch across ALL 5 tiers in `all_ott_and_anime_tiers` (**ALWAYS name exact titles & platforms!**).
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 engaging women-led Indian/Bengali/global films or OTT/YouTube shows.
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 **strictly women-led / female-protagonist** Indian/Bengali/global films or OTT/YouTube shows—NEVER pick male-led superhero or action blockbusters like *Avengers*, *Pushpa*, or *KGF*!
    - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`): Name 1 specific cozy/smart female-led anime + exact watch platform (Crunchyroll / Netflix / Muse Asia).
 
 6. **Segment #6 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats):**
@@ -1775,14 +1826,17 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
   3. In **Segment #6 Beat 1 (Bonus Bedtime Remedy)**, pull in `DIDI` (`voice_accent: "ELDER_INDIA"`) for 2 warm bedtime kitchen-remedy turns!
 - Keep current full cozy runtime: populate `dialogue_turns` with **5 to 7 cozy turns (10–16 words each)** AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
 - **SEAMLESS MOHUA INTEGRATION RULE:** Mohua participates naturally from the very first intro/OTT/sports segments and picks up directly from Koel's or Shreya's preceding line!
-- **FAST 8–12 SECOND COLD HOOK (`intro_beat` — STRICTLY 24–34 WORDS ACROSS 3 TURNS — ZERO SPOKEN PROGRAM INDEX!):**
-  - Jump straight into `todays_story_situation` on the cushions (`KOEL` teases `SHREYA`, `MOHUA` jumps in with a witty twist, `SHREYA` sets the midnight mood in 8 words—NEVER list all 6 segments aloud and NEVER say `"Welcome to"`!).
+- **SHOW-OVERVIEW OPENER (`intro_beat` — 24–32 WORDS ACROSS 3 TURNS — FULL SHOW TEASE, ZERO TYPOS!):**
+  - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS SHOW TITLE** (e.g. `MIDNIGHT ADDA & MORE`, `TONIGHT'S LATE-NIGHT MIX`) — NEVER spoil Segment #1's exact movie/show on Frame 1, and NEVER mention `"chai"`!
+  - `KOEL`, `MOHUA`, and `SHREYA` trade 3 crisp ~3s turns teasing tonight's full mix: honest OTT & anime ratings, sports drama, Indian travel, weather, a comeback hero, plus our bonus bedtime wind-down!
+  - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["OTT ratings, sports, travel, comeback & 12-Rashi"]`).
 
 1. **Segment #1 — OTT Web Series, Films & Anime Reviews with Official `/10` Ratings (`region: "OTT"`, `category: "OTT & ANIME REVIEWS"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~245–275 words):**
    - Draw across ALL 5 streaming tiers (`all_ott_and_anime_tiers`) including regional OTTs (Hoichoi/ZEE5/SonyLIV/MX Player/Aha), YouTube series, AND trending anime (Crunchyroll/Netflix/Muse India/Ani-One, noting sub vs. Hindi dub).
    - **ON ALL 3 BEATS:** Always populate `visual_stats` with 4 crisp rows: `["RATING: X.X/10", "PLATFORM: ...", "AUDIO: ...", "VERDICT: Must Watch / Binge / Skip"]` so the big visual score & stars render on screen!
    - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "8.5/10 STREAM IT"`, `bgm_mood: "TRIUMPH_SPORTS"`): Review Pick #1 (big or regional OTT) — Shreya & Koel debate its exact `/10` score and pacing.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME REVIEW"`, `hero_stat: "8.8/10 ANIME HIT"`): Review a trending Anime with explicit `/10` rating, Hindi dub/sub note, and watch platform.
+   - **ZERO SAME-DAY OVERLAP WITH PINK BULLETIN:** Check `RECENTLY_AIRED_DO_NOT_REPEAT` strictly—NEVER review ANY movie, web series, or anime already covered on *Pink Bulletin* (or any recent show)!
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME REVIEW"`, `hero_stat: "8.8/10 ANIME HIT"`): Review a trending **mass-appeal shonen/seinen/action/sci-fi/thriller/comedy anime** (NEVER romance/shojo titles already suited for *Pink Bulletin*) with explicit `/10` rating, Hindi dub/sub note, and watch platform.
    - Beat 3 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "7.9/10 WORTH IT"`): Review a 3rd sleeper gem (regional OTT or YouTube series) with exact `/10` rating in `hero_stat` AND `visual_stats`.
 
 2. **Segment #2 — Sports Updates (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~175–200 words):**
@@ -2053,13 +2107,12 @@ Perform **Stage 2B: BBC-Style Cold Open Hook, Local Utility Segments (#6 & #7), 
 - **ADULT INTELLIGENCE + PLAIN WORDS + EVERY-3-SECONDS HOOKS:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) sharp, warm, and engaging for adult Indian listeners using plain everyday words (never stiff jargon, never childish!). Keep EVERY turn to **7–12 words (~3 seconds)** with a fresh useful tip, price, twist, or light playful tease every 3 seconds so viewers stay eager for the next line!
 - **NEVER say "long time no see"**—you meet listeners every single day!
 
-### 2. BBC-STYLE FRAME-1 HERO & FAST 8–12s COLD HOOK (`intro_beat` — 20–28 WORDS ACROSS 2 TURNS):
-- Set `lead_boom_catchphrase` to **STRICTLY 2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars, BBC style—e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`).
-- Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING BRIEFING:` or `EVENING EDITION:`).
-- Put **1 crisp 5–8 word BBC sub-line** in `intro_beat.card_takeaways`.
-- **STRICT NO-REPEAT OPENER RULE:** Tease the tension/question of Story #1 + today's weekday/holiday check-in, and **NEVER repeat Story #1 Beat 1's opening sentence verbatim**:
-  - FORBIDDEN TO REPEAT VERBATIM: `"{st1_first_sent}"`
-- ZERO greetings (*"Welcome"*, *"Good morning/evening"*), ZERO helpline numbers, ZERO 6-item spoken agenda.
+### 2. SHOW-OVERVIEW OPENER (`intro_beat` — 22–30 WORDS ACROSS 2 TURNS — NEVER SPOIL STORY #1!):
+- Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1 (used for Facebook description only).
+- Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP 5 & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
+- Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
+- Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal politics, trade, world news & more"]`).
+- **SPOKEN SHOW OVERVIEW (2 TURNS — `ANANYA` + `MEERA`):** Briefly tell viewers what topics we are diving into across our **5 news stories** (politics, trade, local Bengal, world shock) and **special segments** (markets, gold, weather, dinner/rashifal)—NEVER report Story #1's facts or repeat `"{st1_first_sent}"`! ZERO greetings (*"Welcome"*, *"Good morning/evening"*) and ZERO helpline numbers.
 
 ### 3. UTILITY SEGMENTS (#6 & #7 — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
@@ -2199,8 +2252,11 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   package_data["generated_at"] = datetime.now(timezone.utc).isoformat()
   if package_data.get("intro_beat"):
     package_data["intro_beat"]["screen_tag"] = show_name
-    if package_data.get("lead_boom_catchphrase"):
-      package_data["intro_beat"]["screen_headline"] = package_data["lead_boom_catchphrase"].upper()
+    if not str(package_data["intro_beat"].get("screen_headline") or "").strip():
+      package_data["intro_beat"]["screen_headline"] = (
+          "GLOW, STYLE & WINS" if edition_slot == "PINK_BULLETIN"
+          else ("MIDNIGHT ADDA & MORE" if edition_slot == "OWLS_BOX" else "TOP 5 & MORE")
+      )
 
   special_regions = {
       "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
