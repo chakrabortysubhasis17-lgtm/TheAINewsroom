@@ -65,11 +65,11 @@ EDITION_CONFIG = {
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
         "mode": "PINK_F2F",
-        "max_seconds": 750,
+        "max_seconds": 780,
         "news_count": 8,
-        "word_min": 1260,
-        "word_max": 1440,
-        "bonus_label": "2-Sister Story Arc (1-7: Weather Beauty -> Indian Fashion -> Global Guest -> Ladies Gym -> Eating Habits -> Selfie -> OTT/Anime) + Bonus #8 Woman Achiever",
+        "word_min": 1360,
+        "word_max": 1560,
+        "bonus_label": "Unhurried 2-Sister Idle-Time Adda (1-7: Home Remedy -> Fashion Drape/Cut/Stitch -> Global Guest -> Gym + Home Freehand -> Women's Nutrition -> Portrait Guide -> OTT/Anime) + Bonus #8 Woman Achiever",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
@@ -774,8 +774,10 @@ class DialogueTurn(BaseModel):
   )
   line: str = Field(
       description=(
-          "Crisp 7-12 word (~3 seconds) spoken line in plain, mature everyday Indian English. EVERY SINGLE TURN must "
-          "drop ONE fresh concrete detail, twist, quote, number, or forward-pull hook—ZERO filler, ZERO kiddy tone. "
+          "Natural, engaging spoken line in plain everyday Indian English (7-12 words on Hard News; 14-22 words on "
+          "idle-time shows Pink Bulletin & Owl's Box so home-remedy recipes, garment drapes/cuts/stitches, women's "
+          "nutrition benefits, portrait styles, freehand home exercises, and achiever stories are explained completely "
+          "without rushing). Every turn must add a fresh useful detail, step, or warm reaction—ZERO filler. "
           "ALWAYS write numbers, ratings, temps, and percentages as CRISP DIGITS (e.g. '8.5/10', '21.7°C', '80%', '14.4°C', '45°')."
       )
   )
@@ -1080,6 +1082,14 @@ Rank and prioritize EVERY practical suggestion using this strict accessibility m
 - Everything is explained by a sharp, warm, well-read **Kolkata person** speaking in natural, clean Indian English—**put the Bengali mould into how you frame every topic** (authentic local sensibility, never exaggerated caricature!).
 - Use familiar Kolkata & Bengal mental frames naturally where they fit: *Gariahat/New Market/Hatibagan* value-for-money instincts, *Ma-Thakuma'r totka* (home wisdom), *Biye Bari* / winter *Poush* / *parar adda* warmth, *Howrah/Sealdah/Metro/EM Bypass* commuter reality, and middle-class Bengali practicality (asking *"Does this actually work for our humidity, budget, and daily routine?"*).
 - Keep Bengali cultural words crisp, natural, and instantly clear in English context (*totka, adda, biye bari, parar dokan, kacha holud, tok doi, chaler guro, narkel tel, jamdani, tant, almirah, nolen gur*)—never heavy academic jargon and never childish tone.
+
+### IDLE-TIME INFORMATIVE ARTICULATION CHARTER (NEVER RUSH — EXPLAIN THE 'HOW' & 'WHY'):
+- **This is relaxed idle-time viewing, NOT a rushed 30-second headline flash:** Take the extra beat to explain *how* to do something and *why* it works in warm, conversational Kolkata storytelling so viewers walk away genuinely informed.
+- **Home Remedies = Complete Step-by-Step Kitchen Recipe:** Whenever suggesting any home remedy, ALWAYS explain **how to make it at home** (exact kitchen ingredients, spoon/cup measurements, mixing/soaking/boiling method, exact minutes to apply or steep, and how to rinse/use it).
+- **Fashion = Drape, Cuts, Designs & Stitches:** Never give generic outfit names alone—describe **the drape** (pleat style, *aanchal/pallu* fall, dupatta pinning), **cuts** (neckline, sleeve cut, *A-line* / *angrakha* / princess-cut / flared silhouette), **designs** (border contrast, motif scale, color blocking), and **stitches** (*kantha* running stitch, *chikankari*, pintucks, zari/piping detail).
+- **Food & Eating = What It Has + Why From a Woman's Perspective:** Explain **what nutrients/ingredients are inside** (protein, iron, calcium, probiotics, healthy fats, fiber) AND **why it specifically helps a woman's body** (hormonal balance, steady afternoon energy without sugar crashes, iron/hemoglobin replenishment, skin/hair collagen support, or bloating relief).
+- **Selfies = What Type of Portrait You Will Get:** Always tell viewers **what specific kind of portrait** the angle and lighting will produce (e.g. *soft-lit golden-hour candid portrait, sculpted-jawline half-portrait, warm window-bokeh editorial portrait, elongating full-frame silhouette portrait*) and *why*.
+- **Gym Tips = Always Include a Freehand Home Option:** Alongside any gym machine or dumbbell exercise, **always recommend a freehand / bodyweight version** so women can also do it right at home without equipment.
 """
 
 _WEIGHT_15X_RE = re.compile(
@@ -2094,48 +2104,50 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
   - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Tease the rest of today's mix—our global beauty guest, selfie angles, women-led OTT picks, and an inspiring bonus woman achiever!
   - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Skin, fashion, gym, eating habits & women wins"]`).
 
-1. **Segment #1 — Weather Beauty Fix (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats):**
-   - **1.5x BENGALI HOME REMEDY PRIORITY:** Prioritize a **home-prepared Bengali kitchen totka** (1.5x: *kacha holud + tok doi, modhu + raw milk, soaked chaler guro, pure narkel tel, glycerin + lebu, Boroline*—all already at home!) or a **1.3x Kolkata-market staple** (*gulab jal, pure chandan, multani mitti*) BEFORE mentioning any 1.1x store-bought serum!
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Lead immediately with the fast home-kitchen skin fix for `todays_story_situation`—weaving today's exact Kolkata night min chill & daytime max from `live_kolkata_and_india_weather` naturally *after* the hook!
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`): Call out the relatable winter mistake Sohini still makes + a zero-cost Bengali home swap, ending with a bridge to the almirah.
+1. **Segment #1 — Weather Beauty Fix (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
+   - **1.5x BENGALI HOME REMEDY + STEP-BY-STEP HOW TO MAKE AT HOME:** Prioritize a **home-prepared Bengali kitchen totka** (1.5x: *kacha holud + tok doi, modhu + raw milk, soaked chaler guro, pure narkel tel, glycerin + lebu, Boroline*) before any 1.3x Kolkata-market or 1.1x store serum. **Always explain exact step-by-step how to prepare it at home** (exact spoon/drop quantities, mixing/soaking steps, minutes to leave on skin, and lukewarm rinse)!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Lead immediately with the home-kitchen skin fix for `todays_story_situation`—walk through **how to make and apply it at home** step-by-step, weaving today's Kolkata night chill & daytime max from `live_kolkata_and_india_weather` naturally *after* the hook!
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out the relatable winter mistake Sohini still makes (like steaming hot-water face washes), explain *why* it strips natural lipids, give a second zero-cost home-made kitchen swap with exact prep steps, and bridge to opening the almirah.
 
-2. **Segment #2 — Indian Dress & Fashion Formulas for Ages 15–45 (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats):**
-   - **1.5x HOME ALMIRAH -> 1.3x KOLKATA BAZAAR -> 1.1x INDIA MARKET:** First restyle what is already in a Bengali home almirah (1.5x: *Ma's cotton tant saree, classic kurta, contrast dupatta*) or easy Kolkata market picks (1.3x: *Gariahat / Hatibagan / Dakshinapan Jamdani, Kantha, mulmul, oxidized jhumkas*) before pan-India online picks (1.1x)!
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "A + B = VIBE"`): Staying inside `todays_story_situation`, they raid the almirah to nail a fresh **A + B** silhouette & footwear pairing for ages 15–45.
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`): Lock **2 fresh 2-Color Power Combos** (respecting 14-day anti-repeat!) and put exact `COLOR + COLOR` chips in `screen_bullets` (e.g. `["MAROON + IVORY", "MUSTARD + INDIGO"]`) so colored swatches render automatically!
+2. **Segment #2 — Indian Dress & Fashion Formulas for Ages 15–45 (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~170–195 words total):**
+   - **1.5x HOME ALMIRAH -> 1.3x KOLKATA BAZAAR + SPECIFIC DRAPE, CUTS, DESIGNS & STITCHES:** Restyle what is already in a Bengali home almirah (1.5x) or easy Kolkata market picks (1.3x: *Gariahat / Hatibagan / Dakshinapan*) before pan-India picks (1.1x). **Never speak vaguely—detail the exact tailoring & styling elements!**
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "DRAPE • CUT • STITCH"`, **85–100 words across 6 turns**): Staying inside `todays_story_situation`, break down the exact **drape** (e.g. crisp pinned *aanchal* pleats, classic Bengali *atpoure* drape, or asymmetrical shoulder-pinned dupatta), **cuts** (e.g. boat/sweetheart neckline, elbow-length fitted sleeve, *A-line* / *angrakha* / princess-cut bodice, straight cigarette pants vs. flared palazzo), **designs** (temple border, jamdani motif scale, contrast piping), and **stitches** (*kantha* running stitch, *chikankari* shadow work, pintucks)—plus *why* that cut flatters Indian silhouettes!
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`, **85–95 words across 6 turns**): Lock **2 fresh 2-Color Power Combos** and **explain BOTH combos aloud** (how the border/stitch design ties the two colors together, why Combo A flatters daylight/venue lighting, and who Combo B suits best!). Put exact `COLOR + COLOR` chips in `screen_bullets` (e.g. `["MAROON + IVORY", "MUSTARD + INDIGO"]`).
 
-3. **Segment #3 — Global Beauty Secret WITH LIVE INTERNATIONAL GUEST (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats):**
+3. **Segment #3 — Global Beauty Secret WITH LIVE INTERNATIONAL GUEST (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats, ~160–185 words total):**
    - **MANDATORY AUDIO PATTERN INTERRUPT (LIVE GLOBAL FEMALE VOICE):** Pull in `todays_global_guest` from `LIVE_GROUNDING_DATA`! Use her exact uppercase `name` as `speaker` and her exact `voice_accent` on EVERY line she speaks!
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Nandini introduces her naturally; the guest shares her authentic home beauty ritual (`ritual_hint`) & exact prep steps.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Sohini asks how to pull this off in Kolkata without buying pricey imported bottles—Nandini & the guest give the exact **1.5x Bengali home-kitchen substitute** or **1.3x Kolkata market equivalent**!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Nandini introduces her naturally; the guest explains **step-by-step how to prepare her home beauty ritual** (`ritual_hint`) with exact measurements, prep time, and how it works on skin/hair.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, **80–90 words across 6 turns**): Sohini asks how to make it at home in Kolkata without buying pricey imported bottles—Nandini & the guest give the exact **1.5x Bengali home-kitchen recipe** (exact ingredients, spoon ratios, and prep steps at home)!
 
-4. **Segment #4 — Ladies Gym Tips (30–45 SECONDS | 1 CRISP BEAT | ~70–90 WORDS | `region: "LADIES_GYM"`, `category: "LADIES GYM TIPS"`, `source_article_id: "SPECIAL_LADIES_GYM"`):**
-   - **YOUNGER SISTER (`SOHINI`) TEACHES ELDER SISTER (`NANDINI`):** Mix seamlessly right out of Segment #3! As their global guest signs off, elder sister Nandini stretches her stiff shoulders/back or jokes about feeling low-energy in the outfit for `todays_story_situation`—and younger sister **Sohini playfully steps in as the gym coach** (*"Didi, stop rubbing your neck—let me show you what actually works at the gym!"*).
-   - **STRICT 1 BEAT (5–6 snappy turns, 70–90 words total, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Share **1 concrete, safe, actionable women's gym or strength/posture tip** grounded in today's `WOMEN_FITNESS` source brief (exact movement, sets/reps or duration, form cue, busting a common ladies-gym myth like fearing light dumbbells—tailored for busy Kolkata women).
-   - Populate `visual_stats` with 3–4 crisp rows: `["TARGET: ...", "EXERCISE: ...", "SETS / TIME: ...", "FORM CUE: ..."]`. End with Sohini teasing Nandini to come to the gym tomorrow—setting up Nandini's playful comeback!
+4. **Segment #4 — Ladies Gym Tips + Freehand At-Home Option (45–50 SECONDS | 1 RICH BEAT | ~105–125 WORDS | `region: "LADIES_GYM"`, `category: "LADIES GYM TIPS"`, `source_article_id: "SPECIAL_LADIES_GYM"`):**
+   - **YOUNGER SISTER (`SOHINI`) TEACHES ELDER SISTER (`NANDINI`) — GYM + FREEHAND AT HOME:** Mix seamlessly right out of Segment #3! Elder sister Nandini stretches her stiff shoulders/back or jokes about feeling sluggish in the outfit for `todays_story_situation`—and younger sister **Sohini playfully steps in as coach** (*"Didi, stop rubbing your neck—let me show you a move you can do at the gym AND freehand right here at home!"*).
+   - **STRICT 1 BEAT (6–7 turns, 105–125 words total, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Give the gym exercise (exact sets/reps, light dumbbell or cable cue) **AND immediately give its exact freehand / no-equipment home version** (using a wall, chair, or bodyweight at home—exact stance, hold seconds, breathing cue, and why it improves posture/strength).
+   - Populate `visual_stats` with 4 crisp rows: `["GYM MOVE: ...", "HOME FREEHAND: ...", "SETS / REPS: ...", "POSTURE BENEFIT: ..."]`. End with Sohini teasing Nandini to try the freehand set tonight!
 
-5. **Segment #5 — Smart Eating Habits (30–45 SECONDS | 1 CRISP BEAT | ~70–90 WORDS | `region: "EATING_HABITS"`, `category: "EATING HABITS"`, `source_article_id: "SPECIAL_EATING_HABITS"`):**
-   - **ELDER SISTER (`NANDINI`) TEACHES YOUNGER SISTER (`SOHINI`):** Mix seamlessly straight off Sohini's gym talk! Elder sister **Nandini teases right back** (*"Fine, gym queen—you fix my posture, now let me fix what you actually eat!"*).
-   - **STRICT 1 BEAT (5–6 snappy turns, 70–90 words total, `STAT_CALLOUT`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Grounded in today's `WOMEN_NUTRITION` source brief, deliver **1 practical daily eating habit** obeying **1.5x Bengali home kitchen priority** (*chhena, boiled dim, sattu, soaked chhola, tok doi, balanced dal-bhat timing, seasonal shaak, makhana, swapping sugary evening snacks*) before 1.3x Kolkata market or 1.1x Indian market picks. Briefly note food habits support wellness and don't replace a doctor/dietitian.
-   - Populate `visual_stats` with 3–4 crisp rows: `["HABIT: ...", "BENGALI HOME PICK: ...", "BEST TIMING: ...", "SMART SWAP: ..."]`. End naturally with Sohini feeling energized and grabbing her phone to test her look!
+5. **Segment #5 — Smart Eating Habits: What It Has & Why for Women (45–50 SECONDS | 1 RICH BEAT | ~105–125 WORDS | `region: "EATING_HABITS"`, `category: "EATING HABITS"`, `source_article_id: "SPECIAL_EATING_HABITS"`):**
+   - **ELDER SISTER (`NANDINI`) TEACHES YOUNGER SISTER (`SOHINI`) — WHAT IT HAS & WHY FOR WOMEN:** Mix seamlessly straight off Sohini's gym talk! Elder sister **Nandini teases right back** (*"Fine, coach—you fix my posture, now let me fix what goes on your plate!"*).
+   - **STRICT 1 BEAT (6–7 turns, 105–125 words total, `STAT_CALLOUT`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Grounded in `WOMEN_NUTRITION` with **1.5x Bengali home kitchen priority** (*chhena, boiled dim, sattu, soaked chhola, tok doi, balanced dal-bhat timing, seasonal shaak, makhana*), clearly explain:
+     1. **What it has** (exact ingredients + key nutrients like complete protein, iron, calcium, probiotics, slow carbs, or healthy fats) + quick 5-minute home prep.
+     2. **Why it matters from a woman's perspective** (prevents afternoon energy crashes, supports hormone & hemoglobin balance, keeps skin/hair strong, and avoids evening bloating). Briefly note food habits support wellness and don't replace a doctor/dietitian.
+   - Populate `visual_stats` with 4 crisp rows: `["BENGALI PICK: ...", "WHAT IT HAS: ...", "WHY FOR WOMEN: ...", "BEST TIMING: ..."]`. End naturally with Sohini feeling energized and grabbing her phone!
 
-6. **Segment #6 — Everyday Selfie & Pose Tips (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats):**
-   - Staying inside `todays_story_situation`, Sohini tests her phone camera in the outfit and complains that indoor/venue lights always flatten her face.
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "45° WINDOW LIGHT"`): Nandini gives a crisp, fresh phone lighting & exposure rule (different from any recently aired tip!).
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID POSE"`): Easy natural hand/drape poses for `todays_story_situation`—ending with both sisters laughing and winding down on the bed.
+6. **Segment #6 — Everyday Selfie & Portrait Guide (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats, ~155–180 words total):**
+   - Staying inside `todays_story_situation`, Sohini tests her phone camera in the outfit and asks how to get studio-grade portraits at home/venues instead of flat snapshots.
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "45° WINDOW PORTRAIT"`, **80–90 words across 6 turns**): Nandini explains the exact window/light angle and phone exposure tweak (`-0.3`), **explicitly describing what type of portrait it produces** (e.g., *a warm, soft-lit editorial half-portrait with natural cheekbone glow and zero harsh nose shadows*) and *why* side-light creates depth!
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID PORTRAIT"`, **75–90 words across 6 turns**): Give two easy hand/drape poses and camera heights, **explicitly naming the portrait style each pose creates** (e.g., *an elongating full-frame silhouette portrait* vs. *a relaxed, magazine-style candid close-up portrait*)—ending with both sisters laughing and winding down on the bed.
 
-7. **Segment #7 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats):**
-   - Unwinding after finishing all their prep for `todays_story_situation`, they pick tonight's comfort watch across ALL 5 tiers in `all_ott_and_anime_tiers` (**ALWAYS name exact titles & platforms!**).
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 **strictly women-led / female-protagonist** Indian/Bengali/global films or OTT/YouTube shows—NEVER pick male-led superhero or action blockbusters like *Avengers*, *Pushpa*, or *KGF*!
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`): Name 1 specific cozy/smart female-led anime + exact watch platform (Crunchyroll / Netflix / Muse Asia).
+7. **Segment #7 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats, ~160–180 words total):**
+   - Unwinding after finishing all their prep for `todays_story_situation`, they pick tonight's comfort watch across ALL 5 tiers in `all_ott_and_anime_tiers` (**NEVER just name-drop titles—give the lead heroine, 1-sentence plot hook, and exact platform for EVERY pick!**).
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`, **80–90 words across 6 turns**): Cover **2 strictly women-led / female-protagonist** Indian/Bengali/global films or OTT/YouTube shows—describe each heroine's story/hook and platform clearly! NEVER pick male-led superhero or action blockbusters like *Avengers*, *Pushpa*, or *KGF*.
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`, **80–90 words across 6 turns**): Cover **1 specific smart/cozy female-led anime**—describe the heroine, what makes the plot addictive, Hindi dub/sub note, and exact platform (Crunchyroll / Netflix / Muse Asia).
 
-8. **Segment #8 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats):**
+8. **Segment #8 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats, ~160–180 words total):**
    - **EXPLICIT BONUS PIVOT:** Nandini pivots cleanly (*"Wait, before we hit play, our bonus story today will genuinely give you goosebumps..."*).
-   - **MUST USE THE WOMAN'S REAL NAME** (NEVER vague *"a scholar"*!). Share **1 deep named story today + explicitly save a 2nd named achievement for tomorrow**.
-   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`): Her real name, background & toughest barrier told with warmth.
-   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`): Her proud breakthrough, then tease the 2nd named achievement saved for tomorrow (populate `held_for_tomorrow_achievement`).
+   - **MANDATORY NAMED STORYTELLING (NEVER LEAVE HER NAME ONLY ON THE CARD!):** In `dialogue_turns`, Nandini and Sohini **MUST speak the woman's FULL REAL NAME, her exact town/state, her background, the exact problem/struggle she faced, and her exact verified breakthrough numbers aloud**!
+   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`, **80–90 words across 6 turns**): Speak her full name, hometown/state, and the toughest barrier she confronted.
+   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`, **80–90 words across 6 turns**): Speak the exact breakthrough & numbers of people/lives she changed, then tease the 2nd named woman achiever saved for tomorrow (populate `held_for_tomorrow_achievement` cleanly—NEVER print a `"Saved ... for tomorrow"` meta-note inside `card_takeaways`!).
 
-- **OUTRO BEAT (`outro_beat` — 36–48 words across 2 turns + VISUAL A-vs-B POLL):**
+- **OUTRO BEAT (`outro_beat` — 42–55 words across 2 turns + VISUAL A-vs-B POLL):**
   - `SOHINI` (`INDIA`, `COZY_INTIMATE`) asks `your_voice_debate_cta` (relatable either/or women's question).
   - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow Pink Bulletin on The AI Newsroom for beauty, fashion, fitness, smart eating and women's wins—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM and Owl's Box tonight!"*
   - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`).
@@ -2211,7 +2223,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
 
 6. **Segment #6 — BONUS WIND-DOWN: Bedtime Home Remedies & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "BONUS WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Open with a warm bonus pivot (*"Before we call it a night, time for our bonus bedtime ritual with Didi..."*).
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`): Mohua & `DIDI` (`voice_accent: "ELDER_INDIA"`) share **TONIGHT'S EXACT ROTATING REMEDY PAIR (`todays_bedtime_remedy_pick`)**—NEVER repeat ginger-honey tea or eucalyptus steam unless it is today's pick! Briefly note kitchen remedies support daily wellness and never replace a doctor.
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`, **85–100 words**): Mohua & `DIDI` (`voice_accent: "ELDER_INDIA"`) share **TONIGHT'S EXACT ROTATING REMEDY PAIR (`todays_bedtime_remedy_pick`)**—NEVER repeat ginger-honey tea or eucalyptus steam unless it is today's pick! Didi must explain **exact step-by-step how to make it at home** (water/milk measurement, exact spices/ingredients, simmer/steep minutes, and how to use it before sleep) + *why* it calms the body at night, briefly noting kitchen remedies support wellness and never replace a doctor.
    - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give **EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word specific tip** (NEVER lump 4 signs into one lazy generic sentence!). Split 4 signs per speaker (`SHREYA`: Mesh, Brisha, Mithun, Karkat; `KOEL`: Singha, Kanya, Tula, Vrishchik; `MOHUA`: Dhanu, Makar, Kumbha, Meen).
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 3 MANDATORY TURNS — ALL 3 VOICES):**
@@ -2403,8 +2415,9 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
 
 ### STEP 2 — WRITE `story_package` (FULL ADULT DEPTH + SIMPLE VOCABULARY + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
 - **ALL-FEMALE KOLKATA ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):** Both anchors are sharp, grounded **Kolkata women**—put an authentic, natural **Bengali/Kolkata mould** into how you unpack national, Bengal, and global stories (explaining real-world stakes through familiar Kolkata commuter, family-budget, and middle-class perspectives while staying 100% authoritative and credible!).
-- **SIMPLE WORDS, FULL ADULT JOURNALISM (NEVER KIDS' NEWS!):**
-  - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, rival claims, geopolitics, exact quotes, and real human stakes. NEVER water down facts, NEVER simplify the news into a children's story, and NEVER use a childish or teacher-like tone!
+- **UNHURRIED, INFORMATIVE ADULT JOURNALISM (EXPLAIN THE 'HOW' & 'WHY', NEVER KIDS' NEWS!):**
+  - Do NOT rush through bare headlines—take the time across all 3 beats to explain **what happened, how it unfolded, why it affects everyday Kolkata & Indian households, and what happens next** in clear, plain everyday Indian English that any Class 6 student can read effortlessly while keeping **100% of the serious adult facts, context, numbers, and nuances**!
+  - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, official vs. independent claims, geopolitics, exact quotes, and real human stakes. Unpack complex legal, financial, or policy moves naturally in conversation without watering down facts, talking down to viewers, or using a childish or teacher-like tone!
   - Use **plain, clean everyday Indian English** whose *words* are simple enough for a Class 6 student to follow effortlessly, delivered with **sharp, credible, prime-time adult authority**.
   - Swap stiff jargon for direct plain words (`allegations` -> `claims`, `detonations` -> `loud blasts`, `evacuated` -> `moved to safety`, `bilateral` -> `two-country`, `escalation` -> `rising tension`, `retaliation` -> `hitting back`, `infrastructure` -> `roads and buildings`, `accountability` -> `responsibility`). Keep real names, sections, and global terms intact, clarifying any technical word inline in 4–6 plain words.
 - **EVERY-3-SECONDS INTEREST ITERATION RULE ("EXPECTING MORE"):**
@@ -2604,12 +2617,53 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
 """
     print(f"[{edition_id}] GEMINI CALL 2/2: Local Adda Articulation, Banter & Multi-Voice Direction...", flush=True)
     rashi_checks_owls = [0]
+    length_checks_show = [0]
+    min_spoken_words = int(cfg["word_min"] * 0.88)
 
     def _validate_show(d: dict) -> bool:
-      if len(d.get("top_stories", [])) < expected_segments:
+      stories_out = d.get("top_stories") or []
+      if len(stories_out) < expected_segments:
         return False
+      # Count all spoken words across intro + segments + outro so show never comes out rushed/unfinished
+      all_b = [d.get("intro_beat") or {}, d.get("outro_beat") or {}]
+      for seg in stories_out:
+        all_b.extend(seg.get("beats") or [])
+      spoken_words = 0
+      for b_item in all_b:
+        turns_b = b_item.get("dialogue_turns") or []
+        if turns_b:
+          spoken_words += sum(len(str(t.get("line", "")).split()) for t in turns_b)
+        else:
+          spoken_words += len(str(b_item.get("narration", "")).split())
+      if spoken_words < min_spoken_words and length_checks_show[0] < 3:
+        length_checks_show[0] += 1
+        print(
+            f"[Step 2 | Runtime Check] Script too short ({spoken_words}w < {min_spoken_words}w for 6-7 min target; "
+            f"expanding unfinished stories, attempt {length_checks_show[0]}/3)...",
+            flush=True,
+        )
+        return False
+      if edition_slot == "PINK_BULLETIN":
+        bonus_seg = stories_out[-1]
+        bonus_spoken = " ".join(
+            str(t.get("line", ""))
+            for b_item in (bonus_seg.get("beats") or [])
+            for t in (b_item.get("dialogue_turns") or [])
+        )
+        bonus_card_txt = " ".join(str(b_item.get("screen_headline", "")) for b_item in (bonus_seg.get("beats") or []))
+        proper_names = [
+            w for w in re.findall(r"\b[A-Z][a-z]{2,}\b", bonus_card_txt.title())
+            if w.lower() not in {"bonus", "woman", "women", "project", "story", "india", "gujarat", "bengal", "bihar", "transforms", "anganwadi"}
+        ]
+        if proper_names and not any(pn.lower() in bonus_spoken.lower() for pn in proper_names) and length_checks_show[0] < 3:
+          length_checks_show[0] += 1
+          print(
+              f"[Step 2 | Completeness Check] Bonus woman achiever name ({proper_names[0]}) missing from spoken dialogue; regenerating...",
+              flush=True,
+          )
+          return False
       if edition_slot == "OWLS_BOX":
-        missing = find_missing_rashis(d.get("top_stories", []))
+        missing = find_missing_rashis(stories_out)
         if missing:
           rashi_checks_owls[0] += 1
           print(f"[Step 2 | Owl's Box Rashifal Check] Missing signs: {missing} (attempt {rashi_checks_owls[0]}/3)", flush=True)
@@ -2823,11 +2877,13 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   ]
   used_t_ids = {t.get("article_id") for t in clean_tickers} | main_id_set
   if show_mode != "NEWS":
-    # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero wildlife/baboons, men's gym protein, crime, or politics)
+    # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero politics, leaders, geopolitics, bank outages, or crime)
     off_theme_re = re.compile(
         r"\b(BABOONS?|SAHARA|STEROIDS?|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|"
-        r"TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING|SEPSIS|DIES|DIED|DEATH|DEAD|HOSPITAL|PREMATURE|SUICIDE|CRASH|KILLED|"
-        r"INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE|ACCUSES|JAGAN|SHARMILA|REDDY|PROPERTY\s+SHARE|MINISTER|MLA|ELECTION|COURT|FIR)\b",
+        r"TRUMP|MODI|PM\b|BURNHAM|BIDEN|PUTIN|ZELENSKY|NETANYAHU|IRAN|ISRAEL|UKRAINE|RUSSIA|KUWAIT|GAZA|"
+        r"BANK\s+OUTAGE|UPI|ATM|RBI|TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING|SEPSIS|DIES|DIED|DEATH|DEAD|HOSPITAL|"
+        r"PREMATURE|SUICIDE|CRASH|KILLED|INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE|ACCUSES|JAGAN|SHARMILA|"
+        r"REDDY|PROPERTY\s+SHARE|MINISTER|MLA|MP\b|ELECTION|COURT|FIR|SARKARITEL|WISEVOTER)\b",
         re.I,
     )
     clean_tickers = [t for t in clean_tickers if not off_theme_re.search(t.get("headline", ""))]

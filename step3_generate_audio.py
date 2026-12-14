@@ -326,7 +326,8 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bkochuri\b", "ko-choo-ree"),
     (r"\bkoraishutir\b", "ko-rye-shoo-teer"),
     (r"\baloor\s+dum\b", "aa-loor dom"),
-    (r"\bchhena\b", "chhay-naa"),
+    (r"\bchhena\b", "fresh cottage cheese, chhay-naa,"),
+    (r"\bwomen['’]?s\s+wins\b", "women's inspiring wins"),
     (r"\bsattu\b", "sut-too"),
     (r"\bchire\b", "chee-ray"),
     (r"\bchhola\b", "chho-laa"),
@@ -358,7 +359,7 @@ GLOBAL_FEMALE_VOICES: dict[str, tuple[list[str], int, int]] = {
     "FRANCE": (["fr-FR-VivienneMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
     "GERMANY": (["de-DE-SeraphinaMultilingualNeural", "en-GB-SoniaNeural"], -4, +0),
     "UK": (["en-GB-SoniaNeural", "en-GB-LibbyNeural"], -2, +0),
-    "IRELAND": (["en-IE-EmilyNeural", "en-GB-SoniaNeural"], -2, +0),
+    "IRELAND": (["en-GB-LibbyNeural", "en-GB-SoniaNeural"], -2, +0),
     "SINGAPORE": (["en-SG-LunaNeural", "en-HK-YanNeural"], -2, +0),
     "HONG_KONG": (["en-HK-YanNeural", "en-SG-LunaNeural"], -2, +0),
     "PHILIPPINES": (["en-PH-RosaNeural", "en-SG-LunaNeural"], -2, +0),
@@ -526,6 +527,7 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
 
 
 _GLOBAL_VOICE_CACHE: dict[str, tuple[str, int, int]] = {}
+_VOICE_FALLBACK_CACHE: dict[str, str] = {}
 
 
 async def resolve_global_guest_voice(accent: str, fallback: tuple[str, int, int]) -> tuple[str, int, int]:
@@ -555,29 +557,28 @@ async def resolve_global_guest_voice(accent: str, fallback: tuple[str, int, int]
 
 
 async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, locked_voice: str) -> bool:
-  """Retries with locked_voice, relaxing pitch/rate on retries for strict regional neural voices."""
+  """Retries with locked_voice, relaxing pitch/rate on retry 2 so dead voices fail over quickly."""
   safe_txt = re.sub(r"[*_<>]", "", text).replace("&", " and ")
   safe_txt = re.sub(r"\s+", " ", safe_txt).strip()
   param_plan = [
       (rate, pitch),
-      (rate, "+0Hz"),
-      ("+0%", "+0Hz"),
       ("+0%", "+0Hz"),
   ]
+  total_tries = len(param_plan)
   for attempt, (use_rate, use_pitch) in enumerate(param_plan, start=1):
     try:
       comm = edge_tts.Communicate(safe_txt, voice=locked_voice, rate=use_rate, pitch=use_pitch)
       if TTS_BURST_LIMITER:
         async with TTS_BURST_LIMITER:
-          await asyncio.wait_for(comm.save(out_path), timeout=35.0)
+          await asyncio.wait_for(comm.save(out_path), timeout=25.0)
       else:
-        await asyncio.wait_for(comm.save(out_path), timeout=35.0)
+        await asyncio.wait_for(comm.save(out_path), timeout=25.0)
       if os.path.isfile(out_path) and os.path.getsize(out_path) > 400:
         return True
-      print(f"     [TTS Retry {attempt}/4] Empty audio returned ({locked_voice}, {use_rate}, {use_pitch}); retrying...", flush=True)
+      print(f"     [TTS Retry {attempt}/{total_tries}] Empty audio returned ({locked_voice}, {use_rate}, {use_pitch}); retrying...", flush=True)
     except Exception as exc:
-      print(f"     [TTS Retry {attempt}/4] Clause failed ({locked_voice}, {use_rate}, {use_pitch}: {str(exc)[:80]}); retrying...", flush=True)
-      await asyncio.sleep(0.5 * attempt)
+      print(f"     [TTS Retry {attempt}/{total_tries}] Clause failed ({locked_voice}, {use_rate}, {use_pitch}: {str(exc)[:80]}); retrying...", flush=True)
+      await asyncio.sleep(0.4 * attempt)
   return False
 
 
@@ -778,7 +779,7 @@ async def synthesize_dialogue_beat(
   for t_idx, turn in enumerate(turns):
     spk = str(turn.get("speaker") or "ANCHOR").strip().upper()
     emo = "COZY_INTIMATE" if beat_id == "beat_99_outro" else str(turn.get("emotion") or "COZY_INTIMATE").strip().upper()
-    accent = str(turn.get("voice_accent") or "INDIA").strip().upper()
+    accent = str(turn.get("voice_accent") or "INDIA").strip().upper().replace(" ", "_")
     line_raw = re.sub(r"^[A-Za-z]+\s*:\s*", "", str(turn.get("line") or "").strip()).strip()
     if not line_raw:
       continue
@@ -787,6 +788,7 @@ async def synthesize_dialogue_beat(
       voice_id, base_r, base_p = await resolve_global_guest_voice(accent, voice_cast["ANCHOR"])
     else:
       voice_id, base_r, base_p = voice_cast.get(spk, voice_cast["ANCHOR"])
+    voice_id = _VOICE_FALLBACK_CACHE.get(voice_id, voice_id)
 
     er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
     if is_news:
@@ -812,9 +814,12 @@ async def synthesize_dialogue_beat(
       if anchor_v not in fallback_voices and anchor_v != voice_id:
         fallback_voices.append(anchor_v)
       for fb_v in fallback_voices:
-        print(f"     [TTS Fallback] Switching {spk} turn from {voice_id} -> {fb_v}...", flush=True)
+        print(f"     [TTS Fallback] Switching {spk} turn from {voice_id} -> {fb_v} (locked for run)...", flush=True)
         ok = await _tts_save_clause(spoken_line, t_raw, "+0%", "+0Hz", fb_v)
         if ok:
+          _VOICE_FALLBACK_CACHE[voice_id] = fb_v
+          if accent in _GLOBAL_VOICE_CACHE:
+            _GLOBAL_VOICE_CACHE[accent] = (fb_v, base_r, base_p)
           break
     if not ok:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
@@ -1136,7 +1141,7 @@ async def run_audio_pipeline():
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
   if slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    news_cap_sec = 750.0 if slot == "PINK_BULLETIN" else 690.0
+    news_cap_sec = 780.0 if slot == "PINK_BULLETIN" else 750.0
     special_cap_sec = 0.0
     edition_max_sec = news_cap_sec
   else:

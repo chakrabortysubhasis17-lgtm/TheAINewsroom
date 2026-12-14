@@ -1880,6 +1880,10 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
       v_locks.append(
           "bright sunlit Kolkata home kitchen table with a wholesome freshly prepared Bengali balanced plate featuring dal, seasonal greens, chhena, fruit, water glass and warm home atmosphere"
       )
+    elif reg_g in ("OTT", "ANIME"):
+      v_locks.append(
+          "cozy South Kolkata living room with soft warm fairy lights and clean smooth unadorned walls behind the subjects, zero posters or signs"
+      )
 
     # 4. Strict two-way gender lock (prioritize explicit men's cricket/male heroes before generic words)
     is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|u-?19\s+women|mandhana|harmanpreet|sune\s+luus|wolvaardt|girls?)\b", blob_l))
