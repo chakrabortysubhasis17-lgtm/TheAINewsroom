@@ -56,11 +56,11 @@ EDITION_CONFIG = {
     "MORNING": {
         "show_name": "MORNING RISER",
         "mode": "NEWS",
-        "max_seconds": 515,
-        "news_count": 5,
-        "word_min": 860,
-        "word_max": 940,
-        "bonus_label": "5m Deep Top 5 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
+        "max_seconds": 660,
+        "news_count": 8,
+        "word_min": 1240,
+        "word_max": 1400,
+        "bonus_label": "7.5m Deep Top 8 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
     },
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
@@ -626,7 +626,9 @@ class PrioritizedStoryBrief(BaseModel):
   front_page_tier: str = Field(
       description="POLITICAL_FLASHPOINT, HOUSEHOLD_HEALTH_CLIMATE, SCANDAL_CRIME_FRAUD, BORDER_GEOPOLITICS_CYBER, or CULTURE_SPORTS_VIRAL"
   )
-  category: str = Field(description="POLITICS, HEALTH, CRIME, WORLD AFFAIRS, or SPORTS")
+  category: str = Field(
+      description="Exact matching category: POLITICS, DISASTER, AVIATION, ECONOMY, CRIME, HEALTH, WORLD AFFAIRS, SPORTS, SCIENCE & TECH, or DEFENSE"
+  )
   base_virality_score: int
   region_weight: int
   archetype_weight: int
@@ -677,7 +679,9 @@ class TickerItem(BaseModel):
 
 
 class PrioritizedSlate(BaseModel):
-  top_5_stories: List[PrioritizedStoryBrief]
+  top_5_stories: List[PrioritizedStoryBrief] = Field(
+      description="Ranked breaking stories: return 8 stories for MORNING, or 5 stories for EVENING / PINK_BULLETIN / OWLS_BOX."
+  )
   ticker_items: List[TickerItem]
 
 
@@ -937,7 +941,7 @@ class UtilityAndPackagingBatch(BaseModel):
       )
   )
   utility_segments: List[MainStoryPackage] = Field(
-      description="Segments #6 and #7 ONLY (Morning: ALL 12 Rashis across 4 beats + Weather/Gold/Markets; Evening: Markets/Gold + Weather/Dinner/Watchlist)."
+      description="Strictly the 2 utility segments ONLY (Morning: ALL 12 Rashis across 4 beats + Weather/Gold/Markets; Evening: Markets/Gold + Weather/Dinner/Watchlist)."
   )
   outro_beat: VisualBeat = Field(
       description=(
@@ -1101,9 +1105,47 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
       deduped.append(cand)
       deduped_indexed.append((c_low, c_tok))
 
-  deduped.sort(key=lambda x: (x.get("bucket", "NEWS") != "NEWS", x["buzz_count"]), reverse=True)
+  # Prioritize multi-paper viral buzz first, then freshest breaking stories (newest age_hours first)
+  deduped.sort(
+      key=lambda x: (
+          1 if x.get("bucket", "NEWS") != "NEWS" else 0,
+          int(x.get("buzz_count", 1)),
+          -(float(x["age_hours"]) if x.get("age_hours") is not None else 12.0),
+      ),
+      reverse=True,
+  )
+
+  def _pick_diverse_pool(items: List[dict], limit: int, max_per_source: int = 3) -> List[dict]:
+    """Keeps all multi-outlet viral stories first, then spreads remaining slots across distinct newspapers."""
+    picked: List[dict] = []
+    seen_ids: set[str] = set()
+    src_counts: dict[str, int] = {}
+
+    # Pass 1: Keep all multi-source viral stories (buzz_count >= 2)
+    for it in items:
+      if len(picked) >= limit:
+        break
+      if int(it.get("buzz_count", 1)) >= 2:
+        picked.append(it)
+        seen_ids.add(it["article_id"])
+        sk = it.get("source", "")
+        src_counts[sk] = src_counts.get(sk, 0) + 1
+
+    # Pass 2: Fill remaining slots with strict per-source diversity cap (prevents 1 feed flooding the slate)
+    for it in items:
+      if len(picked) >= limit:
+        break
+      if it["article_id"] in seen_ids:
+        continue
+      sk = it.get("source", "")
+      cap = (max_per_source + 1) if sk.startswith("GNews ") else max_per_source
+      if src_counts.get(sk, 0) < cap:
+        picked.append(it)
+        seen_ids.add(it["article_id"])
+        src_counts[sk] = src_counts.get(sk, 0) + 1
+    return picked
+
   if edition_slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    # Balanced per-bucket quotas so tripled feeds give every show pillar rich variety (zero bucket starvation)
     active_topic_buckets = (
         ("WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME")
         if edition_slot == "PINK_BULLETIN"
@@ -1112,38 +1154,44 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     topic_pool: List[dict] = []
     for bkt in active_topic_buckets:
       bkt_items = [c for c in deduped if c.get("bucket") == bkt]
-      # Spread across distinct sources first so no single publication dominates the bucket
-      per_src_cap: dict[str, int] = {}
-      balanced_bkt: List[dict] = []
-      for item in bkt_items:
-        src_k = item.get("source", "")
-        if per_src_cap.get(src_k, 0) < 2:
-          balanced_bkt.append(item)
-          per_src_cap[src_k] = per_src_cap.get(src_k, 0) + 1
-        if len(balanced_bkt) >= 46:
-          break
-      topic_pool.extend(balanced_bkt)
-    wb_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"][:15]
-    india_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"][:15]
-    world_pool = [c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"][:8]
+      topic_pool.extend(_pick_diverse_pool(bkt_items, limit=46, max_per_source=2))
+    wb_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"], 15, 2)
+    india_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"], 15, 2)
+    world_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"], 8, 2)
     selected_pool = topic_pool + wb_pool + india_pool + world_pool
+    enrich_list = [c for c in selected_pool if "news.google.com/" not in str(c.get("url", ""))][:24]
   else:
-    wb_pool = [c for c in deduped if c["region"] == "WEST_BENGAL"][:35]
-    india_pool = [c for c in deduped if c["region"] == "INDIA"][:45]
-    world_pool = [c for c in deduped if c["region"] == "WORLD"][:35]
+    wb_pool = _pick_diverse_pool([c for c in deduped if c["region"] == "WEST_BENGAL"], limit=35, max_per_source=3)
+    india_pool = _pick_diverse_pool([c for c in deduped if c["region"] == "INDIA"], limit=55, max_per_source=2)
+    world_pool = _pick_diverse_pool([c for c in deduped if c["region"] == "WORLD"], limit=40, max_per_source=2)
     selected_pool = wb_pool + india_pool + world_pool
+    # Enrich evenly across ALL 3 regions (skipping Google News JS redirect URLs that return blank to requests)
+    enrich_list = (
+        [c for c in wb_pool if "news.google.com/" not in str(c.get("url", ""))][:8]
+        + [c for c in india_pool if "news.google.com/" not in str(c.get("url", ""))][:10]
+        + [c for c in world_pool if "news.google.com/" not in str(c.get("url", ""))][:8]
+    )
 
-  enrich_list = selected_pool[:22]
+  distinct_srcs = len({c.get("source", "") for c in selected_pool})
   print(
-      f"[Step 2] Enriching top {len(enrich_list)} candidates with full article context "
-      f"({len(wb_pool)} West Bengal, {len(india_pool)} India, {len(world_pool)} World)...",
+      f"[Step 2] Balanced Slate Ready: {len(selected_pool)} candidates across {distinct_srcs} distinct newspapers "
+      f"({len(wb_pool)} WB, {len(india_pool)} India, {len(world_pool)} World). Enriching {len(enrich_list)} leads in parallel...",
       flush=True,
   )
-  for e_idx, item in enumerate(enrich_list, start=1):
-    print(f"[Step 2 | Context {e_idx}/{len(enrich_list)}] Fetching lead from {item.get('source', 'web')}...", flush=True)
-    lead = fetch_article_lead(item.get("url", ""))
-    if lead:
-      item["full_context"] = lead
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+  with ThreadPoolExecutor(max_workers=8) as ctx_pool:
+    futs = {ctx_pool.submit(fetch_article_lead, item.get("url", "")): item for item in enrich_list}
+    done_e = 0
+    for fut in as_completed(futs):
+      done_e += 1
+      item = futs[fut]
+      lead = fut.result()
+      if lead:
+        item["full_context"] = lead
+      print(
+          f"[Step 2 | Context {done_e}/{len(enrich_list)}] [{item.get('region')}] {item.get('source', 'web')} ({len(lead)} chars)",
+          flush=True,
+      )
 
   return selected_pool
 
@@ -1332,6 +1380,48 @@ def get_1hr_weekend_tour_picks(now_ist: datetime) -> dict:
   }
 
 
+def get_daily_comfort_dinner(now_ist: datetime) -> dict:
+  """14-day rotating 20-min Bengali & Indian comfort dinners so khichdi never repeats back-to-back."""
+  dishes = [
+      {"dish": "Dim Kosha & Tawa Phulka", "highlight": "Soft-boiled eggs simmered in spiced onion-ginger gravy with flaky hot rotis in 20 minutes"},
+      {"dish": "Koraishutir Kochuri & Aloor Dum (Quick Shortcut)", "highlight": "Green-pea stuffed pooris with cumin-spiced baby potatoes for a winter Bengal night"},
+      {"dish": "Bengali Chicken Stew & Toasted Butter Bread", "highlight": "Light peppery Kolkata-style winter stew with carrots, papaya, whole garam masala and crisp toast"},
+      {"dish": "Paneer Bhurji & Jeera Paratha", "highlight": "Crumbled spiced paneer tossed with capsicum, green chilli and kasuri methi alongside crisp parathas"},
+      {"dish": "Moong Dal Khichuri & Begun Bhaja", "highlight": "Roasted yellow moong-gobindobhog khichuri topped with ghee and crispy golden brinjal fries"},
+      {"dish": "Kolkata Street-Style Egg Chicken Roll (Home Version)", "highlight": "Flaky pan-tossed paratha wrapped with juicy pepper chicken, sliced red onion, lime and kasundi"},
+      {"dish": "Palak Paneer & Garlic Lachha Paratha", "highlight": "Velvety blanched winter spinach gravy with soft paneer cubes and toasted garlic butter"},
+      {"dish": "Aloo Posto & Masoor Dal with Steamed Rice", "highlight": "Comforting poppy-seed sautéed potatoes with light red-lentil soup, lime and green chilli"},
+      {"dish": "Tawa Pulao & Cucumber Mint Raita", "highlight": "Fragrant leftover-rice skillet pulao with butter, pav bhaji spice, peas and roasted cashews"},
+      {"dish": "Macher Jhol (Quick Rohu Light Curry) & Hot Rice", "highlight": "Home-style kalonji-turmeric light fish stew with potato wedges ready in 20 minutes"},
+      {"dish": "Masala Dalia (Broken Wheat Vegetable Bowl)", "highlight": "Wholesome one-pot pressure-cooked dalia with winter beans, carrots, ginger and ghee tadka"},
+      {"dish": "Chilli Garlic Mushroom & Veg Fried Rice", "highlight": "Kolkata Tangra-style wok-tossed mushrooms with spring onions and smoky soy-pepper rice"},
+      {"dish": "Rajma Masala (Pressure-Cooker Express) & Jeera Rice", "highlight": "Rich North Indian kidney-bean curry with ginger juliennes and steaming cumin rice"},
+      {"dish": "Doi Begun & Soft Luchi / Roti", "highlight": "Pan-seared eggplant folded into spiced mustard-yogurt gravy with roasted cumin finish"},
+  ]
+  return dishes[now_ist.timetuple().tm_yday % len(dishes)]
+
+
+def get_daily_bedtime_remedy(now_ist: datetime) -> dict:
+  """14-day rotating Indian bedtime home remedies so ginger-honey tea & eucalyptus steam never repeat."""
+  remedies = [
+      {"pair": "Roasted Ajwain-Saunf Warm Water & Warm Mustard-Oil Foot Rub", "benefit": "Calms late-night acidity, bloating and chilly feet before sleep"},
+      {"pair": "Haldi-Black Pepper-Nutmeg Warm Milk & Palm-Warming Eye Rest", "benefit": "Eases winter throat scratchiness and relieves late-night screen eye strain"},
+      {"pair": "Mulethi (Licorice) Cinnamon Infusion & 4-7-8 Slow Breathing", "benefit": "Soothes dry winter cough and quiets a racing mind before bed"},
+      {"pair": "Jeera-Coriander-Ginger Digestion Tea & Warm Salt-Water Gargle", "benefit": "Settles heavy late dinners and clears early morning throat tickle"},
+      {"pair": "Cardamom (Elaichi) Warm Milk & Clove-Tulsi Steam", "benefit": "Opens stuffy winter sinuses and promotes deeper uninterrupted rest"},
+      {"pair": "Chamomile-Tulsi Herbal Steep & Warm Sesame-Oil Temple Massage", "benefit": "Eases work-day headaches and screen-induced brow tension"},
+      {"pair": "Roasted Fennel (Mouri) & Mishri Chew + Lukewarm Ginger Water", "benefit": "Freshens digestion after spicy dinner without keeping you awake"},
+      {"pair": "Jaggery (Nolen Gur) & Black Pepper Drop + Warm Sock Foot Wrap", "benefit": "Traditional Bengal winter warmth for mild throat irritation and cold toes"},
+      {"pair": "Cinnamon-Clove Honey Spoon & Cool Rose-Water Cotton Eye Pads", "benefit": "Soothes dry winter air throat while cooling tired laptop eyes"},
+      {"pair": "Ashwagandha-Cardamom Warm Milk & Neck-Shoulder Roll Stretch", "benefit": "Releases desk stiffness and helps night owls unwind naturally"},
+      {"pair": "Tulsi-Black Pepper Kadha (Light) & Ghee Dab on Soles of Feet", "benefit": "Classic grandma winter immunity support and deep calming warmth"},
+      {"pair": "Warm Lemon-Ajwain Sip & Diluted Lavender/Eucalyptus Pillow Mist", "benefit": "Clears sluggish digestion and eases mild night-time congestion"},
+      {"pair": "Saffron (Kesar) Almond Warm Milk & 2-Minute Digital Screen Cutoff", "benefit": "Calms winter restlessness and supports overnight skin and sleep recovery"},
+      {"pair": "Dry-Roasted Carom (Ajwain) Potli Inhalation & Warm Ginger-Basil Tea", "benefit": "Clears foggy winter nose blockages gently before hitting the pillow"},
+  ]
+  return remedies[now_ist.timetuple().tm_yday % len(remedies)]
+
+
 def get_daily_global_guests(now_ist: datetime, show_type: str) -> dict:
   """Rotates all-female global friends living in/visiting India across Asia, Europe, Africa, Oceania & Americas."""
   pink_guests = [
@@ -1480,9 +1570,20 @@ def get_day_and_holiday_context(now_ist: datetime, edition_slot: str) -> dict:
         "'Did your manager leave early?', 'Survived the Metro rush?')."
     )
     market_open_today = True
-    market_instruction = (
-        "NSE/BSE markets are ACTIVE today. Give live index intro + explicit Buy-on-Dips and Sell/Avoid setups."
-    )
+    is_pre_open = (now_ist.hour < 9) or (now_ist.hour == 9 and now_ist.minute < 15)
+    if slot_u == "MORNING" or is_pre_open:
+      market_instruction = (
+          "NSE/BSE markets OPEN AT 9:15 AM IST (PRE-OPEN RIGHT NOW)! Say 'Ahead of the 9:15 AM opening bell, "
+          "Nifty starts from its previous close of...' — NEVER say 'Nifty opens active' before 9:15 AM!"
+      )
+    elif slot_u == "EVENING":
+      market_instruction = (
+          "NSE/BSE markets CLOSED at 3:30 PM IST today. Present today's closing levels + tomorrow morning's Buy-on-Dips and Sell/Avoid setups."
+      )
+    else:
+      market_instruction = (
+          "NSE/BSE markets are ACTIVE today. Give live index intro + explicit Buy-on-Dips and Sell/Avoid setups."
+      )
 
   return {
       "today_date": f"{now_ist.day} {now_ist.strftime('%B %Y')}",
@@ -1593,12 +1694,15 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       s = re.sub(r"\b([A-Za-z]{2,})\s+\1\b", r"\1", s, flags=re.I)
       # Fix missing space after comma/colon/semicolon when followed by letters (e.g. 'A:BAN' -> 'A: BAN')
       s = re.sub(r"([,:;])([A-Za-z])", r"\1 \2", s)
-      # Common proper-noun / LLM slip corrections caught in past runs
+      # Common proper-noun / LLM slip corrections caught in audits
       typo_fixes = (
           (r"\bSFAVOURITE\b", "FAVOURITE"),
           (r"\bKALIACHAH\b", "KALIACHAK"),
           (r"\bINDIAN FASHIONS\b", "INDIAN FASHION"),
           (r"\bRETRY ANIME\b", "REWATCH ANIME"),
+          (r"\bMASH\s*,\s*BRISHA\b", "MESH, BRISHA"),
+          (r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari"),
+          (r"\bFORTY[\s-]+FIVE\s+DEGREE\b", "45°"),
       )
       for pat, rep in typo_fixes:
         s = re.sub(pat, rep, s, flags=re.I)
@@ -1612,8 +1716,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
     meta_bullet_re = re.compile(
         r"(transition\s+smoothly|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
-        r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|notice\s+our\s+global\s+friend|"
-        r"saved\s+for\s+tomorrow'?s\s+bulletin)",
+        r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|okay\s+skin\s+is\s+sorted|"
+        r"notice\s+our\s+global\s+friend|saved\s+for\s+tomorrow'?s\s+bulletin)",
         re.I,
     )
     if b.get("screen_headline"):
@@ -1625,11 +1729,27 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     if b.get("visual_stats"):
       b["visual_stats"] = [_clean_screen_text(x) for x in b["visual_stats"] if str(x).strip()]
 
+    banned_speech_re = re.compile(
+        r"^(?:welcome\s+to\s+(?:the\s+)?(?:owl'?s\s+box|pink\s+bulletin|morning\s+riser|quick\s+evening\s+bites|the\s+ai\s+newsroom)[,!.\s]*(?:everyone[,!.\s]*)?|"
+        r"thank\s+you\s+for\s+joining\s+us(?:\s+tonight|\s+today)?[,!.\s]*|"
+        r"before\s+we\s+wrap\s+up[,!.\s]*)",
+        re.I,
+    )
+
+    def _clean_speech(ln: str) -> str:
+      s = str(ln or "").strip()
+      s = re.sub(r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari", s, flags=re.I)
+      s = banned_speech_re.sub("", s).strip()
+      s = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", s))
+      if s and s[0].islower():
+        s = s[0].upper() + s[1:]
+      return s
+
     if b.get("narration"):
-      b["narration"] = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", b["narration"]))
+      b["narration"] = _clean_speech(b["narration"])
     for t in b.get("dialogue_turns") or []:
       if t.get("line"):
-        t["line"] = chai_re.sub("a cozy night in", bait_speech_re.sub("share your view", t["line"]))
+        t["line"] = _clean_speech(t["line"])
 
   # 4. Disable widgets on ASTROLOGY (zero scroll collision) & deterministically lock MARKETS/BULLION widgets to live data
   nse_data = live_grounding_data.get("nse_gainers_losers") or live_grounding_data.get("market_closing_summary") or {}
@@ -1713,17 +1833,17 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
         "personal_finance_wires": finance_wires,
     }
     instructions = """
-### ADDITIONAL MORNING SEGMENTS (+3.2 MINUTES AFTER TOP 5 NEWS — PRACTICAL MIDDLE-CLASS UTILITY):
-6. **Segment #6 — Panchang & Exciting Daily Rashifal for All 12 Signs (~1.8 mins / ~225–250 words | `region: "ASTROLOGY"`, `category: "DAILY RASHIFAL"`, `source_article_id: "SPECIAL_ASTROLOGY"`):**
+### ADDITIONAL MORNING SEGMENTS (+3.2 MINUTES AFTER TOP 8 NEWS — PRACTICAL MIDDLE-CLASS UTILITY):
+9. **Segment #9 — Panchang & Exciting Daily Rashifal for All 12 Signs (~1.8 mins / ~225–250 words | `region: "ASTROLOGY"`, `category: "DAILY RASHIFAL"`, `source_article_id: "SPECIAL_ASTROLOGY"`):**
    - Persona: **Sharp, Relatable Life Coach & Astrologer** (`emotion: "COZY_INTIMATE"`, `voice_rate: "+0%"`, `voice_pitch: "+0Hz"`, `bgm_mood: "CULINARY_LIFESTYLE"`).
    - **ZERO robotic transitions** (NEVER say *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"*).
    - Make every sign exciting and practical—give **1 smart win to grab** or **1 trap to dodge** today (money, boss/office, family, or travel).
-   - **MANDATORY 12-SIGN COVERAGE (NEVER SKIP A SINGLE SIGN!):** Leave `visual_stats: []` on ALL 4 Rashifal beats and write crisp direct sign lines (ZERO filler lines like *"Moving to Karkat..."*). Every beat MUST cover its exact 3 signs:
+   - **MANDATORY 12-SIGN COVERAGE (NEVER SKIP A SINGLE SIGN!):** Leave `visual_stats: []` on ALL 4 Rashifal beats and spell **MESH** (NEVER `MASH`!). Every beat MUST cover its exact 3 signs:
      - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window AND speak ALL THREE signs: **Mesh (Aries)**, **Brisha (Taurus)**, **Mithun (Gemini)**!
      - Beat 2 (`STAT_CALLOUT`, `hero_stat: "12 RASHI GUIDE"`): **Karkat (Cancer)**, **Singha (Leo)**, **Kanya (Virgo)**
      - Beat 3 (`IMPACT_CARD`): **Tula (Libra)**, **Vrishchik (Scorpio)**, **Dhanu (Sagittarius)**
      - Beat 4 (`IMPACT_CARD`): **Makar (Capricorn)**, **Kumbha (Aquarius)**, **Meen (Pisces)** + 1 fun practical question.
-7. **Segment #7 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
+10. **Segment #10 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Winter Hills & 1-Hr Escape** — Use ONLY `last_night_or_tonight_chill_min_c` for the chill and `today_afternoon_warm_max_c` for afternoon warmth (NEVER call afternoon max a "chill"!). Mention Kolkata/Bengal + North/South/West + Darjeeling/Shimla, explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold & Silver Utility** — Cite 24K/22K Gold per 10g & Silver per kg, driven through `upcoming_gold_occasion` in warm local talk (*"Buying a wedding gift this week? Wait till you see gold prices..."* + jeweller GST/making-charges note).
@@ -1739,6 +1859,7 @@ def build_edition_special_instructions(edition_slot: str) -> tuple[str, dict, in
     live_data = {
         "day_and_holiday_context": day_ctx,
         "evening_wind_down_mood": get_daily_story_situation(now_ist, "EVENING"),
+        "todays_20min_dinner_pick": get_daily_comfort_dinner(now_ist),
         "upcoming_gold_occasion": get_upcoming_gold_occasion(now_ist),
         "weekend_1hr_tours": get_1hr_weekend_tour_picks(now_ist),
         "market_closing_summary": nse,
@@ -1756,7 +1877,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 7. **Segment #7 — Tonight's Chill, Comfort Dinner & Tomorrow's Watchlist (~1.8 mins / ~215–240 words | `region: "WEATHER"`, `category: "WEATHER & TONIGHT"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 vivid connected beats** (**70–80 words per beat**):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`, `bgm_mood: "AMBIENT_NIGHT"`): Use ONLY `last_night_or_tonight_chill_min_c` for tonight's chill and `tomorrow_afternoon_warm_max_c` for tomorrow's afternoon warmth (NEVER call 27°C a "chill"!). Cover Kolkata/Bengal + India + Darjeeling/Shimla, explain how chill/fog affects locals, and pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (leave after mist clears around 8:30 AM).
-     - Beat 2 (`STAT_CALLOUT`, `emotion: "PROUD_TRIUMPHANT"`, `bgm_mood: "CULINARY_LIFESTYLE"`): Bridge right off the crisp chill (*"In this breeze, nobody wants two hours in the kitchen..."*) into a **20-Min Winter Comfort Dinner**—name a relatable Bengali/Indian dish, aroma, crisp texture & fast steps.
+     - Beat 2 (`STAT_CALLOUT`, `emotion: "PROUD_TRIUMPHANT"`, `bgm_mood: "CULINARY_LIFESTYLE"`): Bridge right off the crisp chill into **TONIGHT'S EXACT ROTATING DISH (`todays_20min_dinner_pick`)**—NEVER repeat khichdi unless it is today's exact `todays_20min_dinner_pick`! Describe its aroma, crisp texture & fast 20-minute steps.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`, `bgm_mood: "AMBIENT_NIGHT"`): **Tomorrow's 3-Point Watchlist** — Before calling it a night, preview 3 key triggers affecting middle-class citizens tomorrow morning.
 """
     return instructions, live_data, 7
@@ -1840,6 +1961,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
       "day_and_holiday_context": day_ctx,
       "todays_story_situation": owls_story,
       "todays_global_guests": owls_guests,
+      "todays_bedtime_remedy_pick": get_daily_bedtime_remedy(now_ist),
       "live_kolkata_and_india_weather": weather,
       "all_ott_and_anime_tiers": [
           "Mainstream: JioHotstar, Netflix, Amazon Prime Video, ZEE5, SonyLIV, Apple TV+, Lionsgate Play",
@@ -1878,14 +2000,16 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
    - Beat 3 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "7.9/10 WORTH IT"`): Review a 3rd sleeper gem (regional OTT or YouTube series) with exact `/10` rating in `hero_stat` AND `visual_stats`.
 
 2. **Segment #2 — Sports Updates (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~175–200 words):**
+   - **STRICT 1-MATCH RULE ACROSS BOTH BEATS (CRITICAL!):** Stay on the **EXACT SAME SINGLE MATCH / TEAM** across Beat 1 AND Beat 2 (NEVER switch from women's cricket in Beat 1 to Virat Kohli in Beat 2—both beats share 1 illustration!).
    - **ON BOTH BEATS:** Populate `visual_stats` with a crisp 4-row scorecard (`["MATCH: ...", "SCORE: ...", "KEY STARS: ...", "RESULT / STATUS: ..."]`) using exact scores/numbers from the full article!
    - Beat 1 (`HOOK_CARD`, `TENSE_URGENT`, `bgm_mood: "TRIUMPH_SPORTS"`): Cricket, ISL/Kolkata football (Mohun Bagan, East Bengal), chess, or Indian athletics thriller—Koel leads with fan energy, Mohua & Shreya react.
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`): Quick tactical takeaway + friendly rivalry banter + key stat rows in `visual_stats`.
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`): Tactical turning point + fan banter on that **exact same match/player** + key stat rows in `visual_stats`.
 
 3. **Segment #3 — New Travel Destinations in India (`region: "TRAVEL"`, `category: "INDIAN TRAVEL"`, `source_article_id: "SPECIAL_OWLS_TRAVEL"` | 2 beats, ~180–205 words):**
-   - **ON BOTH BEATS:** Populate `visual_stats` with exact **From-Kolkata Commute Info**: `["FROM KOLKATA: ~XXX km", "BY CAR / DRIVE: X hrs via ...", "TRAIN / BUS / FLIGHT: Best option & time", "BEST STAY / BUDGET: ..."]`!
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Mohua pitches 1–2 emerging/offbeat Indian destinations with exact distance & best commute from Kolkata.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Koel, Shreya & today's global travel guest discuss drive time, train/flight shortcut, budget, and homestay/food highlight.
+   - **STRICT 1-NAMED-PLACE RULE:** Pick **ONE concrete, named Indian destination** (e.g., *Sittong, Ziro Valley, Talsari, Mechuka, Kalpa, Chopta, Gandikota, Mawlynnong, Lambasingi, Spiti*)—NEVER cover a vague generic listicle like *"50 Rural Villages"*!
+   - **ON BOTH BEATS:** Populate `visual_stats` with REAL **From-Kolkata Commute Info**: `["FROM KOLKATA: ~XXX km", "BY CAR / DRIVE: X hrs via ...", "TRAIN / FLIGHT: Nearest station/airport & time", "BEST STAY / BUDGET: ..."]` (NEVER write filler like `"Plan Smart Itineraries"`!).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Mohua pitches that 1 exact destination with vivid scenery & best route from Kolkata.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Koel, Shreya & today's global travel guest discuss real drive/train/flight shortcut, budget, and local food/homestay highlight.
 
 4. **Segment #4 — Kolkata, Bengal & India Weather in Late-Night *Adda* Tone (`region: "WEATHER"`, `category: "WEATHER ADDA"`, `source_article_id: "SPECIAL_OWLS_WEATHER"` | 2 beats, ~165–190 words):**
    - Grounded strictly in `live_kolkata_and_india_weather` (exact °C temps, humidity %, rain %)!
@@ -1898,8 +2022,8 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
 
 6. **Segment #6 — BONUS WIND-DOWN: Bedtime Home Remedies & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "BONUS WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Open with a warm bonus pivot (*"Before we call it a night, time for our bonus bedtime ritual with Didi..."*).
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`): Mohua shares 2 safe, seasonal Indian kitchen/Ayurvedic wellness remedies (matched to today's live weather/late-night screen fatigue), briefly noting kitchen remedies support daily wellness and never replace a doctor.
-   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): All 3 voices MUST name **EVERY SINGLE ONE of the 12 Zodiac Signs individually**—4 signs per speaker (`SHREYA`: Mesh, Brisha, Mithun, Karkat; `KOEL`: Singha, Kanya, Tula, Vrishchik; `MOHUA`: Dhanu, Makar, Kumbha, Meen)—NEVER skip Makar, Kumbha, or Meen, and NEVER print `NO GENDER FILTERS` on any card chip!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`): Mohua & `DIDI` (`voice_accent: "ELDER_INDIA"`) share **TONIGHT'S EXACT ROTATING REMEDY PAIR (`todays_bedtime_remedy_pick`)**—NEVER repeat ginger-honey tea or eucalyptus steam unless it is today's pick! Briefly note kitchen remedies support daily wellness and never replace a doctor.
+   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give **EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word specific tip** (NEVER lump 4 signs into one lazy generic sentence!). Split 4 signs per speaker (`SHREYA`: Mesh, Brisha, Mithun, Karkat; `KOEL`: Singha, Kanya, Tula, Vrishchik; `MOHUA`: Dhanu, Makar, Kumbha, Meen).
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 3 MANDATORY TURNS — ALL 3 VOICES):**
   - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Invites everyone to meet right here, **same place, same time tomorrow** on **Owl's Box**, and spreads warm love.
@@ -1969,20 +2093,25 @@ You are the Chief Editorial Strategist & Investigative Researcher for "The AI Ne
 Perform **Stage 1: Heavy Analytical Prioritization, Emotional Human-Stake & Debate Extraction** for **{edition_slot}** ({edition_date_display} | {edition_id}).
 """
 
+  target_news_cnt = int(cfg["news_count"]) if show_mode == "NEWS" else 5
+  wb_quota_txt = "2 stories MUST be `WEST_BENGAL`, 4 `INDIA`, and 2 `WORLD`" if target_news_cnt == 8 else "1 to 2 stories MUST be `WEST_BENGAL`"
+
   if show_mode == "NEWS":
     call1_rules_block = f"""
-Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `ml`, `ta`, `te`, `mr`, `ja`, `ko`, `zh`, `fr`, `es`, `de`, `it`, `pt`) and select the **Top 5 Highest-TRP Front-Page Breaking News Stories** + **15 English Ticker Items**.
+Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `ml`, `ta`, `te`, `mr`, `ja`, `ko`, `zh`, `fr`, `es`, `de`, `it`, `pt`) and select the **Top {target_news_cnt} Highest-TRP Front-Page Breaking News Stories** + **15 English Ticker Items**.
 
-### 1. ORIGINAL COMPOSITE TRP & VIRALITY RANKING RULES (DO NOT DOWNGRADE BREAKING NEWS FOR DRY SCHEME/PORTAL ANNOUNCEMENTS):
-- **Base Virality & Front-Page Shock (`base_virality_score`: 0–50 pts):** Prioritize the biggest, most talked-about breaking events (court showdowns, major political flashpoints, big crime/scam busts, major wars/geopolitics, blockbuster sports). Prioritize candidates with `buzz_count >= 2` whenever available!
-- **Regional Proximity Weightage (`region_weight`):** `WEST_BENGAL` = `+40`, `INDIA` = `+25`, `WORLD` (US/UK/Conflict) = `+10`, `WORLD` (Subcontinent/China/Japan) = `+5`, Other = `+0`.
-- **Archetype Weightage (`archetype_weight`: +6 to +10 pts):** `POLITICAL_FLASHPOINT` (`+10`), `HOUSEHOLD_HEALTH_CLIMATE` (`+9`), `SCANDAL_CRIME_FRAUD` (`+8`), `BORDER_GEOPOLITICS_CYBER` (`+7`), `CULTURE_SPORTS_VIRAL` (`+6`).
+### 1. FRONT-PAGE NEWSROOM COMPOSITE TRP & VIRALITY RANKING RULES (MATCH MAJOR INDIAN PORTALS):
+- **Base Virality & Front-Page Shock (`base_virality_score`: 0–50 pts):** Give top scores (40–50) to major breaking national/global events: PM Modi foreign summits/trade deals, coal-mine/earthquake/flood disasters, mass aviation/tech outages (IndiGo/railways), high-impact urban crimes, Supreme/High Court orders, and big India cricket/Kolkata football matches. Prioritize candidates with `buzz_count >= 2`!
+- **CRITICAL REGION ASSIGNMENT RULE:**
+  - **PM Modi, Indian Ministers abroad (e.g. G20 Miami / Trump meet / UN), Indian bilateral deals, and India cricket/sports matches MUST be tagged `region: "INDIA"` (`region_weight: +25`) — NEVER demote them to `WORLD` (`+10`)!**
+  - `WEST_BENGAL` = `+40`, `INDIA` = `+25`, `WORLD` (Major Disaster / War / US-China-Europe Shock) = `+10`, `WORLD` (Other) = `+5`.
+- **Archetype Weightage (`archetype_weight`: +6 to +10 pts):** `POLITICAL_FLASHPOINT` (`+10`), `HOUSEHOLD_HEALTH_CLIMATE` (`+9` — includes disasters, earthquakes, mass flight outages & highway rescues), `SCANDAL_CRIME_FRAUD` (`+8`), `BORDER_GEOPOLITICS_CYBER` (`+7`), `CULTURE_SPORTS_VIRAL` (`+6`).
 - **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional newspaper covering the same event.
-- **Mandatory West Bengal Presence:** At least **1 to 2 of the Top 5 stories MUST be `WEST_BENGAL`** whenever West Bengal candidates are present.
-- **Freshness & Story #1 Lead Rule:** Reject stale/archival events older than 24 hours. Story #1 MUST have an active shock verb (*Arrests, Bans, Slashes, Strikes, Exposes, Clashes, Fires*) and a named person, city, or institution.
-- **Editorial Worthiness Audit (Think Like a Chief Editor):** Spend maximum judgment picking ONLY stories that genuinely matter to everyday Kolkata, Bengal, and Indian households—high real-life impact (safety, bills, jobs, travel, courts, major clashes, global shocks with clear ripple effects), strong emotional/human stakes, and real multi-source momentum. Reject minor police blotters, vague unnamed rumours, dry portal/app launches, routine PR ceremonies, share tables, and filler press notes.
+- **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — NEVER tag an airline/IT outage or mine blast as `HEALTH`!
+- **Regional Quota:** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ({wb_quota_txt} whenever candidates exist).
+- **Freshness, No-Obituary & Story #1 Lead Rule:** Reject stale/archival items (>24h), quiet obituaries of retired foreign politicians (e.g. 88yo former foreign PMs) when live disasters/summits exist, minor police blotters, dry portal/app launches, and routine PR ceremonies. Story #1 MUST have an active shock verb and a named person, city, or institution.
 
-### 2. MANDATORY DEBATE, HUMAN STAKE & HISTORICAL DEPTH EXTRACTION (FOR EACH OF THE TOP 5):
+### 2. MANDATORY DEBATE, HUMAN STAKE & HISTORICAL DEPTH EXTRACTION (FOR EACH OF THE TOP {target_news_cnt}):
 - **HEALTH:** Contrast ignored past failures vs urgent action now, centered on ordinary families.
 - **SCANDAL / CRIME:** Highlight concrete actions taken and how accused/criminals are being punished.
 - **WAR / GEOPOLITICS:** Trace rival history, allies, and real impact on Indian fuel, travel, or citizens.
@@ -2018,12 +2147,12 @@ CANDIDATE STORIES:
 {json.dumps(compact_feed, ensure_ascii=False)}
 """
 
-  print(f"[{edition_id}] GEMINI CALL 1/2: Heavy Prioritization, Scoring & Debate Extraction...")
+  print(f"[{edition_id}] GEMINI CALL 1/2: Heavy Prioritization (Target: {target_news_cnt} stories), Scoring & Debate Extraction...")
   slate_data = call_gemini_structured(
       keys=keys,
       prompt=call1_prompt,
       schema_cls=PrioritizedSlate,
-      validator_fn=lambda d: len(d.get("top_5_stories", [])) >= 5,
+      validator_fn=lambda d: len(d.get("top_5_stories", [])) >= target_news_cnt,
       stage_label="Gemini Call 1 - Prioritization",
       temperature=0.35,
   )
@@ -2036,6 +2165,7 @@ CANDIDATE STORIES:
         + int(brief.get("buzz_weight", 0))
     )
   slate_data["top_5_stories"].sort(key=lambda s: s["trp_score"], reverse=True)
+  slate_data["top_5_stories"] = slate_data["top_5_stories"][:target_news_cnt]
   for r_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
     brief["rank"] = r_idx
 
@@ -2059,7 +2189,7 @@ CANDIDATE STORIES:
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
       per_story_prompt = f"""
 You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
-Deep-dive into **Story #{rk} of 5 ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
+Deep-dive into **Story #{rk} of {target_news_cnt} ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
 
 ### STEP 1 — FILL `studied_research_brief` FIRST (BBC 5-LAYER DEPTH CHECKLIST):
 Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
@@ -2092,13 +2222,13 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
 STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
 {json.dumps(brief, ensure_ascii=False)}
 """
-      print(f"[{edition_id}] GEMINI CALL 2A ({rk}/5): Deep-Dive Studied Articulation -> {slug_lbl}...", flush=True)
+      print(f"[{edition_id}] GEMINI CALL 2A ({rk}/{target_news_cnt}): Deep-Dive Studied Articulation -> {slug_lbl}...", flush=True)
       story_out = call_gemini_structured(
           keys=keys,
           prompt=per_story_prompt,
           schema_cls=SingleDeepStoryOutput,
           validator_fn=lambda d: bool(d.get("story_package", {}).get("beats")) and bool(d.get("studied_research_brief")),
-          stage_label=f"Gemini Call 2A ({rk}/5) - {slug_lbl}",
+          stage_label=f"Gemini Call 2A ({rk}/{target_news_cnt}) - {slug_lbl}",
           temperature=0.42,
       )
       st_pkg = story_out["story_package"]
@@ -2148,12 +2278,12 @@ Perform **Stage 2B: BBC-Style Cold Open Hook, Local Utility Segments (#6 & #7), 
 
 ### 2. SHOW-OVERVIEW OPENER (`intro_beat` — 22–30 WORDS ACROSS 2 TURNS — NEVER SPOIL STORY #1!):
 - Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1 (used for Facebook description only).
-- Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP 5 & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
+- Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP {target_news_cnt} & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
-- Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal politics, trade, world news & more"]`).
-- **SPOKEN SHOW OVERVIEW (2 TURNS — `ANANYA` + `MEERA`):** Briefly tell viewers what topics we are diving into across our **5 news stories** (politics, trade, local Bengal, world shock) and **special segments** (markets, gold, weather, dinner/rashifal)—NEVER report Story #1's facts or repeat `"{st1_first_sent}"`! ZERO greetings (*"Welcome"*, *"Good morning/evening"*) and ZERO helpline numbers.
+- Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal, India, world shocks, markets & more"]`).
+- **SPOKEN SHOW OVERVIEW (2 TURNS — `ANANYA` + `MEERA`):** Briefly tell viewers what topics we are diving into across our **{target_news_cnt} news stories** (Bengal, India, global shocks, sports) and **special segments** (markets, gold, weather, dinner/rashifal)—NEVER report Story #1's facts or repeat `"{st1_first_sent}"`! ZERO greetings (*"Welcome"*, *"Good morning/evening"*) and ZERO helpline numbers.
 
-### 3. UTILITY SEGMENTS (#6 & #7 — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
+### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
 - Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
 - **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
@@ -2536,8 +2666,11 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     json.dump(package_data, f, indent=2, ensure_ascii=False)
 
   aired_records = []
-  for st in news_items:
+  for st in ordered_segments:
     beats_list = st.get("beats") or []
+    if not beats_list:
+      continue
+    st_reg = str(st.get("region", "")).upper()
     if show_mode != "NEWS":
       all_hls = " | ".join(b.get("screen_headline", "").strip() for b in beats_list if b.get("screen_headline"))
       all_chips = " | ".join(
@@ -2547,16 +2680,26 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
           str(tk).strip() for b in beats_list for tk in (b.get("card_takeaways") or []) if str(tk).strip()
       )
       aired_records.append({
-          "category_slug": st.get("category_slug") or st.get("category") or st.get("region", ""),
-          "headline": (all_hls or (beats_list[0].get("screen_headline", "") if beats_list else ""))[:180],
+          "category_slug": st.get("category_slug") or st.get("category") or st_reg,
+          "headline": (all_hls or beats_list[0].get("screen_headline", ""))[:180],
           "summary": f"CHIPS: {all_chips} | POINTS: {all_tk}"[:260],
       })
-    else:
+    elif st_reg not in special_regions:
       aired_records.append({
           "category_slug": st.get("category_slug", ""),
-          "headline": beats_list[0]["screen_headline"] if beats_list else "",
-          "summary": beats_list[0]["narration"] if beats_list else "",
+          "headline": beats_list[0]["screen_headline"],
+          "summary": beats_list[0]["narration"],
       })
+    else:
+      # Also log rotating special-segment dinners, tours & remedies so they never repeat back-to-back
+      for b_sp in beats_list:
+        b_sp_reg = str(b_sp.get("beat_region") or st_reg).upper()
+        if b_sp_reg in ("CULINARY", "REMEDY", "TRAVEL"):
+          aired_records.append({
+              "category_slug": b_sp_reg,
+              "headline": str(b_sp.get("screen_headline", ""))[:180],
+              "summary": str(b_sp.get("narration", ""))[:260],
+          })
   ticker_ids = [
       t["article_id"] for t in package_data.get("ticker_items", []) if t.get("article_id")
   ]

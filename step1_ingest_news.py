@@ -156,7 +156,7 @@ RSS_FEEDS = {
         "en",
     ),
     "WSJ World": (
-        "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+        "https://feeds.content.dowjones.io/public/rss/RSSWorldNews",
         "WORLD",
         "en",
     ),
@@ -220,7 +220,32 @@ RSS_FEEDS = {
         "WORLD",
         "pt",
     ),
-    # --- Priority 1B: Additional West Bengal & Kolkata English Dailies ---
+    # --- Priority 1B: Additional West Bengal & Kolkata Dailies (Including Anandabazar Patrika) ---
+    "GNews Anandabazar Bengal": (
+        "https://news.google.com/rss/search?q=site:anandabazar.com/west-bengal+OR+site:anandabazar.com/kolkata+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "GNews Anandabazar India": (
+        "https://news.google.com/rss/search?q=site:anandabazar.com/india+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "INDIA",
+        "bn",
+    ),
+    "GNews Anandabazar World": (
+        "https://news.google.com/rss/search?q=site:anandabazar.com/world+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WORLD",
+        "bn",
+    ),
+    "GNews Anandabazar Business & Tech": (
+        "https://news.google.com/rss/search?q=site:anandabazar.com/business+OR+site:anandabazar.com/tech+OR+site:anandabazar.com/science+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "INDIA",
+        "bn",
+    ),
+    "GNews Anandabazar Sports": (
+        "https://news.google.com/rss/search?q=site:anandabazar.com/sports+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
     "The Statesman": (
         "https://www.thestatesman.com/feed",
         "WEST_BENGAL",
@@ -345,7 +370,7 @@ RSS_FEEDS = {
         "en",
     ),
     "Daily Express UK": (
-        "https://feeds.feedburner.com/daily-express-world-news",
+        "https://www.express.co.uk/posts/rss/1/uk",
         "WORLD",
         "en",
     ),
@@ -502,6 +527,7 @@ TOPIC_RSS_FEEDS = {
     "GNews Indian Bridal & Wedding": ("https://news.google.com/rss/search?q=site:bridestoday.in+OR+site:wedmegood.com+OR+site:weddingsutra.com+OR+site:shaadiwish.com+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "GNews Indian Beauty Blogs": ("https://news.google.com/rss/search?q=site:cherryontopblog.com+OR+site:vanitynoapologies.com+OR+site:makeupandbeauty.com+OR+site:corallista.com+OR+site:indianbeautyforever.com+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "GNews Bollywood Style Watch": ("https://news.google.com/rss/search?q=site:bollywoodhungama.com+fashion+OR+style+OR+beauty+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Anandabazar Lifestyle": ("https://news.google.com/rss/search?q=site:anandabazar.com/lifestyle+when:10d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "BEAUTY_FASHION"),
     "GNews Bengal Handloom Saree": ("https://news.google.com/rss/search?q=Jamdani+OR+Tant+OR+Kantha+OR+Kolkata+fashion+saree+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "BEAUTY_FASHION"),
     "GNews Selfie & Pose Guide": ("https://news.google.com/rss/search?q=selfie+lighting+tips+OR+smartphone+portrait+pose+tips+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
     "GNews Ayurveda & Kitchen Care": ("https://news.google.com/rss/search?q=Indian+kitchen+remedy+OR+Ayurvedic+hair+skin+wellness+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
@@ -589,6 +615,7 @@ TOPIC_RSS_FEEDS = {
     "India.com Sports": ("https://www.india.com/sports/feed/", "INDIA", "en", "SPORTS"),
     "The Bridge Sports": ("https://thebridge.in/feed", "INDIA", "en", "SPORTS"),
     "Khel Now": ("https://khelnow.com/feed", "INDIA", "en", "SPORTS"),
+    "GNews Anandabazar Sports Topic": ("https://news.google.com/rss/search?q=site:anandabazar.com/sports+when:7d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "SPORTS"),
     "GNews Kolkata Football ISL": ("https://news.google.com/rss/search?q=Mohun+Bagan+OR+East+Bengal+OR+ISL+football+match+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "SPORTS"),
     "GNews Chess Hockey F1 India": ("https://news.google.com/rss/search?q=Gukesh+OR+Praggnanandhaa+OR+Indian+hockey+OR+badminton+OR+athletics+OR+F1+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "SPORTS"),
 
@@ -606,6 +633,7 @@ TOPIC_RSS_FEEDS = {
     "GNews Bengal Weekend Trips": ("https://news.google.com/rss/search?q=West+Bengal+OR+Kolkata+weekend+getaway+OR+North+Bengal+OR+Sikkim+OR+Digha+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
     "GNews CNTraveller Outlook": ("https://news.google.com/rss/search?q=site:cntraveller.in+OR+site:outlooktraveller.com+India+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
     "GNews Indian Winter Treks": ("https://news.google.com/rss/search?q=India+winter+trek+OR+snow+destination+OR+road+trip+2026+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
+    "GNews Anandabazar Travel & Food": ("https://news.google.com/rss/search?q=site:anandabazar.com/travel+OR+site:anandabazar.com/recipes+OR+site:anandabazar.com/aamarkolkata+when:14d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "TRAVEL"),
     "GNews Indian Regional Food": ("https://news.google.com/rss/search?q=Bengali+winter+food+OR+Indian+regional+street+food+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
 }
 
@@ -765,6 +793,28 @@ def clean_text(text: str) -> str:
   return re.sub(r"\s+", " ", soup.get_text(" ", strip=True)).strip()
 
 
+def _gnews_domain_fallback(
+    source_name: str, feed_url: str, region: str, lang: str, bucket: str, max_age_hours: float
+) -> list[dict]:
+  """Rescues 0-result / Cloudflare-blocked direct RSS feeds via a fast Google News site:<domain> lookup."""
+  dom = urlparse(feed_url).netloc.lower().replace("www.", "")
+  skip_hosts = ("news.google.com", "youtube.com", "feeds.feedburner.com", "feeds.bbci.co.uk", "feeds.npr.org", "feeds.a.dj.com")
+  if not dom or any(h in dom for h in skip_hosts):
+    return []
+  # Strip RSS subdomains like rss.nytimes.com -> nytimes.com
+  parts = dom.split(".")
+  if len(parts) >= 3 and parts[0] in ("rss", "feeds", "feed", "cr-news-api-service"):
+    dom = ".".join(parts[-2:])
+  days_win = max(1, min(14, int(round(max_age_hours / 24.0))))
+  hl_map = {"bn": "bn", "hi": "hi", "ta": "ta", "ml": "ml", "te": "te", "mr": "mr"}
+  hl = hl_map.get(lang, "en-IN")
+  ceid = f"IN:{hl_map[lang]}" if lang in hl_map else "IN:en"
+  g_url = f"https://news.google.com/rss/search?q=site:{quote_plus(dom)}+when:{days_win}d&hl={hl}&gl=IN&ceid={ceid}"
+  return parse_single_rss(
+      source_name, g_url, region, lang, bucket=bucket, max_age_hours=max_age_hours, allow_gnews_fallback=False
+  )[:12]
+
+
 def parse_single_rss(
     source_name: str,
     feed_url: str,
@@ -772,22 +822,25 @@ def parse_single_rss(
     lang: str,
     bucket: str = "NEWS",
     max_age_hours: float = 24.0,
+    allow_gnews_fallback: bool = True,
 ) -> list[dict]:
   now_iso = datetime.now(timezone.utc).isoformat()
   items = []
   try:
-    resp = requests.get(feed_url, headers=HEADERS, timeout=14)
+    resp = requests.get(feed_url, headers=HEADERS, timeout=11)
     resp.raise_for_status()
     feed = feedparser.parse(resp.content)
   except Exception:
     try:
       feed = feedparser.parse(feed_url)
-    except Exception as exc:
-      print(f"[RSS Warning] {source_name} failed: {exc}")
-      return []
+    except Exception:
+      feed = None
 
+  entries = getattr(feed, "entries", []) if feed else []
   now_utc = datetime.now(timezone.utc)
-  for entry in feed.entries[:35]:
+  for entry in entries[:65]:
+    if len(items) >= 35:
+      break
     title = clean_text(entry.get("title", ""))
     url = entry.get("link", "").strip()
     summary = clean_text(
@@ -817,6 +870,9 @@ def parse_single_rss(
         "published_at": published,
         "fetched_at": now_iso,
     })
+
+  if not items and allow_gnews_fallback:
+    items = _gnews_domain_fallback(source_name, feed_url, region, lang, bucket, max_age_hours)
   return items
 
 
@@ -1398,12 +1454,17 @@ def run_ingestion(edition_slot: str = ""):
           for name, (url, region, lang) in RSS_FEEDS.items()
       }
       done_cnt = 0
+      zero_feeds: list[str] = []
       for fut in as_completed(futures):
         done_cnt += 1
         src_name = futures[fut]
         res = fut.result()
         all_fetched.extend(res)
+        if not res:
+          zero_feeds.append(src_name)
         print(f"[Step 1 | RSS {done_cnt}/{total_rss}] {src_name}: {len(res)} fresh (<24h) items", flush=True)
+      if zero_feeds:
+        print(f"[Step 1 | 0-Item Feeds ({len(zero_feeds)})] {', '.join(sorted(zero_feeds))}", flush=True)
 
     print(f"[Step 1 | {mode}] Scraping {len(HTML_SCRAPE_SOURCES)} regional newspaper portals...", flush=True)
     all_fetched.extend(scrape_all_html_sources())
@@ -1416,6 +1477,7 @@ def run_ingestion(edition_slot: str = ""):
     )
     scoped_topics = {k: v for k, v in TOPIC_RSS_FEEDS.items() if v[3] in wanted_buckets}
     print(f"[Step 1 | {mode}] Fetching {len(scoped_topics)} show-specific topic feeds ({sorted(wanted_buckets)})...", flush=True)
+    zero_topics: list[str] = []
     with ThreadPoolExecutor(max_workers=18) as t_pool:
       t_futs = {
           t_pool.submit(
@@ -1430,9 +1492,14 @@ def run_ingestion(edition_slot: str = ""):
           for name, (url, region, lang, bucket) in scoped_topics.items()
       }
       for fut in as_completed(t_futs):
+        src_name = t_futs[fut]
         res = fut.result()
         all_fetched.extend(res)
-        print(f"[Step 1 | Topic RSS] {t_futs[fut]}: {len(res)} items", flush=True)
+        if not res:
+          zero_topics.append(src_name)
+        print(f"[Step 1 | Topic RSS] {src_name}: {len(res)} items", flush=True)
+    if zero_topics:
+      print(f"[Step 1 | 0-Item Topic Feeds ({len(zero_topics)})] {', '.join(sorted(zero_topics))}", flush=True)
 
     local_rss = {
         k: v for k, v in RSS_FEEDS.items()

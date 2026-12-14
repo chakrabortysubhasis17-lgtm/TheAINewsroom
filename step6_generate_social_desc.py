@@ -68,6 +68,21 @@ class HeadlineItem(BaseModel):
 
 
 class Option2FacebookPost(BaseModel):
+  fb_high_search_keywords: List[str] = Field(
+      description=(
+          "STEP 1A (COMPLETE FIRST): 8 to 14 highest-searched natural-language phrases Indian, Kolkata/Bengal & global "
+          "users actively type into the Facebook Search bar today for these exact stories (e.g. 'PM Modi G20 Miami', "
+          "'Asansol coal mine blast', 'IndiGo flight cancelled today', 'Kolkata gold rate today', 'Nifty 50 levels', "
+          "'Daily Rashifal today', exact OTT/anime titles or fashion/skincare queries). Keep every phrase grounded in today's stories."
+      )
+  )
+  fb_high_search_hashtags: List[str] = Field(
+      description=(
+          "STEP 1B (COMPLETE FIRST): 6 to 8 highest-searched Facebook discovery hashtags (PascalCase starting with '#') "
+          "directly tied to today's breaking names, places, shows & utilities (mix high-demand entity tags + mid-volume "
+          "niche tags; exclude #Kolkata, #WestBengal, #IndiaNews, #WorldNews)."
+      )
+  )
   lead_boom_catchphrase: str = Field(
       description="ALL-CAPS 4-7 word breaking catchphrase for Story #1 (e.g. 'WEST BENGAL TO BECOME PASCHIMBANGA?')"
   )
@@ -79,8 +94,8 @@ class Option2FacebookPost(BaseModel):
   )
   top_headlines: List[HeadlineItem] = Field(
       description=(
-          "Ordered list covering Stories #2-#5 PLUS EVERY additional diurnal segment (Markets, Gold & Silver, Weather, "
-          "all 12 Bengali/English Rashi signs if Astrology is present, Culinary, Sports/OTT, Wellness)."
+          "Ordered list covering Stories #2-#8 (MORNING) or Stories #2-#5 (EVENING) PLUS EVERY additional diurnal segment "
+          "(Markets, Gold & Silver, Weather, Rashifal, Culinary, Sports/OTT, Tomorrow Watchlist)."
       )
   )
   your_voice_question: str = Field(
@@ -192,7 +207,13 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       return "📉"
     if "WEATHER" in slug_u or "CHILL" in slug_u or "TEMPERATURE" in txt:
       return "🌦️"
-    if any(k in slug_u for k in ("SERBIA", "UKRAINE", "RUSSIA", "ISRAEL", "IRAN", "US ", "WORLD", "CANADA")):
+    if any(k in slug_u for k in ("INDIGO", "FLIGHT", "AVIATION", "AIRLINE", "AIRPORT")):
+      return "✈️"
+    if any(k in slug_u for k in ("MINE", "BLAST", "QUAKE", "EARTHQUAKE", "FIRE", "RESCUE", "STRANDED", "DISASTER")):
+      return "🚨"
+    if any(k in slug_u for k in ("DEFENSE", "DEFENCE", "ARMY", "MISSILE", "IAF", "NAVY")):
+      return "🛡️"
+    if any(k in slug_u for k in ("SERBIA", "UKRAINE", "RUSSIA", "ISRAEL", "IRAN", "US ", "WORLD", "CANADA", "CHINA", "GANSU")):
       return "🌍"
     clean_raw = raw_em.strip()
     if clean_raw and clean_raw != "🩺":
@@ -228,7 +249,8 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     follow_line = "Follow The AI Newsroom: Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM)."
   else:
     follow_line = "Follow The AI Newsroom: Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly)."
-  bottom_tags_line = build_bottom_hashtags(package, payload.bottom_entity_hashtags)
+  merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
+  bottom_tags_line = build_bottom_hashtags(package, merged_entity_tags)
 
   sec_title = (
       "INSIDE TODAY'S PINK BULLETIN:" if slot_up == "PINK_BULLETIN"
@@ -299,9 +321,23 @@ def generate_descriptions():
   from step2_gemini_editor import MODEL_CANDIDATES, SAFETY_SETTINGS, clean_and_parse_json, load_gemini_keys
 
   keys = load_gemini_keys()
+  slot_code = str(package.get("edition_slot", "DAILY")).upper()
+  is_morning_8 = slot_code == "MORNING"
+  per_item_words = "10–15 words (1 crisp complete sentence)" if is_morning_8 else "14–21 words (1–2 crisp complete sentences)"
+  news_range_txt = "Stories #2–#8" if is_morning_8 else "Stories #2–#5"
+
   prompt = f"""
-You are the Senior Social Media Editor for a high-trust Indian digital news desk (Kolkata, West Bengal, India & World).
-Generate structured fields for our Option 2 **Facebook Reels & Video Description** targeting **1,750 to 2,060 total characters** (STRICT hard cap: 2,190 chars including headers, helplines, schedule & tags).
+You are the Senior Social Media Editor & Facebook Search SEO Specialist for a high-trust Indian digital news desk (Kolkata, West Bengal, India & World).
+Execute this strictly in **TWO SEQUENTIAL PHASES** inside the JSON output (targeting **1,750 to 2,060 total characters** in the final Option 2 description; hard cap 2,190 chars):
+
+### PHASE 1 — IDENTIFY HIGHEST-SEARCHED FACEBOOK KEYWORDS & HASHTAGS FIRST (`fb_high_search_keywords`, `fb_high_search_hashtags`):
+- Scan ALL stories, `deep_research_brief` facts, named leaders/celebrities/athletes, exact cities/districts, OTT/anime titles, market/gold terms, and weather/rashifal topics below.
+- Populate `fb_high_search_keywords` with **8 to 14 exact search queries** people in Kolkata, West Bengal, and India type into the Facebook Search bar today (e.g., exact person + event, city + incident, show title + platform, `"Kolkata gold rate today"`, `"IndiGo flight delay"`).
+- Populate `fb_high_search_hashtags` with **6 to 8 highest-searched, clickable Facebook hashtags** (balancing high-volume breaking entity tags with targeted niche tags—zero generic filler like `#Viral` or `#Trending`, and zero overlap with `#Kolkata #WestBengal #IndiaNews #WorldNews`).
+
+### PHASE 2 — WRITE THE EXACT OPTION 2 DESCRIPTION USING THOSE KEYWORDS & HASHTAGS:
+- **NATURAL FACEBOOK SEO WEAVING (ZERO KEYWORD STUFFING):** Naturally integrate the top keywords from `fb_high_search_keywords` into `lead_boom_catchphrase`, `lead_teaser`, `top_headlines`, and `your_voice_question` so every sentence reads smoothly for human readers while matching real Facebook Search intent.
+- Copy your highest-performing tags from `fb_high_search_hashtags` into `bottom_entity_hashtags` cleanly.
 
 STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 1. **USE BOTH THE ARTICULATED REEL SCRIPT AND `deep_research_brief`:**
@@ -309,10 +345,10 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Use `deep_research_brief` to pack genuine, concrete journalistic value into every bullet while staying 100% consistent with what viewers hear in the video!
 2. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
    - Use Story #1 to write a tight ALL-CAPS **2–5 word (under 36 characters)** catchphrase matching `package.lead_boom_catchphrase`.
-   - Write **2–3 tight, complete sentences (under 45 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
-3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY 14–21 words per item as 1–2 complete sentences so ZERO lines ever get trimmed!):**
+   - Write **2 tight, complete sentences (under 38 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
+3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY {per_item_words} per item so ALL bullets fit under 2,190 chars with ZERO trimming!):**
    - Write **sharp, detailed adult journalism using plain everyday Indian English** (simple clear words any Class 6 student can read, while keeping 100% of the serious adult facts, numbers, and nuances—never childish or watered down; keep authentic remedy/show names intact explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
-   - For `MORNING`/`EVENING`, cover Stories #2–#5 + Markets & Gold (on Saturday/Sunday clearly call it a Weekend Recap & Monday Watchlist!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner AND Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
+   - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
    - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS name EVERY OTT film/show AND anime title covered in the video, today's global guest ritual, A+B fashion combo, selfie setting, AND both today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
    - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), follow the EXACT video order and ALWAYS include ALL reviewed OTT & anime titles with their exact `/10` ratings (`🎬`), sports (`🏏`), Indian travel commute from Kolkata (`🏔️`), weather (`🌦️`), comeback/discovery hero (`🔥`), AND both bedtime home remedies + 12-Rashi Sneak Peek (`🌿` / `🔮`). Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
@@ -400,6 +436,8 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
                 f"[Gemini Call 3 - Facebook Desc] OK via Key {idx} ({model_name}) in {time.perf_counter() - t_req:.1f}s.",
                 flush=True,
             )
+            print(f"[Step 6 | FB Search Keywords] {', '.join(payload_obj.fb_high_search_keywords)}", flush=True)
+            print(f"[Step 6 | FB Search Hashtags] {' '.join(payload_obj.fb_high_search_hashtags)}", flush=True)
             facebook_desc = cand_txt
             break
           print(

@@ -147,25 +147,25 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bMesh\s*\(Aries\)", "Maysh, Air-eez"),
     (r"\b(?:Brisha|Vrishabha|Vrishab)\s*\(Taurus\)", "Bree-shaa, Taw-rus"),
     (r"\bMithun\s*\(Gemini\)", "Mee-thoon, Jem-in-eye"),
-    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kor-kot, Kan-ser"),
+    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kar-kut, Kan-ser"),
     (r"\b(?:Singha|Singh)\s*\(Leo\)", "Shing-ho, Lee-oh"),
-    (r"\bKanya\s*\(Virgo\)", "Kon-yaa, Vur-go"),
-    (r"\bTula\s*\(Libra\)", "Too-laa, Lee-brah"),
-    (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Brish-chik, Skor-pee-oh"),
+    (r"\bKanya\s*\(Virgo\)", "Kun-yaa, Vur-go"),
+    (r"\bTula\s*\(Libra\)", "Too-lah, Lee-brah"),
+    (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Vrish-chik, Skor-pee-oh"),
     (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dhaa-noo, Saj-ih-tair-ee-us"),
-    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mo-kor, Kap-rih-korn"),
+    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mak-kar, Kap-rih-korn"),
     (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bhaa, Uh-kwair-ee-us"),
     (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
     (r"\bMesh\b", "Maysh"),
     (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-shaa"),
     (r"\bMithun\b", "Mee-thoon"),
-    (r"\b(?:Karkat|Kark)\b", "Kor-kot"),
+    (r"\b(?:Karkat|Kark)\b", "Kar-kut"),
     (r"\bSingha\b", "Shing-ho"),
-    (r"\bKanya\b", "Kon-yaa"),
-    (r"\bTula\b", "Too-laa"),
-    (r"\b(?:Vrishchik|Vrishchika)\b", "Brish-chik"),
+    (r"\bKanya\b", "Kun-yaa"),
+    (r"\bTula\b", "Too-lah"),
+    (r"\b(?:Vrishchik|Vrishchika)\b", "Vrish-chik"),
     (r"\b(?:Dhanu|Dhunu)\b", "Dhaa-noo"),
-    (r"\b(?:Makar|Makur|Makara)\b", "Mo-kor"),
+    (r"\b(?:Makar|Makur|Makara)\b", "Mak-kar"),
     (r"\b(?:Kumbha|Kumbh)\b", "Koom-bhaa"),
     (r"\bMeen\b", "Meen"),
     (r"\bTMC\b", "T. M. C."),
@@ -279,6 +279,19 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\b1800-(\d+)-(\d+)\b", r"1800, \1, \2"),
     (r"\bshawl\b", "shaawl"),
     (r"\bworn canines\b", "damaged canine teeth"),
+    (r"airsewa\.gov\.in", "air say-waa dot gov dot in"),
+    (r"\bChinakuri\b", "Chee-naa-koo-ree"),
+    (r"\bVizag\b", "Vye-zaag"),
+    (r"\bMark\s+Carney\b", "Mark Car-nee"),
+    (r"\bchanachur\b", "chaa-naa-choor"),
+    (r"\bChanachur\b", "Chaa-naa-choor"),
+    (r"\bAchsah\b", "Ak-saa"),
+    (r"\bRathnayake\b", "Roth-naa-ya-kay"),
+    (r"\bIseleve\b", "Ee-say-lay-vay"),
+    (r"\bCheat\s+Skill\b", "Cheet Skill"),
+    (r"\bMei\b", "May"),
+    (r"\bLeah\b", "Lee-uh"),
+    (r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams"),
     (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
     (r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius"),
 ]
@@ -1084,7 +1097,7 @@ async def run_audio_pipeline():
     edition_max_sec = news_cap_sec
   else:
     special_caps = {"MORNING": 215.0, "EVENING": 215.0}
-    news_cap_sec = 300.0
+    news_cap_sec = 445.0 if slot == "MORNING" else 300.0
     special_cap_sec = special_caps.get(slot, 215.0)
     edition_max_sec = news_cap_sec + special_cap_sec
 
@@ -1124,9 +1137,11 @@ async def run_audio_pipeline():
     news_mp3, news_scale = render_section_audio(news_beats, "show", news_cap_sec)
     special_mp3, special_scale = "", 1.0
   else:
+    max_news_rank = 8 if slot == "MORNING" else 5
     news_beats = [
         b for b in timeline_beats
-        if b.get("beat_id") == "beat_00_intro" or 1 <= int(b.get("story_rank", 0)) <= 5
+        if b.get("beat_id") == "beat_00_intro"
+        or (1 <= int(b.get("story_rank", 0)) <= max_news_rank and str(b.get("region", "")).upper() not in special_regions)
     ]
     special_beats = [b for b in timeline_beats if b not in news_beats]
     news_mp3, news_scale = render_section_audio(news_beats, "news", news_cap_sec)

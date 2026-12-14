@@ -2,12 +2,90 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import shutil
+import sqlite3
 import subprocess
 import sys
 import time
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_FILE = os.path.join(BASE_DIR, "news_pipeline.db")
+BACKUP_DIR = os.path.join(BASE_DIR, "backups")
 IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _sqlite_atomic_copy(src_db: str, dst_db: str):
+  os.makedirs(os.path.dirname(dst_db), exist_ok=True)
+  src_conn = sqlite3.connect(src_db)
+  dst_conn = sqlite3.connect(dst_db)
+  try:
+    src_conn.backup(dst_conn)
+  finally:
+    dst_conn.close()
+    src_conn.close()
+
+
+def backup_database_before_run(slot: str):
+  """Saves atomic rolling DB snapshots (last_backup + pre_<SLOT>) right before Step 1 fetches news."""
+  if not os.path.isfile(DB_FILE) or os.path.getsize(DB_FILE) == 0:
+    print("[BACKUP] No existing news_pipeline.db yet; skipping pre-run snapshot.", flush=True)
+    return
+  last_bk = os.path.join(BACKUP_DIR, "news_pipeline_last_backup.db")
+  slot_bk = os.path.join(BACKUP_DIR, f"news_pipeline_pre_{slot}.db")
+  _sqlite_atomic_copy(DB_FILE, last_bk)
+  _sqlite_atomic_copy(DB_FILE, slot_bk)
+  print(f"[BACKUP] Updated rolling DB backups -> {os.path.basename(last_bk)} & {os.path.basename(slot_bk)}", flush=True)
+
+
+def restore_database_backup(explicit_slot: str = "") -> str:
+  """Restores pre-<SLOT> backup if explicit_slot was passed and exists, else restores last_backup."""
+  candidates = []
+  if explicit_slot:
+    resolved = resolve_edition_slot(explicit_slot)
+    candidates.append(os.path.join(BACKUP_DIR, f"news_pipeline_pre_{resolved}.db"))
+  candidates.append(os.path.join(BACKUP_DIR, "news_pipeline_last_backup.db"))
+
+  chosen = next((p for p in candidates if os.path.isfile(p) and os.path.getsize(p) > 0), "")
+  if not chosen:
+    raise FileNotFoundError(f"No DB backup found in {BACKUP_DIR}. Run the pipeline once first to create a snapshot.")
+
+  for sidecar in (DB_FILE + "-wal", DB_FILE + "-shm", DB_FILE + "-journal"):
+    if os.path.isfile(sidecar):
+      try:
+        os.remove(sidecar)
+      except OSError:
+        pass
+  _sqlite_atomic_copy(chosen, DB_FILE)
+  print(f"[RESTORE] Reverted news_pipeline.db cleanly from {os.path.basename(chosen)}", flush=True)
+  return chosen
+
+
+def purge_previous_build(slot: str = ""):
+  """Completely wipes build/ and root run artifacts so ZERO stale clips, audio, or _opener.png survive."""
+  build_dir = os.path.join(BASE_DIR, "build")
+  if os.path.isdir(build_dir):
+    shutil.rmtree(build_dir, ignore_errors=True)
+  os.makedirs(build_dir, exist_ok=True)
+
+  for root_f in ("broadcast_package.json", "desc.txt"):
+    fp = os.path.join(BASE_DIR, root_f)
+    if os.path.isfile(fp):
+      try:
+        os.remove(fp)
+      except OSError:
+        pass
+
+  # Remove today's stale output reel for this exact slot so fresh runs never confuse old vs new output
+  if slot:
+    today_str = datetime.now(IST).strftime("%Y-%m-%d")
+    old_reel = os.path.join(BASE_DIR, "output", f"{today_str}_{slot}_reel.mp4")
+    if os.path.isfile(old_reel):
+      try:
+        os.remove(old_reel)
+      except OSError:
+        pass
+
+  print("[CLEAN] Completely wiped build/, broadcast_package.json, desc.txt & stale slot reel.", flush=True)
 
 
 def resolve_edition_slot(explicit_slot: str = "") -> str:
@@ -82,10 +160,26 @@ def main():
       choices=[1, 2, 3, 4, 5, 6],
       help="Resume pipeline from a specific step (default: 1)",
   )
+  parser.add_argument(
+      "--revert",
+      action="store_true",
+      help="Restore DB from pre-run backup, clean build/ and exit (e.g. python run_newsroom.py morning --revert)",
+  )
+  parser.add_argument(
+      "--revert-run",
+      action="store_true",
+      help="Restore DB from pre-run backup, clean build/ and immediately re-run from Step 1",
+  )
   args = parser.parse_args()
 
   slot = resolve_edition_slot(args.slot)
   pipeline_start = time.perf_counter()
+
+  if args.revert:
+    restore_database_backup(args.slot)
+    purge_previous_build(slot)
+    print("[OK] Database reverted and build folder cleaned. Ready for your next run.", flush=True)
+    return
 
   print("=" * 72)
   print(
@@ -143,39 +237,13 @@ def main():
       ),
   ]
 
-  if args.start_step == 1:
-    stale_files = [
-        os.path.join(BASE_DIR, "broadcast_package.json"),
-        os.path.join(BASE_DIR, "desc.txt"),
-        os.path.join(BASE_DIR, "build", "timeline.json"),
-        os.path.join(BASE_DIR, "build", "broadcast_subtitles.ass"),
-        os.path.join(BASE_DIR, "build", "master_voiceover.mp3"),
-        os.path.join(BASE_DIR, "build", "master_bgm.wav"),
-        os.path.join(BASE_DIR, "build", "master_sfx.wav"),
-        os.path.join(BASE_DIR, "build", "chapter_fill.png"),
-        os.path.join(BASE_DIR, "build", "chapter_grid.png"),
-        os.path.join(BASE_DIR, "build", "studio_3d_raw.mp4"),
-        os.path.join(BASE_DIR, "build", "studio_theme.json"),
-        os.path.join(BASE_DIR, "build", "deep_research_dossier.json"),
-    ]
-    for sf in stale_files:
-      if os.path.isfile(sf):
-        try:
-          os.remove(sf)
-        except OSError:
-          pass
-    import shutil as _shutil
-    for stale_dir in (
-        os.path.join(BASE_DIR, "build", "cf_backgrounds"),
-        os.path.join(BASE_DIR, "build", "led_cards"),
-        os.path.join(BASE_DIR, "build", "beat_3d_stills"),
-        os.path.join(BASE_DIR, "build", "beat_3d_clips"),
-        os.path.join(BASE_DIR, "build", "audio_beats"),
-        os.path.join(BASE_DIR, "build", "bgm_segments"),
-    ):
-      if os.path.isdir(stale_dir):
-        _shutil.rmtree(stale_dir, ignore_errors=True)
-    print("[CLEAN] Purged previous edition artifacts, cards, audio & Cloudflare backgrounds.", flush=True)
+  if args.revert_run:
+    restore_database_backup(args.slot)
+    purge_previous_build(slot)
+    args.start_step = 1
+  elif args.start_step == 1:
+    backup_database_before_run(slot)
+    purge_previous_build(slot)
 
   try:
     for step_num, title, script, step_args, outputs in steps:

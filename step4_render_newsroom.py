@@ -397,7 +397,22 @@ def draw_thematic_icon(
   elif "COMEBACK" in t or "WOMEN" in t:
     # Rising Crown / Triumph Star
     draw.polygon([(cx - radius, cy + radius // 2), (cx - radius, cy - radius // 2), (cx - radius // 3, cy), (cx, cy - radius), (cx + radius // 3, cy), (cx + radius, cy - radius // 2), (cx + radius, cy + radius // 2)], fill=color)
-  elif "WORLD" in t or "WAR" in t or "GEOPOLITICS" in t:
+  elif "AVIATION" in t or "FLIGHT" in t or "AIRLINE" in t:
+    # Crisp Airplane Silhouette
+    draw.line([(cx - radius, cy), (cx + radius, cy)], fill=color, width=width + 2)
+    draw.polygon([(cx + int(radius * 0.25), cy), (cx - int(radius * 0.25), cy - int(radius * 0.85)), (cx - int(radius * 0.05), cy)], fill=color)
+    draw.polygon([(cx + int(radius * 0.25), cy), (cx - int(radius * 0.25), cy + int(radius * 0.85)), (cx - int(radius * 0.05), cy)], fill=color)
+    draw.polygon([(cx - int(radius * 0.65), cy), (cx - radius, cy - int(radius * 0.45)), (cx - int(radius * 0.82), cy)], fill=color)
+  elif "DISASTER" in t or "EARTHQUAKE" in t or "BLAST" in t or "MINE" in t or "FIRE" in t:
+    # Emergency Warning Triangle + Exclamation
+    draw.polygon([(cx, cy - radius), (cx + radius, cy + int(radius * 0.82)), (cx - radius, cy + int(radius * 0.82))], outline=color, width=width)
+    draw.line([(cx, cy - int(radius * 0.35)), (cx, cy + int(radius * 0.25))], fill=color, width=width)
+    draw.ellipse([cx - 3, cy + int(radius * 0.44), cx + 3, cy + int(radius * 0.56)], fill=color)
+  elif "ECONOMY" in t or "TRADE" in t:
+    # Rising Financial Bar Chart
+    for bx, bh in ((-int(radius * 0.6), int(radius * 0.5)), (0, int(radius * 0.9)), (int(radius * 0.6), int(radius * 1.3))):
+      draw.rectangle([cx + bx - 6, cy + int(radius * 0.75) - bh, cx + bx + 6, cy + int(radius * 0.75)], fill=color)
+  elif "WORLD" in t or "WAR" in t or "GEOPOLITICS" in t or "DEFENSE" in t:
     # Global Meridian Sphere
     draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], outline=color, width=width)
     draw.ellipse([cx - radius // 2, cy - radius, cx + radius // 2, cy + radius], outline=color, width=max(2, width - 2))
@@ -526,25 +541,30 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
   keys = load_gemini_keys()
   expected_ranks = {int(s["story_rank"]) for s in story_items}
   region_by_rank = {int(s["story_rank"]): str(s.get("region", "INDIA")).upper() for s in story_items}
+  locks_by_rank = {int(s["story_rank"]): list(s.get("visual_locks") or []) for s in story_items}
   suggested_style = _pick_unique_edition_style(edition_id)
 
   prompt = f"""
 You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
 1. Pick one cohesive editorial illustration style (`edition_art_style`, e.g. "{suggested_style}") and vibrant `studio_accent_hex`.
-2. For EACH segment below, fill **`subject_age_sex_ethnicity`**, **`subject_attire_and_features`**, and a **VERY DETAILED, SUBJECT-FIRST, 65 to 95 word `visual_scene`** (total prompt cleanly under 230 tokens) so the single clear image matches the real person, culture, and place accurately!
+2. For EACH segment below, fill **`subject_age_sex_ethnicity`**, **`subject_attire_and_features`**, and a **VERY DETAILED, SUBJECT-FIRST, 60 to 85 word `visual_scene`** (total prompt cleanly under 225 tokens) so the single clear image matches the real person, jersey, sport, and place accurately!
 
-### ULTRA-DETAILED CLOUDFLARE FLUX SCHNELL PROMPT ARCHITECTURE (FOLLOW ALL 5 LAYERS):
-1. **Exact Age, Sex, Ethnicity & Appearance First:** Whenever real people or cultural figures appear, lock their EXACT age, biological sex, nationality/ethnicity, hairstyle, and authentic regional attire in `subject_age_sex_ethnicity` and `subject_attire_and_features` (e.g., Sri Lankan President Dissanayake = *58-year-old Sri Lankan man in formal dark suit*, NOT women; Lavani biopic *Eetha* = *Indian woman Lavani dancer in nine-yard nauvari silk saree on warm stage*, NOT a random studio trophy; Indian Fashion = *Two 25–35 year old Indian women standing side-by-side modeling both named outfits*).
-2. **Safe-Zone Composition (No Cropped Heads!):** Always frame people in a **medium-wide shot positioned in the center-middle of the frame with generous open headroom above** so headlines never slice off faces or hair!
-2. **Authentic Local/Global Environment & Landmarks:** Ground every frame in real visual architecture from `visual_facts` & `story_context` (Kolkata yellow taxis, Howrah Bridge iron trusses, Calcutta High Court red-brick colonial arches, Serbian industrial factory complex, Himalayan orange orchards, cozy South Kolkata living room).
-3. **Specific Attire, Objects & Foreground Details:** Describe authentic clothing (cotton jamdani saree, crisp Nehru jacket, firefighter turnout gear, brass mortar & fresh tulsi/turmeric) and tactile foreground props that make the scene unmistakable.
-4. **Camera Composition & Focal Clarity:** Specify exact shot framing (dramatic 35mm medium-wide editorial shot, shallow depth of field, clear central focal subject, uncluttered background sky/walls with smooth unmarked blank surfaces).
-5. **True-to-Story Lighting & Color Palette:**
-   - `WEATHER`, `TRAVEL`, `BEAUTY_*`, `FASHION`, `SELFIE`, `MARKETS`, `CULINARY`: Bright, luminous, inviting natural daylight, golden sunrise mist, or crisp editorial studio glow with vivid true-to-life colors.
-   - Breaking News, Crime, War, `ASTROLOGY`, `OWLS_BOX`: Sharp cinematic broadcast contrast with dramatic rim lighting and a crystal-clear central focal subject.
-- **POSITIVE VISUAL LANGUAGE ONLY:** Describe clean smooth surfaces and physical objects directly (never write negative lists like "no text, no logos").
-- **STRICT GENDER LOCK:** Whenever `gender_lock` is `"FEMALE_ONLY"` (women's cricket, female achievers, *Pink Bulletin*), depict **female subjects exclusively** with explicit feminine features and attire.
-- **PURE GRAPHIC FOR MARKETS:** For `MARKETS`, depict a glowing emerald-green and ruby-red 3D financial candlestick chart over a crisp dark grid (zero crowds or faces).
+### MANDATORY ACCURACY & CLOUDFLARE FLUX SCHNELL RULES:
+1. **OBEY `visual_locks` & `gender_lock` 100% (ZERO EXCEPTIONS):**
+   - If `gender_lock` is `"MALE_ONLY"` (Rohit Sharma, Virat Kohli, men's cricket/hockey/football, male coal miners, male world leaders), depict **men exclusively**—NEVER draw women!
+   - If `gender_lock` is `"FEMALE_ONLY"` (women's cricket, Mamata Banerjee, female achievers, *Pink Bulletin*), depict **women exclusively**.
+   - **PUBLIC FIGURE ATTIRE LOCKS:**
+     - **PM Narendra Modi:** 76-year-old Indian man, neatly trimmed white beard, rimless glasses, wearing a **traditional crisp white/pastel Indian kurta with a sleeveless textured Modi jacket (bandhgala vest)**—NEVER a Western collared dress shirt, suit, or necktie!
+     - **Mamata Banerjee:** 71-year-old Bengali Indian woman, hair tied in a neat bun, wearing a **plain white cotton Tant saree with a narrow blue border**—NEVER a man!
+     - **Suvendu Adhikari:** 55-year-old Bengali Indian man with glasses and tilak wearing a crisp white kurta and yellow/saffron scarf.
+   - **SPORTS JERSEY & EQUIPMENT LOCKS (CRITICAL!):**
+     - **Indian National Teams (Cricket / Hockey / Football):** **BRIGHT ELECTRIC ROYAL BLUE jersey with saffron-orange shoulder accents**—NEVER green, dark teal, or Pakistan-green colors!
+     - **Sri Lanka:** Deep royal navy & golden-yellow jersey | **Australia:** Bright canary yellow | **Pakistan:** Emerald dark green | **South Africa:** Forest green & yellow | **Mohun Bagan:** Maroon & dark green stripes | **East Bengal:** Red & gold halves.
+     - **CRICKET PROPS ONLY:** Wooden willow cricket bat, leather cricket ball, wooden stumps, batting pads & helmet on a green stadium pitch—**NEVER put a football/soccer ball in a cricket scene!**
+2. **PURE OUTDOOR LANDMARKS FOR `WEATHER` & `TRAVEL`:** For `WEATHER`, always illustrate iconic outdoor Kolkata Howrah Bridge, yellow taxis, misty riverfront, or Himalayan peaks (ZERO random indoor portraits!).
+3. **Safe-Zone Composition (No Cropped Heads!):** Always frame people in a **medium-wide shot centered in the middle of the frame with generous open headroom above** so headlines never slice off faces or hair.
+4. **Authentic Local/Global Setting & Lighting:** Ground every frame in real architecture from `visual_facts` & `story_context`. Use bright natural daylight/studio glow for `WEATHER`, `TRAVEL`, `BEAUTY_*`, `FASHION`, `SELFIE`, `MARKETS`, `CULINARY`; crisp high-contrast cinematic lighting for breaking news, crime, disaster, `ASTROLOGY`, `OWLS_BOX`.
+5. **Positive Visual Language Only:** Describe clean smooth surfaces and physical objects directly. For `MARKETS`, render a glowing emerald-green and ruby-red 3D candlestick financial chart over a crisp dark grid (zero crowds).
 
 Return one entry for EVERY `story_rank` in `{sorted(expected_ranks)}`.
 
@@ -615,11 +635,13 @@ SEGMENTS TO ILLUSTRATE:
             final_prompts = {}
             for r, vis in scene_map.items():
               reg_r = region_by_rank.get(r, "INDIA")
+              lock_prefix = ", ".join(locks_by_rank.get(r) or [])
+              core_vis = f"{lock_prefix}, {vis}" if lock_prefix else vis
               if reg_r in BRIGHT_NATURAL_REGIONS:
                 light_tail = "medium-wide framing with generous top headroom, bright luminous natural lighting, vivid true-to-life colors, clean unmarked surfaces"
               else:
                 light_tail = "medium-wide framing with generous top headroom, crisp high-contrast cinematic broadcast editorial lighting, clean unmarked surfaces"
-              final_prompts[r] = f"{vis}, {art_style}, {light_tail}"
+              final_prompts[r] = f"{core_vis}, {art_style}, {light_tail}"
             return final_prompts, accent_hex
           print(
               f"[Step 4 - Gemini Art Director] Key {idx} ({model_name}) returned incomplete scenes; rotating immediately...",
@@ -755,11 +777,11 @@ SPECIAL_REGIONS_CARD = {
 
 
 def is_bbc_news_opener_beat(beat: dict) -> bool:
-  """Slide 1 of every Top-5 News story renders as a crystal-clear BBC-style News Opener Card."""
+  """Slide 1 of every Top-5 (Evening) or Top-8 (Morning) News story renders as a clear BBC News Opener Card."""
   bid = str(beat.get("beat_id", ""))
   rk = int(beat.get("story_rank", 0))
   reg = str(beat.get("region", "")).upper()
-  return (1 <= rk <= 5) and bid.endswith("_1") and (reg not in SPECIAL_REGIONS_CARD)
+  return (1 <= rk <= 8) and bid.endswith("_1") and (reg not in SPECIAL_REGIONS_CARD)
 
 
 def is_show_segment_opener_beat(beat: dict, edition_slot: str) -> bool:
@@ -771,12 +793,16 @@ def is_show_segment_opener_beat(beat: dict, edition_slot: str) -> bool:
 
 
 def build_intro_collage_image(bg_paths: list[str], out_jpg: str) -> str:
-  """Builds a crisp 2x2 or 2x3 visual collage from today's segment images for the Show Opener wireframe box."""
+  """Builds a crisp 2x2, 2x3, or 4x2 visual collage from today's segment images for the Show Opener wireframe box."""
   valid = [p for p in bg_paths if p and os.path.isfile(p)]
   if not valid:
     return ""
-  cols = 2
-  rows = 3 if len(valid) >= 6 else 2
+  if len(valid) >= 8:
+    cols, rows = 4, 2
+  elif len(valid) >= 6:
+    cols, rows = 2, 3
+  else:
+    cols, rows = 2, 2
   tiles = valid[: cols * rows]
   cw, ch = 948, 764
   gap = 8
@@ -1183,20 +1209,27 @@ def render_led_wall_card(
     draw.text((tx_cursor, chip_y + 9), chip_txt, font=font_chip, fill=txt_c)
     chip_x += cw + 14
 
-  # --- CLEAN BOTTOM BAR (y=1042..1106) + VISUAL GOLDEN STARS FOR /10 RATINGS ---
+  # --- CLEAN BOTTOM BAR (y=1042..1106) + NON-OVERLAPPING GOLDEN STARS FOR /10 RATINGS ---
   hero_stat = (beat.get("hero_stat") or "KEY UPDATE").upper()
   bar_y = h - 86
   m_rate10 = re.search(r"(\d+(?:\.\d+)?)\s*/\s*10", hero_stat)
-  stars_extra = 128 if m_rate10 else 0
-  stat_w = min(540, int(draw.textlength(hero_stat, font=font_badge)) + 34 + stars_extra)
+  stars_extra = 132 if m_rate10 else 0
+  stat_font_sz = 28
+  font_stat = font_badge
+  max_stat_box = 560
+  while stat_font_sz > 20 and (int(draw.textlength(hero_stat, font=font_stat)) + 34 + stars_extra) > max_stat_box:
+    stat_font_sz -= 2
+    font_stat = load_font(stat_font_sz, bold=True, style="body")
+  stat_txt_w = int(draw.textlength(hero_stat, font=font_stat))
+  stat_w = min(max_stat_box, stat_txt_w + 34 + stars_extra)
   draw.rounded_rectangle([margin_x, bar_y, margin_x + stat_w, h - 22], radius=10, fill=theme["bg"], outline=theme["accent"], width=2)
-  draw.text((margin_x + 17, bar_y + 16), hero_stat, font=font_badge, fill=theme["highlight"])
-  if m_rate10:
+  draw.text((margin_x + 17, bar_y + 16 + (28 - stat_font_sz) // 2), hero_stat, font=font_stat, fill=theme["highlight"])
+  if m_rate10 and (margin_x + stat_txt_w + 132) <= (margin_x + stat_w):
     score_5 = max(0.0, min(5.0, float(m_rate10.group(1)) / 2.0))
-    sx0 = margin_x + int(draw.textlength(hero_stat, font=font_badge)) + 30
+    sx0 = margin_x + stat_txt_w + 30
     sy0 = bar_y + 32
     for st_i in range(5):
-      cx = sx0 + st_i * 23
+      cx = sx0 + st_i * 22
       pts = []
       for p_i in range(10):
         ang = math.radians(-90 + p_i * 36)
@@ -1283,7 +1316,7 @@ def enrich_timeline_with_briefings(timeline: dict):
           short_lbl = "BONUS STORY" if slot_up == "PINK_BULLETIN" else "BONUS NIGHT"
         micro_toc_pills.append(f"{rk}. {short_lbl}")
     else:
-      if 1 <= rk <= 5 and reg not in special_regions and rk not in story_locked_title:
+      if 1 <= rk <= 8 and reg not in special_regions and rk not in story_locked_title:
         story_locked_title[rk] = (b.get("screen_headline", ""), b.get("highlight_words") or [])
         intro_lineup.append(f"{rk}. {b.get('screen_headline', '').strip()}")
 
@@ -1345,7 +1378,7 @@ def enrich_timeline_with_briefings(timeline: dict):
       for tk in tk_list:
         items.append(("item", tk))
       if (
-          1 <= rk <= 5
+          1 <= rk <= 8
           and reg not in special_regions
           and bid.endswith("_3")
           and tip
@@ -1401,7 +1434,7 @@ def enrich_timeline_with_briefings(timeline: dict):
           items.append(("item", p))
       # Only append a civic helpline tip on regular news Beat 3 when Beat 3 hasn't already spoken a helpline/URL
       if (
-          1 <= rk <= 5
+          1 <= rk <= 8
           and reg not in special_regions
           and bid.endswith("_3")
           and tip
@@ -1520,8 +1553,9 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
 
   male_detect_re = re.compile(
       r"\b(rohit|kohli|virat|bumrah|dhoni|shubman|gill|pandya|jadeja|suryakumar|messi|ronaldo|gukesh|"
-      r"praggnanandhaa|men'?s\s+(?:cricket|hockey|football|team)|dissanayake|modi|trump|putin|adhikari|"
-      r"zelensky|macron|netanyahu|male\s+athlete|firefighter|worker\s+trapped)\b",
+      r"praggnanandhaa|men'?s\s+(?:cricket|hockey|football|odi|test|t20|team)|dissanayake|modi|trump|putin|adhikari|"
+      r"suvendu|zelensky|macron|netanyahu|mark\s+carney|paul\s+martin|male\s+athlete|firefighter|coal\s+miners?|"
+      r"miners?\s+trapped|workers?\s+trapped|colliery)\b",
       re.I,
   )
   for aid, g_info in grouped_stories.items():
@@ -1529,10 +1563,55 @@ def generate_all_led_cards(timeline: dict) -> dict[str, str]:
         g_info.get("headlines", []) + g_info.get("details", [])
         + [str(g_info.get("story_context", "")), str(g_info.get("visual_facts", ""))]
     )
-    if g_info["region"] in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "WOMEN_WINS") or female_detect_re.search(blob):
+    blob_l = blob.lower()
+    reg_g = g_info["region"]
+    v_locks: list[str] = []
+
+    # 1. Public-figure attire & identity locks (NEVER Modi in suit/tie; NEVER Mamata as a man)
+    if re.search(r"\b(narendra\s+modi|pm\s+modi|modi)\b", blob_l):
+      v_locks.append(
+          "76-year-old Indian man PM Narendra Modi with neatly trimmed white beard and rimless glasses wearing a traditional crisp white Indian kurta and sleeveless textured Modi jacket bandhgala vest"
+      )
+    if re.search(r"\bmamata\b", blob_l):
+      v_locks.append(
+          "71-year-old Bengali Indian woman Mamata Banerjee with hair in a neat bun wearing a plain white cotton Tant saree with a narrow blue border"
+      )
+    if re.search(r"\b(suvendu|adhikari)\b", blob_l):
+      v_locks.append("55-year-old Bengali Indian man wearing a crisp white kurta and yellow scarf")
+
+    # 2. Sports jersey color & equipment locks (India = bright royal blue; Cricket = bat/stumps ONLY, never soccer balls)
+    is_sports_story = (reg_g == "SPORTS_OTT") or ("SPORTS" in str(g_info.get("category", "")).upper()) or bool(
+        re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|innings|ipl|hockey|isl|mohun\s+bagan|east\s+bengal|football)\b", blob_l)
+    )
+    if is_sports_story:
+      if re.search(r"\b(india|indian|ind-w|ind\s+vs|rohit|kohli|virat|mandhana|harmanpreet|bumrah|u-?19\s+india)\b", blob_l):
+        v_locks.append("wearing bright electric royal blue Indian national team jersey with saffron-orange shoulder accents")
+      if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|innings|rohit|kohli|virat|mandhana|batsman|bowler)\b", blob_l):
+        v_locks.append("holding a wooden willow cricket bat with batting pads and helmet beside wooden cricket stumps on a green stadium cricket pitch")
+      if re.search(r"\bmohun\s+bagan\b", blob_l):
+        v_locks.append("wearing maroon and dark green vertical striped Mohun Bagan football jersey")
+      if re.search(r"\beast\s+bengal\b", blob_l):
+        v_locks.append("wearing red and gold halved East Bengal football jersey")
+      if re.search(r"\bsri\s+lanka\b", blob_l):
+        v_locks.append("opposing player in royal navy blue and golden-yellow Sri Lanka cricket jersey")
+
+    # 3. Weather pure-landmark lock (prevents random indoor faces)
+    if reg_g == "WEATHER":
+      v_locks.append("pure outdoor scenic Kolkata Howrah Bridge, yellow taxis, misty winter morning skyline and distant Himalayan peaks")
+
+    # 4. Strict two-way gender lock (prioritize explicit men's cricket/male heroes before generic words)
+    is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|u-?19\s+women|mandhana|harmanpreet|sune\s+luus|wolvaardt|girls?)\b", blob_l))
+    if reg_g in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "WOMEN_WINS") or is_women_sport:
       g_info["gender_lock"] = "FEMALE_ONLY"
-    elif male_detect_re.search(blob):
+    elif male_detect_re.search(blob) and not re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "MALE_ONLY"
+      if re.search(r"\b(coal\s+miners?|miners?|colliery|workers?\s+trapped)\b", blob_l):
+        v_locks.append("male Indian coal mine rescue workers wearing safety helmets and reflective vests")
+    elif female_detect_re.search(blob) or re.search(r"\bmamata\b", blob_l):
+      g_info["gender_lock"] = "FEMALE_ONLY"
+
+    if v_locks:
+      g_info["visual_locks"] = v_locks
 
   news_cnt = len(news_rank_to_id)
   extra_cnt = len(extra_key_to_id)
