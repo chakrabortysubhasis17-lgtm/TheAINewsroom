@@ -9,12 +9,28 @@ from pydantic import BaseModel, Field
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PACKAGE_JSON = os.path.join(BASE_DIR, "broadcast_package.json")
 DOSSIER_JSON = os.path.join(BASE_DIR, "build", "deep_research_dossier.json")
+TIMELINE_JSON = os.path.join(BASE_DIR, "build", "timeline.json")
 DESC_TXT = os.path.join(BASE_DIR, "desc.txt")
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_FB_CHARS = 2190
 
 TOP_WIDENET_TAGS = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
+UNIVERSAL_REELS_TAGS = ["#FacebookReels", "#ReelsIndia"]
+
+PINK_HASHTAG_CLUSTERS = {
+    "general": ["#WomenTips", "#GirlsHacks", "#DailyTipsForWomen", "#LifeHacksForGirls", "#WomenLifestyle", "#TrendingReels"],
+    "beauty": ["#BeautyTips", "#SkincareTips", "#MakeupHacks", "#NaturalBeauty", "#GlowingSkinTips", "#WomenBeauty", "#FBReels", "#ViralReels"],
+    "fashion": ["#FashionTips", "#StylingHacks", "#WomenFashion", "#OutfitIdeas", "#StyleTipsForWomen", "#DesiFashion", "#ExplorePage"],
+    "wellness": ["#WomensHealth", "#SelfCareTips", "#WellnessForWomen", "#HealthyHabits", "#FitnessTipsForWomen", "#WomenEmpowerment", "#Trending"],
+}
+
+OWLS_HASHTAG_CLUSTERS = {
+    "general": ["#OwlsBox", "#LateNightAdda", "#NightOwlsIndia", "#KolkataNightlife", "#TrendingReels", "#ExplorePage", "#ViralReels"],
+    "cinema_ott": ["#MovieReviews", "#CinemaReview", "#OTTReviews", "#WebSeriesIndia", "#AnimeIndia", "#NetflixIndia", "#Hoichoi", "#MustWatch"],
+    "travel_sports": ["#IndianTravel", "#WeekendGetawayKolkata", "#OffbeatIndia", "#IndianSports", "#CricketIndia", "#ComebackStory", "#MotivationIndia"],
+    "night_hacks": ["#HomeRemedies", "#SleepTips", "#MidnightSnacks", "#LifeHacksIndia", "#TechTipsIndia", "#DailyRashifal", "#WellnessIndia"],
+}
 
 STOPWORDS = {
     "the", "a", "an", "in", "on", "at", "to", "for", "of", "and", "with",
@@ -128,27 +144,109 @@ def _normalize_hashtag(raw: str) -> str:
   return f"#{cleaned[0].upper()}{cleaned[1:]}"
 
 
+def load_chapter_timestamps(timeline_path: str = TIMELINE_JSON) -> tuple[dict[int, str], int]:
+  """Extracts exact MM:SS chapter timestamps per story_rank and total runtime minutes from timeline.json."""
+  if not os.path.isfile(timeline_path):
+    return {}, 8
+  try:
+    with open(timeline_path, "r", encoding="utf-8") as tf:
+      tl = json.load(tf)
+    rank_ts: dict[int, str] = {}
+    for b in tl.get("beats", []):
+      rk = int(b.get("story_rank", 0))
+      if 1 <= rk <= 20 and rk not in rank_ts:
+        sec = max(0, int(round(float(b.get("start_sec", 0.0)))))
+        rank_ts[rk] = f"{sec // 60:02d}:{sec % 60:02d}"
+    total_sec = float(tl.get("total_duration_sec", 420.0))
+    total_mins = max(1, int(round(total_sec / 60.0)))
+    return rank_ts, total_mins
+  except Exception:
+    return {}, 8
+
+
 def build_bottom_hashtags(package: dict, extra_tags: List[str]) -> str:
-  """Outputs 6-8 focused vertical + breaking-entity tags (zero overlap with the 4 top wide-net tags)."""
-  blocked = {t.lower() for t in TOP_WIDENET_TAGS} | {"#kolkatanews", "#india", "#world", "#breakingnews"}
+  """Builds show-matched bottom hashtags (4 Pink clusters + universal #FacebookReels #ReelsIndia on ALL shows)."""
+  slot_up = str(package.get("edition_slot", "")).upper()
+  day_idx = datetime.now(IST).timetuple().tm_yday
   tags: List[str] = []
 
-  # Prioritize specific story entities first, then edition verticals
-  for raw in extra_tags:
-    norm = _normalize_hashtag(raw)
-    if norm and norm.lower() not in blocked and norm not in tags:
+  def _push(raw_t: str):
+    norm = _normalize_hashtag(raw_t)
+    if norm and all(norm.lower() != existing.lower() for existing in tags):
       tags.append(norm)
 
+  if slot_up == "PINK_BULLETIN":
+    # Always mix #BeautyTips, #StylingHacks, #FacebookReels, #ReelsIndia + rotating picks from all 4 women's clusters
+    _push("#BeautyTips")
+    _push("#StylingHacks")
+    for ut in UNIVERSAL_REELS_TAGS:
+      _push(ut)
+    for cluster_key, pick_n in (("beauty", 3), ("fashion", 2), ("wellness", 3), ("general", 2)):
+      pool = PINK_HASHTAG_CLUSTERS[cluster_key]
+      start = day_idx % len(pool)
+      added = 0
+      for step in range(len(pool)):
+        cand = pool[(start + step) % len(pool)]
+        before = len(tags)
+        _push(cand)
+        if len(tags) > before:
+          added += 1
+        if added >= pick_n:
+          break
+    _push("#PinkBulletin")
+    _push("#KolkataLifestyle")
+    for raw in extra_tags:
+      norm = _normalize_hashtag(raw)
+      if norm and norm.lower() not in {"#indianews", "#worldnews", "#breakingnews"}:
+        _push(norm)
+      if len(tags) >= 16:
+        break
+    return " ".join(tags[:16])
+
+  if slot_up == "OWLS_BOX":
+    for ut in UNIVERSAL_REELS_TAGS:
+      _push(ut)
+    _push("#OwlsBox")
+    _push("#MovieReviews")
+    for cluster_key, pick_n in (("cinema_ott", 3), ("travel_sports", 3), ("night_hacks", 3), ("general", 2)):
+      pool = OWLS_HASHTAG_CLUSTERS[cluster_key]
+      start = day_idx % len(pool)
+      added = 0
+      for step in range(len(pool)):
+        cand = pool[(start + step) % len(pool)]
+        before = len(tags)
+        _push(cand)
+        if len(tags) > before:
+          added += 1
+        if added >= pick_n:
+          break
+    for raw in extra_tags:
+      norm = _normalize_hashtag(raw)
+      if norm and norm.lower() not in {"#indianews", "#worldnews", "#breakingnews"}:
+        _push(norm)
+      if len(tags) >= 16:
+        break
+    return " ".join(tags[:16])
+
+  # MORNING / EVENING Hard News: mix #FacebookReels #ReelsIndia + wide-net news tags + top entity tags at bottom
+  for ut in UNIVERSAL_REELS_TAGS:
+    _push(ut)
+  for wt in TOP_WIDENET_TAGS:
+    _push(wt)
+  for raw in extra_tags:
+    _push(raw)
+    if len(tags) >= 12:
+      break
   for st in package.get("top_stories", []):
     reg = str(st.get("region", "")).upper()
     cat = str(st.get("category", "")).upper()
     for key, sec_tags in SECTION_HASHTAG_MAP.items():
       if key in reg or key in cat:
         for t in sec_tags:
-          if t.lower() not in blocked and t not in tags:
-            tags.append(t)
-
-  return " ".join(tags[:8])
+          _push(t)
+          if len(tags) >= 13:
+            break
+  return " ".join(tags[:13])
 
 
 def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
@@ -157,42 +255,48 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       package.get("edition_date_display")
       or f"{now_ist.day} {now_ist.strftime('%B %Y').upper()}"
   )
-
   slot_up = str(package.get("edition_slot", "")).upper()
-  if slot_up == "PINK_BULLETIN":
-    banner_suffix = "THE AI NEWSROOM | PINK BULLETIN | BEAUTY, FASHION, SELFIE, OTT & WOMEN"
-  elif slot_up == "OWLS_BOX":
-    banner_suffix = "THE AI NEWSROOM | OWL'S BOX | OTT & ANIME, SPORTS, TRAVEL & REMEDIES"
-  elif slot_up == "EVENING":
-    banner_suffix = "THE AI NEWSROOM | QUICK EVENING BITES | BENGAL, INDIA & WORLD NEWS"
-  else:
-    banner_suffix = "THE AI NEWSROOM | MORNING RISER | BENGAL, INDIA & WORLD NEWS"
-
-  top_tags_line = " ".join(TOP_WIDENET_TAGS)
-  header_line = f"{date_banner} | {banner_suffix}"
+  rank_ts, total_mins = load_chapter_timestamps()
 
   boom = payload.lead_boom_catchphrase.replace("**", "").strip().upper()
   teaser = payload.lead_teaser.replace("**", "").strip()
-  lead_block = f"{boom} {teaser}"
 
-  def _pick_exact_emoji(slug_u: str, summ_u: str, raw_em: str, slot_code: str) -> str:
+  # Fix accidental 'morning' wording on 2 PM Pink Bulletin
+  if slot_up == "PINK_BULLETIN":
+    teaser = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "Today's afternoon adda", teaser, flags=re.I)
+    teaser = re.sub(r"\bthis\s+morning\b", "today", teaser, flags=re.I)
+
+  chai_clean_re = re.compile(r"\b(grab\s+your\s+warm\s+cup\s+of\s+chai|warm\s+cup\s+of\s+chai|cup\s+of\s+chai|over\s+chai)\b", re.I)
+  teaser = chai_clean_re.sub("settle in for the night", teaser)
+
+  # Organic-First Above-the-Fold Opener (NO hashtags or robotic date header on Line 1!)
+  if slot_up == "PINK_BULLETIN":
+    save_hook = f"Busy right now? Tap Save for tonight's {total_mins}-minute Kolkata self-care, style & OTT adda!"
+    lead_block = f"{save_hook}\n\n{boom} — {teaser}"
+  elif slot_up == "OWLS_BOX":
+    save_hook = f"Late-night unwind? Tap Save for tonight's {total_mins}-minute Owl's Box OTT, travel & remedies adda!"
+    lead_block = f"{save_hook}\n\n{boom} — {teaser}"
+  else:
+    lead_block = f"{boom} — {teaser}"
+
+  def _pick_exact_emoji(slug_u: str, summ_u: str, raw_em: str, slot_code: str, seg_region: str = "") -> str:
     txt = f"{slug_u} {summ_u}"
-    if any(k in slug_u for k in ("OTT", "ANIME", "FILM", "MOVIE", "SERIES", "SHOW", "EETHA")):
-      return "🎬"
-    if any(k in slug_u for k in ("GLOBAL BEAUTY", "AUSTRALIAN", "KOREAN", "JAPANESE", "FRENCH", "KENYAN")):
-      return "🌸"
-    if any(k in slug_u for k in ("WEATHER BEAUTY", "SKINCARE", "SKIN", "GLOW")):
-      return "💄"
-    if any(k in slug_u for k in ("FASHION", "SAREE", "STYLE", "DRESS", "KURTI")):
-      return "👗"
-    if any(k in slug_u for k in ("GYM", "WORKOUT", "FITNESS", "STRENGTH", "POSTURE")):
-      return "💪"
-    if any(k in slug_u for k in ("EATING", "NUTRITION", "DIET", "HABIT", "PROTEIN")):
-      return "🥗"
-    if "SELFIE" in slug_u or "POSE" in slug_u:
-      return "📸"
-    if any(k in slug_u for k in ("WOMEN", "ACHIEVER", "KISAN", "EMPOWER")):
+    if seg_region == "WOMEN_WINS" or any(k in slug_u for k in ("WOMEN", "ACHIEVER", "BONUS", "KISAN", "EMPOWER")):
       return "🏆"
+    if seg_region in ("OTT", "ANIME") or any(k in slug_u for k in ("OTT", "ANIME", "FILM", "MOVIE", "SERIES", "SHOW", "EETHA")):
+      return "🎬"
+    if seg_region == "BEAUTY_GLOBAL" or any(k in slug_u for k in ("GLOBAL BEAUTY", "AUSTRALIAN", "KOREAN", "JAPANESE", "FRENCH", "KENYAN", "DUBLIN")):
+      return "🌸"
+    if seg_region == "BEAUTY_WEATHER" or any(k in slug_u for k in ("WEATHER BEAUTY", "SKINCARE", "SKIN", "GLOW", "EYELINER", "KAJAL", "HAIR", "GROOMING", "NAIL", "MEHENDI")):
+      return "💄"
+    if seg_region == "FASHION" or any(k in slug_u for k in ("FASHION", "SAREE", "STYLE", "DRESS", "KURTI", "BLOUSE", "DRAPE")):
+      return "👗"
+    if seg_region == "LADIES_GYM" or any(k in slug_u for k in ("GYM", "WORKOUT", "FITNESS", "STRENGTH", "POSTURE", "FREEHAND")):
+      return "💪"
+    if seg_region == "EATING_HABITS" or any(k in slug_u for k in ("EATING", "NUTRITION", "DIET", "HABIT", "PROTEIN")):
+      return "🥗"
+    if seg_region == "SELFIE" or "SELFIE" in slug_u or "POSE" in slug_u or "PORTRAIT" in slug_u:
+      return "📸"
     if any(k in slug_u for k in ("RASHI", "ASTRO", "HOROSCOPE", "PANCHANG")):
       return "🔮"
     if any(k in slug_u for k in ("REMEDY", "REMEDIES", "WIND-DOWN", "AYURVED", "BEDTIME")):
@@ -226,18 +330,22 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       return clean_raw
     return "✨" if slot_code in ("PINK_BULLETIN", "OWLS_BOX") else "🔴"
 
-  chai_clean_re = re.compile(r"\b(grab\s+your\s+warm\s+cup\s+of\s+chai|warm\s+cup\s+of\s+chai|cup\s+of\s+chai|over\s+chai)\b", re.I)
-  lead_block = chai_clean_re.sub("settle in for the night", lead_block)
+  top_stories_meta = package.get("top_stories") or []
+  rank_to_region = {int(st.get("story_rank", 0)): str(st.get("region", "")).upper() for st in top_stories_meta}
+  rank_offset = 1 if slot_up in ("PINK_BULLETIN", "OWLS_BOX") else 2
 
   headline_lines = []
-  for item in payload.top_headlines:
+  for idx, item in enumerate(payload.top_headlines):
+    mapped_rank = idx + rank_offset
     slug = item.category_slug.replace("**", "").strip().upper().rstrip(":")
     slug = re.sub(r"\b(\w+)\s+\1\b", r"\1", slug)
     summ = chai_clean_re.sub("a cozy evening", item.summary.replace("**", "").strip())
-    em = _pick_exact_emoji(slug, summ.upper(), item.emoji, slot_up)
+    em = _pick_exact_emoji(slug, summ.upper(), item.emoji, slot_up, seg_region=rank_to_region.get(mapped_rank, ""))
     if slug == "BEAUTY" and em == "💄":
-      slug = "WEATHER BEAUTY"
-    headline_lines.append(f"{em} {slug}: {summ}")
+      slug = "BEAUTY & GROOMING"
+    ts_str = rank_ts.get(mapped_rank, "")
+    ts_prefix = f"{ts_str} " if ts_str else ""
+    headline_lines.append(f"{ts_prefix}{em} {slug}: {summ}")
 
   if slot_up in ("MORNING", "EVENING"):
     res_list = [r.replace("**", "").strip() for r in (payload.helpful_resources or []) if r and r.strip()][:3]
@@ -250,22 +358,23 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   voice_q = payload.your_voice_question.replace("**", "").strip()
   cta_block = f"YOUR VOICE MATTERS: {voice_q} Share your view below."
   if slot_up == "PINK_BULLETIN":
-    follow_line = "Follow The AI Newsroom: Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly) | Morning Riser (8 AM)."
+    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly) | Morning Riser (8 AM)."
   elif slot_up == "OWLS_BOX":
-    follow_line = "Follow The AI Newsroom: Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM)."
+    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM)."
   else:
-    follow_line = "Follow The AI Newsroom: Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly)."
+    follow_line = f"Follow The AI Newsroom ({date_banner}): Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly)."
+
   merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
   bottom_tags_line = build_bottom_hashtags(package, merged_entity_tags)
 
   sec_title = (
-      "INSIDE TODAY'S PINK BULLETIN:" if slot_up == "PINK_BULLETIN"
-      else ("INSIDE TONIGHT'S OWL'S BOX:" if slot_up == "OWLS_BOX" else "TOP HEADLINES:")
+      "⏱️ JUMP TO ANY CHAPTER:" if slot_up in ("PINK_BULLETIN", "OWLS_BOX")
+      else "⏱️ TODAY'S CHAPTERS & HEADLINES:"
   )
 
   def _compose(h_lines: List[str]) -> str:
     headlines_section = f"{sec_title}\n\n" + "\n\n".join(h_lines)
-    parts = [f"{top_tags_line}\n{header_line}", lead_block, headlines_section]
+    parts = [lead_block, headlines_section]
     if resources_block:
       parts.append(resources_block)
     parts.extend([cta_block, follow_line, bottom_tags_line])
@@ -355,12 +464,12 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
 2. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
    - Use Story #1 to write a tight ALL-CAPS **2–5 word (under 36 characters)** catchphrase matching `package.lead_boom_catchphrase`.
-   - Write **2 tight, complete sentences (under 38 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
-3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY {per_item_words} per item so ALL bullets fit under 2,190 chars with ZERO trimming!):**
-   - Write **sharp, detailed adult journalism using plain everyday Indian English** (simple clear words any Class 6 student can read, while keeping 100% of the serious adult facts, numbers, and nuances—never childish or watered down; keep authentic remedy/show names intact explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
+   - Write **2 tight, complete sentences (under 38 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. On `MORNING`/`EVENING` News, do NOT repeat Story #1 inside `top_headlines`; on `PINK_BULLETIN` and `OWLS_BOX`, include ALL 8 / 6 segments starting from Segment #1 so every `MM:SS` chapter aligns.
+3. **`top_headlines` (Definite Categories — Python auto-prepends exact MM:SS timestamps, so DO NOT write timestamps yourself; keep STRICTLY {per_item_words} per item so ALL bullets fit under 2,190 chars cleanly!):**
+   - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER repeat words in `category_slug` and NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
-   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `💪 LADIES GYM` -> `🥗 EATING HABITS` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS name EVERY OTT film/show AND anime title covered in the video, today's global guest ritual, A+B fashion combo, Sohini's ladies-gym tip, Nandini's Bengali-home eating habit, selfie setting, AND both today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
-   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), follow the EXACT video order and ALWAYS include ALL reviewed OTT & anime titles with their exact `/10` ratings (`🎬`), sports (`🏏`), Indian travel commute from Kolkata (`🏔️`), weather (`🌦️`), comeback/discovery hero (`🔥`), AND both bedtime home remedies + 12-Rashi Sneak Peek (`🌿` / `🔮`). Leave `helpful_resources` as `[]`.
+   - For `PINK_BULLETIN`, emit **8 ordered items** matching the EXACT video order (`💄 BEAUTY & GROOMING` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `💪 LADIES GYM` -> `🥗 EATING HABITS` -> `📸 SELFIE PORTRAITS` -> `🎬 CINEMA, OTT & ANIME` -> `🏆 BONUS ACHIEVER`). Name today's ongoing theatrical film review (`/10` + theatre-vs-OTT verdict), OTT & anime titles, exact beauty/self-care pick, fashion drape/cut/colors, gym + freehand home move, Bengali eating habit, portrait style, AND today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), emit **6 ordered items** matching the EXACT video order and ALWAYS include the ongoing theatrical film review (`/10` + theatre-vs-OTT verdict) alongside the anime & OTT picks (`🎬`), sports (`🏏`), Indian travel commute from Kolkata (`🏔️`), weather + tonight's Midnight Wildcard hack (`🌦️`), comeback hero (`🔥`), AND bedtime home remedy + 12-Rashi Sneak Peek (`🌿`). Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**
    - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.

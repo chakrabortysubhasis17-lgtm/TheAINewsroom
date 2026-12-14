@@ -672,6 +672,9 @@ TOPIC_RSS_FEEDS = {
     "IE Entertainment": ("https://indianexpress.com/section/entertainment/feed/", "INDIA", "en", "OTT_ANIME"),
     "IE Web Series": ("https://indianexpress.com/section/entertainment/web-series/feed/", "INDIA", "en", "OTT_ANIME"),
     "IE Movie Reviews": ("https://indianexpress.com/section/entertainment/movie-review/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Hollywood Reviews": ("https://indianexpress.com/section/entertainment/hollywood/english-movie-review/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Kollywood Reviews": ("https://indianexpress.com/section/entertainment/tamil/kollywood-movie-review/feed/", "INDIA", "en", "OTT_ANIME"),
+    "IE Mollywood Reviews": ("https://indianexpress.com/section/entertainment/malayalam/mollywood-movie-review/feed/", "INDIA", "en", "OTT_ANIME"),
     "IE Regional Cinema": ("https://indianexpress.com/section/entertainment/regional/feed/", "INDIA", "en", "OTT_ANIME"),
     "IE Tamil Cinema": ("https://indianexpress.com/section/entertainment/tamil/feed/", "INDIA", "en", "OTT_ANIME"),
     "IE Telugu Cinema": ("https://indianexpress.com/section/entertainment/telugu/feed/", "INDIA", "en", "OTT_ANIME"),
@@ -702,6 +705,9 @@ TOPIC_RSS_FEEDS = {
     "GNews Bengali OTT Hoichoi": ("https://news.google.com/rss/search?q=Hoichoi+OR+Addatimes+OR+Klikk+Bengali+web+series+film+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "OTT_ANIME"),
     "GNews India Streaming Drops": ("https://news.google.com/rss/search?q=Netflix+India+OR+Prime+Video+OR+JioHotstar+OR+SonyLIV+ZEE5+web+series+review+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
     "GNews Women Led OTT India": ("https://news.google.com/rss/search?q=women-led+Indian+web+series+OR+film+Netflix+Prime+ZEE5+Hoichoi+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "GNews Ongoing Theatre Film Reviews India": ("https://news.google.com/rss/search?q=movie+review+in+theatres+OR+box+office+India+release+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "GNews Bengali Theatre Film Reviews": ("https://news.google.com/rss/search?q=Bengali+film+review+OR+Tollywood+movie+release+Kolkata+theatres+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "OTT_ANIME"),
+    "GNews Women Led Cinema Reviews India": ("https://news.google.com/rss/search?q=movie+review+actress+OR+female+lead+Indian+film+theatres+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
     "GNews YouTube Web Series": ("https://news.google.com/rss/search?q=TVF+OR+FilterCopy+OR+Dice+Media+OR+Girliyapa+new+series+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
     "YT TVF": ("https://www.youtube.com/feeds/videos.xml?channel_id=UCNJcSUSzUeFm8W9P7UUlSeQ", "INDIA", "en", "OTT_ANIME"),
     "YT FilterCopy": ("https://www.youtube.com/feeds/videos.xml?channel_id=UC7IMq6lLHbptAnSucW1pClA", "INDIA", "en", "OTT_ANIME"),
@@ -980,8 +986,8 @@ TOPIC_RSS_FEEDS = {
     "Variety TV Reviews": ("https://variety.com/v/tv/reviews/feed/", "WORLD", "en", "OTT_ANIME"),
     "THR Movie Reviews": ("https://www.hollywoodreporter.com/c/movies/movie-reviews/feed/", "WORLD", "en", "OTT_ANIME"),
     "THR TV Reviews": ("https://www.hollywoodreporter.com/c/tv/tv-reviews/feed/", "WORLD", "en", "OTT_ANIME"),
-    "IndieWire Criticism": ("https://www.indiewire.com/c/criticism/feed/", "WORLD", "en", "OTT_ANIME"),
-    "RogerEbert Reviews": ("https://www.rogerebert.com/feed", "WORLD", "en", "OTT_ANIME"),
+    "IndieWire Movie Criticism": ("https://www.indiewire.com/c/criticism/movies/feed/", "WORLD", "en", "OTT_ANIME"),
+    "RogerEbert Reviews": ("https://www.rogerebert.com/reviews/feed", "WORLD", "en", "OTT_ANIME"),
     "Collider Movie Reviews": ("https://collider.com/feed/category/movie-reviews/", "WORLD", "en", "OTT_ANIME"),
     "Collider TV Streaming": ("https://collider.com/feed/category/tv/", "WORLD", "en", "OTT_ANIME"),
     "Screen Daily": ("https://www.screendaily.com/rss", "WORLD", "en", "OTT_ANIME"),
@@ -1068,6 +1074,13 @@ TOPIC_RSS_FEEDS = {
     "GNews Indian Dietitian Tips": ("https://news.google.com/rss/search?q=Indian+dietitian+OR+nutritionist+healthy+eating+habits+women+protein+iron+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_NUTRITION"),
     "GNews Bengali Healthy Diet": ("https://news.google.com/rss/search?q=Bengali+diet+OR+Kolkata+nutritionist+healthy+eating+dal+rice+protein+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "WOMEN_NUTRITION"),
     "GNews Shape & Harvard Nutrition": ("https://news.google.com/rss/search?q=site:shape.com/healthy-eating+OR+site:verywellfit.com+OR+site:nutritionsource.hsph.harvard.edu+eating+habits+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_NUTRITION"),
+
+    # --- 14. PINK-ONLY RANDOMIZED SUB-TOPIC FEEDS (Eyeliner, Hairstyles, Blouse Cuts, Mehendi & Grooming) ---
+    "GNews Eyeliner & Kajal Hacks": ("https://news.google.com/rss/search?q=eyeliner+hacks+OR+kajal+eye+makeup+tips+Indian+eyes+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Indian Hairstyles & Haircare": ("https://news.google.com/rss/search?q=Indian+hairstyle+ideas+saree+kurti+OR+frizz+hair+care+home+remedy+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Blouse & Saree Drape Designs": ("https://news.google.com/rss/search?q=saree+blouse+neck+design+OR+saree+draping+hack+OR+kantha+stitch+kurti+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Mehendi Nail & Grooming": ("https://news.google.com/rss/search?q=minimal+mehendi+design+OR+nail+care+tips+OR+personal+grooming+habits+women+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "GNews Women Sleep & Stress Reset": ("https://news.google.com/rss/search?q=women+stress+relief+OR+better+sleep+habits+home+mobility+stretches+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_FITNESS"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)

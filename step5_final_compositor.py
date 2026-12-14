@@ -30,10 +30,10 @@ OUTPUT_DIR = "output"
 CANVAS_W = 1080
 CANVAS_H = 1920
 
-HEADER_Y = 82
-HEADER_H = 86
-TICKER_Y = 172
-TICKER_H = 62
+HEADER_Y = 74
+HEADER_H = 74
+TICKER_Y = 152
+TICKER_H = 52
 TICKER_SPEED_PX_SEC = 160
 
 BGM_FILES = {
@@ -102,69 +102,61 @@ def load_header_logo_badge(size: int = 64) -> Image.Image | None:
 
 
 def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -> int:
-  """Builds clean broadcast header with 'THE AI NEWSROOM' text badge (no logo) + Show Name pill."""
+  """Modern 2026 borderless translucent header for MORNING / EVENING News (zero 1980s yellow boxes)."""
   img = Image.new("RGBA", (CANVAS_W, HEADER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
   slot_u = (edition_slot or "").upper()
+  is_evening = slot_u == "EVENING"
 
-  if slot_u == "PINK_BULLETIN":
-    hdr_fill, hdr_out, pill_fill = (48, 12, 34, 242), (244, 114, 182, 255), (190, 24, 93, 255)
-  elif slot_u == "OWLS_BOX":
-    hdr_fill, hdr_out, pill_fill = (24, 14, 56, 242), (168, 85, 247, 255), (109, 40, 217, 255)
-  else:
-    hdr_fill, hdr_out, pill_fill = (10, 18, 36, 238), (65, 125, 215, 255), (215, 24, 40, 255)
+  hdr_fill = (12, 26, 34, 226) if is_evening else (10, 22, 46, 226)
+  pill_fill = (224, 78, 36, 255) if is_evening else (214, 26, 44, 255)
+  draw.rectangle([0, 0, CANVAS_W, HEADER_H], fill=hdr_fill)
+  draw.rectangle([0, HEADER_H - 2, CANVAS_W, HEADER_H], fill=(255, 255, 255, 36))
 
-  draw.rounded_rectangle([24, 4, CANVAS_W - 24, HEADER_H - 4], radius=14, fill=hdr_fill, outline=hdr_out, width=2)
-
-  # Left: Text Channel Wordmark ("THE AI NEWSROOM") — replaces circular logo image
+  # Left: Sleek dark pill wordmark ("THE AI NEWSROOM")
   font_brand = load_font(22, bold=True)
   brand_txt = "THE AI NEWSROOM"
-  brand_w = int(draw.textlength(brand_txt, font=font_brand)) + 24
-  draw.rounded_rectangle([36, 16, 36 + brand_w, HEADER_H - 16], radius=9, fill=(20, 32, 62, 255), outline=(245, 180, 35, 235), width=2)
-  draw.text((48, 31), brand_txt, font=font_brand, fill=(255, 255, 255, 255))
+  brand_w = int(draw.textlength(brand_txt, font=font_brand)) + 32
+  draw.rounded_rectangle([32, 13, 32 + brand_w, HEADER_H - 13], radius=24, fill=(22, 38, 68, 235), outline=(145, 180, 230, 95), width=2)
+  draw.text((48, 25), brand_txt, font=font_brand, fill=(255, 255, 255, 255))
 
-  # DAILY pill with subtle pulsing dot (honest label for prerecorded bulletins)
-  live_x1 = 36 + brand_w + 10
-  live_x2 = live_x1 + 124
+  # Center-Left: Borderless crimson/coral DAILY pill with pulsing dot
+  live_x1 = 32 + brand_w + 14
+  live_x2 = live_x1 + 122
   dot_x = live_x1 + 8
-  draw.rounded_rectangle([live_x1, 16, live_x2, HEADER_H - 16], radius=9, fill=pill_fill)
-  draw.text((live_x1 + 40, 30), "DAILY", font=load_font(25, bold=True), fill=(255, 255, 255, 255))
+  draw.rounded_rectangle([live_x1, 13, live_x2, HEADER_H - 13], radius=24, fill=pill_fill)
+  draw.text((live_x1 + 40, 24), "DAILY", font=load_font(23, bold=True), fill=(255, 255, 255, 255))
 
-  # Right: Gold Show Name Pill (MORNING RISER / PINK BULLETIN / QUICK EVENING BITES / OWL'S BOX)
-  slot_map = {
-      "MORNING": "MORNING RISER",
-      "PINK_BULLETIN": "PINK BULLETIN",
-      "EVENING": "QUICK EVENING BITES",
-      "OWLS_BOX": "OWL'S BOX",
-  }
-  slot_txt = slot_map.get(slot_u, (edition_slot or "DAILY").upper())
-  s_font_sz = 21 if len(slot_txt) > 15 else 24
+  # Right: Translucent frosted Show Name pill
+  slot_txt = "QUICK EVENING BITES" if is_evening else "MORNING RISER"
+  s_font_sz = 20 if len(slot_txt) > 15 else 22
   font_slot = load_font(s_font_sz, bold=True)
-  slot_w = int(draw.textlength(slot_txt, font=font_slot)) + 24
-  slot_x2 = CANVAS_W - 36
+  slot_w = int(draw.textlength(slot_txt, font=font_slot)) + 30
+  slot_x2 = CANVAS_W - 32
   slot_x1 = slot_x2 - slot_w
-  draw.rounded_rectangle([slot_x1, 18, slot_x2, HEADER_H - 18], radius=8, fill=(245, 180, 35, 255))
-  draw.text((slot_x1 + 12, 31 + (24 - s_font_sz) // 2), slot_txt, font=font_slot, fill=(15, 23, 42, 255))
+  draw.rounded_rectangle([slot_x1, 13, slot_x2, HEADER_H - 13], radius=24, fill=(255, 255, 255, 36), outline=(255, 255, 255, 75), width=1)
+  draw.text((slot_x1 + 15, 25 + (22 - s_font_sz) // 2), slot_txt, font=font_slot, fill=(246, 250, 255, 255))
 
-  # Center Bulletin Title (auto-fit between LIVE pill & Show Name pill)
-  title_x = live_x2 + 12
+  # Center: Subtle crisp bulletin topic title if room allows
+  title_x = live_x2 + 16
   clean_title = re.sub(
       r"^(?:MORNING|EVENING|NIGHTLY|AFTERNOON)\s+(?:BRIEFING|EDITION|NEWS|BULLETIN|RISER)\s*[:|\-–—]\s*",
       "",
       bulletin_title.upper(),
   ).strip()
-  max_title_w = slot_x1 - (title_x + 12)
-  t_size = 26
-  font_title = load_font(t_size, bold=True)
-  while t_size > 19 and draw.textlength(clean_title, font=font_title) > max_title_w:
-    t_size -= 1
+  max_title_w = slot_x1 - (title_x + 14)
+  if max_title_w > 140:
+    t_size = 21
     font_title = load_font(t_size, bold=True)
-  if draw.textlength(clean_title, font=font_title) > max_title_w:
-    words = clean_title.split()
-    while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
-      words.pop()
-    clean_title = " ".join(words).rstrip(",:-") + "..."
-  draw.text((title_x, 29 + (26 - t_size) // 2), clean_title, font=font_title, fill=(242, 248, 255, 255))
+    while t_size > 17 and draw.textlength(clean_title, font=font_title) > max_title_w:
+      t_size -= 1
+      font_title = load_font(t_size, bold=True)
+    if draw.textlength(clean_title, font=font_title) > max_title_w:
+      words = clean_title.split()
+      while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
+        words.pop()
+      clean_title = " ".join(words).rstrip(",:-") + "..."
+    draw.text((title_x, 26 + (21 - t_size) // 2), clean_title, font=font_title, fill=(224, 236, 252, 235))
 
   img.save(out_png)
   return dot_x
@@ -174,30 +166,30 @@ def build_twinkle_dot_png(out_png: str):
   size = 34
   img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
-  draw.ellipse([2, 2, size - 2, size - 2], fill=(255, 235, 150, 120))
-  draw.ellipse([7, 7, size - 7, size - 7], fill=(255, 255, 255, 255))
+  draw.ellipse([3, 3, size - 3, size - 3], fill=(255, 215, 190, 110))
+  draw.ellipse([9, 9, size - 9, size - 9], fill=(255, 255, 255, 255))
   img.save(out_png)
 
 
-def build_ticker_badge_png(out_png: str, label: str = "TOP WIRES", edition_slot: str = ""):
-  badge_w = 236
+def build_ticker_badge_png(out_png: str, label: str = "HIGHLIGHTS", edition_slot: str = ""):
+  badge_w = 224
   slot_u = (edition_slot or "").upper()
-  bg_col = (112, 14, 62, 255) if slot_u == "PINK_BULLETIN" else ((46, 16, 101, 255) if slot_u == "OWLS_BOX" else (122, 6, 20, 255))
+  bg_col = (224, 78, 36, 255) if slot_u == "EVENING" else (210, 24, 42, 255)
   img = Image.new("RGBA", (badge_w, TICKER_H), bg_col)
   draw = ImageDraw.Draw(img)
-  draw.rectangle([badge_w - 5, 0, badge_w, TICKER_H], fill=(245, 180, 35, 255))
-  font_badge = load_font(26, bold=True)
-  draw.text((18, 17), label, font=font_badge, fill=(255, 255, 255, 255))
+  font_badge = load_font(23, bold=True)
+  tw = int(draw.textlength(label, font=font_badge))
+  draw.text((max(14, (badge_w - tw) // 2), 13), label, font=font_badge, fill=(255, 255, 255, 255))
   img.save(out_png)
 
 
 def build_chapter_progress_pngs(timeline: dict, edition_slot: str, fill_png: str, grid_png: str):
-  """Generates a sleek 8px Instagram-Stories segmented chapter progress bar."""
+  """Generates a sleek 6px Instagram-Stories segmented chapter progress bar."""
   slot_u = (edition_slot or "").upper()
-  fill_col = (244, 114, 182, 255) if slot_u == "PINK_BULLETIN" else ((251, 191, 36, 255) if slot_u == "OWLS_BOX" else (245, 180, 35, 255))
-  Image.new("RGBA", (CANVAS_W, 8), fill_col).save(fill_png)
+  fill_col = (248, 168, 204, 235) if slot_u == "PINK_BULLETIN" else ((252, 198, 38, 235) if slot_u == "OWLS_BOX" else (250, 198, 34, 245))
+  Image.new("RGBA", (CANVAS_W, 6), fill_col).save(fill_png)
 
-  grid = Image.new("RGBA", (CANVAS_W, 8), (0, 0, 0, 0))
+  grid = Image.new("RGBA", (CANVAS_W, 6), (0, 0, 0, 0))
   g_draw = ImageDraw.Draw(grid)
   total_d = max(1.0, float(timeline.get("total_duration_sec", 1.0)))
   seen_ranks = set()
@@ -207,7 +199,7 @@ def build_chapter_progress_pngs(timeline: dict, edition_slot: str, fill_png: str
       seen_ranks.add(rk)
       sx = int((float(b.get("start_sec", 0.0)) / total_d) * CANVAS_W)
       if 6 < sx < CANVAS_W - 6:
-        g_draw.rectangle([sx - 2, 0, sx + 2, 8], fill=(8, 12, 22, 255))
+        g_draw.rectangle([sx - 2, 0, sx + 2, 6], fill=(8, 12, 22, 255))
   grid.save(grid_png)
 
 
@@ -406,16 +398,16 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
 
   # Clean Arial bullet separator (zero missing-glyph boxes)
   ticker_text = "    •    ".join(cleaned) + "    •    "
-  font = load_font(31, bold=True)
+  font = load_font(25, bold=True)
 
   dummy = Image.new("RGBA", (10, 10))
   single_width = max(CANVAS_W, int(ImageDraw.Draw(dummy).textlength(ticker_text, font=font)))
 
-  # Tile ticker_text twice so scrolling loops seamlessly with ZERO empty red-bar gaps
+  # Tile ticker_text twice so scrolling loops seamlessly with ZERO empty gaps
   strip = Image.new("RGBA", (single_width + CANVAS_W, TICKER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(strip)
-  draw.text((0, 14), ticker_text, font=font, fill=(255, 255, 255, 255))
-  draw.text((single_width, 14), ticker_text, font=font, fill=(255, 255, 255, 255))
+  draw.text((0, 12), ticker_text, font=font, fill=(244, 248, 255, 255))
+  draw.text((single_width, 12), ticker_text, font=font, fill=(244, 248, 255, 255))
   strip.save(out_png)
   return single_width
 
@@ -500,12 +492,7 @@ def render_final_broadcast():
   final_reel_mp4 = os.path.join(OUTPUT_DIR, f"{edition_id}_reel.mp4")
 
   slot_u = edition_slot.upper()
-  print(f"Step 5A: Building {edition_slot} LIVE header, logo bug, twinkling dot, ticker & chapter bar...")
-  dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
-  build_twinkle_dot_png(TWINKLE_DOT_PNG)
-  badge_lbl = "HIGHLIGHTS" if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else "TOP WIRES"
-  build_ticker_badge_png(TICKER_BADGE_PNG, label=badge_lbl, edition_slot=edition_slot)
-  strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
+  is_tickerless = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   build_chapter_progress_pngs(timeline, edition_slot, CHAPTER_FILL_PNG, CHAPTER_GRID_PNG)
 
   print("Step 5B: Assembling timeline-synced situational BGM & micro-SFX tracks...")
@@ -513,24 +500,64 @@ def render_final_broadcast():
   has_sfx = build_synced_sfx_track(timeline, edition_slot, MASTER_SFX_WAV)
 
   ass_rel = SUBTITLES_ASS.replace("\\", "/")
-  x_expr = f"-mod(t*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
   dur_str = f"{total_duration:.3f}"
 
-  ticker_hex = "#9D174D@0.96" if slot_u == "PINK_BULLETIN" else ("#3B0764@0.96" if slot_u == "OWLS_BOX" else "#B80D24@0.96")
+  if is_tickerless:
+    print(f"Step 5A: {edition_slot} full-height tickerless mode (chapter bar + clean subtitles only)...", flush=True)
+    # Inputs: 0=raw_mp4, 1=voice, 2=chap_fill, 3=chap_grid, [4=bgm], [4/5=sfx]
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
+        "-i", os.path.abspath(RAW_STUDIO_MP4),
+        "-i", os.path.abspath(MASTER_AUDIO_MP3),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
+    ]
+    voice_idx = 1
+    next_idx = 4
+    video_chain = (
+        f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
+        f"[0:v]subtitles='{ass_rel}',drawbox=x=0:y=64:w=1080:h=6:color=#0F172A@0.55:t=fill[v_sub];"
+        f"[v_sub][2:v]overlay=x='-1080+1080*t/{dur_str}':y=64:shortest=1[v_b2];"
+        f"[v_b2][3:v]overlay=x=0:y=64:shortest=1[v_out];"
+    )
+  else:
+    print(f"Step 5A: Building modern borderless {edition_slot} header, slim HIGHLIGHTS ticker & chapter bar...", flush=True)
+    dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
+    build_twinkle_dot_png(TWINKLE_DOT_PNG)
+    build_ticker_badge_png(TICKER_BADGE_PNG, label="HIGHLIGHTS", edition_slot=edition_slot)
+    strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
+    x_expr = f"-mod(t*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
+    ticker_hex = "#0C222C@0.92" if slot_u == "EVENING" else "#0E1C36@0.92"
 
-  # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
-  cmd = [
-      "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
-      "-i", os.path.abspath(RAW_STUDIO_MP4),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
-      "-i", os.path.abspath(MASTER_AUDIO_MP3),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
-  ]
-  next_idx = 8
+    # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
+        "-i", os.path.abspath(RAW_STUDIO_MP4),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
+        "-i", os.path.abspath(MASTER_AUDIO_MP3),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
+    ]
+    voice_idx = 5
+    next_idx = 8
+    video_chain = (
+        f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
+        f"[0:v]subtitles='{ass_rel}'[v_sub];"
+        f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
+        f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
+        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + 20}:shortest=1[v_dot];"
+        f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
+        f"drawbox=x=0:y=206:w=1080:h=6:color=#0F172A@0.80:t=fill[v_bar];"
+        f"[3:v]crop=w={strip_width + 856}:h={TICKER_H}:x=0:y=0[tk_trim];"
+        f"[v_bar][tk_trim]overlay=x='224{x_expr}':y={TICKER_Y}:shortest=1[v_scroll];"
+        f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_b1];"
+        f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=206:shortest=1[v_b2];"
+        f"[v_b2][7:v]overlay=x=0:y=206:shortest=1[v_out];"
+    )
+
   bgm_idx = None
   sfx_idx = None
   if has_bgm:
@@ -542,29 +569,13 @@ def render_final_broadcast():
     cmd.extend(["-i", os.path.abspath(MASTER_SFX_WAV)])
     next_idx += 1
 
-  video_chain = (
-      f"[5:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-      f"[0:v]subtitles='{ass_rel}'[v_sub];"
-      f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
-      f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
-      f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + 28}:shortest=1[v_dot];"
-      f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
-      f"drawbox=x=0:y={TICKER_Y + TICKER_H}:w=1080:h=4:color=#F5B423:t=fill,"
-      f"drawbox=x=0:y=240:w=1080:h=8:color=#0F172A@0.85:t=fill[v_bar];"
-      f"[3:v]crop=w={strip_width + 844}:h={TICKER_H}:x=0:y=0[tk_trim];"
-      f"[v_bar][tk_trim]overlay=x='236{x_expr}':y={TICKER_Y}:shortest=1[v_scroll];"
-      f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_b1];"
-      f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=240:shortest=1[v_b2];"
-      f"[v_b2][7:v]overlay=x=0:y=240:shortest=1[v_out];"
-  )
-
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.24" if slot_u == "PINK_BULLETIN" else ("0.26" if slot_u == "OWLS_BOX" else "0.33")
+    bgm_vol = "0.15" if slot_u == "PINK_BULLETIN" else ("0.17" if slot_u == "OWLS_BOX" else "0.24")
     audio_parts.append(
         f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
-        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.06:ratio=2.5:attack=25:release=180[bgm_ducked];"
+        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.03:ratio=4.0:attack=15:release=220[bgm_ducked];"
     )
     mix_inputs.append("[bgm_ducked]")
   else:

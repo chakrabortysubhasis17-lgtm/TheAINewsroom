@@ -7,6 +7,7 @@ import subprocess
 import time
 from typing import List, Tuple
 import unicodedata
+from pydantic import BaseModel, Field
 
 import edge_tts
 
@@ -66,7 +67,7 @@ MAX_REEL_SECONDS = 300.0
 
 CANVAS_W = 1080
 CANVAS_H = 1920
-SUBTITLE_MARGIN_V = 395
+SUBTITLE_MARGIN_V = 345
 
 
 def get_audio_duration(filepath: str) -> float:
@@ -220,7 +221,6 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bjuttis?\b", "joo-tee"),
     (r"\bkurtis?\b", "koor-tee"),
     (r"\bpalazzos?\b", "pah-laa-zoh"),
-    (r"\bmulmul\b", "mul-mul"),
     (r"\bkantha\b", "kaan-thaa"),
     (r"\bniacinamide\b", "nye-uh-sin-uh-mide"),
     (r"\bhyaluronic\b", "high-uh-loo-ron-ik"),
@@ -233,13 +233,11 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bTaki\b", "Taa-kee"),
     (r"\bBawali\b", "Baa-waa-lee"),
     (r"\bPoush\b", "Po-ush"),
-    (r"\bOwl['’]?s\s+Box\b", "Owls Box"),
     (r"\bTrinamool\b", "Tree-no-mool"),
     (r"\bJoka\b", "Joe-kaa"),
     (r"\bDissanayake\b", "Dis-saa-naa-ya-kay"),
     (r"\bBandaranaike\b", "Baan-daa-raa-naa-yuh-kay"),
     (r"\bEetha\b", "Ee-thaa"),
-    (r"\bSohini\b", "So-hee-nee"),
     (r"\bnon-chalky\b", "light, non chalky"),
     (r"\bchic\b", "sheek"),
     (r"\bIndo-western\b", "Indo western"),
@@ -291,28 +289,72 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bCheat\s+Skill\b", "Cheet Skill"),
     (r"\bMei\b", "May"),
     (r"\bLeah\b", "Lee-uh"),
-    # Kolkata Bengali home-remedy, fashion & bazaar pronunciation polish
+    (r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams"),
+    (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
+    (r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius"),
+]
+
+# Case-insensitive Kolkata Bengali, Indian home-remedy, fashion & show-name phonetic rules
+_TTS_PHONETIC_RULES_CI: list[tuple[str, str]] = [
+    (r"\bowl['’]?s\s+box\b", "owl's box"),
+    (r"\bthe\s+ai\s+newsroom\b", "the A. I. newsroom"),
+    (r"\banime\b", "aa-nee-may"),
+    (r"\bzee\s*5\b", "Zee Five"),
+    (r"\bco-?ord\s+sets?\b", "cord sets"),
+    (r"\bco-?ords?\b", "cords"),
+    (r"\bchamomile\b", "kamo-mile"),
+    (r"\bmulmul\b", "mal-mal"),
+    (r"\bsohini\b", "Soheeni"),
+    (r"\bma['’]s\b", "Mom's"),
+    (r"\balmirahs?\b", "al-mee-raa"),
+    (r"\bu-?pins?\b", "U shaped hair pins"),
+    (r"\bterrace\b", "teh-riss"),
+    (r"\bhalo[-\s]?rim\b", "halo glow"),
+    (r"\bbrewed\b", "brood"),
+    (r"\bmysaa\b", "My-saa"),
+    (r"\bwomen['’]?s\s+wins\b", "women's inspiring wins"),
+    (r"\b(?:narkel|nariyal)\s+(?:tel|tael)\b", "naar-kel tael"),
+    (r"\bshorsher\s+(?:tel|tael)\b", "shor-sher tael"),
+    (r"\bcoconut\s+(?:tel|tael)\b", "coconut tael, coconut oil"),
     (r"\bkacha\s+holud\b", "kaa-chaa ho-lood"),
-    (r"\bholud\b", "ho-lood"),
-    (r"\btok\s+doi\b", "tok doy"),
+    (r"\b(?:holud|halud)\b", "ho-lood"),
+    (r"\btok\s+doi\b", "tawk doy"),
     (r"\bbesan\b", "bay-sun"),
     (r"\bmodhu\b", "mo-dhoo"),
+    (r"\bmalai\b", "maa-lye"),
     (r"\bchaler\s+guro\b", "chaa-ler goo-roh"),
-    (r"\bnarkel\s+tel\b", "naar-kel tayl"),
-    (r"\bshorsher\s+tel\b", "shor-sher tayl"),
+    (r"\b(?:chhena|chhana)\b", "chhaa-naa"),
+    (r"\bchhola\b", "chho-laa"),
+    (r"\bsattu\b", "sut-too"),
+    (r"\bchire\b", "chee-ray"),
+    (r"\bshaak\b", "shaak"),
+    (r"\bmakhana\b", "maa-khaa-naa"),
+    (r"\bpoha\b", "po-haa"),
+    (r"\bdalia\b", "daa-lee-aa"),
+    (r"\bbhaja\b", "bhaa-jaa"),
+    (r"\btil\b(?=\s*[,—(-]?\s*(?:sesame|gur|nolen|laddu))", "teel"),
     (r"\btotka\b", "tot-kaa"),
-    (r"\bthakuma'?s?\b", "thaa-koo-maa"),
+    (r"\bthakuma['’]?s?\b", "thaa-koo-maa"),
     (r"\bbi[ye]e\s+bari\b", "bee-yay baa-ree"),
+    (r"\bannaprashan\b", "On-no-praa-shon"),
+    (r"\baanchal\b", "aan-chol"),
+    (r"\batpoure\b", "aat-pow-ray"),
+    (r"\bkajal\b", "kaa-jol"),
+    (r"\bgajra\b", "gajraa"),
+    (r"\balta\b", "aal-taa"),
+    (r"\bshakha[-\s]?pola\b", "shaa-khaa po-laa"),
+    (r"\bmehendi\b", "may-hen-dee"),
+    (r"\bangrakha\b", "ang-rakhaa"),
     (r"\bparar\b", "paa-raar"),
-    (r"\bGariahat\b", "Go-ree-aa-haat"),
-    (r"\bHatibagan\b", "Haa-tee-baa-gaan"),
-    (r"\bBurrabazar\b", "Bo-ro-baa-zaar"),
-    (r"\bDakshinapan\b", "Dok-shee-naa-pon"),
-    (r"\bShyambazar\b", "Shaam-baa-zaar"),
-    (r"\bBaluchari\b", "Baa-loo-cho-ree"),
-    (r"\bTant\b", "Taant"),
-    (r"\bBoroline\b", "Bo-ro-leen"),
-    (r"\bnolen\s+gur\b", "no-len goor"),
+    (r"\bgariahat\b", "Go-ree-aa-haat"),
+    (r"\bhatibagan\b", "Haa-tee-baa-gaan"),
+    (r"\bburrabazar\b", "Bo-ro-baa-zaar"),
+    (r"\bdakshinapan\b", "Dok-shee-naa-pon"),
+    (r"\bshyambazar\b", "Shaam-baa-zaar"),
+    (r"\bbaluchari\b", "Baa-loo-cho-ree"),
+    (r"\btant\b", "Taant"),
+    (r"\bboroline\b", "Bo-ro-leen"),
+    (r"\bnolen\s+gur\b", "no-lenn gurr"),
     (r"\bmouri\b", "mo-ree"),
     (r"\bajwain\b", "uj-wine"),
     (r"\bsaunf\b", "sawnf"),
@@ -326,28 +368,15 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bkochuri\b", "ko-choo-ree"),
     (r"\bkoraishutir\b", "ko-rye-shoo-teer"),
     (r"\baloor\s+dum\b", "aa-loor dom"),
-    (r"\bchhena\b", "fresh cottage cheese, chhay-naa,"),
-    (r"\bwomen['’]?s\s+wins\b", "women's inspiring wins"),
-    (r"\bsattu\b", "sut-too"),
-    (r"\bchire\b", "chee-ray"),
-    (r"\bchhola\b", "chho-laa"),
-    (r"\bshaak\b", "shaak"),
-    (r"\bmakhana\b", "maa-khaa-naa"),
-    (r"\bpoha\b", "po-haa"),
-    (r"\bdalia\b", "daa-lee-aa"),
-    (r"\bbhaja\b", "bhaa-jaa"),
-    (r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams"),
-    (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
-    (r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius"),
 ]
 
-# Emotion-driven vocal acting deltas applied per beat (News) or per turn (Pink Bulletin & Owl's Box)
+# Expressive vocal acting deltas (wider pitch/rate swing so emotions actually come alive)
 EMOTION_PROSODY = {
-    "EMPATHETIC_SOFT": (-2, -1, 0.13),
-    "TENSE_URGENT": (+2, +1, 0.05),
-    "PROUD_TRIUMPHANT": (+1, +2, 0.08),
-    "PLAYFUL_TEASING": (+2, +1, 0.04),
-    "COZY_INTIMATE": (-2, -1, 0.11),
+    "EMPATHETIC_SOFT": (-4, -3, 0.18),
+    "TENSE_URGENT": (+4, +2, 0.06),
+    "PROUD_TRIUMPHANT": (+2, +4, 0.10),
+    "PLAYFUL_TEASING": (+4, +3, 0.05),
+    "COZY_INTIMATE": (-3, -2, 0.14),
 }
 
 # Verified Free All-Female Global Edge-TTS Voice Roster (ONLY used for PINK_BULLETIN & OWLS_BOX guests)
@@ -415,6 +444,8 @@ def apply_tts_phonetics(clean_text: str) -> str:
   spoken = "".join(norm_chars)
   for pattern, replacement in _TTS_PHONETIC_RULES:
     spoken = re.sub(pattern, replacement, spoken)
+  for pattern, replacement in _TTS_PHONETIC_RULES_CI:
+    spoken = re.sub(pattern, replacement, spoken, flags=re.I)
   return spoken
 
 
@@ -499,27 +530,25 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
 
   slot = (edition_slot or "").upper()
   if slot == "PINK_BULLETIN":
-    sohini_pitch = -2 if v1_in == v0 else -1
+    # Clear 9Hz vocal split: NANDINI (warm elder Didi) vs SOHINI (lively bright younger sister)
     cast = {
-        "NANDINI": (v0, 1, +0),
-        "SOHINI": (v1_in, 2, sohini_pitch),
-        "ANCHOR": (v0, 1, +0),
+        "NANDINI": (v0, -3, -4),
+        "SOHINI": (v1_in, +4, +5),
+        "ANCHOR": (v0, -2, -3),
     }
   elif slot == "OWLS_BOX":
-    mohua_pitch = +3 if v2_in in (v0, v1_in) else +2
     cast = {
-        "SHREYA": (v0, 2, +0),
-        "KOEL": (v1_in, 3, -2),
-        "MOHUA": (v2_in, 1, mohua_pitch),
-        "DIDI": (v1_in, -2, -3),
-        "ANCHOR": (v0, 2, +0),
+        "SHREYA": (v0, 0, -2),
+        "KOEL": (v1_in, +4, +5),
+        "MOHUA": (v2_in, -2, +2),
+        "DIDI": (v1_in, -5, -6),
+        "ANCHOR": (v0, 0, -2),
     }
   else:
-    # Strictly Indian Female Voices ONLY for MORNING & EVENING News Discussion
     cast = {
-        "ANANYA": (v0, 2, +1),
-        "MEERA": (v1_in, -1, -2),
-        "ANCHOR": (v0, 1, +0),
+        "ANANYA": (v0, +2, +3),
+        "MEERA": (v1_in, -3, -4),
+        "ANCHOR": (v0, +1, +0),
     }
 
   print(f"[Step 3 | Voice Cast] {slot} -> {cast}", flush=True)
@@ -588,8 +617,8 @@ def enhance_beat_vocal_eq(raw_mp3: str, enhanced_mp3: str, intimate_mode: bool =
   pres_g = "2.1" if intimate_mode else "2.9"
   af = (
       "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
-      "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-50dB,"
-      "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-50dB,areverse,"
+      "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-64dB,"
+      "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-60dB,areverse,"
       "highpass=f=85,"
       f"equalizer=f=190:t=q:w=1.2:g={warm_g},"
       f"equalizer=f=2450:t=q:w=1.4:g={pres_g},"
@@ -675,6 +704,210 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
     return False
 
 
+# Final safety guard for critical Edge-TTS quirks (subtitles always keep original text)
+_CRITICAL_TTS_GUARD_CI: list[tuple[str, str]] = [
+    (r"\bowl['’]?s\s+box\b", "owl's box"),
+    (r"\bthe\s+ai\s+newsroom\b", "the A. I. newsroom"),
+    (r"\banime\b", "aa-nee-may"),
+    (r"\bzee\s*5\b", "Zee Five"),
+    (r"\bco-?ord\s+sets?\b", "cord sets"),
+    (r"\bchamomile\b", "kamo-mile"),
+    (r"\bmulmul\b", "mal-mal"),
+    (r"\bsohini\b", "Soheeni"),
+    (r"\bu-?pins?\b", "U shaped hair pins"),
+    (r"\bnolen\s+gur\b", "no-lenn gurr"),
+    (r"\b(?:chhena|chhana)\b", "chhaa-naa"),
+    (r"\btok\s+doi\b", "tawk doy"),
+    (r"\b(?:narkel|nariyal)\s+(?:tel|tael)\b", "naar-kel tael"),
+    (r"\bshorsher\s+(?:tel|tael)\b", "shor-sher tael"),
+]
+
+
+class DirectedTurn(BaseModel):
+  turn_index: int = Field(description="Exact 0-based turn_index from input beat.")
+  tts_spoken_line: str = Field(
+      description=(
+          "Exact spoken line rewritten ONLY for Edge-TTS neural voice pronunciation in warm, natural Kolkata-style "
+          "Indian English (subtitles keep original spellings!). Convert tricky Bengali, Hindi, English, acronym, "
+          "OTT, and brand words into phonetic plain-English spellings that Indian/global neural voices speak cleanly "
+          "(e.g. 'Owl's Box' -> 'owl's box', 'anime' -> 'aa-nee-may', 'ZEE5' -> 'Zee Five', 'chamomile' -> 'kamo-mile', "
+          "'nolen gur' -> 'no-lenn gurr', 'chhena' -> 'chhaa-naa', 'tok doi' -> 'tawk doy', 'narkel tael' -> 'naar-kel tael', "
+          "'mulmul' -> 'mal-mal', 'Sohini' -> 'Soheeni', 'almirah' -> 'al-mee-raa', 'co-ord' -> 'cord', "
+          "'gajra' -> 'gajraa', 'U-pins' -> 'U shaped hair pins', 'AI' -> 'A. I.'). "
+          "Use natural spoken contractions ('let's', 'that's', 'it's', 'don't', 'you'll') and natural commas for "
+          "Kolkata conversational rhythm & breathing. NEVER omit facts, numbers, recipes, or steps!"
+      )
+  )
+  rate_delta: int = Field(
+      description="Speed delta from -6 (unhurried recipe/warm empathy) to +6 (lively teasing/urgent hook)."
+  )
+  pitch_delta: int = Field(
+      description="Pitch delta in Hz from -5 (warm calm elder/grave) to +5 (bright surprise/question/cheerful energy)."
+  )
+  pause_after_ms: int = Field(
+      description="Natural beat pause after this turn in ms: 45-70 (snappy banter), 95-130 (normal), 170-240 (punchline/warm pause)."
+  )
+
+
+class DirectedBeat(BaseModel):
+  beat_id: str
+  solo_tts_text: str = Field(
+      default="",
+      description="Populated ONLY if the input beat has solo narration (no dialogue_turns); otherwise ''.",
+  )
+  turns: List[DirectedTurn] = Field(
+      default_factory=list,
+      description="One DirectedTurn for EVERY turn_index present in the input beat's dialogue_turns.",
+  )
+
+
+class DirectedAudioChunk(BaseModel):
+  beats: List[DirectedBeat]
+
+
+def apply_critical_tts_guard(text: str) -> str:
+  norm_chars = []
+  for ch in text:
+    if ch in ("₹", "°", "’", "‘", "“", "”"):
+      norm_chars.append(ch)
+    else:
+      decomposed = unicodedata.normalize("NFKD", ch)
+      norm_chars.append("".join(c for c in decomposed if not unicodedata.combining(c)))
+  spoken = "".join(norm_chars)
+  spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
+  spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
+  spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
+  spoken = re.sub(r"₹\s*", "rupees ", spoken)
+  for pat, rep in _CRITICAL_TTS_GUARD_CI:
+    spoken = re.sub(pat, rep, spoken, flags=re.I)
+  return spoken
+
+
+def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot: str):
+  """Step 3A: Uses Step 2's exact Flash-Lite models + recursive key rotation for Kolkata-style pronunciation & acting."""
+  from step2_gemini_editor import call_gemini_structured, load_gemini_keys
+
+  keys = load_gemini_keys()
+  slot_u = (edition_slot or "MORNING").upper()
+  chunk_size = 4
+  directed_dump: dict[str, dict] = {}
+
+  print(
+      f"[Step 3A | Gemini Voice Director] Directing {len(beats)} beats in chunks of {chunk_size} "
+      f"(Kolkata-style English pronunciation + expressive prosody)...",
+      flush=True,
+  )
+
+  for c_start in range(0, len(beats), chunk_size):
+    chunk = beats[c_start : c_start + chunk_size]
+    payload_chunk = []
+    for b in chunk:
+      turns = b.get("dialogue_turns") or []
+      payload_chunk.append({
+          "beat_id": b["beat_id"],
+          "category": b.get("category", ""),
+          "emotion": b.get("emotion", "COZY_INTIMATE"),
+          "solo_narration": "" if turns else str(b.get("narration", "")).strip(),
+          "dialogue_turns": [
+              {
+                  "turn_index": t_i,
+                  "speaker": str(t.get("speaker") or "ANCHOR").upper(),
+                  "voice_accent": str(t.get("voice_accent") or "INDIA").upper(),
+                  "emotion": str(t.get("emotion") or b.get("emotion") or "COZY_INTIMATE").upper(),
+                  "line": str(t.get("line") or "").strip(),
+              }
+              for t_i, t in enumerate(turns)
+              if str(t.get("line") or "").strip()
+          ],
+      })
+
+    director_prompt = f"""
+You are the Executive Kolkata Voice & Pronunciation Director preparing scripts for neural TTS audio synthesis on **{slot_u}**.
+Subtitles will display the original spelling — your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) for EVERY turn so the voices sound like expressive, warm, educated Kolkata locals speaking effortless Indian English with **100% accurate pronunciation**.
+
+### MANDATORY PRONUNCIATION & EXPRESSION RULES:
+1. **KOLKATA-STYLE NATURAL INDIAN ENGLISH FLOW:**
+   - Always use natural spoken contractions (`let's`, `that's`, `it's`, `don't`, `won't`, `you'll` — NEVER stiff `let us` or `that is`!).
+   - Add light conversational commas where a real Kolkata speaker pauses for warmth, teasing emphasis, or breath.
+   - Keep **100% of the factual details, recipes, measurements, names, and numbers** — never shorten or skip content!
+2. **PERFECT PHONETIC RESPELLING FOR NEURAL TTS (PREVENT ALL MISPRONUNCIATIONS):**
+   - **Never let TTS spell out words as letters:** Write `"owl's box"` (lowercase, NEVER `Ow-el's` or `OWL'S`), `"Zee Five"` (not `ZEE5`), `"cord sets"` (not `co-ord sets`), `"A. I."` (not `AI`), `"U shaped hair pins"` (not `U-pins`), `"S. P. F."` (not `SPF`).
+   - **English & Global Words TTS Often Mangles:** `anime` -> `aa-nee-may`, `chamomile` -> `kamo-mile`, `terrace` -> `teh-riss`, `brewed` -> `brood`, `chic` -> `sheek`, `ghassoul` -> `gah-sool`, `niacinamide` -> `nye-uh-sin-uh-mide`, `hyaluronic` -> `high-uh-loo-ron-ik`.
+   - **Authentic Bengali & Indian Words (True Kolkata Sound — NEVER double-add English if English meaning is already in the line!):**
+     `narkel tael` -> `naar-kel tael`, `shorsher tael` -> `shor-sher tael`, `nolen gur` -> `no-lenn gurr`, `chhena` -> `chhaa-naa`, `tok doi` -> `tawk doy`, `kacha holud` -> `kaa-chaa ho-lood`, `modhu` -> `mo-dhoo`, `mulmul` -> `mal-mal`, `aanchal` -> `aan-chol`, `atpoure` -> `aat-pow-ray`, `kantha` -> `kaan-thaa`, `jamdani` -> `jaam-daa-nee`, `gajra` -> `gajraa`, `almirah` -> `al-mee-raa`, `Sohini` -> `Soheeni`, `Ma's` -> `Mom's`, `pure jasmine` -> `fresh jasmine`, `biye bari` -> `bee-yay baa-ree`, `adda` -> `ahd-daa`, `chhola` -> `chho-laa`, `sattu` -> `sut-too`, `makhana` -> `maa-khaa-naa`, `Gariahat` -> `Go-ree-aa-haat`, `Hatibagan` -> `Haa-tee-baa-gaan`, `Dakshinapan` -> `Dok-shee-naa-pon`.
+   - Catch ANY OTHER Indian/Bengali/regional movie, actor, dish, place, or foreign ingredient in the input and spell it phonetically so the exact `voice_accent` reads it effortlessly!
+3. **TRUE VOCAL ACTING PER TURN (`rate_delta`, `pitch_delta`, `pause_after_ms`):**
+   - Vary delivery dynamically from turn to turn so it NEVER sounds monotone:
+     - Playful teasing / surprise / `"Wait, really?!"`: `rate_delta: +3..+5`, `pitch_delta: +3..+5`, `pause_after_ms: 55`
+     - Step-by-step kitchen recipe / warm elder sister (`NANDINI` / `DIDI`) explaining how-to: `rate_delta: -3..-1`, `pitch_delta: -2..0`, `pause_after_ms: 120`
+     - Curious question (`?`): `rate_delta: -1..+1`, `pitch_delta: +2..+4`, `pause_after_ms: 110`
+     - Emotional setback / empathetic moment: `rate_delta: -5..-3`, `pitch_delta: -4..-2`, `pause_after_ms: 190`
+     - Proud triumph / inspiring achiever breakthrough: `rate_delta: +1..+3`, `pitch_delta: +2..+4`, `pause_after_ms: 150`
+     - Global guest (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.): keep `rate_delta` in `-3..+2` and `pitch_delta` in `-2..+2` for natural clarity.
+
+Return EVERY `beat_id` and EVERY `turn_index` from the input chunk below without skipping a single one.
+
+INPUT BEATS CHUNK:
+{json.dumps(payload_chunk, ensure_ascii=False)}
+"""
+
+    def _validate_chunk(d: dict) -> bool:
+      out_beats = d.get("beats") or []
+      if len(out_beats) < len(chunk):
+        return False
+      by_id = {str(x.get("beat_id", "")): x for x in out_beats if isinstance(x, dict)}
+      for orig_b in chunk:
+        bid = orig_b["beat_id"]
+        if bid not in by_id:
+          return False
+        orig_turns = orig_b.get("dialogue_turns") or []
+        if orig_turns:
+          dir_turns = by_id[bid].get("turns") or []
+          got_idxs = {
+              int(t.get("turn_index", -1))
+              for t in dir_turns
+              if isinstance(t, dict) and str(t.get("tts_spoken_line", "")).strip()
+          }
+          need_idxs = {i for i, t in enumerate(orig_turns) if str(t.get("line", "")).strip()}
+          if not need_idxs.issubset(got_idxs):
+            return False
+        elif not str(by_id[bid].get("solo_tts_text", "")).strip():
+          return False
+      return True
+
+    chunk_label = f"Step 3A Gemini Voice Director ({c_start + 1}-{min(len(beats), c_start + chunk_size)}/{len(beats)})"
+    directed_chunk = call_gemini_structured(
+        keys=keys,
+        prompt=director_prompt,
+        schema_cls=DirectedAudioChunk,
+        validator_fn=_validate_chunk,
+        stage_label=chunk_label,
+        temperature=0.35,
+    )
+
+    by_id_out = {str(x.get("beat_id", "")): x for x in directed_chunk.get("beats", [])}
+    for orig_b in chunk:
+      bid = orig_b["beat_id"]
+      db = by_id_out.get(bid) or {}
+      orig_turns = orig_b.get("dialogue_turns") or []
+      if orig_turns:
+        t_map = {int(t["turn_index"]): t for t in (db.get("turns") or []) if "turn_index" in t}
+        for t_i, t in enumerate(orig_turns):
+          dt = t_map.get(t_i)
+          if dt:
+            t["tts_spoken_line"] = str(dt.get("tts_spoken_line") or "").strip()
+            t["tts_rate_delta"] = max(-6, min(6, int(dt.get("rate_delta", 0))))
+            t["tts_pitch_delta"] = max(-5, min(5, int(dt.get("pitch_delta", 0))))
+            t["tts_pause_ms"] = max(40, min(260, int(dt.get("pause_after_ms", 100))))
+      else:
+        orig_b["tts_spoken_text"] = str(db.get("solo_tts_text") or "").strip()
+      directed_dump[bid] = db
+
+  cache_path = os.path.join(BUILD_DIR, "tts_direction_cache.json")
+  with open(cache_path, "w", encoding="utf-8") as cf:
+    json.dump(directed_dump, cf, indent=2, ensure_ascii=False)
+  print(f"[Step 3A | Gemini Voice Director] Saved full Kolkata pronunciation & acting sheet -> {cache_path}", flush=True)
+
 async def synthesize_beat_with_acting(
     text: str,
     out_mp3: str,
@@ -682,9 +915,14 @@ async def synthesize_beat_with_acting(
     voice_pitch: str = DEFAULT_PITCH,
     voice: str = PRIMARY_VOICE,
     beat_id: str = "",
+    spoken_override: str = "",
 ) -> List[dict]:
   clean_text = sanitize_tts_text(text)
-  tts_spoken_text = apply_tts_phonetics(clean_text)
+  tts_spoken_text = (
+      apply_critical_tts_guard(sanitize_tts_text(spoken_override))
+      if spoken_override
+      else apply_tts_phonetics(clean_text)
+  )
   safe_rate, safe_pitch = clamp_prosody(voice_rate, voice_pitch, beat_id=beat_id)
 
   # Split multi-sentence beats so questions (?) and exclamations (!) get natural inflection
@@ -790,18 +1028,35 @@ async def synthesize_dialogue_beat(
       voice_id, base_r, base_p = voice_cast.get(spk, voice_cast["ANCHOR"])
     voice_id = _VOICE_FALLBACK_CACHE.get(voice_id, voice_id)
 
-    er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
-    if is_news:
-      r_int = max(-2, min(5, base_r + er))
-      p_int = max(-2, min(2, base_p + ep))
+    is_global_guest = is_cozy and accent not in ("INDIA", "IN", "") and spk not in ("NANDINI", "SOHINI", "SHREYA", "KOEL", "MOHUA")
+    if "tts_rate_delta" in turn and "tts_pitch_delta" in turn:
+      er = int(turn["tts_rate_delta"])
+      ep = int(turn["tts_pitch_delta"])
+      epause = float(turn.get("tts_pause_ms", 100)) / 1000.0
     else:
-      r_int = max(-6, min(4, base_r + er))
-      p_int = max(-3, min(3, base_p + ep))
+      er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
+
+    tail_p = line_raw.rstrip("\"'”’)] ")
+    q_pitch = +2 if tail_p.endswith("?") else (+1 if tail_p.endswith("!") else 0)
+    if is_global_guest:
+      r_int = max(-6, min(5, base_r + er))
+      p_int = max(-4, min(4, base_p + ep + q_pitch))
+    elif is_news:
+      r_int = max(-7, min(8, base_r + er))
+      p_int = max(-7, min(7, base_p + ep + q_pitch))
+    else:
+      r_int = max(-9, min(10, base_r + er))
+      p_int = max(-9, min(9, base_p + ep + q_pitch))
     rate_str = f"{r_int:+d}%"
     pitch_str = f"{p_int:+d}Hz"
 
     clean_line = sanitize_tts_text(line_raw)
-    spoken_line = apply_tts_phonetics(clean_line)
+    gemini_spoken = str(turn.get("tts_spoken_line") or "").strip()
+    spoken_line = (
+        apply_critical_tts_guard(sanitize_tts_text(gemini_spoken))
+        if gemini_spoken
+        else apply_tts_phonetics(clean_line)
+    )
     t_raw = f"{out_mp3}.t_raw_{t_idx}.mp3"
     t_clean = f"{out_mp3}.t_{t_idx}.mp3"
 
@@ -824,19 +1079,19 @@ async def synthesize_dialogue_beat(
     if not ok:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 
-    gap_after = (max(0.09, epause) if is_cozy else 0.07) if t_idx < len(turns) - 1 else 0.0
+    gap_after = max(0.045, min(0.26, epause)) if t_idx < len(turns) - 1 else 0.0
     pad_str = f",apad=pad_dur={gap_after:.3f}" if gap_after > 0.01 else ""
-    # Subtle per-speaker tonal separation so ANANYA (crisp) & MEERA (warmer) sound unmistakably distinct
+    # Distinct tonal EQ color so elder/younger sisters & anchors sound unmistakably different
     spk_eq = ""
-    if spk == "MEERA":
-      spk_eq = ",equalizer=f=185:t=q:w=1.2:g=2.6,equalizer=f=3200:t=q:w=1.5:g=-1.2"
-    elif spk == "ANANYA":
-      spk_eq = ",equalizer=f=2600:t=q:w=1.4:g=1.6"
+    if spk in ("MEERA", "NANDINI", "DIDI"):
+      spk_eq = ",equalizer=f=180:t=q:w=1.2:g=3.2,equalizer=f=3400:t=q:w=1.4:g=-1.6"
+    elif spk in ("ANANYA", "SOHINI", "KOEL"):
+      spk_eq = ",equalizer=f=180:t=q:w=1.2:g=-1.6,equalizer=f=2700:t=q:w=1.4:g=2.6,equalizer=f=5200:t=q:w=1.5:g=1.4"
     trim_af = (
         "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
-        "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-52dB,"
-        "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-52dB,areverse,"
-        f"afade=t=in:st=0:d=0.006,areverse,afade=t=in:st=0:d=0.012,areverse{spk_eq}{pad_str}"
+        "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-64dB,"
+        "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-60dB,areverse,"
+        f"afade=t=in:st=0:d=0.004,areverse,afade=t=in:st=0:d=0.010,areverse{spk_eq}{pad_str}"
     )
     await asyncio.to_thread(
         subprocess.run,
@@ -919,7 +1174,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: NewsCap,Arial,46,&H00FFFFFF,&H0000D7FF,&H000D1117,&HAA000000,-1,0,0,0,100,100,0,0,3,3,0,2,60,60,{SUBTITLE_MARGIN_V},1
+Style: NewsCap,Segoe UI,44,&H00FFFFFF,&H0000D7FF,&H990A101E,&H990A101E,-1,0,0,0,100,100,0.4,0,3,12,0,2,64,64,{SUBTITLE_MARGIN_V},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1036,6 +1291,7 @@ async def run_audio_pipeline():
   cursor_sec = 0.0
 
   slot = (package.get("edition_slot") or "MORNING").upper()
+  direct_pronunciation_and_acting_with_gemini(beats, slot)
   voice_cast = await resolve_show_voice_cast(slot)
   anchor_voice = voice_cast["ANCHOR"][0]
   print(f"[Step 3] Synthesizing {len(beats)} expressive beats for {slot}...", flush=True)
@@ -1075,6 +1331,7 @@ async def run_audio_pipeline():
           voice_pitch=adj_pitch,
           voice=anchor_voice,
           beat_id=beat["beat_id"],
+          spoken_override=str(beat.get("tts_spoken_text") or ""),
       )
 
     clip_dur = get_audio_duration(beat_mp3)
