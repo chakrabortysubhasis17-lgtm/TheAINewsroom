@@ -32,9 +32,9 @@ CANVAS_H = 1920
 
 HEADER_Y = 82
 HEADER_H = 86
-TICKER_Y = 174
-TICKER_H = 84
-TICKER_SPEED_PX_SEC = 230
+TICKER_Y = 172
+TICKER_H = 62
+TICKER_SPEED_PX_SEC = 160
 
 BGM_FILES = {
     "BREAKING_TENSION": "breaking_tension.mp3",
@@ -123,12 +123,12 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -
   draw.rounded_rectangle([36, 16, 36 + brand_w, HEADER_H - 16], radius=9, fill=(20, 32, 62, 255), outline=(245, 180, 35, 235), width=2)
   draw.text((48, 31), brand_txt, font=font_brand, fill=(255, 255, 255, 255))
 
-  # LIVE pill with twinkling dot
+  # DAILY pill with subtle pulsing dot (honest label for prerecorded bulletins)
   live_x1 = 36 + brand_w + 10
-  live_x2 = live_x1 + 114
+  live_x2 = live_x1 + 124
   dot_x = live_x1 + 8
   draw.rounded_rectangle([live_x1, 16, live_x2, HEADER_H - 16], radius=9, fill=pill_fill)
-  draw.text((live_x1 + 42, 29), "LIVE", font=load_font(27, bold=True), fill=(255, 255, 255, 255))
+  draw.text((live_x1 + 40, 30), "DAILY", font=load_font(25, bold=True), fill=(255, 255, 255, 255))
 
   # Right: Gold Show Name Pill (MORNING RISER / PINK BULLETIN / QUICK EVENING BITES / OWL'S BOX)
   slot_map = {
@@ -186,8 +186,8 @@ def build_ticker_badge_png(out_png: str, label: str = "TOP WIRES", edition_slot:
   img = Image.new("RGBA", (badge_w, TICKER_H), bg_col)
   draw = ImageDraw.Draw(img)
   draw.rectangle([badge_w - 5, 0, badge_w, TICKER_H], fill=(245, 180, 35, 255))
-  font_badge = load_font(30, bold=True)
-  draw.text((18, 27), label, font=font_badge, fill=(255, 255, 255, 255))
+  font_badge = load_font(26, bold=True)
+  draw.text((18, 17), label, font=font_badge, fill=(255, 255, 255, 255))
   img.save(out_png)
 
 
@@ -278,9 +278,14 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
       entry_vol = 0.21 if is_new_segment else 0.15
 
     # 2. Content-aware semantic mapping across your full SFX folder
+    bonus_rank = 8 if slot_u == "PINK_BULLETIN" else 6
     if not entry_file:
-      if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == 6 and is_new_segment:
+      if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == bonus_rank and is_new_segment:
         entry_file, entry_vol = _pick_existing(["heartwarm.mp3", "chime.mp3"]), 0.24
+      elif reg == "LADIES_GYM":
+        entry_file, entry_vol = _pick_existing(["levelup.mp3", "cheer1.mp3", "sparkle.mp3"]), 0.19
+      elif reg == "EATING_HABITS":
+        entry_file, entry_vol = _pick_existing(["cooking1.mp3", "dishes.mp3", "sparkle.mp3"]), 0.18
       elif re.search(r"\b(blast|explosion|detonat|bomb|fire|missile|strike)\b", txt):
         entry_file, entry_vol = _pick_existing(["explosion.mp3", "rumble.mp3", "impact.mp3"]), 0.19
       elif re.search(r"\b(brick|shatter|smash|window|glass|crash|accident|collis)\b", txt):
@@ -401,7 +406,7 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
 
   # Clean Arial bullet separator (zero missing-glyph boxes)
   ticker_text = "    •    ".join(cleaned) + "    •    "
-  font = load_font(38, bold=True)
+  font = load_font(31, bold=True)
 
   dummy = Image.new("RGBA", (10, 10))
   single_width = max(CANVAS_W, int(ImageDraw.Draw(dummy).textlength(ticker_text, font=font)))
@@ -409,8 +414,8 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
   # Tile ticker_text twice so scrolling loops seamlessly with ZERO empty red-bar gaps
   strip = Image.new("RGBA", (single_width + CANVAS_W, TICKER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(strip)
-  draw.text((0, 22), ticker_text, font=font, fill=(255, 255, 255, 255))
-  draw.text((single_width, 22), ticker_text, font=font, fill=(255, 255, 255, 255))
+  draw.text((0, 14), ticker_text, font=font, fill=(255, 255, 255, 255))
+  draw.text((single_width, 14), ticker_text, font=font, fill=(255, 255, 255, 255))
   strip.save(out_png)
   return single_width
 
@@ -545,12 +550,12 @@ def render_final_broadcast():
       f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + 28}:shortest=1[v_dot];"
       f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
       f"drawbox=x=0:y={TICKER_Y + TICKER_H}:w=1080:h=4:color=#F5B423:t=fill,"
-      f"drawbox=x=0:y=264:w=1080:h=8:color=#0F172A@0.85:t=fill[v_bar];"
+      f"drawbox=x=0:y=240:w=1080:h=8:color=#0F172A@0.85:t=fill[v_bar];"
       f"[3:v]crop=w={strip_width + 844}:h={TICKER_H}:x=0:y=0[tk_trim];"
       f"[v_bar][tk_trim]overlay=x='236{x_expr}':y={TICKER_Y}:shortest=1[v_scroll];"
       f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_b1];"
-      f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=264:shortest=1[v_b2];"
-      f"[v_b2][7:v]overlay=x=0:y=264:shortest=1[v_out];"
+      f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=240:shortest=1[v_b2];"
+      f"[v_b2][7:v]overlay=x=0:y=240:shortest=1[v_out];"
   )
 
   mix_inputs = ["[vox_main]"]
@@ -581,7 +586,7 @@ def render_final_broadcast():
       "-filter_complex", video_chain + audio_chain,
       "-map", "[v_out]", "-map", "[a_out]",
       "-t", dur_str,
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+      "-c:v", "libx264", "-preset", "veryfast", "-b:v", "4800k", "-maxrate", "6000k", "-bufsize", "10000k", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "192k",
       os.path.abspath(final_reel_mp4),
   ])

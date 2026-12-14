@@ -36,6 +36,8 @@ SECTION_HASHTAG_MAP = {
     "BEAUTY_WEATHER": ["#PinkBulletin", "#SkincareIndia", "#BeautyTips"],
     "BEAUTY_GLOBAL": ["#GlobalBeauty", "#GlowTips"],
     "FASHION": ["#IndianFashion", "#StyleTips", "#SareeStyle"],
+    "LADIES_GYM": ["#LadiesGym", "#WomenFitness", "#FitnessIndia"],
+    "EATING_HABITS": ["#HealthyEating", "#BengaliDiet", "#NutritionTips"],
     "SELFIE": ["#SelfieTips", "#PoseIdeas"],
     "WOMEN_WINS": ["#WomenEmpowerment", "#IndianWomen"],
     "OTT": ["#OTTReviews", "#WebSeries", "#Hoichoi", "#NetflixIndia"],
@@ -183,6 +185,10 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       return "💄"
     if any(k in slug_u for k in ("FASHION", "SAREE", "STYLE", "DRESS", "KURTI")):
       return "👗"
+    if any(k in slug_u for k in ("GYM", "WORKOUT", "FITNESS", "STRENGTH", "POSTURE")):
+      return "💪"
+    if any(k in slug_u for k in ("EATING", "NUTRITION", "DIET", "HABIT", "PROTEIN")):
+      return "🥗"
     if "SELFIE" in slug_u or "POSE" in slug_u:
       return "📸"
     if any(k in slug_u for k in ("WOMEN", "ACHIEVER", "KISAN", "EMPOWER")):
@@ -323,7 +329,11 @@ def generate_descriptions():
   keys = load_gemini_keys()
   slot_code = str(package.get("edition_slot", "DAILY")).upper()
   is_morning_8 = slot_code == "MORNING"
-  per_item_words = "10–15 words (1 crisp complete sentence)" if is_morning_8 else "14–21 words (1–2 crisp complete sentences)"
+  per_item_words = (
+      "10–15 words (1 crisp complete sentence)"
+      if slot_code in ("MORNING", "PINK_BULLETIN")
+      else "14–21 words (1–2 crisp complete sentences)"
+  )
   news_range_txt = "Stories #2–#8" if is_morning_8 else "Stories #2–#5"
 
   prompt = f"""
@@ -340,16 +350,16 @@ Execute this strictly in **TWO SEQUENTIAL PHASES** inside the JSON output (targe
 - Copy your highest-performing tags from `fb_high_search_hashtags` into `bottom_entity_hashtags` cleanly.
 
 STRICT EDITORIAL & META 2026 ALGORITHM RULES:
-1. **USE BOTH THE ARTICULATED REEL SCRIPT AND `deep_research_brief`:**
-   - Every story below includes both our video narration AND our multi-source `deep_research_brief` (exact towns, triggers, verified numbers, named officials, and official caveats).
-   - Use `deep_research_brief` to pack genuine, concrete journalistic value into every bullet while staying 100% consistent with what viewers hear in the video!
+1. **STRICT VIDEO-TO-DESCRIPTION TRUTH LOCK (ZERO MISMATCHES ALLOWED!):**
+   - Treat `stories[].narration`, `headline`, `bullets`, and `visual_stats` (what viewers actually hear and see in the final video) as the **STRICT SINGLE SOURCE OF TRUTH**.
+   - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
 2. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
    - Use Story #1 to write a tight ALL-CAPS **2–5 word (under 36 characters)** catchphrase matching `package.lead_boom_catchphrase`.
    - Write **2 tight, complete sentences (under 38 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. Do NOT repeat Story #1 inside `top_headlines`.
 3. **`top_headlines` (Definite Categories — ZERO Timestamps, STRICTLY {per_item_words} per item so ALL bullets fit under 2,190 chars with ZERO trimming!):**
    - Write **sharp, detailed adult journalism using plain everyday Indian English** (simple clear words any Class 6 student can read, while keeping 100% of the serious adult facts, numbers, and nuances—never childish or watered down; keep authentic remedy/show names intact explained simply). NEVER repeat words in `category_slug` (e.g., use `WEATHER BEAUTY`, NEVER `BEAUTY BEAUTY`).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
-   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS name EVERY OTT film/show AND anime title covered in the video, today's global guest ritual, A+B fashion combo, selfie setting, AND both today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
+   - For `PINK_BULLETIN`, follow the EXACT video order (`💄 WEATHER BEAUTY` -> `👗 INDIAN FASHION` -> `🌸 GLOBAL BEAUTY` -> `💪 LADIES GYM` -> `🥗 EATING HABITS` -> `📸 SELFIE TIPS` -> `🎬 FILMS, OTT & ANIME` -> `🏆 BONUS: WOMEN ACHIEVERS`). ALWAYS name EVERY OTT film/show AND anime title covered in the video, today's global guest ritual, A+B fashion combo, Sohini's ladies-gym tip, Nandini's Bengali-home eating habit, selfie setting, AND both today's named woman achiever + `held_for_tomorrow_achievement` teaser! Leave `helpful_resources` as `[]`.
    - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), follow the EXACT video order and ALWAYS include ALL reviewed OTT & anime titles with their exact `/10` ratings (`🎬`), sports (`🏏`), Indian travel commute from Kolkata (`🏔️`), weather (`🌦️`), comeback/discovery hero (`🔥`), AND both bedtime home remedies + 12-Rashi Sneak Peek (`🌿` / `🔮`). Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**

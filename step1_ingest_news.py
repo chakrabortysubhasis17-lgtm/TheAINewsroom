@@ -483,6 +483,116 @@ RSS_FEEDS = {
     ),
 }
 
+# Official Government, Statistical Bureau & Central Bank Metric Feeds (bucket='OFFICIAL_METRICS', cached 6h, kept 7d)
+# Format: "Agency Name": (url, region, lang_code)
+OFFICIAL_METRICS_FEEDS = {
+    # --- 1. Global & Supranational Data Feeds (1-7) ---
+    "Eurostat EU": ("https://ec.europa.eu/eurostat/api/dissemination/catalogue/rss/en/statistics-update.rss", "WORLD", "en"),
+    "BIS Central Banks": ("https://www.bis.org/doclist/rss_all_categories.rss", "WORLD", "en"),
+    "UN Economic News": ("https://news.un.org/feed/subscribe/en/news/topic/economic-development/feed/rss.xml", "WORLD", "en"),
+    "World Bank Open Data": ("https://news.google.com/rss/search?q=site:data.worldbank.org+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "IMF Press & Data": ("https://www.imf.org/en/News/RSS", "WORLD", "en"),
+    "OECD Newsroom": ("https://www.oecd.org/newsroom/index.xml", "WORLD", "en"),
+    "WTO Trade News": ("https://www.wto.org/library/rss/latest_news_e.xml", "WORLD", "en"),
+    # --- 2. Asia-Pacific (8-39) ---
+    "India PIB Official": ("https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3", "INDIA", "en"),
+    "India RBI Press": ("https://rbi.org.in/pressreleases_rss.xml", "INDIA", "en"),
+    "India SEBI": ("https://www.sebi.gov.in/sebirss.xml", "INDIA", "en"),
+    "India MoSPI Data": ("https://news.google.com/rss/search?q=site:mospi.gov.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
+    "India DD News PIB Fact Check": ("https://ddnews.gov.in/en/tag/pib-fact-check/feed/", "INDIA", "en"),
+    "India PRS Legislative": ("https://prsindia.org/feed", "INDIA", "en"),
+    "Japan BOJ": ("https://www.boj.or.jp/en/rss/whatsnew.xml", "WORLD", "en"),
+    "Japan e-Stat Bureau": ("https://www.stat.go.jp/english/info/news/rss.xml", "WORLD", "en"),
+    "China NBS Stats": ("https://news.google.com/rss/search?q=site:stats.gov.cn/english+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "China PBOC": ("https://news.google.com/rss/search?q=site:pbc.gov.cn/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "South Korea KOSTAT": ("https://kostat.go.kr/board.es?mid=a20108010000&bid=11747&act=rss", "WORLD", "en"),
+    "South Korea BOK": ("https://news.google.com/rss/search?q=site:bok.or.kr/eng+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Australia ABS": ("https://www.abs.gov.au/rss.xml", "WORLD", "en"),
+    "Australia RBA": ("https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "WORLD", "en"),
+    "New Zealand Stats NZ": ("https://news.google.com/rss/search?q=site:stats.govt.nz+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "New Zealand RBNZ": ("https://www.rbnz.govt.nz/feeds/news", "WORLD", "en"),
+    "Singapore SingStat": ("https://news.google.com/rss/search?q=site:singstat.gov.sg+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Singapore MAS": ("https://www.mas.gov.sg/rss/news", "WORLD", "en"),
+    "Indonesia Bank Indonesia": ("https://www.bi.go.id/en/rss/Pages/Berita.aspx", "WORLD", "en"),
+    "Indonesia BPS Stats": ("https://news.google.com/rss/search?q=site:bps.go.id+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Malaysia DOSM": ("https://news.google.com/rss/search?q=site:dosm.gov.my+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Malaysia BNM": ("https://www.bnm.gov.my/rss/press-releases", "WORLD", "en"),
+    "Thailand BOT": ("https://news.google.com/rss/search?q=site:bot.or.th/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Philippines PSA": ("https://psa.gov.ph/rss.xml", "WORLD", "en"),
+    "Philippines BSP": ("https://www.bsp.gov.ph/SitePages/RSS.aspx", "WORLD", "en"),
+    "Vietnam GSO": ("https://news.google.com/rss/search?q=site:gso.gov.vn/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Bangladesh BBS": ("https://news.google.com/rss/search?q=site:bbs.gov.bd+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Bangladesh Bank": ("https://news.google.com/rss/search?q=site:bb.org.bd+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Pakistan PBS": ("https://news.google.com/rss/search?q=site:pbs.gov.pk+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Pakistan SBP": ("https://www.sbp.org.pk/rss/press.xml", "WORLD", "en"),
+    "Sri Lanka DCS": ("https://news.google.com/rss/search?q=site:statistics.gov.lk+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Sri Lanka CBSL": ("https://www.cbsl.gov.lk/en/rss/press-releases", "WORLD", "en"),
+    # --- 3. North & South America (40-56) ---
+    "US BLS Labor Stats": ("https://www.bls.gov/feed/bls_latest.rss", "WORLD", "en"),
+    "US Federal Reserve": ("https://www.federalreserve.gov/feeds/press_all.xml", "WORLD", "en"),
+    "US GovInfo Federal Register": ("https://www.govinfo.gov/rss/fr.xml", "WORLD", "en"),
+    "US Census Economic Indicators": ("https://www.census.gov/economic-indicators/indicator.xml", "WORLD", "en"),
+    "US BEA Economic Analysis": ("https://apps.bea.gov/rss/rss.xml", "WORLD", "en"),
+    "Canada StatCan Daily": ("https://www150.statcan.gc.ca/n1/dai-quo/ssi/homepage-eng.xml", "WORLD", "en"),
+    "Canada Bank of Canada": ("https://www.bankofcanada.ca/content_type/press-releases/feed/", "WORLD", "en"),
+    "Brazil BCB Central Bank": ("https://www.bcb.gov.br/api/feed/sitebcb/sitefeeds/noticias?idioma=en", "WORLD", "en"),
+    "Brazil IBGE": ("https://news.google.com/rss/search?q=site:ibge.gov.br+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Mexico INEGI": ("https://news.google.com/rss/search?q=site:inegi.org.mx+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Mexico Banxico": ("https://www.banxico.org.mx/rsscb/rss?BMXC_canal=pagos&BMXC_idioma=en", "WORLD", "en"),
+    "Argentina INDEC": ("https://news.google.com/rss/search?q=site:indec.gob.ar+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Argentina BCRA": ("https://news.google.com/rss/search?q=site:bcra.gob.ar+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Chile Central Bank": ("https://www.bcentral.cl/en/rss", "WORLD", "en"),
+    "Chile INE": ("https://news.google.com/rss/search?q=site:ine.gob.cl+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Colombia DANE": ("https://news.google.com/rss/search?q=site:dane.gov.co+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Peru INEI": ("https://news.google.com/rss/search?q=site:gob.pe/inei+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    # --- 4. Europe (57-86) ---
+    "UK ONS Statistics": ("https://www.gov.uk/search/research-and-statistics.atom?content_store_document_type=statistics_published&organisations%5B%5D=office-for-national-statistics", "WORLD", "en"),
+    "UK Bank of England": ("https://www.bankofengland.co.uk/rss/news", "WORLD", "en"),
+    "Eurozone ECB": ("https://www.ecb.europa.eu/rss/press.html", "WORLD", "en"),
+    "Germany Destatis": ("https://www.destatis.de/SiteGlobals/Functions/RSSFeed/EN/RSSNewsfeed/RSSNewsfeed.xml", "WORLD", "en"),
+    "Germany Bundesbank": ("https://www.bundesbank.de/service/rss/en/633276/feed.rss", "WORLD", "en"),
+    "France INSEE": ("https://www.insee.fr/en/flux/2", "WORLD", "en"),
+    "France Banque de France": ("https://www.banque-france.fr/en/rss.xml", "WORLD", "en"),
+    "Italy ISTAT": ("https://www.istat.it/en/feed/", "WORLD", "en"),
+    "Italy Banca d'Italia": ("https://www.bancaditalia.it/util/rss/index.html?rss_id=comunicati&lingua=en", "WORLD", "en"),
+    "Spain INE": ("https://www.ine.es/en/rss/noticias_en.xml", "WORLD", "en"),
+    "Spain Banco de Espana": ("https://www.bde.es/wbe/en/inicio/rss/", "WORLD", "en"),
+    "Netherlands CBS": ("https://www.cbs.nl/en-gb/rss", "WORLD", "en"),
+    "Switzerland FSO": ("https://www.bfs.admin.ch/bfs/en/home.rss.xml", "WORLD", "en"),
+    "Switzerland SNB": ("https://www.snb.ch/en/rss/press", "WORLD", "en"),
+    "Sweden SCB": ("https://news.google.com/rss/search?q=site:scb.se/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Sweden Riksbank": ("https://www.riksbank.se/en-gb/rss/press-releases/", "WORLD", "en"),
+    "Norway SSB": ("https://news.google.com/rss/search?q=site:ssb.no/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Norway Norges Bank": ("https://www.norges-bank.no/en/rss/news/", "WORLD", "en"),
+    "Denmark Stats Denmark": ("https://news.google.com/rss/search?q=site:dst.dk/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Finland Stats Finland": ("https://news.google.com/rss/search?q=site:stat.fi+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Ireland CSO": ("https://news.google.com/rss/search?q=site:cso.ie+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Austria Stats Austria": ("https://news.google.com/rss/search?q=site:statistik.at/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Belgium Statbel": ("https://news.google.com/rss/search?q=site:statbel.fgov.be/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Poland GUS": ("https://stat.gov.pl/en/rss/", "WORLD", "en"),
+    "Portugal INE": ("https://news.google.com/rss/search?q=site:ine.pt+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Greece ELSTAT": ("https://news.google.com/rss/search?q=site:statistics.gr/en+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Czech CSO": ("https://news.google.com/rss/search?q=site:csu.gov.cz+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Romania INSSE": ("https://news.google.com/rss/search?q=site:insse.ro+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Hungary KSH": ("https://news.google.com/rss/search?q=site:ksh.hu+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Ukraine SSSU": ("https://news.google.com/rss/search?q=site:ukrstat.gov.ua+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    # --- 5. Middle East & Africa (87-100) ---
+    "UAE FCSC": ("https://news.google.com/rss/search?q=site:fcsc.gov.ae+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "UAE Central Bank": ("https://news.google.com/rss/search?q=site:centralbank.ae+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Saudi GASTAT": ("https://news.google.com/rss/search?q=site:stats.gov.sa+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Saudi SAMA": ("https://news.google.com/rss/search?q=site:sama.gov.sa+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Qatar NPC": ("https://news.google.com/rss/search?q=site:npc.qa+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Israel CBS": ("https://www.cbs.gov.il/en/Pages/rss.aspx", "WORLD", "en"),
+    "Turkey TurkStat": ("https://news.google.com/rss/search?q=site:tuik.gov.tr+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Turkey CBRT": ("https://www.tcmb.gov.tr/wps/wcm/connect/EN/TCMB+EN/Main+Menu/Announcements/Press+Releases/RSS", "WORLD", "en"),
+    "South Africa Stats SA": ("https://www.statssa.gov.za/?feed=rss2", "WORLD", "en"),
+    "South Africa SARB": ("https://news.google.com/rss/search?q=site:resbank.co.za+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Nigeria NBS": ("https://news.google.com/rss/search?q=site:nigerianstat.gov.ng+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Nigeria CBN": ("https://www.cbn.gov.ng/RSS/rss.xml", "WORLD", "en"),
+    "Egypt CAPMAS": ("https://news.google.com/rss/search?q=site:capmas.gov.eg+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+    "Kenya KNBS": ("https://news.google.com/rss/search?q=site:knbs.or.ke+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
+}
+
 # Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX — Tripled Coverage)
 # Format: "Source Name": (url, region, lang_code, bucket)
 TOPIC_RSS_FEEDS = {
@@ -635,6 +745,329 @@ TOPIC_RSS_FEEDS = {
     "GNews Indian Winter Treks": ("https://news.google.com/rss/search?q=India+winter+trek+OR+snow+destination+OR+road+trip+2026+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
     "GNews Anandabazar Travel & Food": ("https://news.google.com/rss/search?q=site:anandabazar.com/travel+OR+site:anandabazar.com/recipes+OR+site:anandabazar.com/aamarkolkata+when:14d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "TRAVEL"),
     "GNews Indian Regional Food": ("https://news.google.com/rss/search?q=Bengali+winter+food+OR+Indian+regional+street+food+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
+
+    # --- 6. EXPANDED BEAUTY, SKINCARE & HAIRCARE (Missing Direct RSS Feeds) ---
+    "Refinery29 Beauty": ("https://www.refinery29.com/beauty/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Harper's BAZAAR Beauty": ("https://www.harpersbazaar.com/rss/beauty.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "ELLE Beauty": ("https://www.elle.com/rss/beauty.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Cosmopolitan Beauty": ("https://www.cosmopolitan.com/rss/beauty.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Byrdie": ("https://www.byrdie.com/feeds/all", "WORLD", "en", "BEAUTY_FASHION"),
+    "Into The Gloss": ("https://intothegloss.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Nykaa Beauty Book": ("https://www.nykaa.com/beauty-blog/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "Marie Claire Beauty": ("https://www.marieclaire.com/feeds/all.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "InStyle Beauty": ("https://www.instyle.com/feeds/all/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "PopSugar Beauty": ("https://www.popsugar.com/beauty/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Women's Health Beauty": ("https://www.womenshealthmag.com/rss/beauty.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Good Housekeeping Beauty": ("https://www.goodhousekeeping.com/rss/beauty.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Real Simple Beauty": ("https://www.realsimple.com/feeds/all/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Coveteur": ("https://coveteur.com/feeds/feed.rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Cut": ("https://www.thecut.com/rss/index.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "NewBeauty": ("https://www.newbeauty.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Beautiful With Brains": ("https://www.beautifulwithbrains.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Lab Muffin Beauty Science": ("https://labmuffin.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Kind of Stephen": ("https://kindofstephen.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Beauty Brains": ("https://thebeautybrains.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Caroline Hirons": ("https://www.carolinehirons.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Fifty Shades of Snail": ("https://fiftyshadesofsnail.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Snow White and the Asian Pear": ("http://www.snowwhiteandtheasianpear.com/feeds/posts/default", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Klog Soko Glam": ("https://theklog.co/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Peach & Lily Blog": ("https://www.peachandlily.com/blogs/news.atom", "WORLD", "en", "BEAUTY_FASHION"),
+    "Temptalia": ("https://www.temptalia.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Musings of a Muse": ("https://www.musingsofamuse.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Makeup and Beauty Blog": ("https://www.makeupandbeautyblog.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Phyrra": ("https://phyrra.net/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Ethical Elephant": ("https://ethicalelephant.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Cruelty-Free Kitty": ("https://www.crueltyfreekitty.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Hello Glow": ("https://helloglow.co/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "MindBodyGreen": ("https://www.mindbodygreen.com/rss/feed.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Well+Good": ("https://www.wellandgood.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Bustle": ("https://www.bustle.com/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Zoe Report": ("https://www.thezoereport.com/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Nylon": ("https://www.nylon.com/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Teen Vogue": ("https://www.teenvogue.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Seventeen": ("https://www.seventeen.com/rss/all.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Grazia UK": ("https://graziadaily.co.uk/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Stylist UK": ("https://www.stylist.co.uk/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Who What Wear": ("https://www.whowhatwear.com/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "SheerLuxe": ("https://sheerluxe.com/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Get The Gloss": ("https://www.getthegloss.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "British Beauty Blogger": ("https://britishbeautyblogger.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+
+    # --- 7. EXPANDED FASHION, COUTURE & GLOBAL STYLE (Missing Direct RSS Feeds) ---
+    "Business of Fashion": ("https://www.businessoffashion.com/arc/outboundfeeds/rss/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Fashionista": ("https://fashionista.com/.rss/full/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Vogue Runway": ("https://www.vogue.com/feed/runway/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Vogue France": ("https://www.vogue.fr/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "ELLE Fashion": ("https://www.elle.com/rss/fashion.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "ELLE India Direct": ("https://elle.in/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "Harper's BAZAAR Fashion": ("https://www.harpersbazaar.com/rss/fashion.xml/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Harper's BAZAAR India": ("https://news.google.com/rss/search?q=site:harpersbazaar.in+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
+    "W Magazine": ("https://www.wmagazine.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Dazed Digital": ("https://www.dazeddigital.com/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "i-D Magazine": ("https://i-d.co/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Highsnobiety": ("https://www.highsnobiety.com/feeds/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Hypebeast": ("https://hypebeast.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Hypebae": ("https://hypebae.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Complex Style": ("https://www.complex.com/feeds/channels/style.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Who What Wear UK": ("https://www.whowhatwear.co.uk/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Beauty Look Book": ("https://thebeautylookbook.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Fashion Spot": ("https://www.thefashionspot.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "FashionUnited": ("https://fashionunited.com/rss/news.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "FashionNetwork": ("https://ww.fashionnetwork.com/rss/news.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Drapers Online": ("https://www.drapersonline.com/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Glossy": ("https://www.glossy.co/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Retail Dive": ("https://www.retaildive.com/feeds/news/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Sourcing Journal": ("https://sourcingjournal.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "Fibre2Fashion": ("https://www.fibre2fashion.com/rss/news.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "Apparel Resources": ("https://apparelresources.com/feed/", "INDIA", "en", "BEAUTY_FASHION"),
+    "Indian Retailer": ("https://www.indianretailer.com/rss/news.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "PopSugar Fashion": ("https://www.popsugar.com/fashion/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "Refinery29 Fashion": ("https://www.refinery29.com/fashion/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Marie Claire UK": ("https://www.marieclaire.co.uk/feed", "WORLD", "en", "BEAUTY_FASHION"),
+    "InStyle Fashion": ("https://www.instyle.com/feeds/fashion/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Tatler": ("https://www.tatler.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Cut Fashion": ("https://www.thecut.com/rss/fashion.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "Paper Magazine": ("https://www.papermag.com/feeds/feed.rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "Walk In Wonderland": ("https://walkinwonderland.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "CR Fashion Book": ("https://crfashionbook.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "AnOther Magazine": ("https://www.anothermag.com/feed/rss", "WORLD", "en", "BEAUTY_FASHION"),
+    "SHOWstudio": ("https://www.showstudio.com/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
+    "10 Magazine": ("https://10magazine.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "RUSSH Magazine": ("https://www.russh.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+    "The Good Trade": ("https://www.thegoodtrade.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
+
+    # --- 8. GLOBAL, INDIAN & BENGALI CUISINES (70 Feeds -> bucket='FOOD' for Owl's Box & Culinary) ---
+    "Bong Eats": ("https://www.bongeats.com/feed.xml", "WEST_BENGAL", "en", "FOOD"),
+    "Pikturenama": ("https://pikturenama.com/feed/", "WEST_BENGAL", "en", "FOOD"),
+    "Banglar Rannaghor": ("https://www.banglarrannaghor.com/feed/", "WEST_BENGAL", "en", "FOOD"),
+    "Playful Cooking": ("https://www.playfulcooking.com/feed/", "WEST_BENGAL", "en", "FOOD"),
+    "Archana's Kitchen": ("https://www.archanaskitchen.com/feed", "INDIA", "en", "FOOD"),
+    "Hebbars Kitchen": ("https://hebbarskitchen.com/feed/", "INDIA", "en", "FOOD"),
+    "Veg Recipes of India": ("https://www.vegrecipesofindia.com/feed/", "INDIA", "en", "FOOD"),
+    "Swasthi's Recipes": ("https://www.indianhealthyrecipes.com/feed/", "INDIA", "en", "FOOD"),
+    "Ministry of Curry": ("https://ministryofcurry.com/feed/", "INDIA", "en", "FOOD"),
+    "Cook With Manali": ("https://www.cookwithmanali.com/feed/", "INDIA", "en", "FOOD"),
+    "Tea for Turmeric": ("https://www.teaforturmeric.com/feed/", "INDIA", "en", "FOOD"),
+    "My Heart Beets": ("https://myheartbeets.com/feed/", "INDIA", "en", "FOOD"),
+    "Piping Pot Curry": ("https://pipingpotcurry.com/feed/", "INDIA", "en", "FOOD"),
+    "Padhuskitchen": ("https://www.padhuskitchen.com/feed", "INDIA", "en", "FOOD"),
+    "Raks Kitchen": ("https://www.rakskitchen.net/feed/", "INDIA", "en", "FOOD"),
+    "Kannamma Cooks": ("https://www.kannammacooks.com/feed/", "INDIA", "en", "FOOD"),
+    "Saffron Trail": ("https://www.saffrontrail.com/feed/", "INDIA", "en", "FOOD"),
+    "Nisha Madhulika": ("https://nishamadhulika.com/feed", "INDIA", "hi", "FOOD"),
+    "Tarla Dalal": ("https://www.tarladalal.com/rss/recipes.xml", "INDIA", "en", "FOOD"),
+    "Slurrp India": ("https://news.google.com/rss/search?q=site:slurrp.com+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "FOOD"),
+    "Bon Appetit": ("https://www.bonappetit.com/feed/rss", "WORLD", "en", "FOOD"),
+    "Bon Appetit Healthyish": ("https://www.bonappetit.com/feed/healthyish/rss", "WORLD", "en", "FOOD"),
+    "Serious Eats Recipes": ("https://feeds.feedburner.com/seriouseats/recipes", "WORLD", "en", "FOOD"),
+    "Serious Eats Main": ("https://feeds.feedburner.com/seriouseats/main", "WORLD", "en", "FOOD"),
+    "Eater Global": ("https://www.eater.com/rss/index.xml", "WORLD", "en", "FOOD"),
+    "Eater Travel & Dining": ("https://www.eater.com/rss/travel/index.xml", "WORLD", "en", "FOOD"),
+    "Food52 Blog": ("https://food52.com/blog.rss", "WORLD", "en", "FOOD"),
+    "Food52 Recipes": ("https://food52.com/recipes.rss", "WORLD", "en", "FOOD"),
+    "Smitten Kitchen": ("https://smittenkitchen.com/feed/", "WORLD", "en", "FOOD"),
+    "Saveur World": ("https://www.saveur.com/feed/", "WORLD", "en", "FOOD"),
+    "Saveur Recipes": ("https://www.saveur.com/category/recipes/feed/", "WORLD", "en", "FOOD"),
+    "Epicurious": ("https://www.epicurious.com/feed/rss", "WORLD", "en", "FOOD"),
+    "NYT Dining & Wine": ("https://rss.nytimes.com/services/xml/rss/nyt/DiningandWine.xml", "WORLD", "en", "FOOD"),
+    "The Kitchn": ("https://www.thekitchn.com/main.rss", "WORLD", "en", "FOOD"),
+    "Delish": ("https://www.delish.com/rss/all.xml/", "WORLD", "en", "FOOD"),
+    "Food & Wine": ("https://www.foodandwine.com/feeds/all/rss.xml", "WORLD", "en", "FOOD"),
+    "Tasting Table": ("https://www.tastingtable.com/feed/", "WORLD", "en", "FOOD"),
+    "Mashed": ("https://www.mashed.com/feed/", "WORLD", "en", "FOOD"),
+    "Simply Recipes": ("https://www.simplyrecipes.com/feeds/all/rss.xml", "WORLD", "en", "FOOD"),
+    "Alexandra's Kitchen": ("https://alexandracooks.com/feed/", "WORLD", "en", "FOOD"),
+    "BBC Good Food": ("https://www.bbcgoodfood.com/feed", "WORLD", "en", "FOOD"),
+    "Delicious Magazine UK": ("https://www.deliciousmagazine.co.uk/feed/", "WORLD", "en", "FOOD"),
+    "Olive Magazine": ("https://www.olivemagazine.com/feed/", "WORLD", "en", "FOOD"),
+    "Great British Chefs": ("https://www.greatbritishchefs.com/rss", "WORLD", "en", "FOOD"),
+    "David Lebovitz French": ("https://www.davidlebovitz.com/feed/", "WORLD", "en", "FOOD"),
+    "Chocolate & Zucchini": ("https://cnz.to/feed/", "WORLD", "en", "FOOD"),
+    "Just One Cookbook": ("https://www.justonecookbook.com/feed/", "WORLD", "en", "FOOD"),
+    "No Recipes Asian": ("https://norecipes.com/feed/", "WORLD", "en", "FOOD"),
+    "The Woks of Life": ("https://thewoksoflife.com/feed/", "WORLD", "en", "FOOD"),
+    "Omnivore's Cookbook": ("https://omnivorescookbook.com/feed/", "WORLD", "en", "FOOD"),
+    "Red House Spice": ("https://redhousespice.com/feed/", "WORLD", "en", "FOOD"),
+    "Maangchi Korean": ("https://www.maangchi.com/feed", "WORLD", "en", "FOOD"),
+    "Korean Bapsang": ("https://www.koreanbapsang.com/feed/", "WORLD", "en", "FOOD"),
+    "My Korean Kitchen": ("https://mykoreankitchen.com/feed/", "WORLD", "en", "FOOD"),
+    "Hot Thai Kitchen": ("https://hot-thai-kitchen.com/feed/", "WORLD", "en", "FOOD"),
+    "SheSimmers Thai": ("https://shesimmers.com/feed", "WORLD", "en", "FOOD"),
+    "Rasa Malaysia": ("https://rasamalaysia.com/feed/", "WORLD", "en", "FOOD"),
+    "RecipeTin Eats": ("https://www.recipetineats.com/feed/", "WORLD", "en", "FOOD"),
+    "Mexico In My Kitchen": ("https://www.mexicoinmykitchen.com/feed/", "WORLD", "en", "FOOD"),
+    "Isabel Eats": ("https://www.isabeleats.com/feed/", "WORLD", "en", "FOOD"),
+    "Laylita's Recipes": ("https://www.laylita.com/recipes/feed/", "WORLD", "en", "FOOD"),
+    "The Mediterranean Dish": ("https://www.themediterraneandish.com/feed/", "WORLD", "en", "FOOD"),
+    "Olive Tomato": ("https://www.olivetomato.com/feed/", "WORLD", "en", "FOOD"),
+    "Minimalist Baker": ("https://minimalistbaker.com/feed/", "WORLD", "en", "FOOD"),
+    "Love and Lemons": ("https://www.loveandlemons.com/feed/", "WORLD", "en", "FOOD"),
+    "Cookie and Kate": ("https://cookieandkate.com/feed/", "WORLD", "en", "FOOD"),
+    "Oh She Glows": ("https://ohsheglows.com/feed/", "WORLD", "en", "FOOD"),
+    "101 Cookbooks": ("https://www.101cookbooks.com/feed", "WORLD", "en", "FOOD"),
+    "King Arthur Baking": ("https://www.kingarthurbaking.com/blog/feed", "WORLD", "en", "FOOD"),
+    "Sally's Baking Addiction": ("https://sallysbakingaddiction.com/feed/", "WORLD", "en", "FOOD"),
+
+    # --- 9. EXPANDED WOMEN ACHIEVERS (24 Feeds -> bucket='WOMEN_WINS' for Pink & Owls) ---
+    "HerStory by YourStory": ("https://yourstory.com/herstory/feed", "INDIA", "en", "WOMEN_WINS"),
+    "The Better India Women": ("https://www.thebetterindia.com/tag/women-achievers/feed/", "INDIA", "en", "WOMEN_WINS"),
+    "SheThePeople Direct": ("https://www.shethepeople.tv/feed/", "INDIA", "en", "WOMEN_WINS"),
+    "Forbes Women": ("https://www.forbes.com/women/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Entrepreneur Women": ("https://www.entrepreneur.com/topic/women-entrepreneurs.rss", "WORLD", "en", "WOMEN_WINS"),
+    "Female Founders Fund": ("https://femalefoundersfund.com/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Female Founders Fund Blog": ("https://blog.femalefoundersfund.com/feed", "WORLD", "en", "WOMEN_WINS"),
+    "Ellevest Magazine": ("https://www.ellevest.com/magazine/rss.xml", "WORLD", "en", "WOMEN_WINS"),
+    "Create & Cultivate": ("https://www.createcultivate.com/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Girlboss": ("https://www.girlboss.com/feed", "WORLD", "en", "WOMEN_WINS"),
+    "Career Contessa": ("https://www.careercontessa.com/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "The Everygirl": ("https://theeverygirl.com/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Women's Media Center": ("https://womensmediacenter.com/feed", "WORLD", "en", "WOMEN_WINS"),
+    "Fairygodboss": ("https://fairygodboss.com/feed", "WORLD", "en", "WOMEN_WINS"),
+    "Catalyst Women": ("https://www.catalyst.org/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Lean In": ("https://leanin.org/feed", "WORLD", "en", "WOMEN_WINS"),
+    "UN Women News": ("https://www.unwomen.org/en/rss-feeds/news", "WORLD", "en", "WOMEN_WINS"),
+    "Malala Fund": ("https://malala.org/newsroom/rss", "WORLD", "en", "WOMEN_WINS"),
+    "Women's Agenda AU": ("https://womensagenda.com.au/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Coralus SheEO": ("https://coralus.world/feed/", "WORLD", "en", "WOMEN_WINS"),
+    "Women Who Code": ("https://www.womenwhocode.com/blog/feed", "WORLD", "en", "WOMEN_WINS"),
+    "Girls Who Code": ("https://girlswhocode.com/feed", "WORLD", "en", "WOMEN_WINS"),
+    "SocialStory by YourStory": ("https://yourstory.com/socialstory/feed", "INDIA", "en", "WOMEN_WINS"),
+    "YourStory SMB": ("https://yourstory.com/smbstory/feed", "INDIA", "en", "WOMEN_WINS"),
+
+    # --- 10. GENERAL SUCCESS, FOUNDERS & INSPIRING COMEBACKS (38 Feeds -> bucket='COMEBACKS' for Owl's Box) ---
+    "Inc42 India": ("https://inc42.com/feed/", "INDIA", "en", "COMEBACKS"),
+    "Entrackr": ("https://entrackr.com/feed/", "INDIA", "en", "COMEBACKS"),
+    "VCCircle": ("https://www.vccircle.com/rss", "INDIA", "en", "COMEBACKS"),
+    "StartupTalky": ("https://startuptalky.com/feed/", "INDIA", "en", "COMEBACKS"),
+    "IndianWeb2": ("https://www.indianweb2.com/feeds/posts/default", "INDIA", "en", "COMEBACKS"),
+    "Ketto Impact Stories": ("https://www.ketto.org/blog/feed", "INDIA", "en", "COMEBACKS"),
+    "Milaap Stories": ("https://milaap.org/stories/feed", "INDIA", "en", "COMEBACKS"),
+    "Forbes Entrepreneurs": ("https://www.forbes.com/entrepreneurs/feed/", "WORLD", "en", "COMEBACKS"),
+    "Forbes Leadership": ("https://www.forbes.com/leadership/feed/", "WORLD", "en", "COMEBACKS"),
+    "Forbes Small Business": ("https://www.forbes.com/small-business/feed/", "WORLD", "en", "COMEBACKS"),
+    "Entrepreneur Latest": ("https://www.entrepreneur.com/latest.rss", "WORLD", "en", "COMEBACKS"),
+    "Inc Magazine": ("https://www.inc.com/rss/", "WORLD", "en", "COMEBACKS"),
+    "Fast Company": ("https://www.fastcompany.com/latest/rss", "WORLD", "en", "COMEBACKS"),
+    "Harvard Business Review": ("http://feeds.hbr.org/harvardbusiness", "WORLD", "en", "COMEBACKS"),
+    "MIT Sloan Review": ("https://sloanreview.mit.edu/feed/", "WORLD", "en", "COMEBACKS"),
+    "Stanford Social Innovation": ("https://ssir.org/site/rss_2.0", "WORLD", "en", "COMEBACKS"),
+    "TechCrunch": ("https://techcrunch.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "Sifted Europe": ("https://sifted.eu/feed", "WORLD", "en", "COMEBACKS"),
+    "EU-Startups": ("https://www.eu-startups.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "Tech in Asia": ("https://www.techinasia.com/feed", "WORLD", "en", "COMEBACKS"),
+    "e27 SE Asia": ("https://e27.co/feed/", "WORLD", "en", "COMEBACKS"),
+    "Disrupt Africa": ("https://disrupt-africa.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "TechCabal Africa": ("https://techcabal.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "SmartCompany AU": ("https://www.smartcompany.com.au/feed/", "WORLD", "en", "COMEBACKS"),
+    "Foundr Magazine": ("https://foundr.com/feed", "WORLD", "en", "COMEBACKS"),
+    "Starter Story": ("https://www.starterstory.com/feed", "WORLD", "en", "COMEBACKS"),
+    "Indie Hackers": ("https://www.indiehackers.com/feed.xml", "WORLD", "en", "COMEBACKS"),
+    "Mixergy": ("https://mixergy.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "NPR How I Built This": ("https://feeds.npr.org/510313/podcast.xml", "WORLD", "en", "COMEBACKS"),
+    "Masters of Scale": ("https://rss.art19.com/masters-of-scale", "WORLD", "en", "COMEBACKS"),
+    "First Round Review": ("https://review.firstround.com/feed.xml", "WORLD", "en", "COMEBACKS"),
+    "Y Combinator Blog": ("https://www.ycombinator.com/blog/rss/", "WORLD", "en", "COMEBACKS"),
+    "a16z Blog": ("https://a16z.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "Sequoia Capital": ("https://www.sequoiacap.com/feed/", "WORLD", "en", "COMEBACKS"),
+    "Good News Network": ("https://www.goodnewsnetwork.org/feed/", "WORLD", "en", "COMEBACKS"),
+    "Positive News UK": ("https://www.positive.news/feed/", "WORLD", "en", "COMEBACKS"),
+    "Reasons to be Cheerful": ("https://reasonstobecheerful.world/feed/", "WORLD", "en", "COMEBACKS"),
+    "Upworthy": ("https://www.upworthy.com/feeds/feed.rss", "WORLD", "en", "COMEBACKS"),
+    "Humans of New York": ("https://www.humansofnewyork.com/feed", "WORLD", "en", "COMEBACKS"),
+
+    # --- 11. EXPANDED CINEMA, FILM & OTT REVIEWS (53 Missing Direct Feeds -> bucket='OTT_ANIME') ---
+    "Variety Film Reviews": ("https://variety.com/v/film/reviews/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Variety TV Reviews": ("https://variety.com/v/tv/reviews/feed/", "WORLD", "en", "OTT_ANIME"),
+    "THR Movie Reviews": ("https://www.hollywoodreporter.com/c/movies/movie-reviews/feed/", "WORLD", "en", "OTT_ANIME"),
+    "THR TV Reviews": ("https://www.hollywoodreporter.com/c/tv/tv-reviews/feed/", "WORLD", "en", "OTT_ANIME"),
+    "IndieWire Criticism": ("https://www.indiewire.com/c/criticism/feed/", "WORLD", "en", "OTT_ANIME"),
+    "RogerEbert Reviews": ("https://www.rogerebert.com/feed", "WORLD", "en", "OTT_ANIME"),
+    "Collider Movie Reviews": ("https://collider.com/feed/category/movie-reviews/", "WORLD", "en", "OTT_ANIME"),
+    "Collider TV Streaming": ("https://collider.com/feed/category/tv/", "WORLD", "en", "OTT_ANIME"),
+    "Screen Daily": ("https://www.screendaily.com/rss", "WORLD", "en", "OTT_ANIME"),
+    "Empire Magazine": ("https://www.empireonline.com/rss", "WORLD", "en", "OTT_ANIME"),
+    "GamesRadar Total Film": ("https://www.gamesradar.com/feeds/all/", "WORLD", "en", "OTT_ANIME"),
+    "BFI Sight & Sound": ("https://www.bfi.org.uk/sight-and-sound/rss", "WORLD", "en", "OTT_ANIME"),
+    "Guardian Film Reviews": ("https://www.theguardian.com/film+tone/reviews/rss", "WORLD", "en", "OTT_ANIME"),
+    "Guardian TV Streaming": ("https://www.theguardian.com/uk/tv-and-radio/rss", "WORLD", "en", "OTT_ANIME"),
+    "NYT Movies": ("https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml", "WORLD", "en", "OTT_ANIME"),
+    "New Yorker Culture": ("https://www.newyorker.com/feed/culture", "WORLD", "en", "OTT_ANIME"),
+    "Vulture Direct": ("https://www.vulture.com/rss/index.xml", "WORLD", "en", "OTT_ANIME"),
+    "The AV Club": ("https://www.avclub.com/rss", "WORLD", "en", "OTT_ANIME"),
+    "SlashFilm": ("https://www.slashfilm.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Screen Rant Movie Reviews": ("https://screenrant.com/feed/category/movie-reviews/", "WORLD", "en", "OTT_ANIME"),
+    "CBR Movies & TV": ("https://www.cbr.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Polygon Entertainment": ("https://www.polygon.com/rss/index.xml", "WORLD", "en", "OTT_ANIME"),
+    "IGN Movies": ("https://feeds.feedburner.com/ign/movies-articles", "WORLD", "en", "OTT_ANIME"),
+    "Rotten Tomatoes Editorial": ("https://editorial.rottentomatoes.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Metacritic Features": ("https://www.metacritic.com/rss/features", "WORLD", "en", "OTT_ANIME"),
+    "Letterboxd Journal": ("https://letterboxd.com/journal/feed/", "WORLD", "en", "OTT_ANIME"),
+    "MUBI Notebook": ("https://mubi.com/en/notebook/posts.rss", "WORLD", "en", "OTT_ANIME"),
+    "Criterion Current": ("https://www.criterion.com/current/posts.rss", "WORLD", "en", "OTT_ANIME"),
+    "Little White Lies": ("https://lwlies.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Slant Film": ("https://www.slantmagazine.com/film/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Reverse Shot": ("https://reverseshot.org/rss", "WORLD", "en", "OTT_ANIME"),
+    "Film Comment": ("https://www.filmcomment.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Cineaste": ("https://www.cineaste.com/feed", "WORLD", "en", "OTT_ANIME"),
+    "Asian Movie Pulse": ("https://asianmoviepulse.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "EasternKicks": ("https://www.easternkicks.com/feed", "WORLD", "en", "OTT_ANIME"),
+    "Dramabeans K-Drama": ("https://www.dramabeans.com/feed/", "WORLD", "en", "OTT_ANIME"),
+    "Soompi K-Ent": ("https://www.soompi.com/feed", "WORLD", "en", "OTT_ANIME"),
+    "Baradwaj Rangan": ("https://baradwajrangan.wordpress.com/feed/", "INDIA", "en", "OTT_ANIME"),
+    "The Hindu Cinema Reviews": ("https://www.thehindu.com/entertainment/movies/feeder/default.rss", "INDIA", "en", "OTT_ANIME"),
+    "GNews Scroll Reel": ("https://news.google.com/rss/search?q=site:scroll.in/reel+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "OTT_ANIME"),
+    "The Wire Culture": ("https://thewire.in/culture/feed", "INDIA", "en", "OTT_ANIME"),
+    "The News Minute Cinema": ("https://www.thenewsminute.com/feed", "INDIA", "en", "OTT_ANIME"),
+    "Firstpost Entertainment": ("https://www.firstpost.com/commonfeeds/v1/mfp/rss/entertainment.xml", "INDIA", "en", "OTT_ANIME"),
+    "HT Bollywood Reviews": ("https://www.hindustantimes.com/feeds/rss/entertainment/bollywood/rssfeed.xml", "INDIA", "en", "OTT_ANIME"),
+    "Bollywood Hungama Reviews": ("https://www.bollywoodhungama.com/rss/movie-reviews.xml", "INDIA", "en", "OTT_ANIME"),
+    "Koimoi Reviews": ("https://www.koimoi.com/category/reviews/feed/", "INDIA", "en", "OTT_ANIME"),
+    "Binged OTT Reviews": ("https://www.binged.com/feed/", "INDIA", "en", "OTT_ANIME"),
+    "High On Films": ("https://www.highonfilms.com/feed/", "INDIA", "en", "OTT_ANIME"),
+    "UpperStall": ("https://upperstall.com/feed/", "INDIA", "en", "OTT_ANIME"),
+    "Sangbad Pratidin Cinema": ("https://www.sangbadpratidin.in/entertainment/feed/", "WEST_BENGAL", "bn", "OTT_ANIME"),
+    "GNews Ei Samay Cinema": ("https://news.google.com/rss/search?q=site:eisamay.com/entertainment+when:10d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "OTT_ANIME"),
+    "Cinema Express": ("https://www.cinemaexpress.com/feed", "INDIA", "en", "OTT_ANIME"),
+    "The Quint Entertainment": ("https://www.thequint.com/entertainment/feed", "INDIA", "en", "OTT_ANIME"),
+    "News18 Movies OTT": ("https://www.news18.com/commonfeeds/v1/eng/rss/movies.xml", "INDIA", "en", "OTT_ANIME"),
+    "DNA Entertainment": ("https://www.dnaindia.com/feeds/entertainment.xml", "INDIA", "en", "OTT_ANIME"),
+    "Deccan Herald Entertainment": ("https://www.deccanherald.com/entertainment.rss", "INDIA", "en", "OTT_ANIME"),
+    "Mid-Day Entertainment": ("https://www.mid-day.com/Resources/midday/rss/entertainment.xml", "INDIA", "en", "OTT_ANIME"),
+
+    # --- 12. PINK-ONLY LADIES GYM, STRENGTH & WORKOUT TIPS (bucket='WOMEN_FITNESS') ---
+    "IE Lifestyle Fitness": ("https://indianexpress.com/section/lifestyle/fitness/feed/", "INDIA", "en", "WOMEN_FITNESS"),
+    "HealthifyMe Blog": ("https://www.healthifyme.com/blog/feed/", "INDIA", "en", "WOMEN_FITNESS"),
+    "Women's Health All": ("https://www.womenshealthmag.com/rss/all.xml", "WORLD", "en", "WOMEN_FITNESS"),
+    "PopSugar Fitness": ("https://www.popsugar.com/fitness/feed", "WORLD", "en", "WOMEN_FITNESS"),
+    "Girls Gone Strong": ("https://www.girlsgonestrong.com/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "Love Sweat Fitness": ("https://lovesweatfitness.com/blogs/news.atom", "WORLD", "en", "WOMEN_FITNESS"),
+    "MyFitnessPal Blog": ("https://blog.myfitnesspal.com/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "Born Fitness": ("https://www.bornfitness.com/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "BODi Fitness Blog": ("https://www.bodi.com/blog/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "Yoga Journal": ("https://www.yogajournal.com/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "Nerd Fitness": ("https://www.nerdfitness.com/feed/", "WORLD", "en", "WOMEN_FITNESS"),
+    "GNews HealthShots Fitness": ("https://news.google.com/rss/search?q=site:healthshots.com/fitness+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_FITNESS"),
+    "GNews Shape & Self Fitness": ("https://news.google.com/rss/search?q=site:shape.com/fitness+OR+site:self.com/fitness+OR+site:verywellfit.com+workout+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_FITNESS"),
+    "GNews Indian Women Gym Tips": ("https://news.google.com/rss/search?q=Indian+women+gym+workout+OR+strength+training+OR+posture+tips+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_FITNESS"),
+    "GNews TOI & HT Women Fitness": ("https://news.google.com/rss/search?q=site:timesofindia.indiatimes.com/life-style/health-fitness+OR+site:hindustantimes.com/lifestyle/health+workout+women+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_FITNESS"),
+    "GNews Bengal Women Fitness": ("https://news.google.com/rss/search?q=site:anandabazar.com/lifestyle+OR+site:eisamay.com/lifestyle+fitness+OR+yoga+OR+gym+when:14d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "WOMEN_FITNESS"),
+
+    # --- 13. PINK-ONLY HEALTHY EATING HABITS & INDIAN NUTRITION (bucket='WOMEN_NUTRITION') ---
+    "IE Lifestyle Health": ("https://indianexpress.com/section/lifestyle/health/feed/", "INDIA", "en", "WOMEN_NUTRITION"),
+    "TOI Health & Diet": ("https://timesofindia.indiatimes.com/rssfeeds/3908999.cms", "INDIA", "en", "WOMEN_NUTRITION"),
+    "The Hindu Health": ("https://www.thehindu.com/sci-tech/health/feeder/default.rss", "INDIA", "en", "WOMEN_NUTRITION"),
+    "ABP Lifestyle Health": ("https://www.abplive.com/lifestyle/health/feed", "INDIA", "en", "WOMEN_NUTRITION"),
+    "NDTV Food & Diet": ("https://feeds.feedburner.com/ndtvcooks-latest", "INDIA", "en", "WOMEN_NUTRITION"),
+    "EatingWell": ("https://feeds-api.dotdashmeredith.com/v1/rss/google/dcbd6d38-4ab3-42e8-a5f6-37a8a48ceb94", "WORLD", "en", "WOMEN_NUTRITION"),
+    "Precision Nutrition": ("https://www.precisionnutrition.com/feed", "WORLD", "en", "WOMEN_NUTRITION"),
+    "NutritionFacts": ("https://nutritionfacts.org/feed/", "WORLD", "en", "WOMEN_NUTRITION"),
+    "Eat This Not That": ("https://www.eatthis.com/feed/", "WORLD", "en", "WOMEN_NUTRITION"),
+    "Nutrition.gov": ("https://www.nutrition.gov/rss.xml", "WORLD", "en", "WOMEN_NUTRITION"),
+    "GNews HealthShots Eating": ("https://news.google.com/rss/search?q=site:healthshots.com/healthy-eating+OR+site:healthshots.com/preventive-care+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_NUTRITION"),
+    "GNews OnlyMyHealth Diet": ("https://news.google.com/rss/search?q=site:onlymyhealth.com+OR+site:thehealthsite.com+nutrition+OR+eating+habits+OR+diet+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_NUTRITION"),
+    "GNews Indian Dietitian Tips": ("https://news.google.com/rss/search?q=Indian+dietitian+OR+nutritionist+healthy+eating+habits+women+protein+iron+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_NUTRITION"),
+    "GNews Bengali Healthy Diet": ("https://news.google.com/rss/search?q=Bengali+diet+OR+Kolkata+nutritionist+healthy+eating+dal+rice+protein+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "WOMEN_NUTRITION"),
+    "GNews Shape & Harvard Nutrition": ("https://news.google.com/rss/search?q=site:shape.com/healthy-eating+OR+site:verywellfit.com+OR+site:nutritionsource.hsph.harvard.edu+eating+habits+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_NUTRITION"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
@@ -823,11 +1256,12 @@ def parse_single_rss(
     bucket: str = "NEWS",
     max_age_hours: float = 24.0,
     allow_gnews_fallback: bool = True,
+    timeout: int = 11,
 ) -> list[dict]:
   now_iso = datetime.now(timezone.utc).isoformat()
   items = []
   try:
-    resp = requests.get(feed_url, headers=HEADERS, timeout=11)
+    resp = requests.get(feed_url, headers=HEADERS, timeout=timeout)
     resp.raise_for_status()
     feed = feedparser.parse(resp.content)
   except Exception:
@@ -1095,6 +1529,8 @@ def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list
       ("r/IndianSports", "INDIA", "SPORTS"),
       ("r/SoloTravel_India", "INDIA", "TRAVEL"),
       ("r/TwoXIndia", "INDIA", "WOMEN_WINS"),
+      ("r/xxfitness", "WORLD", "WOMEN_FITNESS"),
+      ("r/HealthyFood", "WORLD", "WOMEN_NUTRITION"),
   ]
   if wanted_buckets:
     subreddits = [s for s in subreddits if s[2] in wanted_buckets]
@@ -1400,10 +1836,19 @@ def purge_old_articles(conn: sqlite3.Connection, hours: int = 24, keep_aired_day
   cur = conn.cursor()
 
   cutoff_topics = (now_utc - timedelta(hours=72)).isoformat()
-  # 1. Delete old UNPROCESSED NEWS (>24h) and topic buckets (>72h), keeping processed=1 rows for 7 days
+  cutoff_official = (now_utc - timedelta(hours=168)).isoformat()
+  # 1. Delete old UNPROCESSED NEWS (>24h), topics (>72h), and official metrics (>7d), keeping processed=1 rows 7d
   cur.execute("DELETE FROM articles WHERE processed = 0 AND bucket = 'NEWS' AND fetched_at < ?", (cutoff_unprocessed,))
   deleted = cur.rowcount
-  cur.execute("DELETE FROM articles WHERE processed = 0 AND bucket != 'NEWS' AND fetched_at < ?", (cutoff_topics,))
+  cur.execute(
+      "DELETE FROM articles WHERE processed = 0 AND bucket NOT IN ('NEWS', 'OFFICIAL_METRICS') AND fetched_at < ?",
+      (cutoff_topics,),
+  )
+  deleted += cur.rowcount
+  cur.execute(
+      "DELETE FROM articles WHERE processed = 0 AND bucket = 'OFFICIAL_METRICS' AND fetched_at < ?",
+      (cutoff_official,),
+  )
   deleted += cur.rowcount
 
   # 2. Delete any UNPROCESSED NEWS rows whose original published_at is already older than 24h
@@ -1468,17 +1913,40 @@ def run_ingestion(edition_slot: str = ""):
 
     print(f"[Step 1 | {mode}] Scraping {len(HTML_SCRAPE_SOURCES)} regional newspaper portals...", flush=True)
     all_fetched.extend(scrape_all_html_sources())
+
+    # Fetch Official Gov & Central Bank Metrics (smart 6-hour DB cache so Evening reuses Morning's fresh stats!)
+    last_off_row = conn.execute(
+        "SELECT MAX(fetched_at) FROM articles WHERE bucket = 'OFFICIAL_METRICS'"
+    ).fetchone()
+    last_off_dt = parse_published_dt(last_off_row[0]) if (last_off_row and last_off_row[0]) else None
+    need_official = (last_off_dt is None) or ((datetime.now(timezone.utc) - last_off_dt).total_seconds() > 6 * 3600)
+    if need_official:
+      print(f"[Step 1 | OFFICIAL METRICS] Refreshing {len(OFFICIAL_METRICS_FEEDS)} Gov/Central Bank endpoints...", flush=True)
+      off_cnt = 0
+      with ThreadPoolExecutor(max_workers=24) as o_pool:
+        o_futs = {
+            o_pool.submit(parse_single_rss, name, url, region, lang, "OFFICIAL_METRICS", 168.0, False, 8): name
+            for name, (url, region, lang) in OFFICIAL_METRICS_FEEDS.items()
+        }
+        for fut in as_completed(o_futs):
+          res = fut.result()
+          if res:
+            all_fetched.extend(res[:8])
+            off_cnt += len(res[:8])
+      print(f"[Step 1 | OFFICIAL METRICS] Captured {off_cnt} official statistical & central-bank releases.", flush=True)
+    else:
+      print("[Step 1 | OFFICIAL METRICS] Fresh (<6h) official gov/central-bank metrics already cached in DB.", flush=True)
   else:
     # Show Editions (PINK_BULLETIN / OWLS_BOX): fetch ONLY relevant topic buckets + local Kolkata/India English RSS
     wanted_buckets = (
-        {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME"}
+        {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION"}
         if mode == "PINK_BULLETIN"
-        else {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS"}
+        else {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD"}
     )
     scoped_topics = {k: v for k, v in TOPIC_RSS_FEEDS.items() if v[3] in wanted_buckets}
     print(f"[Step 1 | {mode}] Fetching {len(scoped_topics)} show-specific topic feeds ({sorted(wanted_buckets)})...", flush=True)
     zero_topics: list[str] = []
-    with ThreadPoolExecutor(max_workers=18) as t_pool:
+    with ThreadPoolExecutor(max_workers=28) as t_pool:
       t_futs = {
           t_pool.submit(
               parse_single_rss,
@@ -1487,7 +1955,9 @@ def run_ingestion(edition_slot: str = ""):
               region,
               lang,
               bucket,
-              336.0 if (name.startswith(("YT ", "GNews ")) or bucket in ("TRAVEL", "WOMEN_WINS")) else 96.0,
+              336.0 if (name.startswith(("YT ", "GNews ")) or bucket in ("TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD", "WOMEN_FITNESS", "WOMEN_NUTRITION")) else 120.0,
+              False,
+              8,
           ): name
           for name, (url, region, lang, bucket) in scoped_topics.items()
       }

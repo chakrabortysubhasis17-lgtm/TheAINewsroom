@@ -291,6 +291,50 @@ _TTS_PHONETIC_RULES: list[tuple[str, str]] = [
     (r"\bCheat\s+Skill\b", "Cheet Skill"),
     (r"\bMei\b", "May"),
     (r"\bLeah\b", "Lee-uh"),
+    # Kolkata Bengali home-remedy, fashion & bazaar pronunciation polish
+    (r"\bkacha\s+holud\b", "kaa-chaa ho-lood"),
+    (r"\bholud\b", "ho-lood"),
+    (r"\btok\s+doi\b", "tok doy"),
+    (r"\bbesan\b", "bay-sun"),
+    (r"\bmodhu\b", "mo-dhoo"),
+    (r"\bchaler\s+guro\b", "chaa-ler goo-roh"),
+    (r"\bnarkel\s+tel\b", "naar-kel tayl"),
+    (r"\bshorsher\s+tel\b", "shor-sher tayl"),
+    (r"\btotka\b", "tot-kaa"),
+    (r"\bthakuma'?s?\b", "thaa-koo-maa"),
+    (r"\bbi[ye]e\s+bari\b", "bee-yay baa-ree"),
+    (r"\bparar\b", "paa-raar"),
+    (r"\bGariahat\b", "Go-ree-aa-haat"),
+    (r"\bHatibagan\b", "Haa-tee-baa-gaan"),
+    (r"\bBurrabazar\b", "Bo-ro-baa-zaar"),
+    (r"\bDakshinapan\b", "Dok-shee-naa-pon"),
+    (r"\bShyambazar\b", "Shaam-baa-zaar"),
+    (r"\bBaluchari\b", "Baa-loo-cho-ree"),
+    (r"\bTant\b", "Taant"),
+    (r"\bBoroline\b", "Bo-ro-leen"),
+    (r"\bnolen\s+gur\b", "no-len goor"),
+    (r"\bmouri\b", "mo-ree"),
+    (r"\bajwain\b", "uj-wine"),
+    (r"\bsaunf\b", "sawnf"),
+    (r"\bmulethi\b", "moo-lay-thee"),
+    (r"\belaichi\b", "eh-lye-chee"),
+    (r"\bkadha\b", "kaa-rhaa"),
+    (r"\bmultani\s+mitti\b", "mool-taa-nee mit-tee"),
+    (r"\bgulab\s+jal\b", "goo-laab jol"),
+    (r"\bposto\b", "posh-toh"),
+    (r"\bkosha\b", "ko-shaa"),
+    (r"\bkochuri\b", "ko-choo-ree"),
+    (r"\bkoraishutir\b", "ko-rye-shoo-teer"),
+    (r"\baloor\s+dum\b", "aa-loor dom"),
+    (r"\bchhena\b", "chhay-naa"),
+    (r"\bsattu\b", "sut-too"),
+    (r"\bchire\b", "chee-ray"),
+    (r"\bchhola\b", "chho-laa"),
+    (r"\bshaak\b", "shaak"),
+    (r"\bmakhana\b", "maa-khaa-naa"),
+    (r"\bpoha\b", "po-haa"),
+    (r"\bdalia\b", "daa-lee-aa"),
+    (r"\bbhaja\b", "bhaa-jaa"),
     (r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams"),
     (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
     (r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius"),
@@ -859,7 +903,7 @@ def format_ass_time(seconds: float) -> str:
   return f"{hrs}:{mins:02d}:{secs:05.2f}"
 
 
-def write_ass_subtitles(all_words: List[dict], out_ass_path: str, words_per_caption: int = 6):
+def write_ass_subtitles(all_words: List[dict], out_ass_path: str, words_per_caption: int = 5):
   header = f"""[Script Info]
 Title: AI Newsroom Broadcast Subtitles
 ScriptType: v4.00+
@@ -1087,12 +1131,12 @@ async def run_audio_pipeline():
 
   special_regions = {
       "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
-      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "OTT", "ANIME", "WOMEN_WINS",
-      "TRAVEL", "COMEBACK", "REMEDY",
+      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM", "EATING_HABITS", "SELFIE",
+      "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY",
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
   if slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    news_cap_sec = 660.0 if slot == "PINK_BULLETIN" else 690.0
+    news_cap_sec = 750.0 if slot == "PINK_BULLETIN" else 690.0
     special_cap_sec = 0.0
     edition_max_sec = news_cap_sec
   else:

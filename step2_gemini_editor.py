@@ -65,11 +65,11 @@ EDITION_CONFIG = {
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
         "mode": "PINK_F2F",
-        "max_seconds": 660,
-        "news_count": 6,
-        "word_min": 1120,
-        "word_max": 1260,
-        "bonus_label": "2-Sister Story Arc (1-5: Weather Beauty -> Indian Fashion -> Global Guest -> Selfie -> OTT/Anime) + Bonus #6 Woman Achiever",
+        "max_seconds": 750,
+        "news_count": 8,
+        "word_min": 1260,
+        "word_max": 1440,
+        "bonus_label": "2-Sister Story Arc (1-7: Weather Beauty -> Indian Fashion -> Global Guest -> Ladies Gym -> Eating Habits -> Selfie -> OTT/Anime) + Bonus #8 Woman Achiever",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
@@ -600,6 +600,73 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
     print(f"[Step 2 | Deep Fetch] Rank #{rk} ({st.get('category_slug', '')}): {len(dossier)} distinct source(s), {total_chars} chars loaded.", flush=True)
 
 
+def attach_official_metrics_to_stories(stories: List[dict], db_path: str = DB_PATH) -> List[dict]:
+  """Matches official government/central-bank releases in DB to each winning story & returns top macro indicators."""
+  if not os.path.isfile(db_path):
+    return []
+  conn = sqlite3.connect(db_path)
+  conn.row_factory = sqlite3.Row
+  cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+  off_rows = [
+      dict(r)
+      for r in conn.execute(
+          """
+          SELECT source, region, title, summary, published_at
+          FROM articles
+          WHERE bucket = 'OFFICIAL_METRICS' AND fetched_at >= ?
+          ORDER BY fetched_at DESC
+          LIMIT 600
+          """,
+          (cutoff_iso,),
+      ).fetchall()
+  ]
+  conn.close()
+  if not off_rows:
+    return []
+
+  indexed_off = [
+      (r, normalize_tokens(f"{r.get('source', '')} {r.get('title', '')} {r.get('summary', '')}"))
+      for r in off_rows
+  ]
+  for st in stories:
+    ref_blob = " ".join([
+        str(st.get("category_slug", "")),
+        str(st.get("category", "")),
+        str(st.get("flashpoint_summary", "")),
+        " ".join(st.get("key_metrics_or_facts") or []),
+    ])
+    st_tok = normalize_tokens(ref_blob)
+    st_reg = str(st.get("region", "INDIA")).upper()
+    scored = []
+    for r, o_tok in indexed_off:
+      overlap = len(st_tok & o_tok)
+      if overlap >= 2:
+        reg_bonus = 1 if (st_reg in ("INDIA", "WEST_BENGAL") and r.get("region") == "INDIA") else 0
+        scored.append((overlap + reg_bonus, r))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    matched = [
+        {
+            "official_agency": r["source"],
+            "title": r["title"],
+            "summary": (r.get("summary") or "")[:320],
+            "published_at": str(r.get("published_at") or "")[:10],
+        }
+        for _, r in scored[:4]
+    ]
+    if matched:
+      st["official_metrics_reference"] = matched
+      print(f"[Step 2 | Official Metrics] Rank #{st.get('rank')} matched {len(matched)} official gov/central-bank release(s).", flush=True)
+
+  # Top India & Global macro indicators for Markets/Economy segments
+  macro_agencies = ("India RBI", "India PIB", "India SEBI", "India MoSPI", "US Federal Reserve", "US BLS", "IMF", "Eurozone ECB", "WTO")
+  macro_picks = [
+      {"agency": r["source"], "title": r["title"], "summary": (r.get("summary") or "")[:200]}
+      for r in off_rows
+      if any(r["source"].startswith(ag) for ag in macro_agencies)
+  ][:10]
+  return macro_picks
+
+
 def clean_and_parse_json(raw_text: str) -> Any:
   clean = raw_text.strip()
   if clean.startswith("```"):
@@ -808,7 +875,7 @@ class MainStoryPackage(BaseModel):
   region: str = Field(
       description=(
           "WEST_BENGAL, INDIA, WORLD, ASTROLOGY, WEATHER, MARKETS, BULLION, CULINARY, SPORTS_OTT, WELLNESS, "
-          "BEAUTY_WEATHER, BEAUTY_GLOBAL, FASHION, SELFIE, OTT, ANIME, WOMEN_WINS, TRAVEL, COMEBACK, or REMEDY"
+          "BEAUTY_WEATHER, BEAUTY_GLOBAL, FASHION, LADIES_GYM, EATING_HABITS, SELFIE, OTT, ANIME, WOMEN_WINS, TRAVEL, COMEBACK, or REMEDY"
       )
   )
   source_lang: str
@@ -1001,6 +1068,64 @@ def fetch_recently_aired_stories(db_path: str = DB_PATH, hours: int = 72, limit:
   return [dict(r) for r in rows]
 
 
+BENGALI_MOULD_AND_WEIGHTING_RULE = """
+### LOCAL AVAILABILITY WEIGHTING (MANDATORY FOR BEAUTY, FASHION, REMEDIES, FOOD & LIFESTYLE SUGGESTIONS):
+Rank and prioritize EVERY practical suggestion using this strict accessibility multiplier:
+- **1.5x (TOP PRIORITY — Everyday Bengali Home / Home-Prepared):** First choice must be DIY home remedies, kitchen-shelf ingredients, and wardrobe staples already sitting in a normal Bengali home (*kacha holud / raw turmeric, tok doi / curd, besan, modhu / honey, chaler guro / rice water, pure narkel tel / coconut oil, shorsher tel / mustard oil, malai, tulsi, neem, lebu, ada, ajwain, mouri, Boroline, glycerin, cotton tant saree, Ma's almirah dupattas & classic kurtis*).
+- **1.3x (SECOND PRIORITY — Easily Found in Kolkata Markets, Not Daily Kitchen Stock):** Next priority goes to affordable finds easily picked up in Kolkata local bazaars (*Gariahat, New Market, Hatibagan, Dakshinapan, Burrabazar, Shyambazar, or a para ayurvedic/handloom shop*) — e.g. *multani mitti, pure chandan, gulab jal, cold-pressed almond/castor oil, shikakai, mulethi, ashwagandha, Jamdani, Kantha stitch, Baluchari, handloom mulmul, oxidized jhumkas, juttis, Gondhoraj, Gobindobhog*.
+- **1.1x (THIRD PRIORITY — Easily Available Across Wider India, Not Everyday Kolkata Bazaar):** Pan-India pharmacy/online basics or regional weaves (*niacinamide, hyaluronic acid, ceramide moisturizer, gel SPF, Chanderi, Chikankari, Bandhani, Kalamkari, Indo-western co-ords* on Nykaa/Myntra/Indian pharmacies).
+- **1.0x (Global / Imported Specialty):** Whenever a global guest or trend mentions an imported item (like *Korean rice essence, French thermal mist, Kenyan baobab oil*), ALWAYS add an instant **1.5x Bengali-home swap** or **1.3x Kolkata-market alternative** so any listener can actually try it tonight!
+
+### THE KOLKATA PERSON / BENGALI MOULD (VOICE & PERSPECTIVE ACROSS EVERY SEGMENT):
+- Everything is explained by a sharp, warm, well-read **Kolkata person** speaking in natural, clean Indian English—**put the Bengali mould into how you frame every topic** (authentic local sensibility, never exaggerated caricature!).
+- Use familiar Kolkata & Bengal mental frames naturally where they fit: *Gariahat/New Market/Hatibagan* value-for-money instincts, *Ma-Thakuma'r totka* (home wisdom), *Biye Bari* / winter *Poush* / *parar adda* warmth, *Howrah/Sealdah/Metro/EM Bypass* commuter reality, and middle-class Bengali practicality (asking *"Does this actually work for our humidity, budget, and daily routine?"*).
+- Keep Bengali cultural words crisp, natural, and instantly clear in English context (*totka, adda, biye bari, parar dokan, kacha holud, tok doi, chaler guro, narkel tel, jamdani, tant, almirah, nolen gur*)—never heavy academic jargon and never childish tone.
+"""
+
+_WEIGHT_15X_RE = re.compile(
+    r"\b(home\s+remed|diy|homemade|home[\s-]prepared|kitchen|turmeric|haldi|holud|curd|yogurt|tok\s+doi|"
+    r"besan|gram\s+flour|honey|modhu|rice\s+water|rice\s+flour|chaler|coconut\s+oil|narkel|mustard\s+oil|"
+    r"shorshe|aloe\s+vera|tulsi|neem|lemon|lebu|ginger|milk|malai|ghee|oatmeal|green\s+tea|glycerin|"
+    r"boroline|vaseline|cotton\s+saree|tant|kurti|dupatta|khichdi|khichuri|masoor\s+dal|posto|jhol|"
+    r"bhaja|ajwain|saunf|mouri|clove|cinnamon|cardamom|elaichi|jaggery|nolen\s+gur|black\s+pepper|"
+    r"fenugreek|methi|curry\s+leaves|hibiscus|amla|cucumber|potato|tomato|raw\s+milk|"
+    r"chhena|paneer|sattu|chire|poha|chhola|chickpea|sprouts|shaak|spinach|palak|makhana|dalia|"
+    r"boiled\s+egg|dim|rohu|katla|moong|masoor|dal|panta|bodyweight|home\s+workout|stretching|posture)\b",
+    re.I,
+)
+_WEIGHT_13X_RE = re.compile(
+    r"\b(kolkata|bengal|bengali|gariahat|new\s+market|hatibagan|burrabazar|dakshinapan|shyambazar|"
+    r"jamdani|kantha|baluchari|tussar|dhakai|mulmul|khadi|handloom|oxidized|jhumka|bindi|kajal|"
+    r"sandalwood|chandan|multani\s+mitti|fuller'?s\s+earth|rose\s+water|gulab\s+jal|castor\s+oil|"
+    r"almond\s+oil|sesame\s+oil|shikakai|reetha|bhringraj|brahmi|ashwagandha|triphala|mulethi|"
+    r"licorice|saffron|kesar|camphor|eucalyptus|gondhoraj|gobindobhog|kasundi|ayurved|herbal|"
+    r"linen|silk\s+saree|jutti|kolhapuri|potli|cotton\s+dress)\b",
+    re.I,
+)
+_WEIGHT_11X_RE = re.compile(
+    r"\b(india|indian|nykaa|myntra|ajio|purplle|tira|fabindia|westside|zudio|niacinamide|hyaluronic|"
+    r"ceramide|salicylic|glycolic|vitamin\s+c|retinol|spf|sunscreen|lip\s+tint|serum|moisturizer|"
+    r"cleanser|toner|banarasi|chanderi|bandhani|chikankari|ikat|kalamkari|organza|georgette|"
+    r"lehenga|anarkali|palazzo|co-ord|indo[\s-]western|saree|salwar|ethnic|festive\s+wear)\b",
+    re.I,
+)
+
+
+def compute_bengali_accessibility_weight(item: dict) -> tuple[float, str]:
+  """Scores lifestyle/beauty/fashion/food candidates: 1.5x Bengali home -> 1.3x Kolkata market -> 1.1x India market."""
+  bkt = str(item.get("bucket", "NEWS")).upper()
+  if bkt not in ("BEAUTY_FASHION", "FOOD", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "WOMEN_FITNESS", "WOMEN_NUTRITION"):
+    return 1.0, "STANDARD"
+  blob = f"{item.get('title', '')} {item.get('summary', '')} {item.get('source', '')}"
+  if _WEIGHT_15X_RE.search(blob):
+    return 1.5, "BENGALI_HOME_1.5X"
+  if _WEIGHT_13X_RE.search(blob) or str(item.get("region", "")).upper() == "WEST_BENGAL":
+    return 1.3, "KOLKATA_MARKET_1.3X"
+  if _WEIGHT_11X_RE.search(blob) or str(item.get("region", "")).upper() == "INDIA":
+    return 1.1, "INDIA_MARKET_1.1X"
+  return 1.0, "GLOBAL_1.0X"
+
+
 def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH) -> List[dict]:
   conn = sqlite3.connect(db_path)
   conn.row_factory = sqlite3.Row
@@ -1051,8 +1176,8 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
   allowed_buckets = {
       "MORNING": {"NEWS"},
       "EVENING": {"NEWS"},
-      "PINK_BULLETIN": {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "NEWS"},
-      "OWLS_BOX": {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "NEWS"},
+      "PINK_BULLETIN": {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION", "NEWS"},
+      "OWLS_BOX": {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD", "NEWS"},
   }.get(edition_slot, {"NEWS"})
   max_age_hr = 336.0 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
 
@@ -1105,11 +1230,17 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
       deduped.append(cand)
       deduped_indexed.append((c_low, c_tok))
 
-  # Prioritize multi-paper viral buzz first, then freshest breaking stories (newest age_hours first)
+  for cand_item in deduped:
+    lw, ltier = compute_bengali_accessibility_weight(cand_item)
+    cand_item["local_weight"] = lw
+    cand_item["local_tier"] = ltier
+
+  # Prioritize multi-paper buzz & 1.5x/1.3x/1.1x Bengali/Kolkata/India accessibility on lifestyle buckets, then freshness
   deduped.sort(
       key=lambda x: (
           1 if x.get("bucket", "NEWS") != "NEWS" else 0,
-          int(x.get("buzz_count", 1)),
+          round(int(x.get("buzz_count", 1)) * float(x.get("local_weight", 1.0)), 2),
+          float(x.get("local_weight", 1.0)),
           -(float(x["age_hours"]) if x.get("age_hours") is not None else 12.0),
       ),
       reverse=True,
@@ -1147,14 +1278,15 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
 
   if edition_slot in ("PINK_BULLETIN", "OWLS_BOX"):
     active_topic_buckets = (
-        ("WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME")
+        ("WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION")
         if edition_slot == "PINK_BULLETIN"
-        else ("OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS")
+        else ("OTT_ANIME", "SPORTS", "TRAVEL", "COMEBACKS", "WOMEN_WINS", "FOOD")
     )
+    per_bkt_limit = 30 if edition_slot == "PINK_BULLETIN" else 28
     topic_pool: List[dict] = []
     for bkt in active_topic_buckets:
       bkt_items = [c for c in deduped if c.get("bucket") == bkt]
-      topic_pool.extend(_pick_diverse_pool(bkt_items, limit=46, max_per_source=2))
+      topic_pool.extend(_pick_diverse_pool(bkt_items, limit=per_bkt_limit, max_per_source=2))
     wb_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"], 15, 2)
     india_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"], 15, 2)
     world_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"], 8, 2)
@@ -1485,8 +1617,30 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
       {"title": "Weekend Heritage Cafe & Photoshoot", "setup": "The two sisters planned a Saturday heritage cafe hop in South Kolkata and want dewy skin, chic handloom fusion, and natural window selfies."},
       {"title": "Post-Exam Glow-Up Reset", "setup": "After exhausting late nights and dull tired skin, Sohini asks Nandini for an instant weekend reset from skincare to cozy binge shows."},
       {"title": "Family Anniversary Dinner Tonight", "setup": "Their parents' anniversary dinner is coming up—Sohini needs a quick glow fix, an elegant saree pairing, and flattering low-light dinner selfies."},
-      {"title": "Chilly Afternoon Cupboard Detox", "setup": "Clearing out their winter wardrobe over afternoon tea turns into discovering hidden ethnic gems, fixing dry skin, and picking a cozy watch."},
+      {"title": "Chilly Afternoon Cupboard Detox", "setup": "Clearing out their winter wardrobe over afternoon snacks turns into discovering hidden ethnic gems, fixing dry skin, and picking a cozy watch."},
       {"title": "Last-Minute Reception Invite Rescue", "setup": "A surprise wedding reception invite just landed in the family WhatsApp group—Nandini helps Sohini pull together skin, outfit, and poses in one go."},
+      {"title": "Gariahat & Hatibagan Shopping Haul Trial", "setup": "Back home with bags from Gariahat and Hatibagan, Sohini needs a fast kitchen rescue for dusty tired skin before trying on her new cotton sarees and testing mirror selfies."},
+      {"title": "Cousin's Boubhat Evening Prep", "setup": "The day after a late wedding night, Sohini's skin feels dull from heavy makeup—Nandini whips up a gentle Bengali home glow reset and lighter handloom look for the Boubhat."},
+      {"title": "Kolkata Book Fair (Boi Mela) Day Out", "setup": "Hours of walking around Boi Mela mean dust, sun, and endless book-stall photos—Sohini wants sweat-proof skincare, breathable ethnic fusion, and effortless candid poses."},
+      {"title": "Best Friend's Sangeet & Mehendi Night", "setup": "With a high-energy sangeet night ahead, Sohini wants a natural home-kitchen glow, twirl-friendly Indian wear from her almirah, and blur-free dance-floor photo tips."},
+      {"title": "Sudden Kolkata Shower Commute Rescue", "setup": "Caught in unexpected Kolkata drizzle on the way back, Sohini battles frizz and damp dull skin while Nandini plans a quick home reset and crisp evening outfit swap."},
+      {"title": "Raiding Ma's Vintage Saree Trunk", "setup": "Opening Ma's old steel trunk uncovers classic Tant, Tussar, and Jamdani sarees—Nandini shows Sohini how to style heritage weaves fresh for modern portraits."},
+      {"title": "Big Video-Call Interview Tomorrow", "setup": "Prepping for an important online job interview, Sohini wants fresh camera-ready skin using kitchen staples, sharp solid-color kurtis, and natural window framing."},
+      {"title": "Sunday Morning Princep Ghat & Park Street", "setup": "Planning a breezy riverside walk at Princep Ghat followed by Park Street brunch—needs lightweight skin protection, pastel ethnic wear, and golden-hour selfie angles."},
+      {"title": "Para Cultural Evening & Recital", "setup": "Getting ready for a neighborhood Rabindra Sangeet and cultural evening at the local auditorium—Sohini wants graceful Bengali styling, subtle glow, and stage-light photo fixes."},
+      {"title": "Post-Train Journey Skin Recovery", "setup": "Just stepped off an overnight express train at Howrah feeling dehydrated and rumpled—Nandini guides a 15-minute home skin revival and fresh outfit pick before guests arrive."},
+      {"title": "Cousin's Annaprashan Morning Ceremony", "setup": "A bright morning family rice ceremony means harsh courtyard sunlight and non-stop relatives' cameras—Sohini wants cool radiant skin, comfy festive wear, and relaxed poses."},
+      {"title": "Terrace Birthday Dinner for Bestie", "setup": "Hosting a fairy-lit Kolkata rooftop birthday dinner for a close friend—the sisters trade kitchen glow shortcuts, bold color-block pairings, and clean night-mode selfie tips."},
+      {"title": "Sector V & Metro Week Exhaustion Reset", "setup": "Five days of harsh office AC and Metro dust left Sohini's skin parched—time for a Friday home-remedy spa, effortless weekend ethnic wear, and a comfort binge."},
+      {"title": "Indian Museum & Art Gallery Weekend", "setup": "Planning a quiet afternoon at the Indian Museum and Academy of Fine Arts—Sohini wants artsy handloom fusion, bare-skin glow, and aesthetic candid camera angles."},
+      {"title": "Festive Family Portrait Day at Home", "setup": "Everyone in the family is finally home together for a proper balcony photo session—prepping quick home face masks, coordinated Indian shades, and flattering group poses."},
+      {"title": "Month-End Zero-Cost Glow Challenge", "setup": "Last week before salary day! Sohini challenges Nandini to nail a full skincare fix, almirah outfit remix, and sharp selfies using strictly zero-cost Bengali home staples."},
+      {"title": "Cousins Crashing Over for a Sleepover", "setup": "Cousins are piling into their bedroom tonight—the sisters mix homemade kitchen packs, swap dupattas, test cozy indoor selfies, and shortlist women-led shows."},
+      {"title": "College Street & North Kolkata Walk", "setup": "Heading out for a nostalgic North Kolkata lanes and Coffee House morning—needs humidity-proof skin care, retro Bengali handloom styling, and vintage-frame selfie tricks."},
+      {"title": "Festive Morning Courtyard Puja Prep", "setup": "A bright festive morning calls for classic yellow-and-contrast ethnic combinations, a quick kacha-holud kitchen glow, and sunlit balcony photo angles."},
+      {"title": "Rooftop Evening Family Adda", "setup": "A breezy Kolkata terrace get-together with neighbors and cousins—needs wind-proof hair and skin prep, smart dupatta draping, and crisp evening phone portraits."},
+      {"title": "Rabindra Sarobar Morning Walk Glow", "setup": "Starting a morning walk routine around the lakes, Sohini wants fast post-sweat home skin care, easy walk-to-errand kurti styling, and fresh no-makeup selfies."},
+      {"title": "Dakshinapan Craft Exhibition Hop", "setup": "Heading to a South Kolkata handloom and craft exhibition at Dakshinapan—Sohini wants effortless indie-ethnic styling, light home-prepped glow, and clean mirror shots."},
   ]
   owls_situations = [
       {"title": "Midnight Sudden Weekend-Escape Fever", "setup": "Wide awake past midnight on living-room cushions, Koel suddenly wants to book an impromptu trip while Shreya refuses to budge before picking tonight's thriller."},
@@ -1494,8 +1648,8 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
       {"title": "Post-Match Adrenaline Couch Hangout", "setup": "Still buzzing from tonight's sports action, Shreya, Koel, and Mohua refuse to sleep and slide into OTT ratings, road-trip plans, and winter chills."},
       {"title": "Winter Blanket Binge & Snack Night", "setup": "Wrapped in shawls after dinner, the trio debates what deserves an 8+ rating tonight before daydreaming about misty hills and cozy home remedies."},
       {"title": "Long-Weekend Bucket List Session", "setup": "With a weekend right around the corner, Mohua opens a travel list on the couch while Shreya and Koel debate binge-watches and chilly weather."},
-      {"title": "Friend Back in Town Late-Night Catch-Up", "setup": "Celebrating having all three back in the same living room after weeks, trading show recommendations, sports laughs, and inspiring stories."},
-      {"title": "Breezy Balcony & Winter Chill Adda", "setup": "Stepping back inside from a chilly Kolkata balcony, they warm up with honest OTT reviews, travel daydreams, and Didi's bedtime kitchen ritual."},
+      {"title": "Full-Squad Late-Night Living Room Adda", "setup": "All three claim their favorite corners of the living-room cushions tonight, trading bold OTT scores, sports laughs, dream drives, and inspiring stories."},
+      {"title": "Breezy Balcony & Night Chill Adda", "setup": "Stepping back inside from a chilly Kolkata balcony, they warm up with honest OTT reviews, travel daydreams, and Didi's bedtime kitchen ritual."},
       {"title": "Post-Wedding Exhausted Decompression", "setup": "Finally out of heavy festive clothes after a long evening out, the three flop onto the sofa for mindless comfort shows, sports updates, and throat care."},
       {"title": "Midweek Burnout Sofa Reset", "setup": "Drained from a chaotic midweek, Koel and Shreya ask Mohua for one killer binge pick, one realistic escape, and a goosebumps comeback story."},
       {"title": "Misty Foggy Night Stuck Indoors", "setup": "Thick winter mist outside cancels late-night plans, turning their living room into a cozy hub of anime ratings, sports talk, and warm remedies."},
@@ -1503,6 +1657,28 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
       {"title": "Late-Night Cravings & Watchlist Debate", "setup": "Arguing over midnight snacks turns into a full-blown rating war over OTT/anime drops, sports highlights, and tomorrow's weather check."},
       {"title": "Payday Weekend Splurge vs. Save Chat", "setup": "Debating whether to splurge on a quick Indian getaway or stay in for a cozy OTT/anime marathon under blankets."},
       {"title": "Cozy Lamp-Lit Living Room Wind-Down", "setup": "Phones on silent and warm lamps on, the three close friends trade their best entertainment, travel, sports, and real-life grit stories before bed."},
+      {"title": "Power-Cut Rooftop Breeze Adda", "setup": "A brief para power cut sends Shreya, Koel, and Mohua onto the breezy rooftop with charged phones, debating top OTT ratings, dream road trips, and sports drama."},
+      {"title": "Midnight Muri-Chanachur & Thriller Night", "setup": "Passing around a bowl of spicy muri and chanachur on the floor cushions, the trio argues over which crime thriller deserves a 9/10 before planning a weekend drive."},
+      {"title": "Post-Derby Football Fever Living Room", "setup": "Still fired up after a tense Kolkata football night, Koel keeps dissecting goals while Shreya and Mohua steer the adda toward anime, hill trips, and bedtime care."},
+      {"title": "Late-Night Rainstorm on the Grille", "setup": "Rain drumming against the Kolkata window grille turns midnight into peak adda—ranking moody web series, trading misty mountain routes, and prepping warm kitchen remedies."},
+      {"title": "Insomnia Doom-Scroll Intervention", "setup": "Catching each other endlessly scrolling past midnight, they toss their phones onto the table to swap real OTT gems, sports highlights, travel dreams, and sleep tips."},
+      {"title": "Distant Train Horn Travel Daydream", "setup": "Hearing a late-night express train horn sparks a wild debate over the best Indian sleeper-train routes from Howrah and Sealdah, anime to download, and comeback grit."},
+      {"title": "Post-Late-Shift Office Rescue", "setup": "Koel just logged off a grueling late shift—Shreya and Mohua rescue her night with sharp 10-point show verdicts, quick sports recaps, and screen-fatigue remedies."},
+      {"title": "Month-End Broke Home Theater Night", "setup": "Zero budget left for eating out this week, so the living room turns into a free home theater—hunting hidden YouTube/OTT gems, budget escapes, and kitchen remedies."},
+      {"title": "Last-Over Cricket Replay Debate", "setup": "Rewatching tense match highlights on the couch turns into a full breakdown of sports drama, bingeable anime, weather updates, and gritty underdog heroes."},
+      {"title": "Imaginary Himalayan Backpack Packing", "setup": "Mohua opens a map of North Bengal and the Himalayas at 11:30 PM, sparking a tug-of-war between mountain treks, coastal drives, and tonight's OTT watchlist."},
+      {"title": "Nearby Marriage-Hall Band Keeping Them Up", "setup": "Distant wedding band music from down the lane kills any chance of early sleep, so the trio leans into loud action/comedy ratings, travel chat, and calming remedies."},
+      {"title": "Solo-Trip vs. Chaotic Group-Trip Clash", "setup": "Shreya insists solo travel is freeing while Koel votes for chaotic highway road trips—spinning into destination routes, weather checks, OTT picks, and bedtime care."},
+      {"title": "Old-School vs. New-Gen Anime Showdown", "setup": "A playful couch argument over classic anime legends versus brand-new seasonal drops kicks off tonight's ratings, sports banter, travel dreams, and comeback tales."},
+      {"title": "Post-Feast Heavy Dinner Digestion Adda", "setup": "Stuffed after a massive family dinner, nobody can lie down yet—staying awake with crisp show reviews, road-trip plans, sports scores, and Didi's digestion remedy."},
+      {"title": "Friday Midnight No-Alarm Celebration", "setup": "With zero alarms set for tomorrow morning, the trio stretches out on cushions for a double-feature OTT/anime rating war, weekend weather check, and getaway picks."},
+      {"title": "Early-Morning Airport Cab Wait-Out", "setup": "Staying awake until a friend's 4 AM Kolkata airport cab turns into an all-night session of thriller reviews, travel hacks, sports thrills, and soothing kitchen sips."},
+      {"title": "Waterlogged Weekend Indoor Binge Rescue", "setup": "Wet Kolkata streets ruined outdoor plans, so Shreya, Koel, and Mohua map out the ultimate indoor marathon, dream dry-weather escapes, and cozy remedies."},
+      {"title": "Secret College-Gang Reunion Trip Plot", "setup": "Sketching out a surprise reunion getaway on a notepad leads from Kolkata commute math to weather forecasts, sports chatter, and inspiring underdog stories."},
+      {"title": "Midnight Biryani-Craving Distraction", "setup": "Trying hard not to order midnight biryani, the three distract themselves with spicy OTT ratings, thrilling match recaps, regional travel spots, and calming remedies."},
+      {"title": "Quiet Post-Festival Wind-Down Night", "setup": "After days of noisy crowds and festive chaos, the quiet lamp-lit room feels perfect for sleeper-hit cinema, peaceful offbeat hills, comeback grit, and 12-Rashi peeks."},
+      {"title": "Mid-Month Routine Shake-Up Chat", "setup": "Feeling stuck in the same weekday loop, the trio trades goosebumps real-life comeback stories, energizing sports moments, fresh anime gems, and one realistic weekend trip."},
+      {"title": "Midnight Kolkata Skyline Reset", "setup": "Watching the quiet city skyline past midnight sparks candid talk on what to binge tonight, where to drive next, tomorrow's weather chill, and peaceful bedtime habits."},
   ]
   evening_moods = {
       0: {"weekday": "Monday", "mood": "Monday 7 PM Commute Exhale — wrapping up a heavy start to the week with clear money moves, quick dinner comfort, and tomorrow's plan."},
@@ -1703,6 +1879,9 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           (r"\bMASH\s*,\s*BRISHA\b", "MESH, BRISHA"),
           (r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari"),
           (r"\bFORTY[\s-]+FIVE\s+DEGREE\b", "45°"),
+          (r"\bHC\b", "HIGH COURT"),
+          (r"\bSC\b", "SUPREME COURT"),
+          (r"\bEC\b", "ELECTION COMMISSION"),
       )
       for pat, rep in typo_fixes:
         s = re.sub(pat, rep, s, flags=re.I)
@@ -1902,45 +2081,55 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
         ],
     }
     instructions = """
-### THE PINK BULLETIN — CONTINUOUS 2-SISTER ADDA STORY (SEGMENTS 1–5) + SEGMENT 6 BONUS:
+### THE PINK BULLETIN — CONTINUOUS 2-SISTER ADDA STORY (SEGMENTS 1–7) + SEGMENT 8 BONUS:
 **TRUE LOCAL KOLKATA ADDA + PLAYFUL BANTER:** **NANDINI** & **SOHINI** (`voice_accent: "INDIA"`) talk like two real sisters living under one roof who chat EVERY SINGLE DAY—NEVER say *"long time no see"* or *"feels like ages"*!
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On **Sunday**, everyone has a holiday (lazy sleep-in, family adda, zero boss/office talk). On **Saturday**, tease playfully about who got the day off vs. who is stuck working. On **Weekdays (Mon–Fri)**, everyone is tired with no holiday—drop chatty check-ins (*"How was your day?"*, *"Did your manager leave early today?"*, *"Survived the Metro rush?"*).
 - **PLAYFUL TEASING & AFFECTIONATE MOCK QUARRELING:** Weave warm sisterly squabbles throughout (*"Don't lie, you stole my favorite dupatta last week!"*, *"Excuse me, who takes 40 minutes in the bathroom?"*, *"Hey, stop blaming me!"*, *"Wait, seriously?"*, *"Same problem, yaar!"*). Mix short 2–5 word reactions with casual 8–13 word spoken lines!
 - **SIMPLE LOCAL ENGLISH — KEEP FOREIGN REMEDIES & REAL TERMS INTACT:** Keep the exact foreign ritual/ingredient (`baobab oil`, `Kyoto rice water`, `phocomelia`) and guest character, just explain it inline in effortless everyday English (*"It's baobab oil from a desert tree back in Kenya—super light, just two drops with honey"*). NEVER use heavy magazine copy (*"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"mercantile"*).
-- **STORY-BUILDER RULE:** Segments **1–5** play out as ONE continuous hangout inside `todays_story_situation` (**5 to 7 natural turns per beat**) + **2 to 3 super-plain `card_takeaways`** (5–9 words each).
+- **STORY-BUILDER RULE:** Segments **1–7** play out as ONE continuous hangout inside `todays_story_situation` (**5 to 7 natural turns per beat**) + **2 to 3 super-plain `card_takeaways`** (5–9 words each). Note the sister dynamic: **NANDINI is the elder sister (`Didi`)** and **SOHINI is the younger sister**.
 
 - **SHOW-OVERVIEW OPENER (`intro_beat` — 22–30 WORDS ACROSS 2 TURNS — FULL SHOW TEASE):**
   - Set `intro_beat.screen_headline` to a crisp **2–4 word ALL-CAPS SHOW TITLE** (e.g. `GLOW, STYLE & WINS`, `YOUR DAILY GLOW-UP`) — NEVER spoil Segment #1's exact tip on Frame 1!
-  - Turn 1 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Quick check-in matched to `day_and_holiday_context` + tease `todays_story_situation` (skin fix, Indian fashion & selfie tricks).
-  - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Tease the rest of today's mix—our global beauty guest, women-led OTT picks, and an inspiring bonus woman achiever!
-  - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Skin fixes, Indian fashion, selfies & women wins"]`).
+  - Turn 1 (`SOHINI`, `INDIA`, `PLAYFUL_TEASING`): Quick check-in matched to `day_and_holiday_context` + tease `todays_story_situation` (skin fix, Indian fashion, gym & eating hacks).
+  - Turn 2 (`NANDINI`, `INDIA`, `COZY_INTIMATE`): Tease the rest of today's mix—our global beauty guest, selfie angles, women-led OTT picks, and an inspiring bonus woman achiever!
+  - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Skin, fashion, gym, eating habits & women wins"]`).
 
 1. **Segment #1 — Weather Beauty Fix (`region: "BEAUTY_WEATHER"`, `category: "WEATHER BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats):**
-   - **LEAD WITH THE FIX & MISTAKE FIRST (NEVER open with a dry weather report!):**
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Immediately deliver the 30-second damp-skin moisture seal to save Sohini's skin for `todays_story_situation`—weaving today's exact Kolkata night min chill & daytime max from `live_kolkata_and_india_weather` in naturally *after* the hook!
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`): Call out the relatable winter mistake Sohini still makes (e.g., steaming hot-water face washes) + easy swap, ending with a bridge to the cupboard (*"Okay skin is sorted—now open the cupboard!"*).
+   - **1.5x BENGALI HOME REMEDY PRIORITY:** Prioritize a **home-prepared Bengali kitchen totka** (1.5x: *kacha holud + tok doi, modhu + raw milk, soaked chaler guro, pure narkel tel, glycerin + lebu, Boroline*—all already at home!) or a **1.3x Kolkata-market staple** (*gulab jal, pure chandan, multani mitti*) BEFORE mentioning any 1.1x store-bought serum!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Lead immediately with the fast home-kitchen skin fix for `todays_story_situation`—weaving today's exact Kolkata night min chill & daytime max from `live_kolkata_and_india_weather` naturally *after* the hook!
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`): Call out the relatable winter mistake Sohini still makes + a zero-cost Bengali home swap, ending with a bridge to the almirah.
 
 2. **Segment #2 — Indian Dress & Fashion Formulas for Ages 15–45 (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats):**
-   - **MOVED EARLY FOR VISUAL SAVE-POWER (COLOR SWATCHES + OUTFIT ART BEFORE 1:15):**
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "A + B = VIBE"`): Staying inside `todays_story_situation`, they raid the cupboard to nail a fresh **A + B** silhouette & footwear pairing for ages 15–45.
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`): Lock **2 fresh 2-Color Power Combos** (respecting 14-day anti-repeat!) and put exact `COLOR + COLOR` chips in `screen_bullets` (e.g. `["MAROON + IVORY", "MUSTARD + INDIGO"]`) so colored swatches render automatically! End by noticing their global friend calling or walking in.
+   - **1.5x HOME ALMIRAH -> 1.3x KOLKATA BAZAAR -> 1.1x INDIA MARKET:** First restyle what is already in a Bengali home almirah (1.5x: *Ma's cotton tant saree, classic kurta, contrast dupatta*) or easy Kolkata market picks (1.3x: *Gariahat / Hatibagan / Dakshinapan Jamdani, Kantha, mulmul, oxidized jhumkas*) before pan-India online picks (1.1x)!
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "A + B = VIBE"`): Staying inside `todays_story_situation`, they raid the almirah to nail a fresh **A + B** silhouette & footwear pairing for ages 15–45.
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`): Lock **2 fresh 2-Color Power Combos** (respecting 14-day anti-repeat!) and put exact `COLOR + COLOR` chips in `screen_bullets` (e.g. `["MAROON + IVORY", "MUSTARD + INDIGO"]`) so colored swatches render automatically!
 
 3. **Segment #3 — Global Beauty Secret WITH LIVE INTERNATIONAL GUEST (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats):**
-   - **MANDATORY AUDIO PATTERN INTERRUPT (LIVE GLOBAL FEMALE VOICE):** Pull in `todays_global_guest` from `LIVE_GROUNDING_DATA`! Use her exact uppercase `name` as `speaker` and her exact `voice_accent` on EVERY line she speaks—she is their friend from `origin` living in India who dropped by or jumped on call to help with `todays_story_situation`!
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Nandini introduces her naturally; the guest shares her authentic home beauty ritual (`ritual_hint`) & exact kitchen/vanity prep steps, laughing about adapting it to Indian weather.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Sohini asks how it works on Indian wheatish/dusky or oily skin; the guest gives her warm, practical tip before signing off.
+   - **MANDATORY AUDIO PATTERN INTERRUPT (LIVE GLOBAL FEMALE VOICE):** Pull in `todays_global_guest` from `LIVE_GROUNDING_DATA`! Use her exact uppercase `name` as `speaker` and her exact `voice_accent` on EVERY line she speaks!
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Nandini introduces her naturally; the guest shares her authentic home beauty ritual (`ritual_hint`) & exact prep steps.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Sohini asks how to pull this off in Kolkata without buying pricey imported bottles—Nandini & the guest give the exact **1.5x Bengali home-kitchen substitute** or **1.3x Kolkata market equivalent**!
 
-4. **Segment #4 — Everyday Selfie & Pose Tips (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats):**
+4. **Segment #4 — Ladies Gym Tips (30–45 SECONDS | 1 CRISP BEAT | ~70–90 WORDS | `region: "LADIES_GYM"`, `category: "LADIES GYM TIPS"`, `source_article_id: "SPECIAL_LADIES_GYM"`):**
+   - **YOUNGER SISTER (`SOHINI`) TEACHES ELDER SISTER (`NANDINI`):** Mix seamlessly right out of Segment #3! As their global guest signs off, elder sister Nandini stretches her stiff shoulders/back or jokes about feeling low-energy in the outfit for `todays_story_situation`—and younger sister **Sohini playfully steps in as the gym coach** (*"Didi, stop rubbing your neck—let me show you what actually works at the gym!"*).
+   - **STRICT 1 BEAT (5–6 snappy turns, 70–90 words total, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Share **1 concrete, safe, actionable women's gym or strength/posture tip** grounded in today's `WOMEN_FITNESS` source brief (exact movement, sets/reps or duration, form cue, busting a common ladies-gym myth like fearing light dumbbells—tailored for busy Kolkata women).
+   - Populate `visual_stats` with 3–4 crisp rows: `["TARGET: ...", "EXERCISE: ...", "SETS / TIME: ...", "FORM CUE: ..."]`. End with Sohini teasing Nandini to come to the gym tomorrow—setting up Nandini's playful comeback!
+
+5. **Segment #5 — Smart Eating Habits (30–45 SECONDS | 1 CRISP BEAT | ~70–90 WORDS | `region: "EATING_HABITS"`, `category: "EATING HABITS"`, `source_article_id: "SPECIAL_EATING_HABITS"`):**
+   - **ELDER SISTER (`NANDINI`) TEACHES YOUNGER SISTER (`SOHINI`):** Mix seamlessly straight off Sohini's gym talk! Elder sister **Nandini teases right back** (*"Fine, gym queen—you fix my posture, now let me fix what you actually eat!"*).
+   - **STRICT 1 BEAT (5–6 snappy turns, 70–90 words total, `STAT_CALLOUT`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Grounded in today's `WOMEN_NUTRITION` source brief, deliver **1 practical daily eating habit** obeying **1.5x Bengali home kitchen priority** (*chhena, boiled dim, sattu, soaked chhola, tok doi, balanced dal-bhat timing, seasonal shaak, makhana, swapping sugary evening snacks*) before 1.3x Kolkata market or 1.1x Indian market picks. Briefly note food habits support wellness and don't replace a doctor/dietitian.
+   - Populate `visual_stats` with 3–4 crisp rows: `["HABIT: ...", "BENGALI HOME PICK: ...", "BEST TIMING: ...", "SMART SWAP: ..."]`. End naturally with Sohini feeling energized and grabbing her phone to test her look!
+
+6. **Segment #6 — Everyday Selfie & Pose Tips (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats):**
    - Staying inside `todays_story_situation`, Sohini tests her phone camera in the outfit and complains that indoor/venue lights always flatten her face.
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "45° WINDOW LIGHT"`): Nandini gives a crisp, fresh phone lighting & exposure rule (different from any recently aired tip!).
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID POSE"`): Easy natural hand/drape poses for `todays_story_situation`—ending with both sisters laughing and flopping onto the bed exhausted.
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "CANDID POSE"`): Easy natural hand/drape poses for `todays_story_situation`—ending with both sisters laughing and winding down on the bed.
 
-5. **Segment #5 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats):**
-   - Unwinding on the bed after finishing all their prep for `todays_story_situation`, they pick tonight's comfort watch across ALL 5 tiers in `all_ott_and_anime_tiers` (**ALWAYS name exact titles & platforms!**).
+7. **Segment #7 — Women-Led Films, Big/Small/YouTube OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats):**
+   - Unwinding after finishing all their prep for `todays_story_situation`, they pick tonight's comfort watch across ALL 5 tiers in `all_ott_and_anime_tiers` (**ALWAYS name exact titles & platforms!**).
    - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): 2 **strictly women-led / female-protagonist** Indian/Bengali/global films or OTT/YouTube shows—NEVER pick male-led superhero or action blockbusters like *Avengers*, *Pushpa*, or *KGF*!
    - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`): Name 1 specific cozy/smart female-led anime + exact watch platform (Crunchyroll / Netflix / Muse Asia).
 
-6. **Segment #6 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats):**
+8. **Segment #8 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats):**
    - **EXPLICIT BONUS PIVOT:** Nandini pivots cleanly (*"Wait, before we hit play, our bonus story today will genuinely give you goosebumps..."*).
    - **MUST USE THE WOMAN'S REAL NAME** (NEVER vague *"a scholar"*!). Share **1 deep named story today + explicitly save a 2nd named achievement for tomorrow**.
    - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`): Her real name, background & toughest barrier told with warmth.
@@ -1948,10 +2137,10 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 
 - **OUTRO BEAT (`outro_beat` — 36–48 words across 2 turns + VISUAL A-vs-B POLL):**
   - `SOHINI` (`INDIA`, `COZY_INTIMATE`) asks `your_voice_debate_cta` (relatable either/or women's question).
-  - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow Pink Bulletin on The AI Newsroom for beauty, fashion, selfie tips and women's wins—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM and Owl's Box tonight!"*
+  - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow Pink Bulletin on The AI Newsroom for beauty, fashion, fitness, smart eating and women's wins—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM and Owl's Box tonight!"*
   - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`).
 """
-    return instructions, live_data, 6
+    return instructions, live_data, 8
 
   # OWLS_BOX (24-Hr Nightly — Continuous Late-Night Story Arc 1–5 + Bonus #6 + Global Female Drop-Ins)
   weather = fetch_live_india_weather()
@@ -2058,6 +2247,8 @@ def generate_broadcast_package(edition_override: str = ""):
           "age_hours": c.get("age_hours"),
           "sources": c["all_sources"],
           "buzz_count": c["buzz_count"],
+          "local_weight": c.get("local_weight", 1.0),
+          "local_tier": c.get("local_tier", "STANDARD"),
           "title": c["title"],
           "summary": (c["summary"] or "")[:240],
           "full_context": c.get("full_context", "")[:420],
@@ -2071,10 +2262,12 @@ def generate_broadcast_package(edition_override: str = ""):
   if show_mode == "PINK_F2F":
     call1_role_header = f"""
 You are the Chief Showrunner for **{show_name}** (100% Woman-Centric Afternoon Show, Ages 15–45).
-Select **5 Topic-Matched Source Briefs** from the candidates below to fuel today's segments:
-- Brief #1 & #2: **2 Women's Achievement / Empowerment Stories** (Bengal/India/World — Brief #1 will air deeply today; Brief #2 will be saved & teased for tomorrow!).
-- Brief #3 & #4: **2 Women-Led Films, Big/Small/YouTube OTT Shows, or Shojo/Josei Anime Picks** (from OTT_ANIME/Reddit/Jikan candidates).
-- Brief #5: **1 Beauty, Skincare, or Indian Fashion Trend** (from BEAUTY_FASHION/Reddit candidates).
+Select **7 Topic-Matched Source Briefs** from the candidates below to fuel today's 8 segments:
+- Brief #1 & #2: **2 Women's Achievement / Empowerment Stories** (Bengal/India/World — Brief #1 airs today; Brief #2 is saved & teased for tomorrow!).
+- Brief #3 & #4: **2 Women-Led Films, Big/Small/YouTube OTT Shows, or Shojo/Josei Anime Picks** (from `OTT_ANIME` candidates).
+- Brief #5: **1 Beauty, Skincare, or Indian Fashion Trend** (from `BEAUTY_FASHION` — prefer `1.5x` Bengali home / `1.3x` Kolkata market!).
+- Brief #6: **1 Ladies Gym, Strength, Posture or Women's Workout Tip** (from `WOMEN_FITNESS` candidates).
+- Brief #7: **1 Women's Healthy Eating Habit / Smart Nutrition Tip** (from `WOMEN_NUTRITION` — prefer `1.5x` Indian/Bengali home food habits!).
 - STRICTLY EXCLUDE dry male partisan politics, routine crime blotters, and war casualties.
 """
   elif show_mode == "OWLS_ADDA":
@@ -2093,7 +2286,7 @@ You are the Chief Editorial Strategist & Investigative Researcher for "The AI Ne
 Perform **Stage 1: Heavy Analytical Prioritization, Emotional Human-Stake & Debate Extraction** for **{edition_slot}** ({edition_date_display} | {edition_id}).
 """
 
-  target_news_cnt = int(cfg["news_count"]) if show_mode == "NEWS" else 5
+  target_news_cnt = int(cfg["news_count"]) if show_mode == "NEWS" else (7 if show_mode == "PINK_F2F" else 5)
   wb_quota_txt = "2 stories MUST be `WEST_BENGAL`, 4 `INDIA`, and 2 `WORLD`" if target_news_cnt == 8 else "1 to 2 stories MUST be `WEST_BENGAL`"
 
   if show_mode == "NEWS":
@@ -2109,6 +2302,9 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 - **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional newspaper covering the same event.
 - **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — NEVER tag an airline/IT outage or mine blast as `HEALTH`!
 - **Regional Quota:** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ({wb_quota_txt} whenever candidates exist).
+- **STRICT EVENT & LEADER DIVERSITY CAP (NO DUPLICATE SUB-ANGLES!):**
+  - **MAX 1 STORY PER EVENT / TRIP / SUMMIT:** If multiple headlines cover the same trip or crisis (e.g. PM Modi's Miami G20 arrival + Apple/Google CEO talks + Trump bilateral meet), combine their `article_id`s into **ONE single powerhouse story** (`related_article_ids`)—NEVER output 2 or 3 separate Modi/G20 stories in the same slate!
+  - **MAX 1 STORY PER POLITICAL LEADER** across the top slate unless two completely unrelated crises break simultaneously (hard cap: max 2).
 - **Freshness, No-Obituary & Story #1 Lead Rule:** Reject stale/archival items (>24h), quiet obituaries of retired foreign politicians (e.g. 88yo former foreign PMs) when live disasters/summits exist, minor police blotters, dry portal/app launches, and routine PR ceremonies. Story #1 MUST have an active shock verb and a named person, city, or institution.
 
 ### 2. MANDATORY DEBATE, HUMAN STAKE & HISTORICAL DEPTH EXTRACTION (FOR EACH OF THE TOP {target_news_cnt}):
@@ -2125,7 +2321,8 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 """
   else:
     call1_rules_block = f"""
-Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_FASHION`, `OTT_ANIME`, `SPORTS`, `TRAVEL`) and return **5 Distinct Source Briefs** matching the show's exact pillars above + **15 On-Theme English Ticker Highlights** (ZERO murders, arrests, or partisan politics in either briefs or ticker!).
+Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_FASHION`, `OTT_ANIME`, `WOMEN_FITNESS`, `WOMEN_NUTRITION`, `SPORTS`, `TRAVEL`, `COMEBACKS`, `FOOD`) and return **{target_news_cnt} Distinct Source Briefs** matching the show's exact pillars above + **15 On-Theme English Ticker Highlights** (ZERO murders, arrests, or partisan politics in either briefs or ticker!).
+- **LOCAL ACCESSIBILITY PRIORITY (`local_weight`):** For beauty, skincare, fashion, food, and lifestyle selections, strongly favor **`1.5x` (`BENGALI_HOME_1.5X`)** home remedies/home-prepared Bengali staples first, then **`1.3x` (`KOLKATA_MARKET_1.3X`)** Kolkata-market finds, then **`1.1x` (`INDIA_MARKET_1.1X`)** Indian-market items before purely global picks!
 - Prioritize candidates from non-`NEWS` buckets first, using `NEWS` candidates only if a positive women's achievement, sports win, or comeback appears there.
 - Keep `fact_safety_caveat` accurate (e.g., noting skincare/remedies support daily wellness and don't replace doctors).
 - Score `base_virality_score` (0–50), `region_weight` (`WEST_BENGAL` +40, `INDIA` +25, `WORLD` +10), `archetype_weight` (+6 to +10), and `buzz_weight` (+4 per extra source).
@@ -2169,8 +2366,12 @@ CANDIDATE STORIES:
   for r_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
     brief["rank"] = r_idx
 
-  # Fetch 100% UNSHORTENED full article text for the 5 winning briefs + merged URLs before Call 2!
+  # Fetch 100% UNSHORTENED full article text for winning briefs + match official gov/central-bank metrics before Call 2!
   enrich_winners_with_full_articles(slate_data["top_5_stories"])
+  if show_mode == "NEWS":
+    macro_metrics = attach_official_metrics_to_stories(slate_data["top_5_stories"])
+    if macro_metrics:
+      live_grounding_data["official_gov_and_central_bank_metrics"] = macro_metrics
 
   deep_research_dossier: dict[str, Any] = {"edition_id": edition_id, "stories": {}}
 
@@ -2201,7 +2402,7 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
 6. **Visual Facts for Artwork** (exact location, daylight vs night, attire, subject gender—never substitute men for women!).
 
 ### STEP 2 — WRITE `story_package` (FULL ADULT DEPTH + SIMPLE VOCABULARY + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
-- **ALL-FEMALE ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY).**
+- **ALL-FEMALE KOLKATA ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):** Both anchors are sharp, grounded **Kolkata women**—put an authentic, natural **Bengali/Kolkata mould** into how you unpack national, Bengal, and global stories (explaining real-world stakes through familiar Kolkata commuter, family-budget, and middle-class perspectives while staying 100% authoritative and credible!).
 - **SIMPLE WORDS, FULL ADULT JOURNALISM (NEVER KIDS' NEWS!):**
   - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, rival claims, geopolitics, exact quotes, and real human stakes. NEVER water down facts, NEVER simplify the news into a children's story, and NEVER use a childish or teacher-like tone!
   - Use **plain, clean everyday Indian English** whose *words* are simple enough for a Class 6 student to follow effortlessly, delivered with **sharp, credible, prime-time adult authority**.
@@ -2210,7 +2411,12 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - Every turn in `dialogue_turns` MUST be **7 to 12 words (~3 seconds)**!
   - **ZERO filler turns:** Every single 3-second turn MUST deliver a **brand-new concrete detail, twist, quote, number, or forward-pull hook** (*"But wait—the real trigger goes deeper..."*, *"And here is the catch nobody noticed..."*, *"Police just revealed..."*) so momentum escalates every 3 seconds and viewers stay hooked expecting more!
 - **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
-- **ZERO HALLUCINATED NUMBERS OR TITLES:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST be verified in `studied_research_brief` AND spoken aloud in `dialogue_turns`! Copy exact political offices/titles (e.g. Chief Minister, Leader of Opposition, former CM) strictly verbatim from `full_articles_dossier`—NEVER guess or swap offices!
+- **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
+  - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
+  - Whenever official numbers differ from ground reports, independent estimates, or analyst projections, present BOTH crisply for maximum credibility and drama: e.g., *"Official [PIB/RBI/ministry] numbers put it at [X], though ground reports / independent analysts warn it could climb/drop to [Y]."*
+  - NEVER invent a second figure if none exists in the provided sources, and NEVER pass off unverified claims as official data!
+- **ZERO HALLUCINATED NUMBERS OR TITLES:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST match the verified numbers in `full_articles_dossier` / `official_metrics_reference` AND be spoken aloud in `dialogue_turns`! Copy exact political offices/titles strictly verbatim from `full_articles_dossier`—NEVER guess or swap offices!
+- **FULL WEIGHTY INSTITUTION NAMES ON SCREEN (NO CRYPTIC ABBREVIATIONS):** Always write **`HIGH COURT`** (NEVER `HC`), **`SUPREME COURT`** (NEVER `SC`), **`ELECTION COMMISSION`** (NEVER `EC`), and **`BENGAL`** (NEVER `WB`) in `screen_headline`, `hero_stat`, and `screen_bullets` so headlines carry real broadcast weight!
 - **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY single word in `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (e.g. never `SFAVOURITE`, never `KALIACHAH`), ZERO misspelled Indian/world names, towns, or scientific terms (copy exact spellings verbatim from `full_articles_dossier`), and ZERO missing spaces or doubled words!
 - **EXACT 3-SLIDE STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE, ~3s PER TURN):**
   - **Slide 1 (`HOOK_CARD` — 3 crisp ~3-sec turns by `ANANYA`, ~34–42 words):** Turn 1 = shock trigger + exact place/time; Turn 2 = concrete scale/human stake; Turn 3 = sharp curiosity cliffhanger pulling into Slide 2!
@@ -2273,7 +2479,7 @@ Perform **Stage 2B: BBC-Style Cold Open Hook, Local Utility Segments (#6 & #7), 
 
 ### 1. DAY, HOLIDAY & MARKET CALENDAR RULE (STRICTLY OBEY!):
 {json.dumps(day_ctx, ensure_ascii=False)}
-- **ADULT INTELLIGENCE + PLAIN WORDS + EVERY-3-SECONDS HOOKS:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) sharp, warm, and engaging for adult Indian listeners using plain everyday words (never stiff jargon, never childish!). Keep EVERY turn to **7–12 words (~3 seconds)** with a fresh useful tip, price, twist, or light playful tease every 3 seconds so viewers stay eager for the next line!
+- **ADULT INTELLIGENCE + KOLKATA BENGALI MOULD + EVERY-3-SECONDS HOOKS:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) sounding like two sharp, warm Kolkata locals explaining markets, wedding gold, weather, 1-hour Bengal escapes, 20-minute dinners, and Rashifal in plain everyday Indian English (7–12 words per turn). Put the **Bengali mould** into every segment and apply **1.5x Bengali-home > 1.3x Kolkata-market > 1.1x India-market** priority on all food, home, and lifestyle tips!
 - **NEVER say "long time no see"**—you meet listeners every single day!
 
 ### 2. SHOW-OVERVIEW OPENER (`intro_beat` — 22–30 WORDS ACROSS 2 TURNS — NEVER SPOIL STORY #1!):
@@ -2362,7 +2568,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       json.dump(deep_research_dossier, df, indent=2, ensure_ascii=False)
 
     core_stage2_block = f"""
-Build the complete **{show_name}** broadcast using ONLY the **6 Exact Ordered Segments** defined below (total spoken length **{cfg['word_min']} to {cfg['word_max']} words**, under **{cfg['max_seconds']} seconds**).
+Build the complete **{show_name}** broadcast using ONLY the **{expected_segments} Exact Ordered Segments** defined below (total spoken length **{cfg['word_min']} to {cfg['word_max']} words**, under **{cfg['max_seconds']} seconds**).
 - **ADULT ADDA DEPTH + PLAIN WORDS + EVERY-3-SECONDS HOOKS:** Keep full grown-up depth, smart tips, honest ratings, and playful teasing—never childish or dumbed down! Use **plain, clear everyday Indian English** (keep foreign remedies like *baobab oil* or *Kyoto rice water* intact, explained inline in 5 plain words). Keep EVERY turn to **3–12 words (~2–3 seconds)** so a fresh tip, rating, twist, or teasing reaction lands every 3 seconds and keeps viewers expecting more!
 - **ALWAYS populate `dialogue_turns`, synced `narration`, situational `sfx_cue`, AND 2–3 plain `card_takeaways` (5–9 words each) on all segment beats (and 1 crisp 5–8 word BBC sub-line on `intro_beat.card_takeaways`).**
 
@@ -2373,6 +2579,8 @@ You are the Showrunner, Lead Scriptwriter & Voice/Audio Director for **{show_nam
 Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Direction** for **{show_name}** ({edition_date_display} | {edition_id}).
 
 {core_stage2_block}
+
+{BENGALI_MOULD_AND_WEIGHTING_RULE}
 
 ### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH & DAILY-CONTINUITY RULES:
 - **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
@@ -2434,8 +2642,8 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
 
   special_regions = {
       "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
-      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "OTT", "ANIME", "WOMEN_WINS",
-      "TRAVEL", "COMEBACK", "REMEDY",
+      "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM", "EATING_HABITS", "SELFIE",
+      "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY",
   }
 
   if show_mode in ("PINK_F2F", "OWLS_ADDA"):
@@ -2617,7 +2825,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   if show_mode != "NEWS":
     # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero wildlife/baboons, men's gym protein, crime, or politics)
     off_theme_re = re.compile(
-        r"\b(BABOONS?|SAHARA|PROTEIN|BUILD\s+MUSCLE|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|"
+        r"\b(BABOONS?|SAHARA|STEROIDS?|BODYBUILD|MURDER|RAPE|ARRESTED|POLICE|BJP|TMC|CONGRESS|PARLIAMENT|"
         r"TIGER\s+HUNT|TERROR|BLAST|SCAM|FIRING|SEPSIS|DIES|DIED|DEATH|DEAD|HOSPITAL|PREMATURE|SUICIDE|CRASH|KILLED|"
         r"INJURY|INJURED|ICU|ACCIDENT|DEADLY|STROKE|ACCUSES|JAGAN|SHARMILA|REDDY|PROPERTY\s+SHARE|MINISTER|MLA|ELECTION|COURT|FIR)\b",
         re.I,
