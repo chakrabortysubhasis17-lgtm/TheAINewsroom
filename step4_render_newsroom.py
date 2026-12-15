@@ -756,13 +756,13 @@ def render_fullbleed_frame(
       b_txt = "THE AI NEWSROOM"
       draw.text(((CANVAS_W - int(draw.textlength(b_txt, font=f_brand))) // 2, 92), b_txt, font=f_brand, fill=(248, 210, 224))
 
-      f_mast = load_font(78, bold=True, style="magazine_serif")
+      f_mast = load_font(72, bold=True, style="magazine_serif")
       m_txt = "PINK BULLETIN"
-      draw.text(((CANVAS_W - int(draw.textlength(m_txt, font=f_mast))) // 2, 122), m_txt, font=f_mast, fill=(255, 244, 248))
+      draw.text(((CANVAS_W - int(draw.textlength(m_txt, font=f_mast))) // 2, 118), m_txt, font=f_mast, fill=(255, 244, 248))
 
       f_scr = load_font(36, bold=False, style="script")
       tag_txt = "Look Good. Feel Good. Daily Kolkata Adda."
-      draw.text(((CANVAS_W - int(draw.textlength(tag_txt, font=f_scr))) // 2, 210), tag_txt, font=f_scr, fill=(255, 224, 158))
+      draw.text(((CANVAS_W - int(draw.textlength(tag_txt, font=f_scr))) // 2, 214), tag_txt, font=f_scr, fill=(255, 224, 158))
 
       col_y1, col_h = 276, 860
       if bg_image_path and os.path.isfile(bg_image_path):

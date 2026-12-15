@@ -747,7 +747,7 @@ class TickerItem(BaseModel):
 
 class PrioritizedSlate(BaseModel):
   top_5_stories: List[PrioritizedStoryBrief] = Field(
-      description="Ranked breaking stories: return 8 stories for MORNING, or 5 stories for EVENING / PINK_BULLETIN / OWLS_BOX."
+      description="Ranked breaking stories: return 8 stories for MORNING, 7 topic briefs for PINK_BULLETIN, or 5 stories for EVENING / OWLS_BOX."
   )
   ticker_items: List[TickerItem]
 
@@ -1954,7 +1954,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
 
     prompt_leak_re = re.compile(
         r"(?:\b(?:1\.[135]|1\.0)\s*[xX]\s*(?:Bengali|Kolkata|India|Indian)?\s*|"
-        r"\bfrom\s+today['’]?s\s+blueprint\b|\bassigned\s+color\s+power\s+combinations\b|"
+        r"\bfrom\s+today['’]?s\s+blueprint\b|"
         r"\blet\s+us\s+vote\s+on\s+our\s+poll\s+question(?:\s+right\s+now)?[.!]?)",
         re.I,
     )
@@ -1962,6 +1962,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     def _clean_speech(ln: str, speaker: str = "") -> str:
       s = str(ln or "").strip()
       s = re.sub(r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari", s, flags=re.I)
+      s = re.sub(r"\bassigned\s+color\s+power\s+combinations\b", "color pairings", s, flags=re.I)
+      s = re.sub(r"\bassigned\s+color\s+pairs\b", "color pairings", s, flags=re.I)
       s = prompt_leak_re.sub("", s)
       # Natural spoken contractions so Edge-TTS sounds conversational instead of robotic
       s = re.sub(r"\bLet us\b", "Let's", s)
