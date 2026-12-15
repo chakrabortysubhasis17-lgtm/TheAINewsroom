@@ -1296,6 +1296,7 @@ async def run_audio_pipeline():
       "bulletin_title": package["bulletin_title"],
       "social_caption": package["social_caption"],
       "ticker_headlines": package["ticker_headlines"],
+      "intro_word_timings": [w for w in global_words if w.get("beat_id") == "beat_00_intro"],
       "beats": timeline_beats,
   }
   timeline_path = os.path.join(BUILD_DIR, "timeline.json")

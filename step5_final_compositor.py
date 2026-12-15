@@ -106,54 +106,84 @@ def load_header_logo_badge(size: int = 64) -> Image.Image | None:
     return None
 
 
+def _draw_centered_in_box(
+    draw: ImageDraw.ImageDraw,
+    box: tuple[int, int, int, int],
+    text: str,
+    font,
+    fill: tuple[int, int, int, int],
+):
+  """Draws text dead-center both horizontally and vertically using true glyph bounding-box metrics."""
+  x1, y1, x2, y2 = box
+  bb = draw.textbbox((0, 0), text, font=font)
+  tw, th = bb[2] - bb[0], bb[3] - bb[1]
+  tx = x1 + ((x2 - x1) - tw) // 2 - bb[0]
+  ty = y1 + ((y2 - y1) - th) // 2 - bb[1]
+  draw.text((tx, ty), text, font=font, fill=fill)
+
+
 def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -> int:
-  """Modern 2026 borderless translucent header for MORNING / EVENING News (zero 1980s yellow boxes)."""
+  """Modern 2026 borderless translucent header with pixel-perfect visual centering across all pills."""
   img = Image.new("RGBA", (CANVAS_W, HEADER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
   slot_u = (edition_slot or "").upper()
   is_evening = slot_u == "EVENING"
 
-  hdr_fill = (12, 26, 34, 226) if is_evening else (10, 22, 46, 226)
+  hdr_fill = (12, 26, 34, 232) if is_evening else (10, 22, 46, 232)
   pill_fill = (224, 78, 36, 255) if is_evening else (214, 26, 44, 255)
   draw.rectangle([0, 0, CANVAS_W, HEADER_H], fill=hdr_fill)
   draw.rectangle([0, HEADER_H - 2, CANVAS_W, HEADER_H], fill=(255, 255, 255, 36))
 
+  pill_y1, pill_y2 = 13, HEADER_H - 13
+  edge_pad = 28
+
   # Left: Sleek dark pill wordmark ("THE AI NEWSROOM")
-  font_brand = load_font(22, bold=True)
+  font_brand = load_font(21, bold=True)
   brand_txt = "THE AI NEWSROOM"
-  brand_w = int(draw.textlength(brand_txt, font=font_brand)) + 32
-  draw.rounded_rectangle([32, 13, 32 + brand_w, HEADER_H - 13], radius=24, fill=(22, 38, 68, 235), outline=(145, 180, 230, 95), width=2)
-  draw.text((48, 25), brand_txt, font=font_brand, fill=(255, 255, 255, 255))
+  b_bb = draw.textbbox((0, 0), brand_txt, font=font_brand)
+  brand_w = (b_bb[2] - b_bb[0]) + 36
+  draw.rounded_rectangle(
+      [edge_pad, pill_y1, edge_pad + brand_w, pill_y2],
+      radius=24, fill=(22, 38, 68, 238), outline=(145, 180, 230, 95), width=2,
+  )
+  _draw_centered_in_box(draw, (edge_pad, pill_y1, edge_pad + brand_w, pill_y2), brand_txt, font_brand, (255, 255, 255, 255))
 
-  # Center-Left: Borderless crimson/coral DAILY pill with pulsing dot
-  live_x1 = 32 + brand_w + 14
-  live_x2 = live_x1 + 122
-  dot_x = live_x1 + 8
-  draw.rounded_rectangle([live_x1, 13, live_x2, HEADER_H - 13], radius=24, fill=pill_fill)
-  draw.text((live_x1 + 40, 24), "DAILY", font=load_font(23, bold=True), fill=(255, 255, 255, 255))
+  # Center-Left: Balanced DAILY pill with properly spaced pulsing dot (size=26)
+  live_x1 = edge_pad + brand_w + 12
+  font_daily = load_font(21, bold=True)
+  d_bb = draw.textbbox((0, 0), "DAILY", font=font_daily)
+  daily_tw = d_bb[2] - d_bb[0]
+  dot_x = live_x1 + 12
+  live_x2 = live_x1 + 42 + daily_tw + 18
+  draw.rounded_rectangle([live_x1, pill_y1, live_x2, pill_y2], radius=24, fill=pill_fill)
+  _draw_centered_in_box(draw, (live_x1 + 40, pill_y1, live_x2 - 12, pill_y2), "DAILY", font_daily, (255, 255, 255, 255))
 
-  # Right: Translucent frosted Show Name pill
+  # Right: Translucent frosted Show Name pill (symmetrical edge padding & dead-center text)
   slot_txt = "QUICK EVENING BITES" if is_evening else "MORNING RISER"
-  s_font_sz = 20 if len(slot_txt) > 15 else 22
-  font_slot = load_font(s_font_sz, bold=True)
-  slot_w = int(draw.textlength(slot_txt, font=font_slot)) + 30
-  slot_x2 = CANVAS_W - 32
+  font_slot = load_font(19 if len(slot_txt) > 15 else 21, bold=True)
+  s_bb = draw.textbbox((0, 0), slot_txt, font=font_slot)
+  slot_w = (s_bb[2] - s_bb[0]) + 38
+  slot_x2 = CANVAS_W - edge_pad
   slot_x1 = slot_x2 - slot_w
-  draw.rounded_rectangle([slot_x1, 13, slot_x2, HEADER_H - 13], radius=24, fill=(255, 255, 255, 36), outline=(255, 255, 255, 75), width=1)
-  draw.text((slot_x1 + 15, 25 + (22 - s_font_sz) // 2), slot_txt, font=font_slot, fill=(246, 250, 255, 255))
+  draw.rounded_rectangle(
+      [slot_x1, pill_y1, slot_x2, pill_y2],
+      radius=24, fill=(255, 255, 255, 36), outline=(255, 255, 255, 80), width=1,
+  )
+  _draw_centered_in_box(draw, (slot_x1, pill_y1, slot_x2, pill_y2), slot_txt, font_slot, (246, 250, 255, 255))
 
-  # Center: Subtle crisp bulletin topic title if room allows
-  title_x = live_x2 + 16
+  # Center: Bulletin topic title dead-centered between DAILY and Show Name pills
+  gap_x1 = live_x2 + 16
+  gap_x2 = slot_x1 - 16
+  max_title_w = gap_x2 - gap_x1
   clean_title = re.sub(
       r"^(?:MORNING|EVENING|NIGHTLY|AFTERNOON)\s+(?:BRIEFING|EDITION|NEWS|BULLETIN|RISER)\s*[:|\-–—]\s*",
       "",
       bulletin_title.upper(),
   ).strip()
-  max_title_w = slot_x1 - (title_x + 14)
-  if max_title_w > 140:
-    t_size = 21
+  if max_title_w > 130 and clean_title:
+    t_size = 20
     font_title = load_font(t_size, bold=True)
-    while t_size > 17 and draw.textlength(clean_title, font=font_title) > max_title_w:
+    while t_size > 16 and draw.textlength(clean_title, font=font_title) > max_title_w:
       t_size -= 1
       font_title = load_font(t_size, bold=True)
     if draw.textlength(clean_title, font=font_title) > max_title_w:
@@ -161,18 +191,18 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -
       while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
         words.pop()
       clean_title = " ".join(words).rstrip(",:-") + "..."
-    draw.text((title_x, 26 + (21 - t_size) // 2), clean_title, font=font_title, fill=(224, 236, 252, 235))
+    _draw_centered_in_box(draw, (gap_x1, pill_y1, gap_x2, pill_y2), clean_title, font_title, (226, 238, 252, 238))
 
   img.save(out_png)
   return dot_x
 
 
 def build_twinkle_dot_png(out_png: str):
-  size = 34
+  size = 26
   img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
-  draw.ellipse([3, 3, size - 3, size - 3], fill=(255, 215, 190, 110))
-  draw.ellipse([9, 9, size - 9, size - 9], fill=(255, 255, 255, 255))
+  draw.ellipse([2, 2, size - 2, size - 2], fill=(255, 215, 190, 120))
+  draw.ellipse([7, 7, size - 7, size - 7], fill=(255, 255, 255, 255))
   img.save(out_png)
 
 
@@ -182,9 +212,8 @@ def build_ticker_badge_png(out_png: str, label: str = "HIGHLIGHTS", edition_slot
   bg_col = (224, 78, 36, 255) if slot_u == "EVENING" else (210, 24, 42, 255)
   img = Image.new("RGBA", (badge_w, TICKER_H), bg_col)
   draw = ImageDraw.Draw(img)
-  font_badge = load_font(23, bold=True)
-  tw = int(draw.textlength(label, font=font_badge))
-  draw.text((max(14, (badge_w - tw) // 2), 13), label, font=font_badge, fill=(255, 255, 255, 255))
+  font_badge = load_font(22, bold=True)
+  _draw_centered_in_box(draw, (0, 0, badge_w, TICKER_H), label, font_badge, (255, 255, 255, 255))
   img.save(out_png)
 
 
@@ -375,6 +404,24 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
         mix[pos:end] += arr[: end - pos] * vol
         placed += 1
 
+  # Layer soft tactile paper-flick SFX onto each falling portrait card during the stacked intro
+  drop_times_json = os.path.join("build", "intro_drop_times.json")
+  if os.path.isfile(drop_times_json):
+    try:
+      with open(drop_times_json, "r", encoding="utf-8") as dtf:
+        drop_secs = json.load(dtf) or []
+      for d_i, d_sec in enumerate(drop_secs):
+        p_file = _pick_existing([f"paper{(d_i % 4) + 1}.mp3", "swish.mp3", "whoosh1.mp3"], fallback="")
+        arr = load_sfx(p_file) if p_file else None
+        if arr is not None and len(arr) > 0:
+          pos = max(0, int(float(d_sec) * sr))
+          end = min(total_samples, pos + len(arr))
+          if end > pos:
+            mix[pos:end] += arr[: end - pos] * 0.14
+            placed += 1
+    except Exception:
+      pass
+
   if placed == 0:
     return False
 
@@ -411,8 +458,10 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
   # Tile ticker_text twice so scrolling loops seamlessly with ZERO empty gaps
   strip = Image.new("RGBA", (single_width + CANVAS_W, TICKER_H), (0, 0, 0, 0))
   draw = ImageDraw.Draw(strip)
-  draw.text((0, 12), ticker_text, font=font, fill=(244, 248, 255, 255))
-  draw.text((single_width, 12), ticker_text, font=font, fill=(244, 248, 255, 255))
+  t_bb = draw.textbbox((0, 0), "HIGHLIGHTS 09", font=font)
+  ty_mid = (TICKER_H - (t_bb[3] - t_bb[1])) // 2 - t_bb[1]
+  draw.text((0, ty_mid), ticker_text, font=font, fill=(244, 248, 255, 255))
+  draw.text((single_width, ty_mid), ticker_text, font=font, fill=(244, 248, 255, 255))
   strip.save(out_png)
   return single_width
 
@@ -531,7 +580,11 @@ def render_final_broadcast():
     build_twinkle_dot_png(TWINKLE_DOT_PNG)
     build_ticker_badge_png(TICKER_BADGE_PNG, label="HIGHLIGHTS", edition_slot=edition_slot)
     strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
-    x_expr = f"-mod(t*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
+    intro_beats = [b for b in timeline.get("beats", []) if b.get("beat_id") == "beat_00_intro"]
+    intro_end_sec = float(intro_beats[0].get("end_sec", 0.0)) if intro_beats else 0.0
+    intro_end_str = f"{intro_end_sec:.3f}"
+    after_intro = f"gte(t\\,{intro_end_str})"
+    x_expr = f"-mod(max(0\\,t-{intro_end_str})*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
     ticker_hex = "#0C222C@0.92" if slot_u == "EVENING" else "#0E1C36@0.92"
 
     # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
@@ -553,14 +606,14 @@ def render_final_broadcast():
         f"[0:v]subtitles='{ass_rel}'[v_sub];"
         f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
         f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
-        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + 20}:shortest=1[v_dot];"
-        f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill,"
-        f"drawbox=x=0:y=206:w=1080:h=6:color=#0F172A@0.80:t=fill[v_bar];"
+        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + (HEADER_H - 26) // 2}:shortest=1[v_dot];"
+        f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill:enable='{after_intro}',"
+        f"drawbox=x=0:y=206:w=1080:h=6:color=#0F172A@0.80:t=fill:enable='{after_intro}'[v_bar];"
         f"[3:v]crop=w={strip_width + 856}:h={TICKER_H}:x=0:y=0[tk_trim];"
-        f"[v_bar][tk_trim]overlay=x='224{x_expr}':y={TICKER_Y}:shortest=1[v_scroll];"
-        f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1[v_b1];"
-        f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=206:shortest=1[v_b2];"
-        f"[v_b2][7:v]overlay=x=0:y=206:shortest=1[v_out];"
+        f"[v_bar][tk_trim]overlay=x='224{x_expr}':y={TICKER_Y}:shortest=1:enable='{after_intro}'[v_scroll];"
+        f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1:enable='{after_intro}'[v_b1];"
+        f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=206:shortest=1:enable='{after_intro}'[v_b2];"
+        f"[v_b2][7:v]overlay=x=0:y=206:shortest=1:enable='{after_intro}'[v_out];"
     )
 
   bgm_idx = None

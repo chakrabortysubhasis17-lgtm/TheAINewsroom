@@ -740,126 +740,122 @@ def render_fullbleed_frame(
   content_w = CANVAS_W - margin_x * 2
   top_safe_y = 86 if (is_pink or is_owls) else 238
 
-  # --- 1. SHOW OPENER (beat_00_intro) ---
+  # --- 1. SHOW OPENER (beat_00_intro) — Full-Height Clean Embossed Studio Stage ---
   if is_intro:
     img = Image.new("RGB", (CANVAS_W, CANVAS_H), theme["surface"])
     draw = ImageDraw.Draw(img)
+
+    def _draw_embossed_brand_stage(
+        target_img: Image.Image,
+        stage_box: tuple[int, int, int, int],
+        base_col: tuple[int, int, int],
+        grid_col: tuple[int, int, int],
+        face_col: tuple[int, int, int],
+        hi_col: tuple[int, int, int, int],
+        sh_col: tuple[int, int, int, int],
+        rule_col: tuple[int, int, int, int],
+        show_sub: str = "",
+    ):
+      sx1, sy1, sx2, sy2 = stage_box
+      sw, sh = sx2 - sx1, sy2 - sy1
+      stage = Image.new("RGBA", (sw, sh), (*base_col, 255))
+      sd = ImageDraw.Draw(stage)
+      for gx in range(0, sw, 54):
+        sd.line([(gx, 0), (gx, sh)], fill=(*grid_col, 72), width=1)
+      for gy in range(0, sh, 54):
+        sd.line([(0, gy), (sw, gy)], fill=(*grid_col, 72), width=1)
+
+      # Soft studio center glow behind embossed wordmark
+      glow = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+      ImageDraw.Draw(glow).ellipse([sw // 6, sh // 4, sw - sw // 6, sh - sh // 4], fill=(*face_col, 52))
+      glow = glow.filter(ImageFilter.GaussianBlur(85))
+      stage = Image.alpha_composite(stage, glow)
+
+      # Monumental 3-layer embossed "THE AI NEWSROOM" in stylish editorial typography
+      f_top = load_font(62, bold=True, style="news_display")
+      f_main = load_font(124, bold=True, style="magazine_serif")
+      f_sub = load_font(30, bold=True, style="body")
+
+      t1, t2 = "THE AI", "NEWSROOM"
+      tmp_d = ImageDraw.Draw(stage)
+      w1 = _tracked_text_width(tmp_d, t1, f_top, tracking=14.0)
+      bb2 = tmp_d.textbbox((0, 0), t2, font=f_main)
+      w2, h2 = bb2[2] - bb2[0], bb2[3] - bb2[1]
+
+      mid_y = sh // 2 - 24
+      y1 = mid_y - 118
+      y2 = mid_y - 34 - bb2[1]
+      x1 = (sw - w1) // 2
+      x2 = (sw - w2) // 2 - bb2[0]
+
+      # Layer 1: Deep carved bottom-right shadow
+      sh_layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+      shd = ImageDraw.Draw(sh_layer)
+      _draw_tracked_text(shd, (x1 + 5, y1 + 6), t1, f_top, sh_col, tracking=14.0)
+      shd.text((x2 + 6, y2 + 8), t2, font=f_main, fill=sh_col)
+      shd.rounded_rectangle([sw // 2 - 190 + 3, y1 - 34 + 4, sw // 2 + 190 + 3, y1 - 30 + 4], radius=2, fill=sh_col)
+      shd.rounded_rectangle([sw // 2 - 190 + 3, mid_y + h2 + 20 + 4, sw // 2 + 190 + 3, mid_y + h2 + 24 + 4], radius=2, fill=sh_col)
+      sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(4))
+      stage = Image.alpha_composite(stage, sh_layer)
+
+      # Layer 2: Crisp top-left bevel specular highlight
+      hi_layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
+      hid = ImageDraw.Draw(hi_layer)
+      _draw_tracked_text(hid, (x1 - 2, y1 - 2), t1, f_top, hi_col, tracking=14.0)
+      hid.text((x2 - 3, y2 - 3), t2, font=f_main, fill=hi_col)
+      stage = Image.alpha_composite(stage, hi_layer)
+
+      # Layer 3: Embossed metallic matte face + hairline rules
+      fd = ImageDraw.Draw(stage)
+      fd.rounded_rectangle([sw // 2 - 190, y1 - 34, sw // 2 + 190, y1 - 30], radius=2, fill=rule_col)
+      _draw_tracked_text(fd, (x1, y1), t1, f_top, (*face_col, 238), tracking=14.0)
+      fd.text((x2, y2), t2, font=f_main, fill=(*face_col, 245))
+      fd.rounded_rectangle([sw // 2 - 190, mid_y + h2 + 20, sw // 2 + 190, mid_y + h2 + 24], radius=2, fill=rule_col)
+
+      if show_sub:
+        ws = _tracked_text_width(fd, show_sub, f_sub, tracking=6.5)
+        _draw_tracked_text(fd, ((sw - ws) // 2 + 2, mid_y + h2 + 48 + 3), show_sub, f_sub, sh_col, tracking=6.5)
+        _draw_tracked_text(fd, ((sw - ws) // 2, mid_y + h2 + 48), show_sub, f_sub, hi_col, tracking=6.5)
+
+      # Subtle crisp inner border
+      fd.rounded_rectangle([1, 1, sw - 2, sh - 2], radius=24, outline=(*hi_col[:3], 42), width=2)
+      mask_c = Image.new("L", (sw, sh), 0)
+      ImageDraw.Draw(mask_c).rounded_rectangle([0, 0, sw - 1, sh - 1], radius=24, fill=255)
+      target_img.paste(stage.convert("RGB"), (sx1, sy1), mask_c)
 
     if is_pink:
       for ry in range(CANVAS_H):
         t = ry / CANVAS_H
         draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(58 - 22 * t), int(20 - 8 * t), int(44 - 14 * t)))
       _draw_pink_botanical_accents(img)
-      draw = ImageDraw.Draw(img)
-
-      f_brand = load_font(22, bold=True, style="body")
-      b_txt = "THE AI NEWSROOM"
-      draw.text(((CANVAS_W - int(draw.textlength(b_txt, font=f_brand))) // 2, 92), b_txt, font=f_brand, fill=(248, 210, 224))
-
-      f_mast = load_font(72, bold=True, style="magazine_serif")
-      m_txt = "PINK BULLETIN"
-      draw.text(((CANVAS_W - int(draw.textlength(m_txt, font=f_mast))) // 2, 118), m_txt, font=f_mast, fill=(255, 244, 248))
-
-      f_scr = load_font(36, bold=False, style="script")
-      tag_txt = "Look Good. Feel Good. Daily Kolkata Adda."
-      draw.text(((CANVAS_W - int(draw.textlength(tag_txt, font=f_scr))) // 2, 214), tag_txt, font=f_scr, fill=(255, 224, 158))
-
-      col_y1, col_h = 276, 860
-      if bg_image_path and os.path.isfile(bg_image_path):
-        col_im = _fit_cover(Image.open(bg_image_path).convert("RGB"), 996, col_h, v_bias=0.5)
-        mask_c = Image.new("L", (996, col_h), 0)
-        ImageDraw.Draw(mask_c).rounded_rectangle([0, 0, 995, col_h - 1], radius=24, fill=255)
-        img.paste(col_im, (42, col_y1), mask_c)
-
-      draw = ImageDraw.Draw(img)
-      hl = (beat.get("locked_title") or beat.get("screen_headline") or "GLOW, STYLE & ADDA").upper()
-      f_hl = load_font(56, bold=True, style="magazine_serif")
-      yh = 1164
-      for ln in wrap_text(draw, hl, f_hl, content_w)[:2]:
-        draw.text(((CANVAS_W - int(draw.textlength(ln, font=f_hl))) // 2, yh), ln, font=f_hl, fill=(255, 248, 242))
-        yh += 66
-
-      sub = str(beat.get("intro_subline") or "Beauty, fashion, freehand fitness, eating & OTT").strip()
-      f_sub = load_font(28, bold=False, style="sans")
-      draw.text(((CANVAS_W - int(draw.textlength(sub, font=f_sub))) // 2, yh + 4), sub, font=f_sub, fill=(244, 210, 224))
-
-      pill_txt = "DAILY EDITION  •  KOLKATA ADDA"
-      f_pl = load_font(22, bold=True, style="body")
-      pw = _tracked_text_width(draw, pill_txt, f_pl, tracking=2.0) + 52
-      px1 = (CANVAS_W - pw) // 2
-      draw.rounded_rectangle([px1, 1362, px1 + pw, 1416], radius=27, fill=(252, 224, 234))
-      _draw_tracked_text(draw, (px1 + 26, 1376), pill_txt, f_pl, (88, 16, 52), tracking=2.0)
-
+      _draw_embossed_brand_stage(
+          img, (32, 118, CANVAS_W - 32, 1468),
+          base_col=(62, 22, 46), grid_col=(104, 48, 82), face_col=(108, 46, 82),
+          hi_col=(255, 224, 236, 130), sh_col=(18, 4, 14, 215), rule_col=(244, 152, 192, 125),
+          show_sub="PINK BULLETIN",
+      )
     elif is_owls:
-      img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=276)
+      for ry in range(CANVAS_H):
+        t = ry / CANVAS_H
+        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(24 - 10 * t), int(18 - 8 * t), int(58 - 22 * t)))
       _draw_owls_geometric_accents(img)
-      draw = ImageDraw.Draw(img)
-
-      f_owl = load_font(84, bold=True, style="podcast_condensed")
-      otxt = "OWL'S BOX"
-      obbox = draw.textbbox((0, 0), otxt, font=f_owl)
-      otw, oth = obbox[2] - obbox[0], obbox[3] - obbox[1]
-      ow = otw + 96
-      ox1, oy1, oy2 = (CANVAS_W - ow) // 2, 92, 202
-      draw.rounded_rectangle([ox1, oy1, ox1 + ow, oy2], radius=10, fill=(252, 198, 38))
-      oty = oy1 + (oy2 - oy1 - oth) // 2 - obbox[1]
-      draw.text((ox1 + 48 - obbox[0], oty), otxt, font=f_owl, fill=(18, 16, 52))
-
-      f_ch = load_font(21, bold=True, style="body")
-      ch_txt = "THE AI NEWSROOM"
-      ch_tw = _tracked_text_width(draw, ch_txt, f_ch, tracking=3.2)
-      chw = ch_tw + 52
-      chx1, chy1, chy2 = (CANVAS_W - chw) // 2, 216, 258
-      draw.rounded_rectangle([chx1, chy1, chx1 + chw, chy2], radius=21, fill=(18, 16, 52), outline=(186, 132, 255), width=2)
-      _draw_tracked_text(draw, (chx1 + 26, chy1 + 9), ch_txt, f_ch, (248, 246, 255), tracking=3.2)
-
-      hl = (beat.get("locked_title") or beat.get("screen_headline") or "MIDNIGHT ADDA & MORE").upper()
-      f_k, f_h = load_font(21, bold=True, style="body"), load_font(62, bold=True, style="podcast_condensed")
-      hl_lines = wrap_text(draw, hl, f_h, 740)[:2]
-      card_h = 84 + len(hl_lines) * 68 + 26
-      cy2 = 1408
-      cy1 = cy2 - card_h
-      draw.rectangle([16, cy1 + 14, 830, cy2 + 14], fill=(168, 108, 252))
-      draw.rectangle([0, cy1, 816, cy2], fill=(252, 198, 38))
-      _draw_tracked_text(draw, (44, cy1 + 24), "CINEMA  •  OTT  •  SPORTS  •  TRAVEL  •  12-RASHI", f_k, (28, 22, 64), tracking=1.4)
-      yy = cy1 + 64
-      for ln in hl_lines:
-        draw.text((44, yy), ln, font=f_h, fill=(18, 16, 52))
-        yy += 68
-
+      _draw_embossed_brand_stage(
+          img, (32, 118, CANVAS_W - 32, 1468),
+          base_col=(22, 18, 54), grid_col=(52, 42, 108), face_col=(48, 40, 104),
+          hi_col=(252, 206, 84, 135), sh_col=(6, 4, 20, 220), rule_col=(186, 132, 255, 130),
+          show_sub="OWL'S BOX",
+      )
     else:
       for ry in range(CANVAS_H):
         t = ry / CANVAS_H
-        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(14 - 4 * t), int(22 - 6 * t), int(38 - 10 * t)))
-      col_y1, col_h = 250, 820
-      if bg_image_path and os.path.isfile(bg_image_path):
-        col_im = _fit_cover(Image.open(bg_image_path).convert("RGB"), 996, col_h, v_bias=0.5)
-        mask_c = Image.new("L", (996, col_h), 0)
-        ImageDraw.Draw(mask_c).rounded_rectangle([0, 0, 995, col_h - 1], radius=20, fill=255)
-        img.paste(col_im, (42, col_y1), mask_c)
-
-      draw = ImageDraw.Draw(img)
-      hl = (beat.get("locked_title") or beat.get("screen_headline") or "TODAY'S TOP STORIES").upper()
-      f_hl = load_font(66, bold=True, style="news_display")
-      hl_lines = wrap_text(draw, hl, f_hl, content_w)[:2]
-      _draw_modern_headline_lines(
-          draw, hl_lines, set(), f_hl, margin_x, 1106, 78,
-          theme["hl_bg"], theme["hl_fg"], use_flat_block=True, align_center=True, box_w=content_w,
+        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(12 - 4 * t), int(22 - 6 * t), int(34 - 10 * t)))
+      _draw_embossed_brand_stage(
+          img, (32, 168, CANVAS_W - 32, 1468),
+          base_col=(15, 26, 44), grid_col=(34, 52, 82), face_col=(34, 54, 84),
+          hi_col=(190, 218, 255, 135), sh_col=(4, 8, 16, 225),
+          rule_col=((224, 96, 52, 150) if is_evening else (218, 44, 62, 150)),
+          show_sub=("QUICK EVENING BITES" if is_evening else "MORNING RISER"),
       )
-      sub = str(beat.get("intro_subline") or "Bengal, India, World, Markets & Weather").strip()
-      f_sub = load_font(28, bold=False, style="sans")
-      draw.text(((CANVAS_W - int(draw.textlength(sub, font=f_sub))) // 2, 1284), sub, font=f_sub, fill=(224, 234, 248))
-
-      strip_txt = str(beat.get("intro_strip_text") or "").strip()
-      if strip_txt:
-        _draw_frosted_glass_box(img, (44, 1346, CANVAS_W - 44, 1410), 14, (16, 26, 48, 210), (140, 175, 225, 90))
-        draw = ImageDraw.Draw(img)
-        st_sz = 21
-        f_st = load_font(st_sz, bold=True, style="body")
-        while st_sz > 15 and draw.textlength(strip_txt, font=f_st) > 940:
-          st_sz -= 1
-          f_st = load_font(st_sz, bold=True, style="body")
-        draw.text(((CANVAS_W - int(draw.textlength(strip_txt, font=f_st))) // 2, 1366), strip_txt, font=f_st, fill=theme["sub"])
 
     img.save(out_png)
     return 44, 1350, CANVAS_W - 88, 60
@@ -1165,7 +1161,7 @@ def enrich_timeline_with_briefings(timeline: dict):
     b["briefing_items"] = items
 
 
-def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple[int, int, int, int]]]:
+def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple[int, int, int, int]], list[str]]:
   if os.path.isdir(CARDS_DIR):
     shutil.rmtree(CARDS_DIR, ignore_errors=True)
   os.makedirs(CARDS_DIR, exist_ok=True)
@@ -1347,15 +1343,24 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     story_bg_map[aid] = fetch_cloudflare_bg(rep_beat, cartoon_prompts.get(aid, ""), bg_jpg, cf_state, art_id=aid, flux_steps=(8 if aid == first_news_id else 6))
 
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
-  collage_sources = [story_bg_map[aid] for aid in sorted(story_bg_map) if aid != 99 and story_bg_map.get(aid)]
-  intro_collage_jpg = build_intro_collage_image(collage_sources, os.path.abspath(os.path.join(BG_ART_DIR, "intro_collage.jpg")), edition_slot=slot_raw)
+  ordered_intro_bgs: list[str] = []
+  seen_intro_aids: set[int] = set()
+  for beat in timeline["beats"]:
+    rk_b = int(beat.get("story_rank", 0))
+    if rk_b in (0, 99):
+      continue
+    aid_b = beat_to_art_id.get(beat["beat_id"])
+    bg_p = story_bg_map.get(aid_b, "") if aid_b is not None else ""
+    if aid_b not in seen_intro_aids and bg_p and os.path.isfile(bg_p):
+      seen_intro_aids.add(aid_b)
+      ordered_intro_bgs.append(bg_p)
 
   print(f"[Step 4A] Rendering {len(timeline['beats'])} modern full-bleed 1080x1920 frames...", flush=True)
   frame_map: dict[str, str] = {}
   viewport_map: dict[str, tuple[int, int, int, int]] = {}
   for beat in timeline["beats"]:
     aid = beat_to_art_id[beat["beat_id"]]
-    bg_use = intro_collage_jpg if (beat["beat_id"] == "beat_00_intro" and intro_collage_jpg and slot_raw != "OWLS_BOX") else story_bg_map.get(aid, "")
+    bg_use = "__STACK_STAGE__" if (beat["beat_id"] == "beat_00_intro" and ordered_intro_bgs) else story_bg_map.get(aid, "")
     png_path = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}.png"))
     frame_map[beat["beat_id"]] = png_path
     viewport_map[beat["beat_id"]] = render_fullbleed_frame(beat, png_path, bg_image_path=bg_use, edition_slot=slot_raw)
@@ -1364,7 +1369,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       opener_png = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}_opener.png"))
       render_fullbleed_frame(beat, opener_png, bg_image_path=story_bg_map.get(aid, ""), edition_slot=slot_raw, force_bbc_opener=True)
 
-  return frame_map, viewport_map
+  return frame_map, viewport_map, ordered_intro_bgs
 
 
 def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition_slot: str = "MORNING") -> tuple[int, int]:
@@ -1804,7 +1809,7 @@ def run_newsroom_render():
 
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   print(f"Step 4A: Generating modern full-bleed 1080x1920 frames for {slot_raw}...", flush=True)
-  frame_map, viewport_map = generate_all_frames(timeline)
+  frame_map, viewport_map, ordered_intro_bgs = generate_all_frames(timeline)
 
   clips_dir = os.path.abspath(BEAT_CLIPS_DIR)
   if os.path.isdir(clips_dir):
@@ -1823,6 +1828,54 @@ def run_newsroom_render():
     still_png = frame_map[bid]
     opener_png = os.path.join(CARDS_DIR, f"{bid}_opener.png")
     clip_mp4 = os.path.join(clips_dir, f"{bid}.mp4")
+
+    if bid == "beat_00_intro" and ordered_intro_bgs:
+      from pathlib import Path
+      from intro_stack_animator import render_stacked_intro_clip
+
+      # Target Story #1's exact opening frame so the final 0.65s expansion flows straight into Story #1
+      s1_preview = ""
+      if len(beats_list) > 1:
+        b1_id = beats_list[1]["beat_id"]
+        b1_op = os.path.join(CARDS_DIR, f"{b1_id}_opener.png")
+        s1_preview = b1_op if os.path.isfile(b1_op) else frame_map.get(b1_id, "")
+
+      stage_cy = 794 if slot_raw in ("PINK_BULLETIN", "OWLS_BOX") else 818
+      c_w, c_h = 720, 960
+      intro_audio_p = os.path.join("build", "audio_beats", "beat_00_intro.mp3")
+
+      print(
+          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating voice-synced stacked intro "
+          f"({len(ordered_intro_bgs)} tilted portrait cards, {b['duration_sec']:.2f}s)...",
+          flush=True,
+      )
+      _, drop_times = render_stacked_intro_clip(
+          base_bg_png=Path(still_png),
+          ordered_story_images=[Path(p) for p in ordered_intro_bgs],
+          duration_sec=float(b["duration_sec"]),
+          out_mp4=Path(clip_mp4),
+          intro_narration=str(b.get("narration", "")),
+          intro_audio_path=(Path(intro_audio_p) if os.path.isfile(intro_audio_p) else None),
+          word_timings=timeline.get("intro_word_timings") or None,
+          story1_detail_preview_png=(Path(s1_preview) if s1_preview else None),
+          stage_center_y=stage_cy,
+          card_w=c_w,
+          card_h=c_h,
+          reverse_stack=False,
+          seed=int(hashlib.md5(str(timeline.get("edition_id", "daily")).encode("utf-8")).hexdigest()[:8], 16),
+          fps=OUTPUT_FPS,
+      )
+      with open(os.path.join("build", "intro_drop_times.json"), "w", encoding="utf-8") as dtf:
+        json.dump(drop_times, dtf)
+      prev_end_still = ""  # Intro already expanded seamlessly into Story #1 — skip duplicate transition on Beat #1
+      print(
+          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] OK: {bid} stacked intro ({len(drop_times)} drops) "
+          f"rendered in {time.perf_counter() - t_clip:.1f}s",
+          flush=True,
+      )
+      clip_paths.append(clip_mp4)
+      continue
+
     vp = viewport_map.get(bid, (56, 820, 968, 560))
     t_style = transition_cycle[idx % len(transition_cycle)]
     print(f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating {bid} ({b['duration_sec']:.2f}s, fx={t_style})...", flush=True)

@@ -737,6 +737,22 @@ class PrioritizedStoryBrief(BaseModel):
           "NEVER stiff academic wording, NEVER use 'over chai')."
       )
   )
+  is_major_update_to_aired: bool = Field(
+      default=False,
+      description=(
+          "Set True ONLY if this covers an ongoing event already in RECENTLY_AIRED_DO_NOT_REPEAT AND has a genuinely "
+          "major brand-new development after the earlier edition (e.g. new arrests, court/tribunal ruling, signed pact, "
+          "rescue breakthrough, or official order not in the aired summary). Otherwise False."
+      ),
+  )
+  major_update_delta: str = Field(
+      default="",
+      description=(
+          "If is_major_update_to_aired is True, state in 8-18 concrete words the EXACT brand-new event/action that "
+          "happened AFTER the earlier edition (e.g. 'Police arrested ex-BCCL director Debal Gangopadhyay and manager on 8-day remand'). "
+          "Leave '' for brand-new stories."
+      ),
+  )
   key_metrics_or_facts: List[str]
 
 
@@ -1048,23 +1064,39 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
   """)
 
 
-def fetch_recently_aired_stories(db_path: str = DB_PATH, hours: int = 72, limit: int = 30) -> List[dict]:
+def fetch_recently_aired_stories(
+    db_path: str = DB_PATH, hours: int = 72, limit: int = 30, show_mode: str = "ALL"
+) -> List[dict]:
   if not os.path.isfile(db_path):
     return []
   conn = sqlite3.connect(db_path)
   conn.row_factory = sqlite3.Row
   ensure_aired_history_table(conn)
   cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-  rows = conn.execute(
-      """
-        SELECT edition_id, category_slug, headline, summary
-        FROM aired_stories
-        WHERE aired_at >= ?
-        ORDER BY aired_at DESC
-        LIMIT ?
-      """,
-      (cutoff, limit),
-  ).fetchall()
+  if show_mode == "NEWS":
+    rows = conn.execute(
+        """
+          SELECT edition_id, category_slug, headline, summary
+          FROM aired_stories
+          WHERE aired_at >= ?
+            AND (edition_id LIKE '%_MORNING' OR edition_id LIKE '%_EVENING')
+            AND category_slug NOT IN ('PINK_BLUEPRINT', 'OWLS_BLUEPRINT')
+          ORDER BY aired_at DESC
+          LIMIT ?
+        """,
+        (cutoff, limit),
+    ).fetchall()
+  else:
+    rows = conn.execute(
+        """
+          SELECT edition_id, category_slug, headline, summary
+          FROM aired_stories
+          WHERE aired_at >= ?
+          ORDER BY aired_at DESC
+          LIMIT ?
+        """,
+        (cutoff, limit),
+    ).fetchall()
   conn.close()
   return [dict(r) for r in rows]
 
@@ -1230,7 +1262,8 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
 
     c_low = cand["title"].lower()
     c_tok = normalize_tokens(cand["title"])
-    if any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=0.45) for a_low, a_tok in aired_indexed):
+    dup_thresh = 0.62 if edition_slot in ("MORNING", "EVENING") else 0.45
+    if any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
       continue
 
     merged = False
@@ -1400,7 +1433,7 @@ def mark_edition_usage(
               now_iso,
               str(rec.get("category_slug", ""))[:80],
               str(rec.get("headline", ""))[:180],
-              str(rec.get("summary", ""))[:260],
+              str(rec.get("summary", ""))[:480],
           ),
       )
 
@@ -2478,9 +2511,11 @@ def generate_broadcast_package(edition_override: str = ""):
     print(f"Only {len(candidates)} fresh unseen stories found. Run step1_ingest_news.py first.")
     return None
 
-  history_hrs = 336 if show_mode != "NEWS" else 72
-  history_lim = 80 if show_mode != "NEWS" else 30
-  recently_aired_history = fetch_recently_aired_stories(hours=history_hrs, limit=history_lim)
+  history_hrs = 336 if show_mode != "NEWS" else 48
+  history_lim = 80 if show_mode != "NEWS" else 25
+  recently_aired_history = fetch_recently_aired_stories(
+      hours=history_hrs, limit=history_lim, show_mode=show_mode
+  )
 
   special_instructions, live_grounding_data, expected_segments = build_edition_special_instructions(
       edition_slot, recently_aired=recently_aired_history
@@ -2543,7 +2578,7 @@ Perform **Stage 1: Heavy Analytical Prioritization, Emotional Human-Stake & Deba
 Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `ml`, `ta`, `te`, `mr`, `ja`, `ko`, `zh`, `fr`, `es`, `de`, `it`, `pt`) and select the **Top {target_news_cnt} Highest-TRP Front-Page Breaking News Stories** + **15 English Ticker Items**.
 
 ### 1. FRONT-PAGE NEWSROOM COMPOSITE TRP & VIRALITY RANKING RULES (MATCH MAJOR INDIAN PORTALS):
-- **Base Virality & Front-Page Shock (`base_virality_score`: 0–50 pts):** Give top scores (40–50) to major breaking national/global events: PM Modi foreign summits/trade deals, coal-mine/earthquake/flood disasters, mass aviation/tech outages (IndiGo/railways), high-impact urban crimes, Supreme/High Court orders, and big India cricket/Kolkata football matches. Prioritize candidates with `buzz_count >= 2`!
+- **Base Virality & Front-Page Shock (`base_virality_score`: 0–50 pts):** Give top scores (40–50) to genuinely FRESH breaking Bengal, Indian, and global events with high citizen impact: major policy shifts, disasters/accidents, high-impact crimes, Supreme/High Court orders, major diplomatic or economic shocks, and top sports drama. Prioritize candidates with `buzz_count >= 2` that have NOT already aired!
 - **CRITICAL REGION ASSIGNMENT RULE:**
   - **PM Modi, Indian Ministers abroad (e.g. G20 Miami / Trump meet / UN), Indian bilateral deals, and India cricket/sports matches MUST be tagged `region: "INDIA"` (`region_weight: +25`) — NEVER demote them to `WORLD` (`+10`)!**
   - `WEST_BENGAL` = `+40`, `INDIA` = `+25`, `WORLD` (Major Disaster / War / US-China-Europe Shock) = `+10`, `WORLD` (Other) = `+5`.
@@ -2583,8 +2618,11 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
 
 {call1_rules_block}
 
-### STRICT ANTI-REPEAT BLOCKLIST (ALREADY AIRED RECENTLY):
-NEVER select any candidate covering the same underlying event, show, destination, or person as any item in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
+### STRICT ANTI-REPEAT & MAJOR-UPDATE-ONLY RULE (APPLIES ACROSS ALL LANGUAGES — BENGALI, HINDI, ENGLISH & REGIONAL):
+- Default rule: **DO NOT select** any candidate (even if written in Bengali, Hindi, or another language!) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
+- **ONLY EXCEPTION (TREAT MAJOR UPDATES AS NEW NEWS):** You may include a story tied to an already-aired event **ONLY IF** there is a concrete, major brand-new development that occurred *after* the earlier broadcast (e.g., new arrests/remand, tribunal/court ruling, signed agreement, rescue breakthrough, casualty jump, or official order) that is **NOT already mentioned** in that item's `summary` below!
+- Whenever you use this exception, you **MUST** set `is_major_update_to_aired: true`, fill `major_update_delta` with the exact new action/ruling, and frame `category_slug` and `flashpoint_summary` strictly around the **NEW update** (NOT a recap of the earlier broadcast).
+- If there is NO major new development since the earlier edition, skip it completely and pick fresh breaking news instead. Cap major updates at **maximum 1** in a 5-story Evening slate (or **2** in an 8-story Morning slate) so the edition stays fresh!
 
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
@@ -2593,12 +2631,78 @@ CANDIDATE STORIES:
 {json.dumps(compact_feed, ensure_ascii=False)}
 """
 
+  call1_repeat_retries = [0]
+  aired_news_index = [
+      (
+          rec,
+          f"{rec.get('category_slug', '')} {rec.get('headline', '')}".lower(),
+          normalize_tokens(f"{rec.get('category_slug', '')} {rec.get('headline', '')}"),
+          normalize_tokens(f"{rec.get('category_slug', '')} {rec.get('headline', '')} {rec.get('summary', '')}"),
+      )
+      for rec in recently_aired_history
+  ]
+
+  def _validate_call1_slate(d: dict) -> bool:
+    stories_c1 = d.get("top_5_stories") or []
+    if len(stories_c1) < target_news_cnt:
+      return False
+    if show_mode != "NEWS" or not aired_news_index:
+      return True
+
+    major_updates_used = 0
+    max_allowed_updates = 2 if target_news_cnt >= 8 else 1
+    for st in stories_c1[:target_news_cnt]:
+      b_slug = str(st.get("category_slug") or "")
+      b_sum = str(st.get("flashpoint_summary") or "")
+      b_slug_tok = normalize_tokens(b_slug)
+      b_all_low = f"{b_slug} {b_sum}".lower()
+      b_all_tok = normalize_tokens(b_all_low)
+
+      matched_rec = None
+      matched_all_tok: set[str] = set()
+      for rec, a_head_low, a_head_tok, a_all_tok in aired_news_index:
+        if (
+            len(b_slug_tok & a_head_tok) >= 2
+            or len(b_all_tok & a_head_tok) >= 3
+            or _fast_headlines_match(b_all_low, b_all_tok, a_head_low, a_head_tok, threshold=0.45)
+        ):
+          matched_rec = rec
+          matched_all_tok = a_all_tok
+          break
+
+      if matched_rec is not None:
+        is_maj = bool(st.get("is_major_update_to_aired"))
+        delta = str(st.get("major_update_delta") or "").strip()
+        novel_delta_toks = normalize_tokens(delta) - matched_all_tok
+        if not is_maj or len(delta) < 22 or len(novel_delta_toks) < 2:
+          if call1_repeat_retries[0] < 3:
+            call1_repeat_retries[0] += 1
+            print(
+                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/3] '{b_slug}' repeats aired story "
+                f"'{matched_rec.get('headline', '')}' without a verified major new update; regenerating...",
+                flush=True,
+            )
+            return False
+        else:
+          major_updates_used += 1
+          print(f"[Step 2 | Major Update Accepted] '{b_slug}' -> NEW: {delta}", flush=True)
+
+    if major_updates_used > max_allowed_updates and call1_repeat_retries[0] < 3:
+      call1_repeat_retries[0] += 1
+      print(
+          f"[Step 2 | Freshness Cap {call1_repeat_retries[0]}/3] {major_updates_used} major updates exceeded cap "
+          f"({max_allowed_updates}); regenerating for fresher stories...",
+          flush=True,
+      )
+      return False
+    return True
+
   print(f"[{edition_id}] GEMINI CALL 1/2: Heavy Prioritization (Target: {target_news_cnt} stories), Scoring & Debate Extraction...")
   slate_data = call_gemini_structured(
       keys=keys,
       prompt=call1_prompt,
       schema_cls=PrioritizedSlate,
-      validator_fn=lambda d: len(d.get("top_5_stories", [])) >= target_news_cnt,
+      validator_fn=_validate_call1_slate,
       stage_label="Gemini Call 1 - Prioritization",
       temperature=0.35,
   )
@@ -2637,10 +2741,17 @@ CANDIDATE STORIES:
     for s_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
       rk = int(brief.get("rank", s_idx))
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
-      next_story_topic = (
-          slate_data["top_5_stories"][s_idx].get("category", "our next update")
-          if s_idx < len(slate_data["top_5_stories"])
-          else ("12-Rashi, weather, gold and Dalal Street" if edition_slot == "MORNING" else "stocks, gold, weather and dinner")
+      if s_idx < len(slate_data["top_5_stories"]):
+        nxt_st = slate_data["top_5_stories"][s_idx]
+        next_story_topic = f"{nxt_st.get('category_slug', '')} ({nxt_st.get('category', 'next update')})".strip()
+      else:
+        next_story_topic = "12-Rashi, weather, gold and Dalal Street" if edition_slot == "MORNING" else "stocks, gold, weather and dinner"
+      major_update_rule = (
+          f"- **MAJOR UPDATE FRAMING (TREAT AS FRESH BREAKING NEWS):** This story is a major new development on an ongoing event: "
+          f"\"{brief.get('major_update_delta', '')}\". Lead Slide 1 immediately with THIS brand-new breakthrough/arrest/ruling "
+          f"(do NOT re-open with old background—keep earlier context to 1 quick clause!)."
+          if brief.get("is_major_update_to_aired") and brief.get("major_update_delta")
+          else ""
       )
       rem_topics = (
           "Bengal, India, world updates, 12-Rashi, weather, gold and Dalal Street"
@@ -2687,6 +2798,7 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
 - **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY single word in `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (e.g. never `SFAVOURITE`, never `KALIACHAH`), ZERO misspelled Indian/world names, towns, or scientific terms (copy exact spellings verbatim from `full_articles_dossier`), and ZERO missing spaces or doubled words!
 - **3s -> 20s -> 1-MINUTE RETENTION STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE):**
   {save_after_story1_rule}
+  {major_update_rule}
   - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~34–42 words):** 3-second shock trigger + exact place/scale + sharp curiosity cliffhanger pulling into Slide 2!
   - **Slide 2 (`STAT_CALLOUT`, 20s ESCALATION — 4 crisp turns between `MEERA` & `ANANYA`, ~44–52 words):** Flip expectations around the 20-second mark with the hidden catch, backstory, direct quotes, or competing official vs. ground claims!
   - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + FORWARD BRIDGE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Official action/next flashpoint, optional Indian helpline (ONLY if relevant), AND close Turn final with a **1-line curiosity hook holding viewers for {next_story_topic}**!
@@ -3265,7 +3377,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
       aired_records.append({
           "category_slug": st.get("category_slug", ""),
           "headline": beats_list[0]["screen_headline"],
-          "summary": beats_list[0]["narration"],
+          "summary": " ".join(str(b.get("narration", "")).strip() for b in beats_list[:2])[:480],
       })
     else:
       # Also log rotating special-segment dinners, tours & remedies so they never repeat back-to-back
