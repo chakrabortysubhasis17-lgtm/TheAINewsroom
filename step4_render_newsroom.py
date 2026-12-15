@@ -84,57 +84,100 @@ EDITION_STYLE_ROTATION = [
 ]
 
 
+_FONTS_CHECKED = False
+
+
+def _ensure_pro_google_fonts(fonts_dir: str):
+  """One-time automatic fetch of stylish editorial Google Fonts into assets/fonts/ (falls back cleanly if offline)."""
+  global _FONTS_CHECKED
+  if _FONTS_CHECKED:
+    return
+  _FONTS_CHECKED = True
+  os.makedirs(fonts_dir, exist_ok=True)
+  font_specs = [
+      ("Montserrat-ExtraBold.ttf", "https://fonts.googleapis.com/css2?family=Montserrat:wght@800"),
+      ("Oswald-Bold.ttf", "https://fonts.googleapis.com/css2?family=Oswald:wght@700"),
+      ("PlayfairDisplay-Bold.ttf", "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700"),
+      ("Poppins-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Poppins:wght@600"),
+      ("Poppins-Regular.ttf", "https://fonts.googleapis.com/css2?family=Poppins:wght@400"),
+      ("Caveat-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Caveat:wght@600"),
+  ]
+  for fname, css_url in font_specs:
+    fpath = os.path.join(fonts_dir, fname)
+    if os.path.isfile(fpath) and os.path.getsize(fpath) > 10000:
+      continue
+    try:
+      css = requests.get(css_url, headers={"User-Agent": "Mozilla/4.0"}, timeout=6).text
+      m = re.search(r"url\((https://fonts\.gstatic\.com/[^)]+\.ttf)\)", css)
+      if m:
+        ttf_bytes = requests.get(m.group(1), timeout=10).content
+        if len(ttf_bytes) > 10000:
+          with open(fpath, "wb") as out_f:
+            out_f.write(ttf_bytes)
+          print(f"[Step 4 | Pro Fonts] Downloaded {fname}", flush=True)
+    except Exception:
+      continue
+
+
+def _draw_tracked_text(draw: ImageDraw.ImageDraw, pos: tuple[int, int], text: str, font, fill, tracking: float = 2.5):
+  """Draws stylish letter-spaced uppercase typography for editorial headers & eyebrows."""
+  x, y = float(pos[0]), pos[1]
+  for ch in text:
+    draw.text((int(round(x)), y), ch, font=font, fill=fill)
+    x += draw.textlength(ch, font=font) + tracking
+
+
+def _tracked_text_width(draw: ImageDraw.ImageDraw, text: str, font, tracking: float = 2.5) -> int:
+  if not text:
+    return 0
+  return int(round(sum(draw.textlength(ch, font=font) for ch in text) + tracking * max(0, len(text) - 1)))
+
+
 def load_font(size: int, bold: bool = True, style: str = "sans"):
-  """Show-specific modern upright typography (optional assets/fonts/*.ttf + native Windows fonts)."""
+  """Stylish, professional editorial typography (auto-fetched Google Fonts + refined Windows fallbacks)."""
   fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
+  _ensure_pro_google_fonts(fonts_dir)
   if style == "news_display":
     candidates = [
         os.path.join(fonts_dir, "Montserrat-ExtraBold.ttf"),
-        os.path.join(fonts_dir, "Montserrat-Black.ttf"),
+        r"C:\Windows\Fonts\trebucbd.ttf",
         r"C:\Windows\Fonts\seguibl.ttf",
-        r"C:\Windows\Fonts\ariblk.ttf",
         r"C:\Windows\Fonts\arialbd.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     ]
   elif style == "podcast_condensed":
     candidates = [
         os.path.join(fonts_dir, "Oswald-Bold.ttf"),
-        os.path.join(fonts_dir, "BebasNeue-Regular.ttf"),
-        r"C:\Windows\Fonts\bahnschrift.ttf",
         r"C:\Windows\Fonts\impact.ttf",
-        r"C:\Windows\Fonts\seguibl.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
+        r"C:\Windows\Fonts\trebucbd.ttf",
+        r"C:\Windows\Fonts\bahnschrift.ttf",
     ]
   elif style == "magazine_serif":
     candidates = [
         os.path.join(fonts_dir, "PlayfairDisplay-Bold.ttf"),
-        os.path.join(fonts_dir, "DMSerifDisplay-Regular.ttf"),
+        r"C:\Windows\Fonts\palab.ttf",
         r"C:\Windows\Fonts\georgiab.ttf",
         r"C:\Windows\Fonts\constanb.ttf",
-        r"C:\Windows\Fonts\timesbd.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
     ]
   elif style == "script":
     candidates = [
+        os.path.join(fonts_dir, "Caveat-SemiBold.ttf"),
         os.path.join(fonts_dir, "Caveat-Regular.ttf"),
         r"C:\Windows\Fonts\segoesc.ttf",
-        r"C:\Windows\Fonts\inkfree.ttf",
-        r"C:\Windows\Fonts\segoepr.ttf",
         r"C:\Windows\Fonts\georgiai.ttf",
     ]
   elif style == "body" or bold:
     candidates = [
         os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
+        r"C:\Windows\Fonts\trebucbd.ttf",
+        r"C:\Windows\Fonts\candarab.ttf",
         r"C:\Windows\Fonts\segoeuib.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     ]
   else:
     candidates = [
         os.path.join(fonts_dir, "Poppins-Regular.ttf"),
+        r"C:\Windows\Fonts\trebuc.ttf",
+        r"C:\Windows\Fonts\candara.ttf",
         r"C:\Windows\Fonts\segoeui.ttf",
-        r"C:\Windows\Fonts\arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ]
   for path in candidates:
     if os.path.isfile(path):
@@ -639,18 +682,20 @@ def _draw_modern_headline_lines(
     align_center: bool = False,
     box_w: int = 992,
 ) -> int:
-  """Draws modern upright 2026 headline (zero thick black outlines): flat highlight block on key lead line."""
+  """Draws modern upright 2026 headline and returns exact visual bottom pixel coordinate (prevents overlaps)."""
   y = start_y
+  max_bottom = start_y
   block_used = False
   for li, line in enumerate(lines):
     lw = int(draw.textlength(line, font=font))
     x_start = start_x + max(0, (box_w - lw) // 2) if align_center else start_x
+    bbox = draw.textbbox((x_start, y), line, font=font)
     words = line.split()
     has_hl = any(w.strip(".,!?:;\"'").upper() in hl_tokens for w in words)
     if use_flat_block and (li == 0 or has_hl) and not block_used and len(lines) >= 2:
-      bbox = draw.textbbox((x_start, y), line, font=font)
       draw.rounded_rectangle([bbox[0] - 14, bbox[1] - 6, bbox[2] + 14, bbox[3] + 8], radius=8, fill=hl_bg)
       draw.text((x_start, y), line, font=font, fill=hl_fg)
+      max_bottom = max(max_bottom, bbox[3] + 10)
       block_used = True
     else:
       x = x_start
@@ -660,8 +705,9 @@ def _draw_modern_headline_lines(
         draw.text((x + 2, y + 3), w, font=font, fill=(6, 10, 18))
         draw.text((x, y), w, font=font, fill=col)
         x += int(draw.textlength(w + " ", font=font))
+      max_bottom = max(max_bottom, bbox[3] + 6)
     y += line_step
-  return y
+  return max(y, max_bottom)
 
 def render_fullbleed_frame(
     beat: dict,
@@ -714,9 +760,9 @@ def render_fullbleed_frame(
       m_txt = "PINK BULLETIN"
       draw.text(((CANVAS_W - int(draw.textlength(m_txt, font=f_mast))) // 2, 122), m_txt, font=f_mast, fill=(255, 244, 248))
 
-      f_scr = load_font(34, bold=False, style="script")
-      tag_txt = "Look Good. Feel Good. Save for Tonight."
-      draw.text(((CANVAS_W - int(draw.textlength(tag_txt, font=f_scr))) // 2, 212), tag_txt, font=f_scr, fill=(255, 224, 158))
+      f_scr = load_font(36, bold=False, style="script")
+      tag_txt = "Look Good. Feel Good. Daily Kolkata Adda."
+      draw.text(((CANVAS_W - int(draw.textlength(tag_txt, font=f_scr))) // 2, 210), tag_txt, font=f_scr, fill=(255, 224, 158))
 
       col_y1, col_h = 276, 860
       if bg_image_path and os.path.isfile(bg_image_path):
@@ -737,41 +783,45 @@ def render_fullbleed_frame(
       f_sub = load_font(28, bold=False, style="sans")
       draw.text(((CANVAS_W - int(draw.textlength(sub, font=f_sub))) // 2, yh + 4), sub, font=f_sub, fill=(244, 210, 224))
 
-      pill_txt = "8 MIN  •  SAVE FOR LATER"
-      f_pl = load_font(24, bold=True, style="body")
-      pw = int(draw.textlength(pill_txt, font=f_pl)) + 44
+      pill_txt = "DAILY EDITION  •  KOLKATA ADDA"
+      f_pl = load_font(22, bold=True, style="body")
+      pw = _tracked_text_width(draw, pill_txt, f_pl, tracking=2.0) + 52
       px1 = (CANVAS_W - pw) // 2
       draw.rounded_rectangle([px1, 1362, px1 + pw, 1416], radius=27, fill=(252, 224, 234))
-      draw.text((px1 + 22, 1375), pill_txt, font=f_pl, fill=(88, 16, 52))
+      _draw_tracked_text(draw, (px1 + 26, 1376), pill_txt, f_pl, (88, 16, 52), tracking=2.0)
 
     elif is_owls:
-      img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=260)
+      img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=276)
       _draw_owls_geometric_accents(img)
       draw = ImageDraw.Draw(img)
 
-      f_owl = load_font(92, bold=True, style="podcast_condensed")
+      f_owl = load_font(84, bold=True, style="podcast_condensed")
       otxt = "OWL'S BOX"
-      ow = int(draw.textlength(otxt, font=f_owl)) + 96
-      ox1 = (CANVAS_W - ow) // 2
-      draw.rectangle([ox1, 108, ox1 + ow, 226], fill=(252, 198, 38))
-      draw.text((ox1 + 48, 118), otxt, font=f_owl, fill=(18, 16, 52))
+      obbox = draw.textbbox((0, 0), otxt, font=f_owl)
+      otw, oth = obbox[2] - obbox[0], obbox[3] - obbox[1]
+      ow = otw + 96
+      ox1, oy1, oy2 = (CANVAS_W - ow) // 2, 92, 202
+      draw.rounded_rectangle([ox1, oy1, ox1 + ow, oy2], radius=10, fill=(252, 198, 38))
+      oty = oy1 + (oy2 - oy1 - oth) // 2 - obbox[1]
+      draw.text((ox1 + 48 - obbox[0], oty), otxt, font=f_owl, fill=(18, 16, 52))
 
-      f_ch = load_font(24, bold=True, style="body")
+      f_ch = load_font(21, bold=True, style="body")
       ch_txt = "THE AI NEWSROOM"
-      chw = int(draw.textlength(ch_txt, font=f_ch)) + 44
-      chx1 = (CANVAS_W - chw) // 2
-      draw.rounded_rectangle([chx1, 212, chx1 + chw, 254], radius=21, fill=(18, 16, 52))
-      draw.text((chx1 + 22, 220), ch_txt, font=f_ch, fill=(248, 246, 255))
+      ch_tw = _tracked_text_width(draw, ch_txt, f_ch, tracking=3.2)
+      chw = ch_tw + 52
+      chx1, chy1, chy2 = (CANVAS_W - chw) // 2, 216, 258
+      draw.rounded_rectangle([chx1, chy1, chx1 + chw, chy2], radius=21, fill=(18, 16, 52), outline=(186, 132, 255), width=2)
+      _draw_tracked_text(draw, (chx1 + 26, chy1 + 9), ch_txt, f_ch, (248, 246, 255), tracking=3.2)
 
       hl = (beat.get("locked_title") or beat.get("screen_headline") or "MIDNIGHT ADDA & MORE").upper()
-      f_k, f_h = load_font(23, bold=True, style="body"), load_font(62, bold=True, style="podcast_condensed")
+      f_k, f_h = load_font(21, bold=True, style="body"), load_font(62, bold=True, style="podcast_condensed")
       hl_lines = wrap_text(draw, hl, f_h, 740)[:2]
       card_h = 84 + len(hl_lines) * 68 + 26
       cy2 = 1408
       cy1 = cy2 - card_h
       draw.rectangle([16, cy1 + 14, 830, cy2 + 14], fill=(168, 108, 252))
       draw.rectangle([0, cy1, 816, cy2], fill=(252, 198, 38))
-      draw.text((44, cy1 + 24), "NIGHT ADDA  •  OTT  •  TRAVEL  •  SAVE FOR TONIGHT", font=f_k, fill=(28, 22, 64))
+      _draw_tracked_text(draw, (44, cy1 + 24), "CINEMA  •  OTT  •  SPORTS  •  TRAVEL  •  12-RASHI", f_k, (28, 22, 64), tracking=1.4)
       yy = cy1 + 64
       for ln in hl_lines:
         draw.text((44, yy), ln, font=f_h, fill=(18, 16, 52))
@@ -982,7 +1032,7 @@ def render_fullbleed_frame(
   img.save(out_png)
 
   vx1 = 56
-  vy1 = min(y_after_hl + 8, panel_y2 - 260)
+  vy1 = min(y_after_hl + 18, panel_y2 - 240)
   vw = ((CANVAS_W - 112) // 2) * 2
   vh = max(200, ((panel_y2 - 18 - vy1) // 2) * 2)
   return vx1, vy1, vw, vh

@@ -46,16 +46,21 @@ BGM_FILES = {
 
 
 def load_font(size: int, bold: bool = True):
+  fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
   candidates = (
       [
+          os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
+          r"C:\Windows\Fonts\trebucbd.ttf",
+          r"C:\Windows\Fonts\segoeuib.ttf",
           r"C:\Windows\Fonts\arialbd.ttf",
-          r"C:\Windows\Fonts\segoeui.ttf",
           "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
       ]
       if bold
       else [
-          r"C:\Windows\Fonts\arial.ttf",
+          os.path.join(fonts_dir, "Poppins-Regular.ttf"),
+          r"C:\Windows\Fonts\trebuc.ttf",
           r"C:\Windows\Fonts\segoeui.ttf",
+          r"C:\Windows\Fonts\arial.ttf",
           "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
       ]
   )

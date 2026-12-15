@@ -116,259 +116,7 @@ def generate_silence_mp3(duration_sec: float, out_path: str):
   )
 
 
-# Phonetic respellings applied ONLY to TTS audio (subtitles keep original spellings)
-_TTS_PHONETIC_RULES: list[tuple[str, str]] = [
-    (r"\bWest Bengal\b", "West Beng-gawl"),
-    (r"\bBengal\b", "Beng-gawl"),
-    (r"\bHumayun\b", "Humayoon"),
-    (r"\bNarendra\b", "Narendruh"),
-    (r"\b26/11s?\b", "twenty-six eleven"),
-    (r"\bHouthi\b", "Hoo-thee"),
-    (r"\bUlrich Siegmund\b", "Ool-rikh Zeeg-moond"),
-    (r"\bSaxony-Anhalt\b", "Saxony Ahn-hahlt"),
-    (r"\bStock Exchange is\b", "Stock Exchange, is"),
-    (r"\bVIX\b", "Vix"),
-    (r"\bIT\b", "I.T."),
-    (r"\bAdani\b", "Uh-daa-nee"),
-    (r"\bONGC\b", "O. N. G. C."),
-    (r"\banalyses\b", "uh-nal-uh-seez"),
-    (r"\bGondhoraj\b", "Gondho-raaj"),
-    (r"\bGobindobhog\b", "Gobindo-bhog"),
-    (r"\broshogollas?\b", "rosho-golla"),
-    (r"\bInfosys\b", "In-foh-sis"),
-    (r"\bbuy-side\b", "buy side"),
-    (r"\btrade pact\b", "trade packed"),
-    (r"\bbed tea\b", "bed, tea"),
-    (r"\bcadres?\b", "kaa-ders"),
-    (r"\bNaraku\b", "Naa-raa-koo"),
-    (r"\bTalsari\b", "Taal-shaa-ree"),
-    (r"\bZuri\b", "Zoo-ree"),
-    # Crisp Bengali Rashi + English Zodiac pronunciations (prevents 'Kenya', 'Brisco', 'Korot', 'Mokot', 'Dhun')
-    (r"\bRahu\s*Kaal\b", "Raa-hoo Kaal"),
-    (r"\bMesh\s*\(Aries\)", "Maysh, Air-eez"),
-    (r"\b(?:Brisha|Vrishabha|Vrishab)\s*\(Taurus\)", "Bree-shaa, Taw-rus"),
-    (r"\bMithun\s*\(Gemini\)", "Mee-thoon, Jem-in-eye"),
-    (r"\b(?:Karkat|Kark)\s*\(Cancer\)", "Kar-kut, Kan-ser"),
-    (r"\b(?:Singha|Singh)\s*\(Leo\)", "Shing-ho, Lee-oh"),
-    (r"\bKanya\s*\(Virgo\)", "Kun-yaa, Vur-go"),
-    (r"\bTula\s*\(Libra\)", "Too-lah, Lee-brah"),
-    (r"\b(?:Vrishchik|Vrishchika)\s*\(Scorpio\)", "Vrish-chik, Skor-pee-oh"),
-    (r"\b(?:Dhanu|Dhunu)\s*\(Sagittarius\)", "Dhaa-noo, Saj-ih-tair-ee-us"),
-    (r"\b(?:Makar|Makur|Makara)\s*\(Capricorn\)", "Mak-kar, Kap-rih-korn"),
-    (r"\b(?:Kumbha|Kumbh)\s*\(Aquarius\)", "Koom-bhaa, Uh-kwair-ee-us"),
-    (r"\b(?:Meen|Meena)\s*\(Pisces\)", "Meen, Pie-seez"),
-    (r"\bMesh\b", "Maysh"),
-    (r"\b(?:Brisha|Vrishabha|Vrishab)\b", "Bree-shaa"),
-    (r"\bMithun\b", "Mee-thoon"),
-    (r"\b(?:Karkat|Kark)\b", "Kar-kut"),
-    (r"\bSingha\b", "Shing-ho"),
-    (r"\bKanya\b", "Kun-yaa"),
-    (r"\bTula\b", "Too-lah"),
-    (r"\b(?:Vrishchik|Vrishchika)\b", "Vrish-chik"),
-    (r"\b(?:Dhanu|Dhunu)\b", "Dhaa-noo"),
-    (r"\b(?:Makar|Makur|Makara)\b", "Mak-kar"),
-    (r"\b(?:Kumbha|Kumbh)\b", "Koom-bhaa"),
-    (r"\bMeen\b", "Meen"),
-    (r"\bTMC\b", "T. M. C."),
-    (r"\bBJP\b", "B. J. P."),
-    (r"\bCPIM\b", "C. P. I. M."),
-    (r"\bAries\b", "Air-eez"),
-    (r"\bTaurus\b", "Taw-rus"),
-    (r"\bGemini\b", "Jem-in-eye"),
-    (r"\bCancer\b", "Kan-ser"),
-    (r"\bLeo\b", "Lee-oh"),
-    (r"\bVirgo\b", "Vur-go"),
-    (r"\bLibra\b", "Lee-brah"),
-    (r"\bScorpio\b", "Skor-pee-oh"),
-    (r"\bSagittarius\b", "Saj-ih-tair-ee-us"),
-    (r"\bCapricorn\b", "Kap-rih-korn"),
-    (r"\bAquarius\b", "Uh-kwair-ee-us"),
-    (r"\bPisces\b", "Pie-seez"),
-    (r"\bPaschim\s*[Bb]anga\b", "Posh-chim-bongo"),
-    (r"\bKnesset\b", "Kuh-ness-et"),
-    (r"\bGadi\b", "Gah-dee"),
-    (r"\bE[iz]senkot\b", "Eye-zen-kot"),
-    (r"\bSotheby'?s\b", "Suth-uh-beez"),
-    (r"\bGukesh\b", "Goo-kaysh"),
-    (r"\bSindarov\b", "Sin-dah-rov"),
-    (r"\bBirbhum\b", "Beer-bhoom"),
-    (r"\bSensex\b", "Sen-sex"),
-    (r"\bBSE\b", "B. S. E."),
-    (r"\bNSE\b", "N. S. E."),
-    (r"\bSTF\b", "S. T. F."),
-    (r"\bI4C\b", "I four C"),
-    (r"\bAPKs?\b", "A. P. K."),
-    (r"\bED\b", "E. D."),
-    (r"\b(1930|nineteen thirty)\b", "one nine three zero"),
-    (r"cybercrime\.gov\.in", "cybercrime dot gov dot in"),
-    (r"₹\s*", "rupees "),
-    (r"\bRs\.?\s*", "rupees "),
-    (r"\bHoichoi\b", "Hoy-choy"),
-    (r"\bAddatimes\b", "Ahd-daa times"),
-    (r"\bAdda\b", "Ahd-daa"),
-    (r"\bMohua\b", "Mo-hua"),
-    (r"\bJamdani\b", "Jaam-daa-nee"),
-    (r"\bSittong\b", "Sit-tong"),
-    (r"\bKurseong\b", "Kahr-shong"),
-    (r"\bShojo\b", "Show-joh"),
-    (r"\bJosei\b", "Joh-say"),
-    (r"\bKyoto\b", "Kee-oh-toh"),
-    (r"\bghassoul\b", "gah-sool"),
-    (r"\bhalud\b", "ho-lood"),
-    (r"\bchandan\b", "chon-don"),
-    (r"\bpallu\b", "pah-loo"),
-    (r"\bdupatta\b", "doo-pah-taa"),
-    (r"\bjuttis?\b", "joo-tee"),
-    (r"\bkurtis?\b", "koor-tee"),
-    (r"\bpalazzos?\b", "pah-laa-zoh"),
-    (r"\bkantha\b", "kaan-thaa"),
-    (r"\bniacinamide\b", "nye-uh-sin-uh-mide"),
-    (r"\bhyaluronic\b", "high-uh-loo-ron-ik"),
-    (r"\bceramides?\b", "seh-ruh-mide"),
-    (r"\bSPF\b", "S. P. F."),
-    (r"\bMuse Asia\b", "Mews Asia"),
-    (r"\bMuse India\b", "Mews India"),
-    (r"\bKyiv\b", "Kee-yiv"),
-    (r"\bDhaka\b", "Dhaa-kaa"),
-    (r"\bTaki\b", "Taa-kee"),
-    (r"\bBawali\b", "Baa-waa-lee"),
-    (r"\bPoush\b", "Po-ush"),
-    (r"\bTrinamool\b", "Tree-no-mool"),
-    (r"\bJoka\b", "Joe-kaa"),
-    (r"\bDissanayake\b", "Dis-saa-naa-ya-kay"),
-    (r"\bBandaranaike\b", "Baan-daa-raa-naa-yuh-kay"),
-    (r"\bEetha\b", "Ee-thaa"),
-    (r"\bnon-chalky\b", "light, non chalky"),
-    (r"\bchic\b", "sheek"),
-    (r"\bIndo-western\b", "Indo western"),
-    (r"\bFIRs\b", "F. I. R. s"),
-    (r"\bFIR\b", "F. I. R."),
-    (r"\bMadhyamgram\b", "Mod-dhom-graam"),
-    (r"\bhosiery\b", "hoh-zhee-uh-ree"),
-    (r"\bMysaa\b", "My-saa"),
-    (r"\bVansda\b", "Vaan-sdaa"),
-    (r"\bNihar\b", "Nee-haar"),
-    (r"\bAnganwadi\b", "Aang-un-waa-dee"),
-    (r"\bCupic\b", "Choo-pich"),
-    (r"\bBaric\b", "Baa-rich"),
-    # NSE Stock Ticker Symbols -> natural spoken company names (prevents 'invi' for INFY)
-    (r"\bINFY\b", "Infosys"),
-    (r"\bAXISBANK\b", "Axis Bank"),
-    (r"\bHDFCBANK\b", "H. D. F. C. Bank"),
-    (r"\bICICIBANK\b", "I. C. I. C. I. Bank"),
-    (r"\bKOTAKBANK\b", "Kotak Bank"),
-    (r"\bSBIN\b", "S. B. I."),
-    (r"\bBAJFINANCE\b", "Bajaj Finance"),
-    (r"\bBHARTIARTL\b", "Bharti Airtel"),
-    (r"\bTATAMOTORS\b", "Tata Motors"),
-    (r"\bSUNPHARMA\b", "Sun Pharma"),
-    (r"\bADANIENT\b", "Uh-daa-nee Enterprises"),
-    (r"\bRELIANCE\b", "Reliance"),
-    (r"\bTCS\b", "T. C. S."),
-    (r"\bITC\b", "I. T. C."),
-    (r"\bNTPC\b", "N. T. P. C."),
-    (r"\bKaliachak\b", "Kaa-lee-aa-chok"),
-    (r"\bSebashray\b", "Shay-baa-shroy"),
-    (r"\bbaobab\b", "bay-oh-bab"),
-    (r"\bPMAY(?:-G)?\b", "P. M. A. Y."),
-    (r"\bMHRC\b", "M. H. R. C."),
-    (r"\bTier[-\s]?(?:I|1)\b", "Tier One"),
-    (r"\bTier[-\s]?(?:II|2)\b", "Tier Two"),
-    (r"\b1800-(\d+)-(\d+)\b", r"1800, \1, \2"),
-    (r"\bshawl\b", "shaawl"),
-    (r"\bworn canines\b", "damaged canine teeth"),
-    (r"airsewa\.gov\.in", "air say-waa dot gov dot in"),
-    (r"\bChinakuri\b", "Chee-naa-koo-ree"),
-    (r"\bVizag\b", "Vye-zaag"),
-    (r"\bMark\s+Carney\b", "Mark Car-nee"),
-    (r"\bchanachur\b", "chaa-naa-choor"),
-    (r"\bChanachur\b", "Chaa-naa-choor"),
-    (r"\bAchsah\b", "Ak-saa"),
-    (r"\bRathnayake\b", "Roth-naa-ya-kay"),
-    (r"\bIseleve\b", "Ee-say-lay-vay"),
-    (r"\bCheat\s+Skill\b", "Cheet Skill"),
-    (r"\bMei\b", "May"),
-    (r"\bLeah\b", "Lee-uh"),
-    (r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams"),
-    (r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10"),
-    (r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius"),
-]
-
-# Case-insensitive Kolkata Bengali, Indian home-remedy, fashion & show-name phonetic rules
-_TTS_PHONETIC_RULES_CI: list[tuple[str, str]] = [
-    (r"\bowl['’]?s\s+box\b", "owl's box"),
-    (r"\bthe\s+ai\s+newsroom\b", "the A. I. newsroom"),
-    (r"\banime\b", "aa-nee-may"),
-    (r"\bzee\s*5\b", "Zee Five"),
-    (r"\bco-?ord\s+sets?\b", "cord sets"),
-    (r"\bco-?ords?\b", "cords"),
-    (r"\bchamomile\b", "kamo-mile"),
-    (r"\bmulmul\b", "mal-mal"),
-    (r"\bsohini\b", "Soheeni"),
-    (r"\bma['’]s\b", "Mom's"),
-    (r"\balmirahs?\b", "al-mee-raa"),
-    (r"\bu-?pins?\b", "U shaped hair pins"),
-    (r"\bterrace\b", "teh-riss"),
-    (r"\bhalo[-\s]?rim\b", "halo glow"),
-    (r"\bbrewed\b", "brood"),
-    (r"\bmysaa\b", "My-saa"),
-    (r"\bwomen['’]?s\s+wins\b", "women's inspiring wins"),
-    (r"\b(?:narkel|nariyal)\s+(?:tel|tael)\b", "naar-kel tael"),
-    (r"\bshorsher\s+(?:tel|tael)\b", "shor-sher tael"),
-    (r"\bcoconut\s+(?:tel|tael)\b", "coconut tael, coconut oil"),
-    (r"\bkacha\s+holud\b", "kaa-chaa ho-lood"),
-    (r"\b(?:holud|halud)\b", "ho-lood"),
-    (r"\btok\s+doi\b", "tawk doy"),
-    (r"\bbesan\b", "bay-sun"),
-    (r"\bmodhu\b", "mo-dhoo"),
-    (r"\bmalai\b", "maa-lye"),
-    (r"\bchaler\s+guro\b", "chaa-ler goo-roh"),
-    (r"\b(?:chhena|chhana)\b", "chhaa-naa"),
-    (r"\bchhola\b", "chho-laa"),
-    (r"\bsattu\b", "sut-too"),
-    (r"\bchire\b", "chee-ray"),
-    (r"\bshaak\b", "shaak"),
-    (r"\bmakhana\b", "maa-khaa-naa"),
-    (r"\bpoha\b", "po-haa"),
-    (r"\bdalia\b", "daa-lee-aa"),
-    (r"\bbhaja\b", "bhaa-jaa"),
-    (r"\btil\b(?=\s*[,—(-]?\s*(?:sesame|gur|nolen|laddu))", "teel"),
-    (r"\btotka\b", "tot-kaa"),
-    (r"\bthakuma['’]?s?\b", "thaa-koo-maa"),
-    (r"\bbi[ye]e\s+bari\b", "bee-yay baa-ree"),
-    (r"\bannaprashan\b", "On-no-praa-shon"),
-    (r"\baanchal\b", "aan-chol"),
-    (r"\batpoure\b", "aat-pow-ray"),
-    (r"\bkajal\b", "kaa-jol"),
-    (r"\bgajra\b", "gajraa"),
-    (r"\balta\b", "aal-taa"),
-    (r"\bshakha[-\s]?pola\b", "shaa-khaa po-laa"),
-    (r"\bmehendi\b", "may-hen-dee"),
-    (r"\bangrakha\b", "ang-rakhaa"),
-    (r"\bparar\b", "paa-raar"),
-    (r"\bgariahat\b", "Go-ree-aa-haat"),
-    (r"\bhatibagan\b", "Haa-tee-baa-gaan"),
-    (r"\bburrabazar\b", "Bo-ro-baa-zaar"),
-    (r"\bdakshinapan\b", "Dok-shee-naa-pon"),
-    (r"\bshyambazar\b", "Shaam-baa-zaar"),
-    (r"\bbaluchari\b", "Baa-loo-cho-ree"),
-    (r"\btant\b", "Taant"),
-    (r"\bboroline\b", "Bo-ro-leen"),
-    (r"\bnolen\s+gur\b", "no-lenn gurr"),
-    (r"\bmouri\b", "mo-ree"),
-    (r"\bajwain\b", "uj-wine"),
-    (r"\bsaunf\b", "sawnf"),
-    (r"\bmulethi\b", "moo-lay-thee"),
-    (r"\belaichi\b", "eh-lye-chee"),
-    (r"\bkadha\b", "kaa-rhaa"),
-    (r"\bmultani\s+mitti\b", "mool-taa-nee mit-tee"),
-    (r"\bgulab\s+jal\b", "goo-laab jol"),
-    (r"\bposto\b", "posh-toh"),
-    (r"\bkosha\b", "ko-shaa"),
-    (r"\bkochuri\b", "ko-choo-ree"),
-    (r"\bkoraishutir\b", "ko-rye-shoo-teer"),
-    (r"\baloor\s+dum\b", "aa-loor dom"),
-]
+# Pronunciation is handled dynamically by Gemini Step 3A (legacy static regex lists removed)
 
 # Expressive vocal acting deltas (wider pitch/rate swing so emotions actually come alive)
 EMOTION_PROSODY = {
@@ -433,20 +181,8 @@ def sanitize_tts_text(text: str) -> str:
 
 
 def apply_tts_phonetics(clean_text: str) -> str:
-  # Strip foreign diacritics (Čupić -> Cupic, Barič -> Baric) while preserving ₹ and ° so Edge-TTS never garbles names
-  norm_chars = []
-  for ch in clean_text:
-    if ch in ("₹", "°", "’", "‘", "“", "”"):
-      norm_chars.append(ch)
-    else:
-      decomposed = unicodedata.normalize("NFKD", ch)
-      norm_chars.append("".join(c for c in decomposed if not unicodedata.combining(c)))
-  spoken = "".join(norm_chars)
-  for pattern, replacement in _TTS_PHONETIC_RULES:
-    spoken = re.sub(pattern, replacement, spoken)
-  for pattern, replacement in _TTS_PHONETIC_RULES_CI:
-    spoken = re.sub(pattern, replacement, spoken, flags=re.I)
-  return spoken
+  """Fallback symbol/unit normalizer when Gemini Step 3A override is absent."""
+  return apply_critical_tts_guard(clean_text)
 
 
 def get_sub_perceptual_jitter(identifier: str, param_name: str, min_val: float, max_val: float) -> float:
@@ -545,10 +281,11 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
         "ANCHOR": (v0, 0, -2),
     }
   else:
+    # Distinct, natural Kolkata female news anchors (5Hz warm/crisp split, authoritative & never cartoonish)
     cast = {
-        "ANANYA": (v0, +2, +3),
-        "MEERA": (v1_in, -3, -4),
-        "ANCHOR": (v0, +1, +0),
+        "ANANYA": (v0, +1, +2),
+        "MEERA": (v1_in, -2, -3),
+        "ANCHOR": (v0, +0, +0),
     }
 
   print(f"[Step 3 | Voice Cast] {slot} -> {cast}", flush=True)
@@ -704,23 +441,7 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
     return False
 
 
-# Final safety guard for critical Edge-TTS quirks (subtitles always keep original text)
-_CRITICAL_TTS_GUARD_CI: list[tuple[str, str]] = [
-    (r"\bowl['’]?s\s+box\b", "owl's box"),
-    (r"\bthe\s+ai\s+newsroom\b", "the A. I. newsroom"),
-    (r"\banime\b", "aa-nee-may"),
-    (r"\bzee\s*5\b", "Zee Five"),
-    (r"\bco-?ord\s+sets?\b", "cord sets"),
-    (r"\bchamomile\b", "kamo-mile"),
-    (r"\bmulmul\b", "mal-mal"),
-    (r"\bsohini\b", "Soheeni"),
-    (r"\bu-?pins?\b", "U shaped hair pins"),
-    (r"\bnolen\s+gur\b", "no-lenn gurr"),
-    (r"\b(?:chhena|chhana)\b", "chhaa-naa"),
-    (r"\btok\s+doi\b", "tawk doy"),
-    (r"\b(?:narkel|nariyal)\s+(?:tel|tael)\b", "naar-kel tael"),
-    (r"\bshorsher\s+(?:tel|tael)\b", "shor-sher tael"),
-]
+# Legacy critical TTS guard list removed — Gemini Step 3A handles pronunciation
 
 
 class DirectedTurn(BaseModel):
@@ -733,7 +454,7 @@ class DirectedTurn(BaseModel):
           "(e.g. 'Owl's Box' -> 'owl's box', 'anime' -> 'aa-nee-may', 'ZEE5' -> 'Zee Five', 'chamomile' -> 'kamo-mile', "
           "'nolen gur' -> 'no-lenn gurr', 'chhena' -> 'chhaa-naa', 'tok doi' -> 'tawk doy', 'narkel tael' -> 'naar-kel tael', "
           "'mulmul' -> 'mal-mal', 'Sohini' -> 'Soheeni', 'almirah' -> 'al-mee-raa', 'co-ord' -> 'cord', "
-          "'gajra' -> 'gajraa', 'U-pins' -> 'U shaped hair pins', 'AI' -> 'A. I.'). "
+          "'gajra' -> 'gajraa', 'U-pins' -> 'U shaped hair pins', 'AI' -> 'A-I', 'US' -> 'U-S', 'BJP' -> 'B-J-P', 'TMC' -> 'T-M-C'). "
           "Use natural spoken contractions ('let's', 'that's', 'it's', 'don't', 'you'll') and natural commas for "
           "Kolkata conversational rhythm & breathing. NEVER omit facts, numbers, recipes, or steps!"
       )
@@ -766,6 +487,7 @@ class DirectedAudioChunk(BaseModel):
 
 
 def apply_critical_tts_guard(text: str) -> str:
+  """Symbol/unit normalizer only — Gemini Step 3A handles all pronunciation dynamically."""
   norm_chars = []
   for ch in text:
     if ch in ("₹", "°", "’", "‘", "“", "”"):
@@ -778,8 +500,30 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
   spoken = re.sub(r"₹\s*", "rupees ", spoken)
-  for pat, rep in _CRITICAL_TTS_GUARD_CI:
-    spoken = re.sub(pat, rep, spoken, flags=re.I)
+  spoken = re.sub(r"\bRs\.?\s*", "rupees ", spoken)
+  spoken = re.sub(r"\b(?:O[\s.-]+T[\s.-]+T|Oo[\s-]+Tea[\s-]+Tea)\b", "OTT", spoken, flags=re.I)
+  # Collapse period-spaced acronyms ('U. S.', 'B. J. P.', 'T. M. C.', 'A. I.') -> tight hyphens ('U-S', 'B-J-P', 'T-M-C', 'A-I') so Edge-TTS never pauses
+  spoken = re.sub(
+      r"\b([A-Z])\.(?:\s*([A-Z])\.){1,5}(?=\s|[,!?;:'\"’)]|$)",
+      lambda m: "-".join(re.findall(r"[A-Z]", m.group(0))),
+      spoken,
+  )
+  # Catch raw ALL-CAPS initialisms (case-sensitive so lowercase 'us'/'ed'/'it' are untouched, and 'OTT' stays 'OTT')
+  _tight_acronyms = {
+      "US": "U-S", "UK": "U-K", "UN": "U-N", "EU": "E-U", "AI": "A-I", "ED": "E-D",
+      "DC": "D-C", "IT": "I-T", "PM": "P-M", "CM": "C-M", "MP": "M-P", "MLA": "M-L-A",
+      "BJP": "B-J-P", "TMC": "T-M-C", "CPIM": "C-P-I-M", "CBI": "C-B-I", "RBI": "R-B-I",
+      "SEBI": "S-E-B-I", "NSE": "N-S-E", "BSE": "B-S-E", "FIR": "F-I-R", "STF": "S-T-F",
+      "UPI": "U-P-I", "APK": "A-P-K", "SPF": "S-P-F", "BBC": "B-B-C", "IMD": "I-M-D",
+      "NDRF": "N-D-R-F", "NIA": "N-I-A", "ISRO": "Isro", "SBI": "S-B-I", "HDFC": "H-D-F-C",
+      "ICICI": "I-C-I-C-I", "TCS": "T-C-S", "ITC": "I-T-C", "NTPC": "N-T-P-C", "ONGC": "O-N-G-C",
+      "PMAY": "P-M-A-Y", "MHRC": "M-H-R-C", "ISL": "I-S-L", "ODI": "O-D-I",
+  }
+  spoken = re.sub(
+      r"\b(" + "|".join(_tight_acronyms.keys()) + r")\b",
+      lambda m: _tight_acronyms[m.group(1)],
+      spoken,
+  )
   return spoken
 
 
@@ -805,6 +549,7 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
       turns = b.get("dialogue_turns") or []
       payload_chunk.append({
           "beat_id": b["beat_id"],
+          "region": b.get("region", ""),
           "category": b.get("category", ""),
           "emotion": b.get("emotion", "COZY_INTIMATE"),
           "solo_narration": "" if turns else str(b.get("narration", "")).strip(),
@@ -821,29 +566,46 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
           ],
       })
 
-    director_prompt = f"""
-You are the Executive Kolkata Voice & Pronunciation Director preparing scripts for neural TTS audio synthesis on **{slot_u}**.
-Subtitles will display the original spelling — your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) for EVERY turn so the voices sound like expressive, warm, educated Kolkata locals speaking effortless Indian English with **100% accurate pronunciation**.
+    is_news_show = slot_u in ("MORNING", "EVENING")
+    show_acting_guide = (
+        """### NEWSROOM KOLKATA VOICE ACTING (`ANANYA` + `MEERA` — WARM, AUTHORITATIVE, VERY EASY KOLKATA ENGLISH):
+- **ANANYA (Lead Anchor):** Crisp, confident, engaging Kolkata newsroom lead. Hit 3-second opening hooks with alert clarity (`rate_delta: +1..+3`, `pitch_delta: +1..+2`, `pause_after_ms: 65`). Never sound robotic or shouty.
+- **MEERA (Analyst & Co-Anchor):** Grounded, warm, conversational Kolkata voice explaining *why it matters* to everyday families (`rate_delta: -2..+1`, `pitch_delta: -2..+1`). Add a slight inquisitive lift (`pitch_delta: +1..+3`) on twists (`"Wait, here's the catch,"` / questions `?`).
+- **Disasters, Accidents & Crime Victims (`EMPATHETIC_SOFT`):** Respectful, unhurried drop (`rate_delta: -4..-2`, `pitch_delta: -3..-1`, `pause_after_ms: 165-210`).
+- **12 Rashis (`ASTROLOGY`), Weather, Gold & Dalal Street (`MARKETS`/`BULLION`):** Steady, warm, ultra-clear pacing (`rate_delta: -2..0`, `pitch_delta: -1..+2`, `pause_after_ms: 115-150`) with crisp commas between every Rashi sign, temperature, and stock price so listeners never miss a number!"""
+        if is_news_show
+        else """### CONVERSATIONAL KOLKATA SHOW ACTING (`PINK_BULLETIN` / `OWLS_BOX`):
+- Playful teasing / surprise / `"Wait, really?!"`: `rate_delta: +3..+5`, `pitch_delta: +3..+5`, `pause_after_ms: 55`
+- Step-by-step recipe / warm elder sister (`NANDINI` / `DIDI`): `rate_delta: -3..-1`, `pitch_delta: -2..0`, `pause_after_ms: 120`
+- Curious question (`?`): `rate_delta: -1..+1`, `pitch_delta: +2..+4`, `pause_after_ms: 110`
+- Emotional setback / empathetic moment: `rate_delta: -5..-3`, `pitch_delta: -4..-2`, `pause_after_ms: 190`
+- Proud triumph / inspiring breakthrough: `rate_delta: +1..+3`, `pitch_delta: +2..+4`, `pause_after_ms: 150`
+- Global guest (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.): keep `rate_delta` in `-3..+2` and `pitch_delta` in `-2..+2` for natural clarity."""
+    )
 
-### MANDATORY PRONUNCIATION & EXPRESSION RULES:
-1. **KOLKATA-STYLE NATURAL INDIAN ENGLISH FLOW:**
-   - Always use natural spoken contractions (`let's`, `that's`, `it's`, `don't`, `won't`, `you'll` — NEVER stiff `let us` or `that is`!).
-   - Add light conversational commas where a real Kolkata speaker pauses for warmth, teasing emphasis, or breath.
-   - Keep **100% of the factual details, recipes, measurements, names, and numbers** — never shorten or skip content!
-2. **PERFECT PHONETIC RESPELLING FOR NEURAL TTS (PREVENT ALL MISPRONUNCIATIONS):**
-   - **Never let TTS spell out words as letters:** Write `"owl's box"` (lowercase, NEVER `Ow-el's` or `OWL'S`), `"Zee Five"` (not `ZEE5`), `"cord sets"` (not `co-ord sets`), `"A. I."` (not `AI`), `"U shaped hair pins"` (not `U-pins`), `"S. P. F."` (not `SPF`).
-   - **English & Global Words TTS Often Mangles:** `anime` -> `aa-nee-may`, `chamomile` -> `kamo-mile`, `terrace` -> `teh-riss`, `brewed` -> `brood`, `chic` -> `sheek`, `ghassoul` -> `gah-sool`, `niacinamide` -> `nye-uh-sin-uh-mide`, `hyaluronic` -> `high-uh-loo-ron-ik`.
-   - **Authentic Bengali & Indian Words (True Kolkata Sound — NEVER double-add English if English meaning is already in the line!):**
-     `narkel tael` -> `naar-kel tael`, `shorsher tael` -> `shor-sher tael`, `nolen gur` -> `no-lenn gurr`, `chhena` -> `chhaa-naa`, `tok doi` -> `tawk doy`, `kacha holud` -> `kaa-chaa ho-lood`, `modhu` -> `mo-dhoo`, `mulmul` -> `mal-mal`, `aanchal` -> `aan-chol`, `atpoure` -> `aat-pow-ray`, `kantha` -> `kaan-thaa`, `jamdani` -> `jaam-daa-nee`, `gajra` -> `gajraa`, `almirah` -> `al-mee-raa`, `Sohini` -> `Soheeni`, `Ma's` -> `Mom's`, `pure jasmine` -> `fresh jasmine`, `biye bari` -> `bee-yay baa-ree`, `adda` -> `ahd-daa`, `chhola` -> `chho-laa`, `sattu` -> `sut-too`, `makhana` -> `maa-khaa-naa`, `Gariahat` -> `Go-ree-aa-haat`, `Hatibagan` -> `Haa-tee-baa-gaan`, `Dakshinapan` -> `Dok-shee-naa-pon`.
-   - Catch ANY OTHER Indian/Bengali/regional movie, actor, dish, place, or foreign ingredient in the input and spell it phonetically so the exact `voice_accent` reads it effortlessly!
-3. **TRUE VOCAL ACTING PER TURN (`rate_delta`, `pitch_delta`, `pause_after_ms`):**
-   - Vary delivery dynamically from turn to turn so it NEVER sounds monotone:
-     - Playful teasing / surprise / `"Wait, really?!"`: `rate_delta: +3..+5`, `pitch_delta: +3..+5`, `pause_after_ms: 55`
-     - Step-by-step kitchen recipe / warm elder sister (`NANDINI` / `DIDI`) explaining how-to: `rate_delta: -3..-1`, `pitch_delta: -2..0`, `pause_after_ms: 120`
-     - Curious question (`?`): `rate_delta: -1..+1`, `pitch_delta: +2..+4`, `pause_after_ms: 110`
-     - Emotional setback / empathetic moment: `rate_delta: -5..-3`, `pitch_delta: -4..-2`, `pause_after_ms: 190`
-     - Proud triumph / inspiring achiever breakthrough: `rate_delta: +1..+3`, `pitch_delta: +2..+4`, `pause_after_ms: 150`
-     - Global guest (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.): keep `rate_delta` in `-3..+2` and `pitch_delta` in `-2..+2` for natural clarity.
+    director_prompt = f"""
+You are the Full-Fledged Executive Kolkata Voice, Pronunciation & Expression Director preparing scripts for neural Edge-TTS synthesis on **{slot_u}**.
+Subtitles will display the original spelling — your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) for EVERY turn so the voices sound like expressive, warm, educated Kolkata locals speaking effortless, very easy Indian English with **100% accurate pronunciation**.
+
+### 1. VERY EASY, NATURAL KOLKATA-ENGLISH RHYTHM & EXPRESSION:
+- Always use natural spoken contractions (`let's`, `that's`, `it's`, `here's`, `what's`, `don't`, `can't`, `won't`, `you'll` — NEVER stiff `let us` or `that is`!).
+- Insert natural breathing commas before big numbers, twists, contrasting clauses (`"but on the ground,"`, `"officially,"`), and right after Rashi names so TTS breathes like a real Kolkata speaker instead of rushing in one flat breath.
+- Keep **100% of every fact, figure, stock price, temperature, recipe, name, and helpline** — NEVER drop or shorten factual content!
+
+### 2. FULL-FLEDGED PHONETIC RESPELLING FOR NEURAL TTS (NEWS + BENGAL + RASHIFAL + MARKETS + GLOBAL):
+- **Acronyms, Brands & Show Names (CRITICAL):**
+  - Keep pronounceable words/brands intact: `"owl's box"` (lowercase), **`OTT` strictly as `OTT`** (NEVER `O-T-T`, `O. T. T.`, or `Oo Tea Tea`!), `VIX` -> `Vix`, `Sensex` -> `Sen-sex`.
+  - **TIGHT HYPHENATED ACRONYMS (NEVER USE PERIODS LIKE `U. S.` OR `B. J. P.` — PERIODS CAUSE ODD PAUSES!):** Write all letter-by-letter acronyms with tight hyphens so TTS reads them swiftly in one breath without ever saying "us" or pausing: `US` -> `U-S`, `UK` -> `U-K`, `DC` -> `D-C`, `AI` -> `A-I`, `TMC` -> `T-M-C`, `BJP` -> `B-J-P`, `CPIM` -> `C-P-I-M`, `CBI` -> `C-B-I`, `ED` -> `E-D`, `FIR` -> `F-I-R`, `STF` -> `S-T-F`, `NSE` -> `N-S-E`, `BSE` -> `B-S-E`, `RBI` -> `R-B-I`, `SEBI` -> `S-E-B-I`, `UPI` -> `U-P-I`, `APK` -> `A-P-K`, `SPF` -> `S-P-F`, `BBC` -> `B-B-C`, `I4C` -> `I four C`, `PMAY` -> `P-M-A-Y`.
+  - Brand/Word fixes: `ZEE5` -> `Zee Five`, `co-ord sets` -> `cord sets`, `U-pins` -> `U shaped hair pins`, `anime` -> `aa-nee-may`, `chamomile` -> `kamo-mile`, `terrace` -> `teh-riss`, `chic` -> `sheek`, `cadres` -> `kaa-ders`, `analyses` -> `uh-nal-uh-seez`, `26/11` -> `twenty-six eleven`.
+- **NSE Stock Tickers -> Natural Spoken Company Names:** Convert raw stock ticker codes into clean spoken names (`INFY` -> `Infosys`, `AXISBANK` -> `Axis Bank`, `HDFCBANK` -> `H-D-F-C Bank`, `ICICIBANK` -> `I-C-I-C-I Bank`, `KOTAKBANK` -> `Kotak Bank`, `SBIN` -> `S-B-I`, `BAJFINANCE` -> `Bajaj Finance`, `BHARTIARTL` -> `Bharti Airtel`, `TATAMOTORS` -> `Tata Motors`, `SUNPHARMA` -> `Sun Pharma`, `ADANIENT` -> `Uh-daa-nee Enterprises`, `TCS` -> `T-C-S`, `ITC` -> `I-T-C`, `NTPC` -> `N-T-P-C`).
+- **Helplines & Websites:** Speak 4-digit Indian helplines digit-by-digit (`1930` -> `one nine three zero`, `1915` -> `one nine one five`), pause between toll-free groups (`1800, 11, 4000`), and speak URLs naturally (`cybercrime.gov.in` -> `cybercrime dot gov dot in`, `airsewa.gov.in` -> `air say-waa dot gov dot in`).
+- **All 12 Bengali Rashis & Panchang (MANDATORY ON ASTROLOGY BEATS):**
+  `Rahu Kaal` -> `Raa-hoo Kaal`, `Mesh` -> `Maysh`, `Brisha`/`Vrishabha` -> `Bree-shaa`, `Mithun` -> `Mee-thoon`, `Karkat` -> `Kar-kut`, `Singha` -> `Shing-ho`, `Kanya` -> `Kun-yaa` (NEVER "Kenya"!), `Tula` -> `Too-lah`, `Vrishchik` -> `Vrish-chik`, `Dhanu` -> `Dhaa-noo`, `Makar` -> `Mak-kar`, `Kumbha` -> `Koom-bhaa`, `Meen` -> `Meen`; plus clear English zodiacs (`Aries` -> `Air-eez`, `Taurus` -> `Taw-rus`, `Gemini` -> `Jem-in-eye`, `Virgo` -> `Vur-go`, `Libra` -> `Lee-brah`, `Pisces` -> `Pie-seez`).
+- **Authentic Kolkata, West Bengal & Indian Names/Places/Culture:**
+  `West Bengal` -> `West Beng-gawl`, `Paschim Banga` -> `Posh-chim-bongo`, `Trinamool` -> `Tree-no-mool`, `Narendra` -> `Narendruh`, `Adani` -> `Uh-daa-nee`, `Birbhum` -> `Beer-bhoom`, `Madhyamgram` -> `Mod-dhom-graam`, `Kaliachak` -> `Kaa-lee-aa-chok`, `Joka` -> `Joe-kaa`, `Taki` -> `Taa-kee`, `Bawali` -> `Baa-waa-lee`, `Kurseong` -> `Kahr-shong`, `Sittong` -> `Sit-tong`, `Gariahat` -> `Go-ree-aa-haat`, `Hatibagan` -> `Haa-tee-baa-gaan`, `Dakshinapan` -> `Dok-shee-naa-pon`, `narkel tael` -> `naar-kel tael`, `shorsher tael` -> `shor-sher tael`, `nolen gur` -> `no-lenn gurr`, `chhena` -> `chhaa-naa`, `tok doi` -> `tawk doy`, `kacha holud` -> `kaa-chaa ho-lood`, `mulmul` -> `mal-mal`, `Jamdani` -> `Jaam-daa-nee`, `Kantha` -> `Kaan-thaa`, `Sohini` -> `Soheeni`, `adda` -> `ahd-daa`, `Hoichoi` -> `Hoy-choy`.
+- **Dynamic World & Regional Catch-All:** Proactively respell ANY tricky foreign leader, city, parliament, athlete, movie, dish, or district appearing in today's chunk (e.g. `Kyiv` -> `Kee-yiv`, `Houthi` -> `Hoo-thee`, `Knesset` -> `Kuh-ness-et`, `Sotheby's` -> `Suth-uh-beez`, `Gukesh` -> `Goo-kaysh`, Bengali/South Indian surnames) so the exact `voice_accent` reads it smoothly on the very first take!
+
+{show_acting_guide}
 
 Return EVERY `beat_id` and EVERY `turn_index` from the input chunk below without skipping a single one.
 
@@ -1042,8 +804,8 @@ async def synthesize_dialogue_beat(
       r_int = max(-6, min(5, base_r + er))
       p_int = max(-4, min(4, base_p + ep + q_pitch))
     elif is_news:
-      r_int = max(-7, min(8, base_r + er))
-      p_int = max(-7, min(7, base_p + ep + q_pitch))
+      r_int = max(-5, min(6, base_r + er))
+      p_int = max(-5, min(5, base_p + ep + q_pitch))
     else:
       r_int = max(-9, min(10, base_r + er))
       p_int = max(-9, min(9, base_p + ep + q_pitch))
@@ -1174,7 +936,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: NewsCap,Segoe UI,44,&H00FFFFFF,&H0000D7FF,&H990A101E,&H990A101E,-1,0,0,0,100,100,0.4,0,3,12,0,2,64,64,{SUBTITLE_MARGIN_V},1
+Style: NewsCap,Trebuchet MS,44,&H00FFFFFF,&H0000D7FF,&HAA0B1020,&HAA0B1020,-1,0,0,0,100,100,0.6,0,3,13,0,2,64,64,{SUBTITLE_MARGIN_V},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

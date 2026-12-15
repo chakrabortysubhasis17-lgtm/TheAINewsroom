@@ -65,6 +65,10 @@ SECTION_HASHTAG_MAP = {
 
 
 class HeadlineItem(BaseModel):
+  story_rank: int = Field(
+      default=0,
+      description="Exact numeric rank (1..10) from the input stories[] list so Python attaches the exact MM:SS chapter timestamp."
+  )
   emoji: str = Field(
       description=(
           "Single clean category emoji: '🔴' (Bengal/India/Crime/Politics), '🌍' (World), '📉' (Markets), '💰' (Gold/Silver), "
@@ -260,8 +264,8 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
 
   boom = payload.lead_boom_catchphrase.replace("**", "").strip().upper()
   teaser = payload.lead_teaser.replace("**", "").strip()
+  voice_q = payload.your_voice_question.replace("**", "").strip()
 
-  # Fix accidental 'morning' wording on 2 PM Pink Bulletin
   if slot_up == "PINK_BULLETIN":
     teaser = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "Today's afternoon adda", teaser, flags=re.I)
     teaser = re.sub(r"\bthis\s+morning\b", "today", teaser, flags=re.I)
@@ -269,21 +273,33 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   chai_clean_re = re.compile(r"\b(grab\s+your\s+warm\s+cup\s+of\s+chai|warm\s+cup\s+of\s+chai|cup\s+of\s+chai|over\s+chai)\b", re.I)
   teaser = chai_clean_re.sub("settle in for the night", teaser)
 
-  # Organic-First Above-the-Fold Opener (NO hashtags or robotic date header on Line 1!)
+  # Avoid repeating the exact same question in both lead_teaser and YOUR VOICE MATTERS
+  if voice_q and voice_q.lower() in teaser.lower():
+    teaser = re.sub(re.escape(voice_q), "", teaser, flags=re.I).strip()
+  elif "?" in teaser:
+    t_sents = re.split(r"(?<=[.!?])\s+", teaser)
+    if len(t_sents) >= 2 and t_sents[-1].endswith("?"):
+      q_toks = {w for w in re.findall(r"[a-z]{4,}", voice_q.lower()) if w not in STOPWORDS}
+      l_toks = {w for w in re.findall(r"[a-z]{4,}", t_sents[-1].lower()) if w not in STOPWORDS}
+      if q_toks and len(q_toks & l_toks) / max(1, min(len(q_toks), len(l_toks))) >= 0.5:
+        teaser = " ".join(t_sents[:-1]).strip()
+
+  # Restore high-discovery Top Hashtags on Line 1 across ALL 4 shows (proven views driver)
   if slot_up == "PINK_BULLETIN":
-    save_hook = f"Busy right now? Tap Save for tonight's {total_mins}-minute Kolkata self-care, style & OTT adda!"
-    lead_block = f"{save_hook}\n\n{boom} — {teaser}"
+    top_tags_line = "#Kolkata #BeautyTips #FashionTips #FacebookReels #ReelsIndia"
+    lead_block = f"{top_tags_line}\n\n{boom} — {teaser}"
   elif slot_up == "OWLS_BOX":
-    save_hook = f"Late-night unwind? Tap Save for tonight's {total_mins}-minute Owl's Box OTT, travel & remedies adda!"
-    lead_block = f"{save_hook}\n\n{boom} — {teaser}"
+    top_tags_line = "#Kolkata #OwlsBox #MovieReviews #OTTReviews #FacebookReels #ReelsIndia"
+    lead_block = f"{top_tags_line}\n\n{boom} — {teaser}"
   else:
-    lead_block = f"{boom} — {teaser}"
+    top_tags_line = "#Kolkata #WestBengal #IndiaNews #WorldNews #FacebookReels #ReelsIndia"
+    lead_block = f"{top_tags_line}\n\n{boom} — {teaser}"
 
   def _pick_exact_emoji(slug_u: str, summ_u: str, raw_em: str, slot_code: str, seg_region: str = "") -> str:
     txt = f"{slug_u} {summ_u}"
     if seg_region == "WOMEN_WINS" or any(k in slug_u for k in ("WOMEN", "ACHIEVER", "BONUS", "KISAN", "EMPOWER")):
       return "🏆"
-    if seg_region in ("OTT", "ANIME") or any(k in slug_u for k in ("OTT", "ANIME", "FILM", "MOVIE", "SERIES", "SHOW", "EETHA")):
+    if seg_region in ("OTT", "ANIME") or any(k in slug_u for k in ("OTT", "ANIME", "FILM", "MOVIE", "SERIES", "SHOW", "CINEMA")):
       return "🎬"
     if seg_region == "BEAUTY_GLOBAL" or any(k in slug_u for k in ("GLOBAL BEAUTY", "AUSTRALIAN", "KOREAN", "JAPANESE", "FRENCH", "KENYAN", "DUBLIN")):
       return "🌸"
@@ -301,7 +317,9 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       return "🔮"
     if any(k in slug_u for k in ("REMEDY", "REMEDIES", "WIND-DOWN", "AYURVED", "BEDTIME")):
       return "🌿"
-    if any(k in slug_u for k in ("TRAVEL", "ESCAPE", "SONAMARG", "DARJEELING", "DIGHA", "GETAWAY", "HILL")):
+    if "WEATHER" in slug_u or "WINTER" in slug_u or "CHILL" in slug_u or "RAIN" in slug_u or "TEMPERATURE" in txt:
+      return "🌦️"
+    if any(k in slug_u for k in ("TRAVEL", "ESCAPE", "SONAMARG", "DARJEELING", "DIGHA", "GETAWAY")) or re.search(r"\bHILLS?\b", slug_u):
       return "🏔️"
     if any(k in slug_u for k in ("SPORTS", "CRICKET", "HOCKEY", "FOOTBALL", "ISL", "WORLD CUP", "MATCH")):
       return "🏏"
@@ -315,15 +333,15 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       return "💰"
     if any(k in slug_u for k in ("MARKET", "NIFTY", "SENSEX", "STOCK", "DALAL")):
       return "📉"
-    if "WEATHER" in slug_u or "CHILL" in slug_u or "TEMPERATURE" in txt:
-      return "🌦️"
     if any(k in slug_u for k in ("INDIGO", "FLIGHT", "AVIATION", "AIRLINE", "AIRPORT")):
       return "✈️"
     if any(k in slug_u for k in ("MINE", "BLAST", "QUAKE", "EARTHQUAKE", "FIRE", "RESCUE", "STRANDED", "DISASTER")):
       return "🚨"
-    if any(k in slug_u for k in ("DEFENSE", "DEFENCE", "ARMY", "MISSILE", "IAF", "NAVY")):
+    if any(k in slug_u for k in ("DEFENSE", "DEFENCE", "ARMY", "MISSILE", "IAF", "NAVY", "ROBOT")):
       return "🛡️"
-    if any(k in slug_u for k in ("SERBIA", "UKRAINE", "RUSSIA", "ISRAEL", "IRAN", "US ", "WORLD", "CANADA", "CHINA", "GANSU")):
+    if any(k in slug_u for k in ("SUPREME COURT", "HIGH COURT", "CBI", "ED ", "SECURITY", "FRAUD", "ARREST", "MURDER")):
+      return "🔴"
+    if any(k in slug_u for k in ("SERBIA", "UKRAINE", "RUSSIA", "ISRAEL", "IRAN", "US ", "WORLD", "CANADA", "CHINA", "GANSU", "COMEY", "WASHINGTON")):
       return "🌍"
     clean_raw = raw_em.strip()
     if clean_raw and clean_raw != "🩺":
@@ -331,12 +349,29 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     return "✨" if slot_code in ("PINK_BULLETIN", "OWLS_BOX") else "🔴"
 
   top_stories_meta = package.get("top_stories") or []
+  total_ranks = len(top_stories_meta)
   rank_to_region = {int(st.get("story_rank", 0)): str(st.get("region", "")).upper() for st in top_stories_meta}
-  rank_offset = 1 if slot_up in ("PINK_BULLETIN", "OWLS_BOX") else 2
+  raw_items = list(payload.top_headlines)
 
+  # Smart Story #1 duplicate removal on MORNING/EVENING so chapters never double Story #1 or shift timestamps
+  if slot_up in ("MORNING", "EVENING") and len(raw_items) >= total_ranks and raw_items:
+    first_it = raw_items[0]
+    first_toks = {w for w in re.findall(r"[a-z]{4,}", f"{first_it.category_slug} {first_it.summary}".lower()) if w not in STOPWORDS}
+    lead_toks = {w for w in re.findall(r"[a-z]{4,}", f"{boom} {teaser}".lower()) if w not in STOPWORDS}
+    if first_it.story_rank == 1 or (first_toks and lead_toks and len(first_toks & lead_toks) >= 2):
+      raw_items = raw_items[1:]
+
+  rank_offset = 1 if slot_up in ("PINK_BULLETIN", "OWLS_BOX") else 2
   headline_lines = []
-  for idx, item in enumerate(payload.top_headlines):
-    mapped_rank = idx + rank_offset
+  used_ranks: set[int] = set()
+  for idx, item in enumerate(raw_items):
+    cand_rank = int(getattr(item, "story_rank", 0) or 0)
+    if 1 <= cand_rank <= total_ranks and cand_rank not in used_ranks and not (slot_up in ("MORNING", "EVENING") and cand_rank == 1):
+      mapped_rank = cand_rank
+    else:
+      mapped_rank = idx + rank_offset
+    used_ranks.add(mapped_rank)
+
     slug = item.category_slug.replace("**", "").strip().upper().rstrip(":")
     slug = re.sub(r"\b(\w+)\s+\1\b", r"\1", slug)
     summ = chai_clean_re.sub("a cozy evening", item.summary.replace("**", "").strip())
@@ -350,68 +385,65 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
   if slot_up in ("MORNING", "EVENING"):
     res_list = [r.replace("**", "").strip() for r in (payload.helpful_resources or []) if r and r.strip()][:3]
     if not res_list:
-      res_list = ["Kolkata Police: 100", "Cyber Fraud: 1930 (cybercrime.gov.in)", "IMD Weather: mausam.imd.gov.in"]
-    resources_block = "USEFUL HELPLINES & PORTALS: " + " • ".join(res_list)
+      res_list = ["Cyber Fraud: 1930 (cybercrime.gov.in)", "Kolkata Police: 100", "IMD: mausam.imd.gov.in"]
+    resources_block = "HELPLINES: " + " • ".join(res_list)
   else:
     resources_block = ""
 
-  voice_q = payload.your_voice_question.replace("**", "").strip()
   cta_block = f"YOUR VOICE MATTERS: {voice_q} Share your view below."
   if slot_up == "PINK_BULLETIN":
-    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly) | Morning Riser (8 AM)."
+    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Pink Bulletin (2 PM) | Evening Bites (7 PM) | Owl's Box (Nightly) | Morning Riser (8 AM)."
   elif slot_up == "OWLS_BOX":
-    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM)."
+    follow_line = f"✨ Follow The AI Newsroom ({date_banner}): Owl's Box (Nightly) | Morning Riser (8 AM) | Pink Bulletin (2 PM) | Evening Bites (7 PM)."
   else:
-    follow_line = f"Follow The AI Newsroom ({date_banner}): Morning Riser (8 AM) | Pink Bulletin (2 PM) | Quick Evening Bites (7 PM) | Owl's Box (Nightly)."
+    follow_line = f"Follow The AI Newsroom ({date_banner}): Morning Riser (8 AM) | Pink Bulletin (2 PM) | Evening Bites (7 PM) | Owl's Box (Nightly)."
 
   merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
   bottom_tags_line = build_bottom_hashtags(package, merged_entity_tags)
+  # Remove tags already placed on Line 1 so bottom block carries fresh high-search entity & topic tags
+  top_set = {t.lower() for t in top_tags_line.split()}
+  dedup_bottom = [t for t in bottom_tags_line.split() if t.lower() not in top_set]
+  bottom_tags_line = " ".join(dedup_bottom[:10]) if dedup_bottom else bottom_tags_line
 
   sec_title = (
       "⏱️ JUMP TO ANY CHAPTER:" if slot_up in ("PINK_BULLETIN", "OWLS_BOX")
       else "⏱️ TODAY'S CHAPTERS & HEADLINES:"
   )
 
-  def _compose(h_lines: List[str]) -> str:
+  def _compose(h_lines: List[str], res_blk: str = resources_block, b_tags: str = bottom_tags_line) -> str:
     headlines_section = f"{sec_title}\n\n" + "\n\n".join(h_lines)
     parts = [lead_block, headlines_section]
-    if resources_block:
-      parts.append(resources_block)
-    parts.extend([cta_block, follow_line, bottom_tags_line])
+    if res_blk:
+      parts.append(res_blk)
+    parts.extend([cta_block, follow_line])
+    if b_tags:
+      parts.append(b_tags)
     return "\n\n".join(parts).strip()
 
   full_text = _compose(headline_lines)
   if len(full_text) <= MAX_FB_CHARS:
     return full_text
 
-  # Trim longest headline items at full sentence boundaries first (avoiding ugly mid-sentence '...' cuts)
+  # Safe trimmer: ONLY drop extra sentences at true sentence endings (NEVER split on decimals like 14.5 or commas like 25,921!)
   trimmed = list(headline_lines)
+  sent_end_re = re.compile(r"(?<!\d)[.!?](?=\s|$)")
   while len(_compose(trimmed)) > MAX_FB_CHARS:
-    multi_sent = [
-        i for i, ln in enumerate(trimmed)
-        if len(re.findall(r"[.!?](?:\s|$)", ln)) >= 2 and len(ln) > 95
-    ]
-    if multi_sent:
-      longest_idx = max(multi_sent, key=lambda i: len(trimmed[i]))
-      line = trimmed[longest_idx]
-      sents = re.split(r"(?<=[.!?])\s+", line.strip())
-      if len(sents) >= 2:
-        trimmed[longest_idx] = " ".join(sents[:-1]).strip()
-        continue
-
-    longest_idx = max(range(len(trimmed)), key=lambda i: len(trimmed[i]))
-    line = trimmed[longest_idx]
-    if len(line) <= 90:
+    multi_sent = [i for i, ln in enumerate(trimmed) if len(sent_end_re.findall(ln)) >= 2 and len(ln) > 95]
+    if not multi_sent:
       break
-    cut = line[: len(line) - 35]
-    last_sep = max(cut.rfind("."), cut.rfind("?"), cut.rfind("!"), cut.rfind(","), cut.rfind(";"))
-    if last_sep > 55:
-      trimmed[longest_idx] = cut[:last_sep].rstrip(",; ") + "."
+    longest_idx = max(multi_sent, key=lambda i: len(trimmed[i]))
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])(?<!\d\.)\s+", trimmed[longest_idx].strip()) if s.strip()]
+    if len(sents) >= 2:
+      trimmed[longest_idx] = " ".join(sents[:-1]).strip()
     else:
-      sp = cut.rfind(" ")
-      trimmed[longest_idx] = (cut[:sp].rstrip(",; ") + ".") if sp > 45 else cut
+      break
 
-  return _compose(trimmed)
+  # If still slightly over cap after dropping 2nd sentences, trim trailing bottom tags cleanly instead of chopping words/numbers!
+  cur_tags = bottom_tags_line.split()
+  while len(_compose(trimmed, resources_block, " ".join(cur_tags))) > MAX_FB_CHARS and len(cur_tags) > 4:
+    cur_tags.pop()
+
+  return _compose(trimmed, resources_block, " ".join(cur_tags))
 
 
 def generate_descriptions():
@@ -439,9 +471,9 @@ def generate_descriptions():
   slot_code = str(package.get("edition_slot", "DAILY")).upper()
   is_morning_8 = slot_code == "MORNING"
   per_item_words = (
-      "10–15 words (1 crisp complete sentence)"
+      "10–14 words (STRICTLY 1 complete punchy sentence with exact numbers — NEVER 2 sentences!)"
       if slot_code in ("MORNING", "PINK_BULLETIN")
-      else "14–21 words (1–2 crisp complete sentences)"
+      else "13–18 words (STRICTLY 1 complete punchy sentence with exact numbers)"
   )
   news_range_txt = "Stories #2–#8" if is_morning_8 else "Stories #2–#5"
 
@@ -464,7 +496,8 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
 2. **Lead Boom & Teaser (`lead_boom_catchphrase`, `lead_teaser`):**
    - Use Story #1 to write a tight ALL-CAPS **2–5 word (under 36 characters)** catchphrase matching `package.lead_boom_catchphrase`.
-   - Write **2 tight, complete sentences (under 38 words total)** capturing the real deep trigger, exact place/official status (`fact_safety_caveat`), and ending with one sharp curiosity question. On `MORNING`/`EVENING` News, do NOT repeat Story #1 inside `top_headlines`; on `PINK_BULLETIN` and `OWLS_BOX`, include ALL 8 / 6 segments starting from Segment #1 so every `MM:SS` chapter aligns.
+   - Write **2 tight, complete sentences (under 36 words total)** capturing the real deep trigger and exact place/official status (`fact_safety_caveat`) — do NOT repeat `your_voice_question` at the end of `lead_teaser`!
+   - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`! On `MORNING`/`EVENING` News, start `top_headlines` strictly at `story_rank: 2` through the final utility segment (NEVER repeat `story_rank: 1` inside `top_headlines`!); on `PINK_BULLETIN` and `OWLS_BOX`, start at `story_rank: 1` through the final bonus segment.
 3. **`top_headlines` (Definite Categories — Python auto-prepends exact MM:SS timestamps, so DO NOT write timestamps yourself; keep STRICTLY {per_item_words} per item so ALL bullets fit under 2,190 chars cleanly!):**
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER repeat words in `category_slug` and NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
