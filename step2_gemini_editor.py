@@ -17,6 +17,13 @@ from google.genai import types
 from pydantic import BaseModel, Field
 import requests
 
+from evergreen_rotation import (
+    build_rotation_and_ban_prompt,
+    filter_scraped_entertainment,
+    find_evergreen_repeats,
+    record_evergreen_history,
+)
+
 DB_PATH = "news_pipeline.db"
 OUTPUT_JSON = "broadcast_package.json"
 DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
@@ -788,6 +795,13 @@ class DialogueTurn(BaseModel):
   emotion: str = Field(
       description="Strictly one of: EMPATHETIC_SOFT, TENSE_URGENT, PROUD_TRIUMPHANT, PLAYFUL_TEASING, COZY_INTIMATE"
   )
+  vocal_react: str = Field(
+      default="",
+      description=(
+          "Optional micro-reaction tag for PINK_BULLETIN / OWLS_BOX ONLY (max 1 per beat, strictly '' on MORNING/EVENING): "
+          "'', 'SOFT_CHUCKLE', 'WARM_SIGH', or 'SURPRISE_GASP'. NEVER write 'haha', 'hehe', or '*laughs*' in line."
+      ),
+  )
   line: str = Field(
       description=(
           "Expressive, spoken everyday Kolkata Indian English — ALWAYS use natural contractions ('let's', 'that's', 'it's', 'don't', 'you'll'; "
@@ -801,6 +815,14 @@ class DialogueTurn(BaseModel):
 
 class VisualBeat(BaseModel):
   beat_number: int = Field(description="Sequential beat index starting at 1")
+  primary_subject: str = Field(
+      default="",
+      description=(
+          "For non-news evergreen beats (OTT/Anime/Beauty/Fashion/Gym/Nutrition/Selfie/Achiever/Dinner/Travel/Remedy): "
+          "exact short named subject(s) featured, separated by ' | ' if multiple "
+          "(e.g. 'Chhaava | Paatal Lok S2 | Frieren', 'Palong Masoor Dal Soup', 'Moroccan Rhassoul Clay')."
+      ),
+  )
   card_style: str = Field(
       description="Strictly one of: HOOK_CARD (Beat 1), STAT_CALLOUT (Beat 2), IMPACT_CARD (Beat 3/4)"
   )
@@ -2559,6 +2581,9 @@ def generate_broadcast_package(edition_override: str = ""):
   show_mode = cfg["mode"]
   keys = load_gemini_keys()
   candidates = fetch_fresh_candidates(edition_slot=edition_slot)
+  if show_mode != "NEWS":
+    candidates = filter_scraped_entertainment(candidates, edition_slot=edition_slot)
+  evergreen_block = build_rotation_and_ban_prompt(edition_slot)
 
   if len(candidates) < 10:
     print(f"Only {len(candidates)} fresh unseen stories found. Run step1_ingest_news.py first.")
@@ -2670,6 +2695,7 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
 {call1_role_header}
 
 {call1_rules_block}
+{evergreen_block if show_mode != "NEWS" else ""}
 
 ### STRICT ANTI-REPEAT & MAJOR-UPDATE-ONLY RULE (APPLIES ACROSS ALL LANGUAGES — BENGALI, HINDI, ENGLISH & REGIONAL):
 - Default rule: **DO NOT select** any candidate (even if written in Bengali, Hindi, or another language!) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
@@ -2941,6 +2967,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
+{evergreen_block}
 - **ZERO EXIT RAMPS & CHRONOLOGICAL CARD-SYNC:** Never end the first utility segment on a flat stop—splice its final line directly into the next utility segment (e.g., from Rashifal straight into weather/gold/stocks, or from wedding gold straight into tonight's chill & dinner), and list `card_takeaways` in the exact order spoken so Step 4's progressive reveals sync cleanly!
 - Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
 - **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
@@ -2965,9 +2992,15 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 """
     print(f"[{edition_id}] GEMINI CALL 2B: BBC Intro Hook, Local Utility Segments & Packaging...", flush=True)
     rashi_checks_2b = [0]
+    repeat_checks_2b = [0]
 
     def _validate_2b(d: dict) -> bool:
       if len(d.get("utility_segments", [])) < 2 or not d.get("intro_beat"):
+        return False
+      repeats = find_evergreen_repeats(d, edition_slot=edition_slot)
+      if repeats and repeat_checks_2b[0] < 2:
+        repeat_checks_2b[0] += 1
+        print(f"[Step 2 | Anti-Repeat 2B] Blocked repeated item(s): {repeats} — retrying ({repeat_checks_2b[0]}/2)...", flush=True)
         return False
       if edition_slot == "MORNING":
         missing = find_missing_rashis(d.get("utility_segments", []))
@@ -3050,6 +3083,8 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 
 {core_stage2_block}
 
+{evergreen_block}
+
 {RETENTION_3S_20S_60S_RULE}
 
 {BENGALI_MOULD_AND_WEIGHTING_RULE}
@@ -3077,6 +3112,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     print(f"[{edition_id}] GEMINI CALL 2/2: Local Adda Articulation, Banter & Multi-Voice Direction...", flush=True)
     rashi_checks_owls = [0]
     length_checks_show = [0]
+    repeat_checks_show = [0]
     min_spoken_words = int(cfg["word_min"] * 0.72)
 
     def _validate_show(d: dict) -> bool:
@@ -3084,6 +3120,14 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
       if len(stories_out) < expected_segments:
         print(
             f"[Step 2 | Segment Check] Returned {len(stories_out)}/{expected_segments} segments in top_stories; retrying...",
+            flush=True,
+        )
+        return False
+      repeats = find_evergreen_repeats(d, edition_slot=edition_slot)
+      if repeats and repeat_checks_show[0] < 2:
+        repeat_checks_show[0] += 1
+        print(
+            f"[Step 2 | Anti-Repeat] Blocked repeated evergreen item(s): {repeats} — retrying ({repeat_checks_show[0]}/2)...",
             flush=True,
         )
         return False
@@ -3486,6 +3530,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
       t["article_id"] for t in package_data.get("ticker_items", []) if t.get("article_id")
   ]
   mark_edition_usage(edition_id, main_ids, ticker_ids, aired_story_records=aired_records)
+  record_evergreen_history(package_data, edition_slot=edition_slot)
 
   all_narration = [package_data["intro_beat"]["narration"]]
   for st in ordered_segments:
