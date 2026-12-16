@@ -946,9 +946,9 @@ class BroadcastPackage(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "ULTRA-CRISP 1-LINE TOPICS-ONLY INTRO (STRICTLY 12-18 WORDS, 1 SINGLE TURN, ~4-5 SECONDS): "
-          "Name ONLY today's topic pillars in one punchy sentence. NEVER mention 'Save', NEVER spoil specific titles/stories, "
-          "and ZERO greetings ('Welcome', 'Good morning/evening')."
+          "3-SECOND SENSORY HOOK INTRO (STRICTLY 12-18 WORDS, 1 SINGLE TURN, ~4-5 SECONDS): "
+          "Put the viewer directly inside a vivid, relatable human moment or sensory picture (the 'Mattress Rule' — "
+          "NEVER say 'Today on...' or list a boring table of contents, NEVER mention 'Save', ZERO greetings!)."
       )
   )
   top_stories: List[MainStoryPackage] = Field(
@@ -1126,18 +1126,32 @@ Rank and prioritize EVERY practical suggestion using this strict accessibility m
 """
 
 RETENTION_3S_20S_60S_RULE = """
-### UNIVERSAL 3s -> 20s -> 1-MINUTE RETENTION ARCHITECTURE (MANDATORY ON ALL 4 SHOWS):
-1. **1-LINE PUNCHY INTRO (TOPICS ONLY — ZERO "SAVE" ASK!):**
-   - `intro_beat` is strictly **ONE crisp punchy line (12–18 words, ~4–5 seconds, 1 single turn)** naming ONLY the topics covered today. NEVER say "Save" in the intro and NEVER spoil Story #1's details!
-2. **SAVE CHECKPOINT STRICTLY AFTER STORY / SEGMENT #1 (START OF SEGMENT / STORY #2):**
-   - Place the ONLY "Save" nudge at **Turn 1 of Story/Segment #2**: *"Wait—if you're busy right now, save this reel! We still have [remaining topic categories ONLY — e.g. travel, weather, stocks, dinner, 12-Rashi] coming up."* NEVER spoil exact picks or titles inside the Save line!
-3. **3-SECOND HOOK -> 20-SECOND TWIST -> 1-MINUTE PAYOFF + FORWARD BRIDGE (EVERY SEGMENT / STORY):**
-   - **0–3s (Beat 1, Turn 1):** Start every story/segment with an instant curiosity hook, shocking number, bold verdict, or direct question—NEVER bland labels like *"For our sleeper hit..."* or *"This athlete's story is heartbreaking..."*.
-   - **~20s (Mid-segment / Beat 2 entry):** Escalate interest with a surprise twist, hidden catch, heated counter-argument, or specific rupee/route/stat shock (*"Wait, there's a catch before you book..."*, *"Hold on—that's not even the biggest twist..."*).
-   - **~1 Min (Final turn of EVERY story/segment):** Pay off the segment with a concrete takeaway AND plant a **1-line curiosity bridge holding viewers for the NEXT story/segment** (NEVER end on empty filler like *"He's such a role model"* or *"It feels like a dream"*!).
-4. **STRICT ZERO-ANONYMOUS-TITLES RULE (NEVER HIDE NAMES!):**
+### LONG-FORM "ZERO-SWIPE" FULL-WATCH RETENTION ARCHITECTURE (MANDATORY ACROSS FULL 6–12 MIN RUNTIME):
+Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if you NEVER hand them a psychological exit ramp. Follow ALL 6 laws strictly:
+
+1. **THE OPEN-LOOP LADDER (PLANT AN END-OF-REEL PAYOFF AT 0:00 AND ESCALATE MID-REEL):**
+   - **`intro_beat` (0:00–0:04 — Sensory Scene + End-of-Reel Payoff Hook):** Never read a boring table of contents (*"Today on..."*). Drop viewers straight into a lived human scene AND plant ONE concrete payoff waiting near the end (*"...plus wait till the end for the one Dalal Street stock to avoid tomorrow and tonight's 20-minute dinner!"* or *"...plus stay till the bonus story that will give you goosebumps!"*).
+   - **Mid-Reel Re-Hook (Segments #2 & #4):** Briefly remind viewers the big payoff is still ahead (*"Hold on—before we get to that stock warning / bonus hero, wait till you see what just broke..."*).
+
+2. **ZERO EXIT RAMPS ("BUT / THEREFORE" HANDOFF — BAN FINISHED-SOUNDING ENDINGS!):**
+   - Viewers swipe during the 1-second exhale when a story sounds wrapped up (*"We'll keep watching this closely"*, *"He's such a role model"*, *"It feels like a dream"*).
+   - **HARD RULE:** The final turn of EVERY segment MUST splice its takeaway straight into an **unresolved question, contrast, or shock trigger about the VERY NEXT segment** (*"Think that's a shock? Wait till you hear what just happened in..."*, *"Speaking of money—don't touch your wallet until you hear this next one..."*). Never leave a flat closing sentence!
+
+3. **THE MATTRESS RULE (SENSORY FEELING FIRST -> HIDDEN TWIST -> WALLET/LIFE PAYOFF):**
+   - **0–3s (Beat 1, Turn 1):** Put the viewer inside the physical moment BEFORE dry names or institutions (waking up on a chilly Kolkata Sunday, staring at a cancelled holiday PNR, fighting winter lip cracks in harsh AC).
+   - **~20s (Beat 2):** Flip expectations with a *"Wait, seriously?"* catch, hidden backstory, official-vs-ground contrast, or concrete number (`₹17 lakh`, `340 metres`, `8.5/10`).
+   - **~45–60s (Beat 3):** Deliver the actionable payoff and immediately fire the Zero-Exit-Ramp bridge into the next segment.
+
+4. **PING-PONG FRICTION (NO MONOLOGUES — MICRO-DISAGREEMENT EVERY 2 TURNS):**
+   - Humans rarely swipe mid-debate. Keep two voices pushing and pulling naturally: one host states the headline or hack, the co-host challenges it with a skeptical Kolkata reality check (*"Wait, does that actually work in Kolkata humidity?"*, *"Hold on—why did police wait 36 hours?"*, *"Excuse me, 8.5 out of 10? You're way too generous!"*), forcing the listener to stay for the answer.
+
+5. **CHRONOLOGICAL CARD-SYNC FOR PROGRESSIVE REVEALS:**
+   - Write `card_takeaways` (2–3 bullets) in the **EXACT order those points are spoken in `dialogue_turns`**, and place any `visual_stats` figures in the second half of the beat's dialogue—Step 4 reveals each bullet and stat tile progressively as the hosts speak so viewers never finish reading ahead of the audio!
+   - Place the ONLY `"Save this reel"` checkpoint at Turn 1 of Segment #2 (topics only, zero spoilers).
+
+6. **CONTROLLED MICRO-REACTIONS & STRICT ZERO-ANONYMOUS-TITLES:**
+   - On `PINK_BULLETIN` & `OWLS_BOX` ONLY (never News): max 1 short 1–4 word micro-reaction per beat (`"Wait, seriously?!"`, `"Stop teasing me, Didi!"`, `"Aww, honestly..."`, `"Ooh, tell me how!"`) paired with `vocal_react` (`SOFT_CHUCKLE`, `WARM_SIGH`, or `SURPRISE_GASP`). NEVER write `"haha"`, `"hehe"`, `"lol"`, or `"*laughs*"`.
    - Every **film, OTT web series, anime, travel town/village, 90s cartoon/hack, and real-life hero** MUST be named by its **EXACT REAL TITLE / FULL NAME** in BOTH `screen_headline` AND `dialogue_turns` AND `visual_stats`!
-   - **STRICTLY BANNED:** Generic headlines (`ANIME HIT ON CRUNCHYROLL`, `8.2/10 BINGE IT`, `HIDDEN HIMALAYAN VILLAGE`) or vague lines (`"this new action thriller hit"`, `"this Bengali thriller"`, `"this quiet village"`, `"this athlete"`).
 """
 
 _WEIGHT_15X_RE = re.compile(
@@ -2050,6 +2064,45 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           synced_rows.append(f"AVOID: {a0['symbol']} (₹{a0['current_price_inr']})")
         if synced_rows:
           b["visual_stats"] = synced_rows[:4]
+        # Deterministically sync Nifty level, Buy/Avoid prices & full company names across pills, bullets & speech
+        ticker_names = {
+            "LT": "Larsen & Toubro", "INFY": "Infosys", "INFSY": "Infosys", "TCS": "TCS",
+            "HDFCBANK": "HDFC Bank", "ICICIBANK": "ICICI Bank", "SBIN": "SBI",
+            "AXISBANK": "Axis Bank", "KOTAKBANK": "Kotak Bank", "SUNPHARMA": "Sun Pharma",
+            "BAJFINANCE": "Bajaj Finance", "BHARTIARTL": "Bharti Airtel",
+            "TATAMOTORS": "Tata Motors", "ADANIENT": "Adani Enterprises", "RELIANCE": "Reliance",
+        }
+        nifty_p = (idx_map.get("NIFTY_50") or {}).get("price")
+        if nifty_p:
+          nifty_str = f"{nifty_p:,.1f}"
+          b["hero_stat"] = f"NIFTY {nifty_p:,.0f}"
+          tks_sync = [f"Nifty stands at {nifty_str}"]
+          if buys:
+            b0 = buys[0]
+            b_name = ticker_names.get(b0["symbol"], b0["symbol"])
+            tks_sync.append(f"Buy {b_name} on dips near ₹{b0['buy_zone_inr']}")
+          if avoids:
+            a0 = avoids[0]
+            a_name = ticker_names.get(a0["symbol"], a0["symbol"])
+            tks_sync.append(f"Avoid fresh buying in {a_name} at ₹{a0['current_price_inr']}")
+          b["card_takeaways"] = tks_sync[:3]
+          # Replace stale hallucinated Nifty / stock prices & raw tickers in spoken lines
+          b_sym_spoken = ticker_names.get(buys[0]["symbol"], buys[0]["symbol"]) if buys else ""
+          a_sym_spoken = ticker_names.get(avoids[0]["symbol"], avoids[0]["symbol"]) if avoids else ""
+          open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from" if str(edition_slot).upper() == "MORNING" else "Dalal Street closed with Nifty at"
+          t0_line = f"{open_lbl} {nifty_str} points."
+          t1_parts = []
+          if buys:
+            t1_parts.append(f"Watch {b_sym_spoken} as a buy on dips near rupees {buys[0]['buy_zone_inr']}")
+          if avoids:
+            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only.")
+          t1_line = " ".join(t1_parts).strip()
+          if t1_line and b.get("dialogue_turns"):
+            b["dialogue_turns"] = [
+                {"speaker": "ANANYA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t0_line},
+                {"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t1_line},
+            ]
+            b["narration"] = f"{t0_line} {t1_line}"
       elif eff_reg == "BULLION" and bull_data and not b.get("visual_stats"):
         b_rows = []
         if bull_data.get("gold_24k_10g_inr_est"):
@@ -2293,13 +2346,13 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
    - **ZERO robotic transitions** (NEVER say *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"*).
    - Make every sign exciting and practical—give **1 smart win to grab** or **1 trap to dodge** today (money, boss/office, family, or travel).
    - **MANDATORY 12-SIGN COVERAGE (NEVER SKIP A SINGLE SIGN!):** Leave `visual_stats: []` on ALL 4 Rashifal beats and spell **MESH** (NEVER `MASH`!). Every beat MUST cover its exact 3 signs:
-     - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window AND speak ALL THREE signs: **Mesh (Aries)**, **Brisha (Taurus)**, **Mithun (Gemini)**!
+     - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window AND give a **concrete 1-sentence prediction (win/trap) for EACH of Mesh (Aries), Brisha (Taurus), and Mithun (Gemini)** right inside Beat 1 (NEVER just introduce their names without giving their predictions!).
      - Beat 2 (`STAT_CALLOUT`, `hero_stat: "12 RASHI GUIDE"`): **Karkat (Cancer)**, **Singha (Leo)**, **Kanya (Virgo)**
      - Beat 3 (`IMPACT_CARD`): **Tula (Libra)**, **Vrishchik (Scorpio)**, **Dhanu (Sagittarius)**
      - Beat 4 (`IMPACT_CARD`): **Makar (Capricorn)**, **Kumbha (Aquarius)**, **Meen (Pisces)** + 1 fun practical question.
 10. **Segment #10 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
-     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Winter Hills & 1-Hr Escape** — Use ONLY `last_night_or_tonight_chill_min_c` for the chill and `today_afternoon_warm_max_c` for afternoon warmth (NEVER call afternoon max a "chill"!). Mention Kolkata/Bengal + North/South/West + Darjeeling/Shimla, explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
+     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Winter Hills & 1-Hr Escape** — Say **"this morning"** (NEVER say *"wakes up to a chill tonight"* on a morning show!). Use ONLY `last_night_or_tonight_chill_min_c` for the morning chill and `today_afternoon_warm_max_c` for afternoon warmth. Mention Kolkata/Bengal + North/South/West + Darjeeling/Shimla, explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold & Silver Utility** — Cite 24K/22K Gold per 10g & Silver per kg, driven through `upcoming_gold_occasion` in warm local talk (*"Buying a wedding gift this week? Wait till you see gold prices..."* + jeweller GST/making-charges note).
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
 """
@@ -2365,7 +2418,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 
 - **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
   - Set `intro_beat.screen_headline` to a crisp **2–4 word ALL-CAPS MAGAZINE TITLE** (e.g. `GLOW, STYLE & ADDA`, `YOUR DAILY GLOW-UP`).
-  - **1 single punchy turn by `NANDINI` (`INDIA`, `PLAYFUL_TEASING`):** Say ONLY today's topics in one crisp line (e.g. *"Today on Pink Bulletin: self-care, fashion, global beauty, gym, smart eating, selfies, cinema and our bonus achiever!"*) — NEVER say "Save" here and NEVER spoil specific remedies or titles!
+  - **1 single punchy sensory hook turn by `NANDINI` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Put the viewer right inside today's lived moment (the Mattress Rule — e.g. *"Picture a crisp Kolkata afternoon—two-minute kitchen glow, Ma's almirah remix, and a thriller worth 9 out of 10!"*) — NEVER say *"Today on Pink Bulletin..."* and NEVER say *"Save"* here!
   - Put **1 crisp 5–8 word topic tagline** in `intro_beat.card_takeaways` (e.g. `["Self-care, fashion, fitness, cinema & wins"]`).
 
 1. **Segment #1 — Beauty, Hair, Eyeliner, Nails & Intimate Self-Care (`region: "BEAUTY_WEATHER"`, `category: "BEAUTY & SELF-CARE"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
@@ -2460,7 +2513,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
 - **SEAMLESS MOHUA INTEGRATION RULE:** Mohua participates naturally from the very first intro/OTT/sports segments and picks up directly from Koel's or Shreya's preceding line!
 - **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
   - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS SHOW TITLE** (e.g. `MIDNIGHT ADDA & MORE`, `TONIGHT'S LATE-NIGHT MIX`) — NEVER mention `"Save"` or `"chai"` here, and NEVER spoil Segment #1's exact movie/show!
-  - **1 single punchy turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`):** Name ONLY tonight's topics in one tight line (e.g. *"Tonight on Owl's Box: cinema and OTT ratings, sports drama, Indian travel, weather, a midnight wildcard, a comeback and 12-Rashi!"*).
+  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners right into tonight's couch vibe (the Mattress Rule — e.g. *"Lights low, midnight chill outside, a 9-out-of-10 thriller, an overnight hill escape, and Didi's sleep secret!"*) — NEVER say *"Tonight on Owl's Box..."* and NEVER say *"Save"* here!
   - Put **1 crisp 5–8 word topic sub-line** in `intro_beat.card_takeaways` (e.g. `["Cinema, OTT, sports, travel, wildcard & 12-Rashi"]`).
 
 1. **Segment #1 — Ongoing Cinema Film Review, Anime & OTT Picks with `/10` Ratings (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
@@ -2743,9 +2796,21 @@ CANDIDATE STORIES:
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
       if s_idx < len(slate_data["top_5_stories"]):
         nxt_st = slate_data["top_5_stories"][s_idx]
-        next_story_topic = f"{nxt_st.get('category_slug', '')} ({nxt_st.get('category', 'next update')})".strip()
+        next_story_topic = (
+            f"{nxt_st.get('category_slug', '')} — {str(nxt_st.get('flashpoint_summary', ''))[:95]}"
+        ).strip(" —")
       else:
-        next_story_topic = "12-Rashi, weather, gold and Dalal Street" if edition_slot == "MORNING" else "stocks, gold, weather and dinner"
+        next_story_topic = (
+            "your 12-Rashi luck traps, wedding gold rates and tomorrow's Dalal Street buy/avoid stocks"
+            if edition_slot == "MORNING"
+            else "the exact Dalal Street buy/avoid stocks, Kolkata gold rate and tonight's 20-minute dinner"
+        )
+      end_payoff_reminder = (
+          "In Slide 3's final turn, casually keep the end-of-reel loop alive while pivoting straight into the next story "
+          "(ZERO flat wrap-ups like 'We'll keep watching this closely'!)."
+          if rk in (2, 4)
+          else "NEVER end Slide 3 with a flat wrap-up like 'We'll keep watching this closely'—splice the payoff straight into an irresistible curiosity hook for the next story!"
+      )
       major_update_rule = (
           f"- **MAJOR UPDATE FRAMING (TREAT AS FRESH BREAKING NEWS):** This story is a major new development on an ongoing event: "
           f"\"{brief.get('major_update_delta', '')}\". Lead Slide 1 immediately with THIS brand-new breakthrough/arrest/ruling "
@@ -2801,7 +2866,12 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   {major_update_rule}
   - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~34–42 words):** 3-second shock trigger + exact place/scale + sharp curiosity cliffhanger pulling into Slide 2!
   - **Slide 2 (`STAT_CALLOUT`, 20s ESCALATION — 4 crisp turns between `MEERA` & `ANANYA`, ~44–52 words):** Flip expectations around the 20-second mark with the hidden catch, backstory, direct quotes, or competing official vs. ground claims!
-  - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + FORWARD BRIDGE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Official action/next flashpoint, optional Indian helpline (ONLY if relevant), AND close Turn final with a **1-line curiosity hook holding viewers for {next_story_topic}**!
+  - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + ZERO-EXIT-RAMP BRIDGE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Deliver the concrete action/next flashpoint, optional Indian helpline (ONLY if relevant), AND splice ONLY the **final spoken turn** directly into an unresolved hook for **`{next_story_topic}`**! {end_payoff_reminder}
+  - **STRICT CARD ISOLATION (ZERO NEXT-STORY LEAKS ON CARDS!):** Keep Slide 3's `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` **100% about Story #{rk} ONLY** — NEVER put the next story's leader, city, or topic inside Story #{rk}'s card fields!
+- **MATTRESS RULE + PING-PONG FRICTION + CHRONOLOGICAL CARD-SYNC:**
+  - Start Slide 1 Turn 1 inside the **lived human moment or personal wallet/safety shock** (NEVER a dry institutional lead!).
+  - On Slides 2 & 3, let `MEERA` push back with sharp Kolkata-style skepticism (*"Wait, how did officials miss that?"*, *"Hold on, what does that actually cost a family?"*) so dialogue crackles with live friction every 3 seconds.
+  - Order `card_takeaways` strictly in the **exact chronological order** those points are spoken in `dialogue_turns` (Step 4 reveals each bullet & Bento tile progressively as they speak!).
 - **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; populate 2–3 ultra-plain `card_takeaways` (5–9 words each), exact `highlight_words` from `screen_headline`, optional `visual_stats` (3 crisp `LABEL: VALUE` rows on data-heavy stories), and a situational `sfx_cue`.
 - **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 
@@ -2867,10 +2937,11 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 - Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP {target_news_cnt} & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
 - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal, India, world shocks, markets & more"]`).
-- **1-LINE SPOKEN INTRO (1 SINGLE TURN BY `ANANYA` — 12–18 WORDS):** Say ONLY today's topic categories in one sharp, punchy sentence (e.g. *"Today on {show_name}: Bengal, India, world shocks, {"12-Rashi, weather, gold and Dalal Street" if edition_slot == "MORNING" else "stocks, gold, weather, dinner and tomorrow's watchlist"}!"*). ZERO "Save" ask, ZERO Story #1 spoilers, ZERO greetings, ZERO helplines!
+- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–20 WORDS):** Put the viewer straight inside today's lived stakes AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
+- **ZERO EXIT RAMPS & CHRONOLOGICAL CARD-SYNC:** Never end the first utility segment on a flat stop—splice its final line directly into the next utility segment (e.g., from Rashifal straight into weather/gold/stocks, or from wedding gold straight into tonight's chill & dinner), and list `card_takeaways` in the exact order spoken so Step 4's progressive reveals sync cleanly!
 - Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
 - **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
 
@@ -2900,11 +2971,16 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
         return False
       if edition_slot == "MORNING":
         missing = find_missing_rashis(d.get("utility_segments", []))
-        if missing:
+        astro_seg = next((s for s in d.get("utility_segments", []) if "ASTROLOGY" in str(s.get("region", "")).upper()), None)
+        b1_words = 0
+        if astro_seg and astro_seg.get("beats"):
+          b1 = astro_seg["beats"][0]
+          b1_txt = " ".join(str(t.get("line", "")) for t in (b1.get("dialogue_turns") or [])) or str(b1.get("narration", ""))
+          b1_words = len(b1_txt.split())
+        if (missing or b1_words < 36) and rashi_checks_2b[0] < 3:
           rashi_checks_2b[0] += 1
-          print(f"[Step 2 | Rashifal Check] Missing signs in Call 2B: {missing} (attempt {rashi_checks_2b[0]}/3)", flush=True)
-          if rashi_checks_2b[0] < 3:
-            return False
+          print(f"[Step 2 | Rashifal Check] missing={missing}, beat1_words={b1_words} (<36); retrying ({rashi_checks_2b[0]}/3)...", flush=True)
+          return False
       return True
 
     util_res = call_gemini_structured(

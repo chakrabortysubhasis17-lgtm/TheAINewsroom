@@ -88,18 +88,23 @@ _FONTS_CHECKED = False
 
 
 def _ensure_pro_google_fonts(fonts_dir: str):
-  """One-time automatic fetch of stylish editorial Google Fonts into assets/fonts/ (falls back cleanly if offline)."""
+  """One-time automatic fetch of 2050 broadcast & casual handwritten Google Fonts into assets/fonts/."""
   global _FONTS_CHECKED
   if _FONTS_CHECKED:
     return
   _FONTS_CHECKED = True
   os.makedirs(fonts_dir, exist_ok=True)
   font_specs = [
+      ("Manrope-ExtraBold.ttf", "https://fonts.googleapis.com/css2?family=Manrope:wght@800"),
+      ("Manrope-Bold.ttf", "https://fonts.googleapis.com/css2?family=Manrope:wght@700"),
+      ("DMSans-Bold.ttf", "https://fonts.googleapis.com/css2?family=DM+Sans:wght@700"),
+      ("DMSans-Medium.ttf", "https://fonts.googleapis.com/css2?family=DM+Sans:wght@500"),
+      ("ShantellSans-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@600"),
+      ("Outfit-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Outfit:wght@600"),
+      ("Outfit-Medium.ttf", "https://fonts.googleapis.com/css2?family=Outfit:wght@500"),
+      ("Kalam-Bold.ttf", "https://fonts.googleapis.com/css2?family=Kalam:wght@700"),
       ("Montserrat-ExtraBold.ttf", "https://fonts.googleapis.com/css2?family=Montserrat:wght@800"),
-      ("Oswald-Bold.ttf", "https://fonts.googleapis.com/css2?family=Oswald:wght@700"),
-      ("PlayfairDisplay-Bold.ttf", "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700"),
       ("Poppins-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Poppins:wght@600"),
-      ("Poppins-Regular.ttf", "https://fonts.googleapis.com/css2?family=Poppins:wght@400"),
       ("Caveat-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Caveat:wght@600"),
   ]
   for fname, css_url in font_specs:
@@ -134,49 +139,54 @@ def _tracked_text_width(draw: ImageDraw.ImageDraw, text: str, font, tracking: fl
 
 
 def load_font(size: int, bold: bool = True, style: str = "sans"):
-  """Stylish, professional editorial typography (auto-fetched Google Fonts + refined Windows fallbacks)."""
+  """Clean Editorial Font Stack: Manrope + DM Sans (Pro News) | Shantell Sans + Outfit (Casual Shows)."""
   fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
   _ensure_pro_google_fonts(fonts_dir)
-  if style == "news_display":
+  if style in ("news_display", "pro_display"):
     candidates = [
+        os.path.join(fonts_dir, "Manrope-ExtraBold.ttf"),
+        os.path.join(fonts_dir, "DMSans-Bold.ttf"),
         os.path.join(fonts_dir, "Montserrat-ExtraBold.ttf"),
-        r"C:\Windows\Fonts\trebucbd.ttf",
-        r"C:\Windows\Fonts\seguibl.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
+        r"C:\Windows\Fonts\segoeuib.ttf",
     ]
-  elif style == "podcast_condensed":
+  elif style == "pro_mono":
+    # Clean wide-tracked editorial sans for pills, kickers & labels (zero coding-terminal monospace!)
     candidates = [
-        os.path.join(fonts_dir, "Oswald-Bold.ttf"),
-        r"C:\Windows\Fonts\impact.ttf",
-        r"C:\Windows\Fonts\trebucbd.ttf",
-        r"C:\Windows\Fonts\bahnschrift.ttf",
+        os.path.join(fonts_dir, "Manrope-Bold.ttf"),
+        os.path.join(fonts_dir, "DMSans-Bold.ttf"),
+        os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
+        r"C:\Windows\Fonts\segoeuib.ttf",
     ]
-  elif style == "magazine_serif":
+  elif style in ("casual_hand", "magazine_serif", "podcast_condensed"):
     candidates = [
-        os.path.join(fonts_dir, "PlayfairDisplay-Bold.ttf"),
-        r"C:\Windows\Fonts\palab.ttf",
-        r"C:\Windows\Fonts\georgiab.ttf",
-        r"C:\Windows\Fonts\constanb.ttf",
+        os.path.join(fonts_dir, "ShantellSans-SemiBold.ttf"),
+        os.path.join(fonts_dir, "Kalam-Bold.ttf"),
+        os.path.join(fonts_dir, "Outfit-SemiBold.ttf"),
+        r"C:\Windows\Fonts\segoesc.ttf",
+    ]
+  elif style == "casual_body":
+    candidates = [
+        os.path.join(fonts_dir, "Outfit-SemiBold.ttf" if bold else "Outfit-Medium.ttf"),
+        os.path.join(fonts_dir, "DMSans-Bold.ttf" if bold else "DMSans-Medium.ttf"),
+        r"C:\Windows\Fonts\segoeui.ttf",
     ]
   elif style == "script":
     candidates = [
         os.path.join(fonts_dir, "Caveat-SemiBold.ttf"),
-        os.path.join(fonts_dir, "Caveat-Regular.ttf"),
         r"C:\Windows\Fonts\segoesc.ttf",
-        r"C:\Windows\Fonts\georgiai.ttf",
     ]
   elif style == "body" or bold:
     candidates = [
+        os.path.join(fonts_dir, "DMSans-Bold.ttf"),
+        os.path.join(fonts_dir, "Manrope-Bold.ttf"),
         os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
-        r"C:\Windows\Fonts\trebucbd.ttf",
-        r"C:\Windows\Fonts\candarab.ttf",
         r"C:\Windows\Fonts\segoeuib.ttf",
     ]
   else:
     candidates = [
-        os.path.join(fonts_dir, "Poppins-Regular.ttf"),
-        r"C:\Windows\Fonts\trebuc.ttf",
-        r"C:\Windows\Fonts\candara.ttf",
+        os.path.join(fonts_dir, "DMSans-Medium.ttf"),
+        os.path.join(fonts_dir, "Manrope-Bold.ttf"),
+        os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
         r"C:\Windows\Fonts\segoeui.ttf",
     ]
   for path in candidates:
@@ -185,12 +195,13 @@ def load_font(size: int, bold: bool = True, style: str = "sans"):
   return ImageFont.load_default()
 
 
-def wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> list[str]:
+def wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int, tracking: float = 0.0) -> list[str]:
   words = str(text or "").split()
   lines, curr = [], []
   for w in words:
     test = " ".join(curr + [w])
-    if draw.textlength(test, font=font) <= max_width:
+    tw = _tracked_text_width(draw, test, font, tracking=tracking) if tracking > 0 else draw.textlength(test, font=font)
+    if tw <= max_width:
       curr.append(w)
     else:
       if curr:
@@ -681,31 +692,36 @@ def _draw_modern_headline_lines(
     use_flat_block: bool = True,
     align_center: bool = False,
     box_w: int = 992,
+    tracking: float = 2.2,
 ) -> int:
-  """Draws modern upright 2026 headline and returns exact visual bottom pixel coordinate (prevents overlaps)."""
+  """Draws airy, letter-spaced modern editorial headlines with generous highlight padding."""
   y = start_y
   max_bottom = start_y
   block_used = False
   for li, line in enumerate(lines):
-    lw = int(draw.textlength(line, font=font))
+    lw = _tracked_text_width(draw, line, font, tracking=tracking)
     x_start = start_x + max(0, (box_w - lw) // 2) if align_center else start_x
     bbox = draw.textbbox((x_start, y), line, font=font)
     words = line.split()
     has_hl = any(w.strip(".,!?:;\"'").upper() in hl_tokens for w in words)
     if use_flat_block and (li == 0 or has_hl) and not block_used and len(lines) >= 2:
-      draw.rounded_rectangle([bbox[0] - 14, bbox[1] - 6, bbox[2] + 14, bbox[3] + 8], radius=8, fill=hl_bg)
-      draw.text((x_start, y), line, font=font, fill=hl_fg)
-      max_bottom = max(max_bottom, bbox[3] + 10)
+      draw.rounded_rectangle(
+          [x_start - 18, bbox[1] - 10, x_start + lw + 18, bbox[3] + 12],
+          radius=10, fill=hl_bg,
+      )
+      _draw_tracked_text(draw, (x_start, y), line, font, hl_fg, tracking=tracking)
+      max_bottom = max(max_bottom, bbox[3] + 16)
       block_used = True
     else:
-      x = x_start
-      for w in words:
+      x = float(x_start)
+      sp_w = draw.textlength(" ", font=font) + tracking * 1.4
+      for wi, w in enumerate(words):
         cw = w.strip(".,!?:;\"'").upper()
         col = hl_bg if (not use_flat_block and cw in hl_tokens) else base_fg
-        draw.text((x + 2, y + 3), w, font=font, fill=(6, 10, 18))
-        draw.text((x, y), w, font=font, fill=col)
-        x += int(draw.textlength(w + " ", font=font))
-      max_bottom = max(max_bottom, bbox[3] + 6)
+        _draw_tracked_text(draw, (int(round(x)) + 2, y + 3), w, font, (6, 10, 18), tracking=tracking)
+        _draw_tracked_text(draw, (int(round(x)), y), w, font, col, tracking=tracking)
+        x += _tracked_text_width(draw, w, font, tracking=tracking) + (sp_w if wi < len(words) - 1 else 0)
+      max_bottom = max(max_bottom, bbox[3] + 10)
     y += line_step
   return max(y, max_bottom)
 
@@ -740,125 +756,89 @@ def render_fullbleed_frame(
   content_w = CANVAS_W - margin_x * 2
   top_safe_y = 86 if (is_pink or is_owls) else 238
 
-  # --- 1. SHOW OPENER (beat_00_intro) — Full-Height Clean Embossed Studio Stage ---
+  # --- 1. SHOW OPENER (beat_00_intro) — Full-Bleed 2050 Obsidian Stage (Zero Boxes, Zero Halftones) ---
   if is_intro:
-    img = Image.new("RGB", (CANVAS_W, CANVAS_H), theme["surface"])
+    img = Image.new("RGB", (CANVAS_W, CANVAS_H), (7, 10, 18))
     draw = ImageDraw.Draw(img)
 
-    def _draw_embossed_brand_stage(
-        target_img: Image.Image,
-        stage_box: tuple[int, int, int, int],
-        base_col: tuple[int, int, int],
-        grid_col: tuple[int, int, int],
-        face_col: tuple[int, int, int],
-        hi_col: tuple[int, int, int, int],
-        sh_col: tuple[int, int, int, int],
-        rule_col: tuple[int, int, int, int],
-        show_sub: str = "",
-    ):
-      sx1, sy1, sx2, sy2 = stage_box
-      sw, sh = sx2 - sx1, sy2 - sy1
-      stage = Image.new("RGBA", (sw, sh), (*base_col, 255))
-      sd = ImageDraw.Draw(stage)
-      for gx in range(0, sw, 54):
-        sd.line([(gx, 0), (gx, sh)], fill=(*grid_col, 72), width=1)
-      for gy in range(0, sh, 54):
-        sd.line([(0, gy), (sw, gy)], fill=(*grid_col, 72), width=1)
-
-      # Soft studio center glow behind embossed wordmark
-      glow = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-      ImageDraw.Draw(glow).ellipse([sw // 6, sh // 4, sw - sw // 6, sh - sh // 4], fill=(*face_col, 52))
-      glow = glow.filter(ImageFilter.GaussianBlur(85))
-      stage = Image.alpha_composite(stage, glow)
-
-      # Monumental 3-layer embossed "THE AI NEWSROOM" in stylish editorial typography
-      f_top = load_font(62, bold=True, style="news_display")
-      f_main = load_font(124, bold=True, style="magazine_serif")
-      f_sub = load_font(30, bold=True, style="body")
-
-      t1, t2 = "THE AI", "NEWSROOM"
-      tmp_d = ImageDraw.Draw(stage)
-      w1 = _tracked_text_width(tmp_d, t1, f_top, tracking=14.0)
-      bb2 = tmp_d.textbbox((0, 0), t2, font=f_main)
-      w2, h2 = bb2[2] - bb2[0], bb2[3] - bb2[1]
-
-      mid_y = sh // 2 - 24
-      y1 = mid_y - 118
-      y2 = mid_y - 34 - bb2[1]
-      x1 = (sw - w1) // 2
-      x2 = (sw - w2) // 2 - bb2[0]
-
-      # Layer 1: Deep carved bottom-right shadow
-      sh_layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-      shd = ImageDraw.Draw(sh_layer)
-      _draw_tracked_text(shd, (x1 + 5, y1 + 6), t1, f_top, sh_col, tracking=14.0)
-      shd.text((x2 + 6, y2 + 8), t2, font=f_main, fill=sh_col)
-      shd.rounded_rectangle([sw // 2 - 190 + 3, y1 - 34 + 4, sw // 2 + 190 + 3, y1 - 30 + 4], radius=2, fill=sh_col)
-      shd.rounded_rectangle([sw // 2 - 190 + 3, mid_y + h2 + 20 + 4, sw // 2 + 190 + 3, mid_y + h2 + 24 + 4], radius=2, fill=sh_col)
-      sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(4))
-      stage = Image.alpha_composite(stage, sh_layer)
-
-      # Layer 2: Crisp top-left bevel specular highlight
-      hi_layer = Image.new("RGBA", (sw, sh), (0, 0, 0, 0))
-      hid = ImageDraw.Draw(hi_layer)
-      _draw_tracked_text(hid, (x1 - 2, y1 - 2), t1, f_top, hi_col, tracking=14.0)
-      hid.text((x2 - 3, y2 - 3), t2, font=f_main, fill=hi_col)
-      stage = Image.alpha_composite(stage, hi_layer)
-
-      # Layer 3: Embossed metallic matte face + hairline rules
-      fd = ImageDraw.Draw(stage)
-      fd.rounded_rectangle([sw // 2 - 190, y1 - 34, sw // 2 + 190, y1 - 30], radius=2, fill=rule_col)
-      _draw_tracked_text(fd, (x1, y1), t1, f_top, (*face_col, 238), tracking=14.0)
-      fd.text((x2, y2), t2, font=f_main, fill=(*face_col, 245))
-      fd.rounded_rectangle([sw // 2 - 190, mid_y + h2 + 20, sw // 2 + 190, mid_y + h2 + 24], radius=2, fill=rule_col)
-
-      if show_sub:
-        ws = _tracked_text_width(fd, show_sub, f_sub, tracking=6.5)
-        _draw_tracked_text(fd, ((sw - ws) // 2 + 2, mid_y + h2 + 48 + 3), show_sub, f_sub, sh_col, tracking=6.5)
-        _draw_tracked_text(fd, ((sw - ws) // 2, mid_y + h2 + 48), show_sub, f_sub, hi_col, tracking=6.5)
-
-      # Subtle crisp inner border
-      fd.rounded_rectangle([1, 1, sw - 2, sh - 2], radius=24, outline=(*hi_col[:3], 42), width=2)
-      mask_c = Image.new("L", (sw, sh), 0)
-      ImageDraw.Draw(mask_c).rounded_rectangle([0, 0, sw - 1, sh - 1], radius=24, fill=255)
-      target_img.paste(stage.convert("RGB"), (sx1, sy1), mask_c)
-
     if is_pink:
-      for ry in range(CANVAS_H):
-        t = ry / CANVAS_H
-        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(58 - 22 * t), int(20 - 8 * t), int(44 - 14 * t)))
-      _draw_pink_botanical_accents(img)
-      _draw_embossed_brand_stage(
-          img, (32, 118, CANVAS_W - 32, 1468),
-          base_col=(62, 22, 46), grid_col=(104, 48, 82), face_col=(108, 46, 82),
-          hi_col=(255, 224, 236, 130), sh_col=(18, 4, 14, 215), rule_col=(244, 152, 192, 125),
-          show_sub="PINK BULLETIN",
-      )
+      base_top, base_bot = (64, 20, 46), (26, 9, 24)
+      aurora_rgb = (248, 104, 164)
+      face_rgb = (255, 244, 248)
+      rule_rgb = (255, 194, 218)
+      show_sub = "Pink Bulletin"
     elif is_owls:
-      for ry in range(CANVAS_H):
-        t = ry / CANVAS_H
-        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(24 - 10 * t), int(18 - 8 * t), int(58 - 22 * t)))
-      _draw_owls_geometric_accents(img)
-      _draw_embossed_brand_stage(
-          img, (32, 118, CANVAS_W - 32, 1468),
-          base_col=(22, 18, 54), grid_col=(52, 42, 108), face_col=(48, 40, 104),
-          hi_col=(252, 206, 84, 135), sh_col=(6, 4, 20, 220), rule_col=(186, 132, 255, 130),
-          show_sub="OWL'S BOX",
-      )
+      base_top, base_bot = (12, 10, 30), (6, 5, 16)
+      aurora_rgb = (148, 88, 252)
+      face_rgb = (248, 244, 255)
+      rule_rgb = (252, 198, 38)
+      show_sub = "OWL'S BOX"
+    elif is_evening:
+      base_top, base_bot = (10, 16, 26), (6, 9, 16)
+      aurora_rgb = (234, 88, 42)
+      face_rgb = (246, 250, 255)
+      rule_rgb = (234, 96, 52)
+      show_sub = "QUICK EVENING BITES"
     else:
-      for ry in range(CANVAS_H):
-        t = ry / CANVAS_H
-        draw.line([(0, ry), (CANVAS_W, ry)], fill=(int(12 - 4 * t), int(22 - 6 * t), int(34 - 10 * t)))
-      _draw_embossed_brand_stage(
-          img, (32, 168, CANVAS_W - 32, 1468),
-          base_col=(15, 26, 44), grid_col=(34, 52, 82), face_col=(34, 54, 84),
-          hi_col=(190, 218, 255, 135), sh_col=(4, 8, 16, 225),
-          rule_col=((224, 96, 52, 150) if is_evening else (218, 44, 62, 150)),
-          show_sub=("QUICK EVENING BITES" if is_evening else "MORNING RISER"),
+      base_top, base_bot = (9, 15, 28), (5, 8, 16)
+      aurora_rgb = (218, 34, 58)
+      face_rgb = (246, 250, 255)
+      rule_rgb = (250, 198, 34)
+      show_sub = "MORNING RISER"
+
+    for ry in range(CANVAS_H):
+      t = ry / CANVAS_H
+      draw.line(
+          [(0, ry), (CANVAS_W, ry)],
+          fill=(
+              int(base_top[0] + (base_bot[0] - base_top[0]) * t),
+              int(base_top[1] + (base_bot[1] - base_top[1]) * t),
+              int(base_top[2] + (base_bot[2] - base_top[2]) * t),
+          ),
       )
+
+    # Volumetric 2050 studio aurora bloom (edge-to-edge, zero borders)
+    aurora = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(aurora)
+    ad.ellipse([-140, 340, CANVAS_W + 140, 1340], fill=(*aurora_rgb, 68))
+    ad.ellipse([180, 560, CANVAS_W - 180, 1140], fill=(255, 255, 255, 24))
+    aurora = aurora.filter(ImageFilter.GaussianBlur(130))
+    img = Image.alpha_composite(img.convert("RGBA"), aurora).convert("RGB")
+    if is_pink:
+      _draw_pink_botanical_accents(img)
+    elif is_owls:
+      _draw_owls_geometric_accents(img)
+    draw = ImageDraw.Draw(img)
+
+    # Monumental edge-to-edge 2050 studio typography
+    disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
+    f_top = load_font(54, bold=True, style="casual_body" if (is_pink or is_owls) else "pro_mono")
+    f_main = load_font(126, bold=True, style=disp_style)
+    f_sub = load_font(28, bold=True, style="casual_hand" if (is_pink or is_owls) else "pro_mono")
+
+    t1, t2 = "THE AI", "NEWSROOM"
+    w1 = _tracked_text_width(draw, t1, f_top, tracking=16.0)
+    bb2 = draw.textbbox((0, 0), t2, font=f_main)
+    w2, h2 = bb2[2] - bb2[0], bb2[3] - bb2[1]
+
+    mid_y = 850
+    y1 = mid_y - 126
+    y2 = mid_y - 36 - bb2[1]
+    x1 = (CANVAS_W - w1) // 2
+    x2 = (CANVAS_W - w2) // 2 - bb2[0]
+
+    draw.rounded_rectangle([CANVAS_W // 2 - 220, y1 - 36, CANVAS_W // 2 + 220, y1 - 31], radius=3, fill=rule_rgb)
+    _draw_tracked_text(draw, (x1 + 3, y1 + 4), t1, f_top, (4, 6, 12), tracking=16.0)
+    _draw_tracked_text(draw, (x1, y1), t1, f_top, rule_rgb, tracking=16.0)
+    draw.text((x2 + 4, y2 + 6), t2, font=f_main, fill=(4, 6, 12))
+    draw.text((x2, y2), t2, font=f_main, fill=face_rgb)
+    draw.rounded_rectangle([CANVAS_W // 2 - 220, mid_y + h2 + 24, CANVAS_W // 2 + 220, mid_y + h2 + 29], radius=3, fill=rule_rgb)
+
+    ws = _tracked_text_width(draw, show_sub, f_sub, tracking=7.0)
+    _draw_tracked_text(draw, ((CANVAS_W - ws) // 2, mid_y + h2 + 54), show_sub, f_sub, (215, 226, 244), tracking=7.0)
 
     img.save(out_png)
-    return 44, 1350, CANVAS_W - 88, 60
+    return 72, 1480, CANVAS_W - 216, 60
 
   # --- 2. FULL-BLEED STORY / SEGMENT OPENER ---
   if is_opener:
@@ -870,69 +850,86 @@ def render_fullbleed_frame(
       _draw_owls_geometric_accents(img)
     draw = ImageDraw.Draw(img)
 
+    disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
+    pill_style = "casual_body" if (is_pink or is_owls) else "pro_mono"
+
     if is_pink or is_owls:
       show_lbl = "PINK BULLETIN  •  THE AI NEWSROOM" if is_pink else "OWL'S BOX  •  THE AI NEWSROOM"
-      f_sh = load_font(22, bold=True, style="body")
+      f_sh = load_font(22, bold=True, style=pill_style)
       sw = int(draw.textlength(show_lbl, font=f_sh)) + 36
       _draw_frosted_glass_box(img, (margin_x, top_safe_y, margin_x + sw, top_safe_y + 44), 22, (*theme["surface"], 185), (255, 255, 255, 70))
       draw = ImageDraw.Draw(img)
       draw.text((margin_x + 18, top_safe_y + 9), show_lbl, font=f_sh, fill=(252, 246, 250))
 
     cat_tag = (beat.get("screen_tag") or beat.get("category") or "UPDATE").upper()
-    f_cat = load_font(25, bold=True, style="body")
-    cw_tag = int(draw.textlength(cat_tag, font=f_cat)) + 34
+    f_cat = load_font(26, bold=True, style=pill_style)
+    cat_tr = 2.4
+    cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 42
 
-    hl_txt = (beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").upper()
+    raw_hl = str(beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").strip()
+    if is_pink:
+      _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI"}
+      hl_txt = " ".join(w.upper() if w.strip(".,!?:;&").upper() in _keep_upper else w.capitalize() for w in raw_hl.split())
+      hl_tr = 1.4
+    else:
+      hl_txt = raw_hl.upper()
+      hl_tr = 2.6
     hl_tokens = {tok.strip(".,!?:;\"'").upper() for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or []) for tok in str(ph).split() if len(tok) > 2}
-    h_style = "magazine_serif" if is_pink else ("podcast_condensed" if is_owls else "news_display")
-    h_sz = 68 if not is_owls else 78
-    f_hl = load_font(h_sz, bold=True, style=h_style)
-    hl_lines = wrap_text(draw, hl_txt, f_hl, content_w)
-    while len(hl_lines) > 3 and h_sz > 48:
+    h_sz = 78 if not is_owls else 82
+    f_hl = load_font(h_sz, bold=True, style=disp_style)
+    hl_lines = wrap_text(draw, hl_txt, f_hl, content_w - 20, tracking=hl_tr)
+    while len(hl_lines) > 3 and h_sz > 54:
       h_sz -= 4
-      f_hl = load_font(h_sz, bold=True, style=h_style)
-      hl_lines = wrap_text(draw, hl_txt, f_hl, content_w)
+      f_hl = load_font(h_sz, bold=True, style=disp_style)
+      hl_lines = wrap_text(draw, hl_txt, f_hl, content_w - 20, tracking=hl_tr)
 
-    line_step = int(h_sz * 1.16)
+    line_step = int(h_sz * 1.24)
     pills_y = 1344
-    hl_start_y = max(920, pills_y - 28 - len(hl_lines[:3]) * line_step)
-    cat_y = hl_start_y - 66
+    hl_start_y = max(860, pills_y - 34 - len(hl_lines[:3]) * line_step)
+    cat_y = hl_start_y - 76
 
-    draw.rounded_rectangle([margin_x, cat_y, margin_x + cw_tag, cat_y + 46], radius=10, fill=theme["accent"])
-    draw.text((margin_x + 17, cat_y + 9), cat_tag, font=f_cat, fill=(255, 255, 255))
+    draw.rounded_rectangle([margin_x, cat_y, margin_x + cw_tag, cat_y + 52], radius=12, fill=theme["accent"])
+    _draw_tracked_text(draw, (margin_x + 21, cat_y + 10), cat_tag, f_cat, (255, 255, 255), tracking=cat_tr)
 
     _draw_modern_headline_lines(
         draw, hl_lines[:3], hl_tokens, f_hl, margin_x, hl_start_y, line_step,
-        theme["hl_bg"], theme["hl_fg"], use_flat_block=True,
+        theme["hl_bg"], theme["hl_fg"], use_flat_block=True, tracking=hl_tr,
     )
 
+    # Deduplicate overlapping pills (e.g. '₹500 CRORE' vs '₹500 CRORE DEAL')
     hero_stat = (beat.get("hero_stat") or "").upper()
     raw_chips = [str(c).strip().upper() for c in (beat.get("screen_bullets") or []) if str(c).strip()]
     pills: list[str] = []
     for rc in ([hero_stat] if hero_stat else []) + raw_chips:
-      if rc and rc not in pills:
-        pills.append(rc)
+      if not rc:
+        continue
+      if any(rc in ex or ex in rc for ex in pills):
+        continue
+      pills.append(rc)
       if len(pills) >= 2:
         break
-    f_pl = load_font(24, bold=True, style="body")
+    f_pl = load_font(25, bold=True, style=pill_style)
+    pl_tr = 2.0
     px = margin_x
     for p_txt in pills:
-      if len(p_txt) > 30:
-        p_txt = p_txt[:27].rstrip() + "..."
-      pw = int(draw.textlength(p_txt, font=f_pl)) + 36
+      if len(p_txt) > 28:
+        p_txt = p_txt[:25].rstrip() + "..."
+      pw = _tracked_text_width(draw, p_txt, f_pl, tracking=pl_tr) + 44
       if px + pw > CANVAS_W - margin_x:
         break
-      _draw_frosted_glass_box(img, (px, pills_y, px + pw, pills_y + 54), 27, (18, 28, 52, 200), (255, 255, 255, 85))
+      pill_bg = (68, 22, 50, 212) if is_pink else ((28, 22, 64, 210) if is_owls else (18, 28, 52, 205))
+      pill_edge = (255, 204, 228, 130) if is_pink else ((196, 152, 255, 115) if is_owls else (255, 255, 255, 92))
+      _draw_frosted_glass_box(img, (px, pills_y, px + pw, pills_y + 58), 29, pill_bg, pill_edge)
       draw = ImageDraw.Draw(img)
-      draw.text((px + 18, pills_y + 13), p_txt, font=f_pl, fill=(246, 250, 255))
-      px += pw + 14
+      _draw_tracked_text(draw, (px + 22, pills_y + 13), p_txt, f_pl, (248, 251, 255), tracking=pl_tr)
+      px += pw + 16
 
     if bg_image_path and os.path.isfile(bg_image_path):
-      _draw_imaginary_artwork_tag(img, margin_x=margin_x)
+      _draw_imaginary_artwork_tag(img, margin_x=136)
     img.save(out_png)
-    return 44, 1344, CANVAS_W - 88, 60
+    return 72, 1480, CANVAS_W - 216, 60
 
-  # --- 3. MODERN FROSTED-GLASS DETAIL & INFOGRAPHIC CARDS ---
+  # --- 3. MODERN DYNAMIC-HEIGHT FROSTED GLASS CARD + INTEGRATED SUBTITLE DOCK ---
   art_y = 0 if (is_pink or is_owls) else 216
   img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=art_y)
   if is_pink:
@@ -941,50 +938,69 @@ def render_fullbleed_frame(
     _draw_owls_geometric_accents(img)
   draw = ImageDraw.Draw(img)
 
+  disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
+  pill_style = "casual_body" if (is_pink or is_owls) else "pro_mono"
+  body_style = "casual_body" if (is_pink or is_owls) else "sans"
+
   cat_tag = (beat.get("screen_tag") or beat.get("category") or "DETAIL").upper()
-  f_cat = load_font(23, bold=True, style="body")
-  cw_tag = int(draw.textlength(cat_tag, font=f_cat)) + 32
-  draw.rounded_rectangle([margin_x, top_safe_y, margin_x + cw_tag, top_safe_y + 44], radius=10, fill=theme["accent"])
-  draw.text((margin_x + 16, top_safe_y + 9), cat_tag, font=f_cat, fill=(255, 255, 255))
+  f_cat = load_font(25, bold=True, style=pill_style)
+  cat_tr = 2.2
+  cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 40
+  draw.rounded_rectangle([margin_x, top_safe_y, margin_x + cw_tag, top_safe_y + 50], radius=12, fill=theme["accent"])
+  _draw_tracked_text(draw, (margin_x + 20, top_safe_y + 10), cat_tag, f_cat, (255, 255, 255), tracking=cat_tr)
 
   hero_stat = (beat.get("hero_stat") or "").upper()
   if hero_stat and not is_outro:
-    hs_txt = hero_stat[:28]
-    hs_w = min(430, int(draw.textlength(hs_txt, font=f_cat)) + 34)
+    hs_txt = hero_stat[:26]
+    hs_w = min(460, _tracked_text_width(draw, hs_txt, f_cat, tracking=cat_tr) + 42)
     hx1 = CANVAS_W - margin_x - hs_w
-    _draw_frosted_glass_box(img, (hx1, top_safe_y, CANVAS_W - margin_x, top_safe_y + 44), 10, (*theme["surface"], 205), (*theme["hl_bg"], 160))
+    _draw_frosted_glass_box(img, (hx1, top_safe_y, CANVAS_W - margin_x, top_safe_y + 50), 12, (*theme["surface"], 210), (*theme["hl_bg"], 165))
     draw = ImageDraw.Draw(img)
-    draw.text((hx1 + 17, top_safe_y + 9), hs_txt, font=f_cat, fill=theme["sub"])
+    _draw_tracked_text(draw, (hx1 + 21, top_safe_y + 10), hs_txt, f_cat, theme["sub"], tracking=cat_tr)
 
-  has_any_widget = (
-      not is_outro
-      and "ASTROLOGY" not in region_key
-      and bool(beat.get("weather_grid") or beat.get("visual_stats") or region_key in ("OTT", "ANIME"))
-  )
-  # Text-only cards start slightly lower so artwork gets even bigger & text fills the panel cleanly with zero dead void!
-  panel_y1 = (676 if has_any_widget else 784) if (is_pink or is_owls) else (718 if has_any_widget else 816)
-  panel_y2 = 1418
-  panel_fill = (52, 20, 42, 212) if is_pink else ((18, 16, 48, 216) if is_owls else (*theme["surface"], 216))
+  raw_hl_d = str(beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").strip()
+  if is_pink:
+    _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI"}
+    hl_txt = " ".join(w.upper() if w.strip(".,!?:;&").upper() in _keep_upper else w.capitalize() for w in raw_hl_d.split())
+    hl_tr = 1.2
+  else:
+    hl_txt = raw_hl_d.upper()
+    hl_tr = 2.0
+  hl_tokens = {tok.strip(".,!?:;\"'").upper() for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or []) for tok in str(ph).split() if len(tok) > 2}
+  h_sz = 56 if is_pink else (60 if is_owls else 58)
+  f_hl = load_font(h_sz, bold=True, style=disp_style)
+  hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 124, tracking=hl_tr)
+  while len(hl_lines) > 2 and h_sz > 42:
+    h_sz -= 4
+    f_hl = load_font(h_sz, bold=True, style=disp_style)
+    hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 124, tracking=hl_tr)
+  hl_line_step = int(h_sz * 1.24)
+  hl_block_h = len(hl_lines[:2]) * hl_line_step
+
+  has_fashion_swatches = (region_key == "FASHION" and bool(beat.get("screen_bullets")))
+  swatch_h = 54 if has_fashion_swatches else 0
+
+  # Pre-measure exact bullet/widget content height so the card hugs its content & frees image space above!
+  vw = ((CANVAS_W - 112) // 2) * 2
+  probe_strip = out_png + "_probe.png"
+  _, _, raw_content_h = render_scroll_text_strip(beat, vw, 180, probe_strip, edition_slot=slot_u, measure_only=True)
+
+  # Anchor card bottom at y=1608 (wrapping right around the fixed subtitle band at MarginV=348)
+  dock_h = 128
+  panel_y2 = 1608
+  min_panel_y1 = 580 if (is_pink or is_owls) else 616
+  ideal_card_h = 52 + hl_block_h + swatch_h + 16 + raw_content_h + 14 + dock_h
+  panel_y1 = max(min_panel_y1, panel_y2 - ideal_card_h)
+
+  panel_fill = (52, 20, 42, 214) if is_pink else ((18, 16, 48, 218) if is_owls else (*theme["surface"], 218))
   panel_outline = (255, 224, 236, 95) if is_pink else ((186, 132, 255, 110) if is_owls else (160, 195, 240, 85))
   _draw_frosted_glass_box(img, (32, panel_y1, CANVAS_W - 32, panel_y2), 26, panel_fill, panel_outline)
   draw = ImageDraw.Draw(img)
 
-  draw.rounded_rectangle([60, panel_y1 + 22, 148, panel_y1 + 30], radius=4, fill=theme["hl_bg"])
-
-  hl_txt = (beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").upper()
-  hl_tokens = {tok.strip(".,!?:;\"'").upper() for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or []) for tok in str(ph).split() if len(tok) > 2}
-  h_style = "magazine_serif" if is_pink else ("podcast_condensed" if is_owls else "news_display")
-  h_sz = 50 if is_pink else (58 if is_owls else 52)
-  f_hl = load_font(h_sz, bold=True, style=h_style)
-  hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 120)
-  while len(hl_lines) > 2 and h_sz > 38:
-    h_sz -= 4
-    f_hl = load_font(h_sz, bold=True, style=h_style)
-    hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 120)
-
+  draw.rounded_rectangle([60, panel_y1 + 24, 152, panel_y1 + 32], radius=4, fill=theme["hl_bg"])
   y_after_hl = _draw_modern_headline_lines(
-      draw, hl_lines[:2], hl_tokens, f_hl, 60, panel_y1 + 42, int(h_sz * 1.16),
-      theme["hl_bg"], theme["hl_fg"], use_flat_block=False,
+      draw, hl_lines[:2], hl_tokens, f_hl, 60, panel_y1 + 46, hl_line_step,
+      theme["hl_bg"], theme["hl_fg"], use_flat_block=False, tracking=hl_tr,
   )
 
   swatch_rgb = {
@@ -1003,7 +1019,7 @@ def render_fullbleed_frame(
   if region_key == "FASHION":
     chips = [str(c).strip().upper() for c in (beat.get("screen_bullets") or []) if str(c).strip()][:2]
     cx, cy = 60, y_after_hl + 4
-    f_sw = load_font(22, bold=True, style="body")
+    f_sw = load_font(22, bold=True, style=body_style)
     drew_any = False
     for ch_t in chips:
       sws = [swatch_rgb[k] for k in swatch_rgb if re.search(rf"\b{re.escape(k)}\b", ch_t)][:2]
@@ -1023,14 +1039,37 @@ def render_fullbleed_frame(
     if drew_any:
       y_after_hl += 52
 
+  # Subtle 2050 Live Transcript Dock inside the bottom of the card directly behind the borderless subtitles
+  dock_y1 = panel_y2 - dock_h
+  dock_ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+  dd = ImageDraw.Draw(dock_ov)
+  dock_tint = (32, 8, 24, 86) if is_pink else ((10, 8, 30, 82) if is_owls else (4, 8, 16, 72))
+  dd.rounded_rectangle([34, dock_y1, CANVAS_W - 34, panel_y2 - 2], radius=22, fill=dock_tint)
+  dd.line([(60, dock_y1 + 2), (CANVAS_W - 60, dock_y1 + 2)], fill=(255, 255, 255, 34), width=1)
+  # Minimal 3-bar audio waveform indicator aligned on the left rail
+  for bi, bh_bar in enumerate((12, 22, 15)):
+    bx = 56 + bi * 6
+    by_mid = dock_y1 + 62
+    dd.rounded_rectangle([bx, by_mid - bh_bar // 2, bx + 3, by_mid + bh_bar // 2], radius=2, fill=(*theme["hl_bg"], 210))
+  img = Image.alpha_composite(img.convert("RGBA"), dock_ov).convert("RGB")
+
   if bg_image_path and os.path.isfile(bg_image_path) and not is_outro:
-    _draw_imaginary_artwork_tag(img, margin_x=margin_x)
+    # Place Imaginary artwork tag neatly right above the card's top-right edge (never colliding with Facebook icons)
+    ov_art = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    oa_d = ImageDraw.Draw(ov_art)
+    f_art = load_font(16, bold=False, style="script")
+    lbl = "Imaginary artwork"
+    tw = int(oa_d.textlength(lbl, font=f_art))
+    tx, ty = CANVAS_W - 44 - tw, max(top_safe_y + 52, panel_y1 - 24)
+    oa_d.text((tx + 1, ty + 1), lbl, font=f_art, fill=(4, 6, 12, 110))
+    oa_d.text((tx, ty), lbl, font=f_art, fill=(235, 240, 248, 140))
+    img = Image.alpha_composite(img.convert("RGBA"), ov_art).convert("RGB")
+
   img.save(out_png)
 
   vx1 = 56
-  vy1 = min(y_after_hl + 18, panel_y2 - 240)
-  vw = ((CANVAS_W - 112) // 2) * 2
-  vh = max(200, ((panel_y2 - 18 - vy1) // 2) * 2)
+  vy1 = min(y_after_hl + 14, dock_y1 - 140)
+  vh = max(140, ((dock_y1 - 12 - vy1) // 2) * 2)
   return vx1, vy1, vw, vh
 
 
@@ -1161,7 +1200,7 @@ def enrich_timeline_with_briefings(timeline: dict):
     b["briefing_items"] = items
 
 
-def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple[int, int, int, int]], list[str]]:
+def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple[int, int, int, int]], list[str], list[str]]:
   if os.path.isdir(CARDS_DIR):
     shutil.rmtree(CARDS_DIR, ignore_errors=True)
   os.makedirs(CARDS_DIR, exist_ok=True)
@@ -1231,9 +1270,12 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
           "emotion": beat.get("emotion", "COZY_INTIMATE"), "headlines": [], "details": [],
           "visual_facts": str(d_brief.get("visual_facts_for_artwork") or d_brief.get("exact_place_time_scale") or "")[:360],
       }
-    if beat.get("screen_headline"):
-      grouped_stories[aid]["headlines"].append(beat["screen_headline"])
-    grouped_stories[aid]["details"].extend(beat.get("screen_bullets") or [])
+    # Ignore Beat 3 bridge lines on multi-beat news stories so next-story teasers never hijack this story's artwork
+    is_news_bridge_beat = (str(beat.get("beat_id", "")).endswith("_3") and reg_key not in SPECIAL_REGIONS_CARD)
+    if not is_news_bridge_beat:
+      if beat.get("screen_headline"):
+        grouped_stories[aid]["headlines"].append(beat["screen_headline"])
+      grouped_stories[aid]["details"].extend(beat.get("screen_bullets") or [])
     if beat.get("narration") and "story_context" not in grouped_stories[aid]:
       grouped_stories[aid]["story_context"] = str(beat["narration"]).strip()[:520]
 
@@ -1344,6 +1386,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
 
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   ordered_intro_bgs: list[str] = []
+  ordered_intro_labels: list[str] = []
   seen_intro_aids: set[int] = set()
   for beat in timeline["beats"]:
     rk_b = int(beat.get("story_rank", 0))
@@ -1354,6 +1397,27 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if aid_b not in seen_intro_aids and bg_p and os.path.isfile(bg_p):
       seen_intro_aids.add(aid_b)
       ordered_intro_bgs.append(bg_p)
+      _stamp_labels = {
+          "BEAUTY_WEATHER": "Glow & Self-Care",
+          "FASHION": "Style & Drape",
+          "BEAUTY_GLOBAL": "Global Secret",
+          "LADIES_GYM": "Gym & Fitness",
+          "EATING_HABITS": "Smart Eating",
+          "SELFIE": "Selfie Guide",
+          "OTT": "Cinema & OTT",
+          "ANIME": "Anime Pick",
+          "WOMEN_WINS": "Inspiring Story",
+          "SPORTS_OTT": "Sports Adda",
+          "TRAVEL": "Weekend Escape",
+          "COMEBACK": "Comeback Hero",
+          "REMEDY": "Didi's Remedy",
+          "BULLION": "Gold & Silver",
+          "CULINARY": "20-Min Dinner",
+          "ASTROLOGY": "12-Rashi Check",
+      }
+      reg_k = str(beat.get("region") or "").upper()
+      raw_reg_lbl = _stamp_labels.get(reg_k) or str(beat.get("region") or beat.get("category") or "TOP STORY").replace("_", " ").upper()
+      ordered_intro_labels.append(raw_reg_lbl)
 
   print(f"[Step 4A] Rendering {len(timeline['beats'])} modern full-bleed 1080x1920 frames...", flush=True)
   frame_map: dict[str, str] = {}
@@ -1369,18 +1433,29 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       opener_png = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}_opener.png"))
       render_fullbleed_frame(beat, opener_png, bg_image_path=story_bg_map.get(aid, ""), edition_slot=slot_raw, force_bbc_opener=True)
 
-  return frame_map, viewport_map, ordered_intro_bgs
+  return frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels
 
 
-def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition_slot: str = "MORNING") -> tuple[int, int]:
-  """Renders large editorial bullets + show-harmonized 2x2 Bento stat cards / OTT scorecard (zero clashing navy tables)."""
+def render_scroll_text_strip(
+    beat: dict,
+    vw: int,
+    vh: int,
+    out_png: str,
+    edition_slot: str = "MORNING",
+    measure_only: bool = False,
+    reveal_layers_prefix: str = "",
+    out_layers: list[str] | None = None,
+) -> tuple[int, int, int]:
+  """Renders unified-font bullets + 2x2 Bento tiles and returns (total_h, max_scroll, raw_content_h)."""
   if is_bbc_news_opener_beat(beat) or beat.get("beat_id") == "beat_00_intro":
-    Image.new("RGBA", (vw, vh + 4), (0, 0, 0, 0)).save(out_png)
-    return vh, 0
+    if not measure_only:
+      Image.new("RGBA", (vw, vh + 4), (0, 0, 0, 0)).save(out_png)
+    return vh, 0, 0
 
   slot_u = (edition_slot or "MORNING").upper()
   is_pink = slot_u == "PINK_BULLETIN"
   is_owls = slot_u == "OWLS_BOX"
+  is_casual = is_pink or is_owls
   reg_up = str(beat.get("region", "")).upper()
   w_grid = beat.get("weather_grid") or []
   v_stats = [str(s).strip() for s in (beat.get("visual_stats") or []) if str(s).strip()][:4]
@@ -1394,13 +1469,16 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
 
   has_widget = beat.get("beat_id") != "beat_99_outro" and "ASTROLOGY" not in reg_up and bool(w_grid or ott_score_str or v_stats)
 
-  # Bigger, effortless mobile-readable typography utilizing the full glass panel space
-  font_kicker = load_font(28 if has_widget else 33, bold=True, style="body")
-  font_body = load_font(33 if has_widget else 41, bold=False, style="sans")
-  line_h = 43 if has_widget else 53
-  item_gap = 10 if has_widget else 18
-  pad_x, pad_top, pad_bot = 8, 10, 18
-  max_w = vw - (pad_x * 2) - 34
+  kicker_style = "casual_hand" if is_casual else "pro_mono"
+  body_style = "casual_body" if is_casual else "sans"
+  kicker_tr = 2.0 if is_casual else 3.0
+  body_tr = 0.8
+  font_kicker = load_font(25 if has_widget else 32, bold=True, style=kicker_style)
+  font_body = load_font(33 if has_widget else 42, bold=False, style=body_style)
+  line_h = 43 if has_widget else 54
+  item_gap = 11 if has_widget else 20
+  pad_x, pad_top, pad_bot = 8, 10, 12
+  max_w = vw - (pad_x * 2) - 36
 
   # Harmonized tile palette per show (matches the frosted card seamlessly!)
   if is_pink:
@@ -1426,25 +1504,34 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
   d_draw = ImageDraw.Draw(dummy)
   draw_ops: list[tuple[int, int, str, object, tuple]] = []
   bar_ops: list[tuple[int, int, int]] = []
+  kicker_ops: list[tuple[int, int, str, object, tuple]] = []
+  item_groups: list[tuple[list[tuple[int, int, str, object, tuple]], tuple[int, int, int]]] = []
   y = pad_top
 
   kicker = str(beat.get("briefing_kicker") or "").strip()
   if kicker:
-    for kl in wrap_text(d_draw, kicker, font_kicker, max_w + 26):
-      draw_ops.append((pad_x, y, kl, font_kicker, lbl_col))
-      y += 38 if has_widget else 44
-    y += 8
+    for kl in wrap_text(d_draw, kicker, font_kicker, max_w + 24, tracking=kicker_tr):
+      op = (pad_x, y, kl, font_kicker, lbl_col, kicker_tr)
+      draw_ops.append(op)
+      kicker_ops.append(op)
+      y += 42 if has_widget else 48
+    y += 12
 
   for kind, txt in (beat.get("briefing_items") or []):
-    wrapped = wrap_text(d_draw, txt, font_body, max_w)
+    wrapped = wrap_text(d_draw, txt, font_body, max_w, tracking=body_tr)
     if not wrapped:
       continue
     t_col = (165, 245, 255, 255) if kind == "tip" else (252, 250, 255, 255)
-    item_y0 = y + 6
+    item_y0 = y + 8
+    grp_ops = []
     for wl in wrapped:
-      draw_ops.append((pad_x + 24, y, wl, font_body, t_col))
+      op = (pad_x + 26, y, wl, font_body, t_col, body_tr)
+      draw_ops.append(op)
+      grp_ops.append(op)
       y += line_h
-    bar_ops.append((item_y0, y - 8, 5))
+    b_op = (item_y0, y - 10, 6)
+    bar_ops.append(b_op)
+    item_groups.append((grp_ops, b_op))
     y += item_gap
 
   poll_boxes: list[str] = []
@@ -1466,30 +1553,28 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
     elif v_stats:
       widget_kind = "DATA_BENTO"
       bento_rows = (len(v_stats) + 1) // 2
-      widget_h = 46 + bento_rows * 124 + 10
+      widget_h = 48 + bento_rows * 116 + 8
 
   content_h = max(y + pad_bot, (y + 20 + widget_h + 8) if widget_kind else 0)
   total_h = max(vh, content_h)
   strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
   s_draw = ImageDraw.Draw(strip)
 
-  # Sleek modern vertical accent bars beside each bullet (cleaner than tiny dots)
+  # Sleek modern vertical accent bars beside each bullet
   for by0, by1, bw_bar in bar_ops:
-    s_draw.rounded_rectangle([pad_x, by0, pad_x + bw_bar, max(by0 + 18, by1)], radius=3, fill=bullet_col)
+    s_draw.rounded_rectangle([pad_x, by0, pad_x + bw_bar, max(by0 + 22, by1)], radius=3, fill=bullet_col)
 
-  for tx, ty, txt, fnt, col in draw_ops:
-    s_draw.text((tx + 1, ty + 2), txt, font=fnt, fill=(6, 10, 18, 145))
-    s_draw.text((tx, ty), txt, font=fnt, fill=col)
+  for tx, ty, txt, fnt, col, tr_val in draw_ops:
+    _draw_tracked_text(s_draw, (tx + 1, ty + 2), txt, fnt, (6, 10, 18, 155), tracking=tr_val)
+    _draw_tracked_text(s_draw, (tx, ty), txt, fnt, col, tracking=tr_val)
 
   if widget_kind:
     wx1, wx2 = 4, vw - 4
-    # Place widget cleanly below bullets (no huge awkward mid-panel void!)
     slack = max(0, total_h - (y + widget_h + 14))
-    wy1 = y + 18 + min(28, slack // 2)
+    wy1 = y + 18 + min(24, slack // 2)
     wy2 = wy1 + widget_h
 
     if widget_kind == "DATA_BENTO":
-      # Modern Borderless 2x2 Bento Grid matching the card's exact show palette
       hdr_map = {
           "SPORTS_OTT": "MATCH SCORECARD",
           "TRAVEL": "HOW TO REACH FROM KOLKATA",
@@ -1501,35 +1586,37 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
           "WELLNESS": "MIDNIGHT WILDCARD",
       }
       hdr_txt = hdr_map.get(reg_up, "QUICK HIGHLIGHTS")
-      f_hdr = load_font(22, bold=True, style="body")
-      hw = int(s_draw.textlength(hdr_txt, font=f_hdr)) + 30
-      s_draw.rounded_rectangle([wx1, wy1, wx1 + hw, wy1 + 36], radius=18, fill=hdr_pill_bg)
-      s_draw.text((wx1 + 15, wy1 + 6), hdr_txt, font=f_hdr, fill=(255, 248, 250, 255))
+      f_hdr = load_font(24, bold=True, style=kicker_style)
+      hdr_tr = 2.6
+      hw = _tracked_text_width(s_draw, hdr_txt, f_hdr, tracking=hdr_tr) + 38
+      s_draw.rounded_rectangle([wx1, wy1, wx1 + hw, wy1 + 42], radius=21, fill=hdr_pill_bg)
+      _draw_tracked_text(s_draw, (wx1 + 19, wy1 + 7), hdr_txt, f_hdr, (255, 248, 250, 255), tracking=hdr_tr)
 
-      col_gap, row_gap = 14, 14
+      col_gap, row_gap = 14, 12
       tile_w = (wx2 - wx1 - col_gap) // 2
-      tile_h = 110
-      f_lbl = load_font(20, bold=True, style="body")
-      f_val = load_font(27, bold=True, style="body")
+      tile_h = 104
+      f_lbl = load_font(20, bold=True, style=kicker_style)
+      f_val = load_font(30, bold=True, style=("casual_body" if is_casual else "pro_display"))
+      lbl_tr, val_tr = 2.0, 0.8
 
       for di, drow in enumerate(v_stats[:4]):
         r_i, c_i = divmod(di, 2)
         tx1 = wx1 + c_i * (tile_w + col_gap)
         ty1 = wy1 + 48 + r_i * (tile_h + row_gap)
-        s_draw.rounded_rectangle([tx1, ty1, tx1 + tile_w, ty1 + tile_h], radius=18, fill=tile_bg, outline=tile_border, width=2)
+        s_draw.rounded_rectangle([tx1, ty1, tx1 + tile_w, ty1 + tile_h], radius=16, fill=tile_bg, outline=tile_border, width=2)
         lbl, val = (drow.split(":", 1) if ":" in drow else ("DETAIL", drow))
-        s_draw.text((tx1 + 18, ty1 + 14), lbl.strip().upper()[:22], font=f_lbl, fill=lbl_col)
-        v_lines = wrap_text(s_draw, val.strip(), f_val, tile_w - 34)[:2]
-        vy = ty1 + 42
+        _draw_tracked_text(s_draw, (tx1 + 18, ty1 + 12), lbl.strip().upper()[:22], f_lbl, lbl_col, tracking=lbl_tr)
+        v_lines = wrap_text(s_draw, val.strip(), f_val, tile_w - 36, tracking=val_tr)[:2]
+        vy = ty1 + 40
         for vl in v_lines:
-          s_draw.text((tx1 + 18, vy), vl, font=f_val, fill=(255, 252, 255, 255))
-          vy += 31
+          _draw_tracked_text(s_draw, (tx1 + 18, vy), vl, f_val, (255, 252, 255, 255), tracking=val_tr)
+          vy += 32
 
     elif widget_kind == "OTT_RATING":
       # Modern Harmonized Rating Bento (Score Tile Left + 3 Sleek Glass Info Tiles Right)
       left_w = 296
       s_draw.rounded_rectangle([wx1, wy1, wx1 + left_w, wy2], radius=22, fill=tile_bg, outline=tile_border, width=2)
-      f_big, f_ten = load_font(86, bold=True, style="news_display"), load_font(36, bold=True, style="body")
+      f_big, f_ten = load_font(84, bold=True, style=("casual_hand" if is_casual else "pro_display")), load_font(36, bold=True, style=body_style)
       w_big, w_ten = s_draw.textlength(ott_score_str, font=f_big), s_draw.textlength("/10", font=f_ten)
       sx_num = wx1 + max(12, int((left_w - (w_big + w_ten + 6)) / 2))
       s_draw.text((sx_num, wy1 + 42), ott_score_str, font=f_big, fill=lbl_col)
@@ -1547,7 +1634,7 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
       detail_rows = [r for r in v_stats if not r.upper().startswith("RATING:")][:3] or [f"VERDICT: {beat.get('hero_stat', 'MUST WATCH')}"]
       r_gap = 12
       r_h = (widget_h - r_gap * (len(detail_rows) - 1)) // max(1, len(detail_rows))
-      f_rlbl, f_rval = load_font(20, bold=True, style="body"), load_font(28, bold=True, style="body")
+      f_rlbl, f_rval = load_font(19, bold=True, style=kicker_style), load_font(28, bold=True, style=body_style)
       for di, drow in enumerate(detail_rows):
         ry1 = wy1 + di * (r_h + r_gap)
         s_draw.rounded_rectangle([rx1, ry1, rx2, ry1 + r_h], radius=18, fill=tile_bg, outline=tile_border, width=2)
@@ -1559,8 +1646,8 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
         s_draw.text((rx1 + 20, ry1 + 40), v_clean, font=f_rval, fill=(255, 252, 255, 255))
 
     elif widget_kind == "WEATHER_GRID":
-      f_whdr = load_font(22, bold=True, style="body")
-      f_wlbl, f_wval = load_font(23, bold=True, style="body"), load_font(25, bold=True, style="body")
+      f_whdr = load_font(21, bold=True, style=kicker_style)
+      f_wlbl, f_wval = load_font(23, bold=True, style=body_style), load_font(25, bold=True, style=body_style)
       s_draw.rounded_rectangle([wx1, wy1, wx2, wy1 + 42], radius=16, fill=hdr_pill_bg)
       s_draw.text((wx1 + 18, wy1 + 9), "LIVE TEMPERATURES  •  MIN (NIGHT) / MAX (DAY)", font=f_whdr, fill=(255, 244, 178, 255))
       w_rows_cnt = (len(w_grid) + 1) // 2
@@ -1581,7 +1668,7 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
     box_y1 = max(pad_top + 16, y - 104)
     box_y2 = box_y1 + 92
     half_w = (vw - 24) // 2
-    font_poll = load_font(28, bold=True, style="body")
+    font_poll = load_font(27, bold=True, style=("casual_hand" if is_casual else "pro_display"))
     styles = [((182, 34, 98, 232), (255, 238, 162, 255)), ((56, 42, 118, 232), (226, 244, 255, 255))]
     for p_idx, p_txt in enumerate(poll_boxes):
       bx1 = 6 + p_idx * (half_w + 12)
@@ -1594,8 +1681,36 @@ def render_scroll_text_strip(beat: dict, vw: int, vh: int, out_png: str, edition
         s_draw.text((bx1 + max(10, int((half_w - s_draw.textlength(pl, font=font_poll)) / 2)), py), pl, font=font_poll, fill=fg_c)
         py += 34
 
-  strip.save(out_png)
-  return total_h, max(0, content_h - vh)
+  if not measure_only:
+    strip.save(out_png)
+    # Export individual progressive-reveal transparent layers when the card fits without scrolling
+    if reveal_layers_prefix and out_layers is not None and content_h <= vh and len(item_groups) >= 2:
+      out_layers.clear()
+      for g_idx, (grp_ops, (by0, by1, bw_bar)) in enumerate(item_groups):
+        lyr = Image.new("RGBA", (vw, vh), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lyr)
+        if g_idx == 0 and kicker_ops:
+          for tx, ty, txt, fnt, col, tr_val in kicker_ops:
+            _draw_tracked_text(ld, (tx + 1, ty + 2), txt, fnt, (6, 10, 18, 155), tracking=tr_val)
+            _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
+        ld.rounded_rectangle([pad_x, by0, pad_x + bw_bar, max(by0 + 22, by1)], radius=3, fill=bullet_col)
+        for tx, ty, txt, fnt, col, tr_val in grp_ops:
+          _draw_tracked_text(ld, (tx + 1, ty + 2), txt, fnt, (6, 10, 18, 155), tracking=tr_val)
+          _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
+        lp = f"{reveal_layers_prefix}_lyr_{g_idx:02d}.png"
+        lyr.save(lp)
+        out_layers.append(lp)
+
+      if widget_kind or poll_boxes:
+        # Extract widget / poll region cleanly from the already-rendered full strip
+        w_top = max(0, y - (112 if poll_boxes else 0))
+        w_lyr = Image.new("RGBA", (vw, vh), (0, 0, 0, 0))
+        w_crop = strip.crop((0, w_top, vw, min(vh, strip.height)))
+        w_lyr.paste(w_crop, (0, w_top), w_crop)
+        wp = f"{reveal_layers_prefix}_lyr_widget.png"
+        w_lyr.save(wp)
+        out_layers.append(wp)
+  return total_h, max(0, content_h - vh), content_h
 
 
 def build_transition_frames(
@@ -1654,7 +1769,11 @@ def animate_beat_clip_ffmpeg(
   vx1, vy1, vw, vh = viewport
 
   scroll_png = out_mp4 + "_scroll.png"
-  _, max_scroll = render_scroll_text_strip(beat, vw, vh, scroll_png, edition_slot=edition_slot)
+  reveal_layers: list[str] = []
+  _, max_scroll, _ = render_scroll_text_strip(
+      beat, vw, vh, scroll_png, edition_slot=edition_slot,
+      reveal_layers_prefix=out_mp4, out_layers=reveal_layers,
+  )
 
   mask_png = out_mp4 + "_mask.png"
   mask_im = Image.new("L", (vw, vh), 255)
@@ -1668,13 +1787,18 @@ def animate_beat_clip_ffmpeg(
 
   im_base = Image.open(still_png).convert("RGB")
   im_scroll = Image.open(scroll_png).convert("RGBA")
+  use_prog_reveal = (max_scroll == 0 and len(reveal_layers) >= 2 and dur >= 3.6 and beat.get("beat_id") != "beat_99_outro")
 
   start_still = out_mp4 + "_start.png"
   im_start = im_base.copy()
-  crop_top = im_scroll.crop((0, 0, vw, vh))
-  if max_scroll > 0:
-    crop_top.putalpha(ImageChops.multiply(crop_top.getchannel("A"), mask_im))
-  im_start.paste(crop_top, (vx1, vy1), crop_top)
+  if use_prog_reveal:
+    first_lyr = Image.open(reveal_layers[0]).convert("RGBA")
+    im_start.paste(first_lyr, (vx1, vy1), first_lyr)
+  else:
+    crop_top = im_scroll.crop((0, 0, vw, vh))
+    if max_scroll > 0:
+      crop_top.putalpha(ImageChops.multiply(crop_top.getchannel("A"), mask_im))
+    im_start.paste(crop_top, (vx1, vy1), crop_top)
   im_start.save(start_still)
 
   end_still = out_mp4 + "_end.png"
@@ -1683,6 +1807,11 @@ def animate_beat_clip_ffmpeg(
     crop_bot = im_scroll.crop((0, max_scroll, vw, max_scroll + vh))
     crop_bot.putalpha(ImageChops.multiply(crop_bot.getchannel("A"), mask_im))
     im_end.paste(crop_bot, (vx1, vy1), crop_bot)
+    im_end.save(end_still)
+  elif use_prog_reveal:
+    im_end = im_base.copy()
+    full_top = im_scroll.crop((0, 0, vw, vh))
+    im_end.paste(full_top, (vx1, vy1), full_top)
     im_end.save(end_still)
   else:
     end_still = start_still
@@ -1776,6 +1905,38 @@ def animate_beat_clip_ffmpeg(
         ],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
+  elif use_prog_reveal and hold_dur >= 2.8:
+    # Progressive speech-paced bullet & Bento widget reveal so viewers stay locked as each point appears
+    extra_layers = reveal_layers[1:]
+    n_ext = len(extra_layers)
+    first_t = max(1.1, hold_dur * 0.22)
+    last_t = max(first_t + 0.5, hold_dur * 0.64)
+    cmd_prog = [
+        "ffmpeg", "-y",
+        "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", start_still,
+    ]
+    for lp in extra_layers:
+      cmd_prog.extend(["-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", lp])
+
+    fc_parts = []
+    cur_v = "[0:v]"
+    for l_i in range(n_ext):
+      t_in = first_t if n_ext == 1 else first_t + (last_t - first_t) * (l_i / (n_ext - 1))
+      inp_idx = l_i + 1
+      nxt_v = f"[vr{inp_idx}]"
+      fc_parts.append(
+          f"[{inp_idx}:v]format=rgba,fade=t=in:st={t_in:.3f}:d=0.26:alpha=1[rl{inp_idx}];"
+          f"{cur_v}[rl{inp_idx}]overlay=x={vx1}:y={vy1}:shortest=1{nxt_v};"
+      )
+      cur_v = nxt_v
+    fc_parts.append(f"{cur_v}{post_fx}[v_out]")
+
+    cmd_prog.extend([
+        "-filter_complex", "".join(fc_parts),
+        "-map", "[v_out]",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", hold_mp4,
+    ])
+    subprocess.run(cmd_prog, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
   else:
     subprocess.run(
         [
@@ -1809,7 +1970,7 @@ def run_newsroom_render():
 
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   print(f"Step 4A: Generating modern full-bleed 1080x1920 frames for {slot_raw}...", flush=True)
-  frame_map, viewport_map, ordered_intro_bgs = generate_all_frames(timeline)
+  frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels = generate_all_frames(timeline)
 
   clips_dir = os.path.abspath(BEAT_CLIPS_DIR)
   if os.path.isdir(clips_dir):
@@ -1840,13 +2001,13 @@ def run_newsroom_render():
         b1_op = os.path.join(CARDS_DIR, f"{b1_id}_opener.png")
         s1_preview = b1_op if os.path.isfile(b1_op) else frame_map.get(b1_id, "")
 
-      stage_cy = 794 if slot_raw in ("PINK_BULLETIN", "OWLS_BOX") else 818
-      c_w, c_h = 720, 960
+      stage_cy = 845 if slot_raw in ("PINK_BULLETIN", "OWLS_BOX") else 865
+      c_w, c_h = 1040, 1460
       intro_audio_p = os.path.join("build", "audio_beats", "beat_00_intro.mp3")
 
       print(
-          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating voice-synced stacked intro "
-          f"({len(ordered_intro_bgs)} tilted portrait cards, {b['duration_sec']:.2f}s)...",
+          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating 2050 edge-bleeding stacked intro "
+          f"({len(ordered_intro_bgs)} slabs, {b['duration_sec']:.2f}s)...",
           flush=True,
       )
       _, drop_times = render_stacked_intro_clip(
@@ -1854,14 +2015,16 @@ def run_newsroom_render():
           ordered_story_images=[Path(p) for p in ordered_intro_bgs],
           duration_sec=float(b["duration_sec"]),
           out_mp4=Path(clip_mp4),
+          section_labels=ordered_intro_labels,
           intro_narration=str(b.get("narration", "")),
           intro_audio_path=(Path(intro_audio_p) if os.path.isfile(intro_audio_p) else None),
           word_timings=timeline.get("intro_word_timings") or None,
           story1_detail_preview_png=(Path(s1_preview) if s1_preview else None),
+          edition_slot=slot_raw,
           stage_center_y=stage_cy,
           card_w=c_w,
           card_h=c_h,
-          reverse_stack=False,
+          reverse_stack=True,
           seed=int(hashlib.md5(str(timeline.get("edition_id", "daily")).encode("utf-8")).hexdigest()[:8], 16),
           fps=OUTPUT_FPS,
       )

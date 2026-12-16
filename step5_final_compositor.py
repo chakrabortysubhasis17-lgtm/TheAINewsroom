@@ -45,23 +45,20 @@ BGM_FILES = {
 }
 
 
-def load_font(size: int, bold: bool = True):
+def load_font(size: int, bold: bool = True, mono: bool = False):
   fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
   candidates = (
       [
+          os.path.join(fonts_dir, "Manrope-ExtraBold.ttf" if not mono else "Manrope-Bold.ttf"),
+          os.path.join(fonts_dir, "DMSans-Bold.ttf"),
           os.path.join(fonts_dir, "Poppins-SemiBold.ttf"),
-          r"C:\Windows\Fonts\trebucbd.ttf",
           r"C:\Windows\Fonts\segoeuib.ttf",
-          r"C:\Windows\Fonts\arialbd.ttf",
-          "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
       ]
       if bold
       else [
+          os.path.join(fonts_dir, "DMSans-Medium.ttf"),
           os.path.join(fonts_dir, "Poppins-Regular.ttf"),
-          r"C:\Windows\Fonts\trebuc.ttf",
           r"C:\Windows\Fonts\segoeui.ttf",
-          r"C:\Windows\Fonts\arial.ttf",
-          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
       ]
   )
   for path in candidates:
@@ -278,131 +275,130 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
         return fn
     return fallback
 
-  def pick_beat_sfx_plan(b: dict, is_new_segment: bool, b_idx: int) -> list[tuple[str, float, float]]:
-    """Returns [(filename, volume, offset_ratio)] — situational entry cue + optional subtle mid-beat accent."""
+  def pick_minimal_sfx(b: dict, is_new_segment: bool, b_idx: int) -> tuple[str, float]:
+    """Minimal, high-impact SFX: fires ONLY on intro, outro, new segment openers, or major dramatic events."""
     bid = str(b.get("beat_id", ""))
     reg = str(b.get("region", "")).upper()
     emo = str(b.get("emotion", "")).upper()
-    dur = float(b.get("duration_sec", 5.0))
     txt = f"{b.get('screen_headline', '')} {b.get('category', '')} {b.get('narration', '')}".lower()
-    cue_hint = os.path.basename(str(b.get("sfx_cue") or "").strip())
 
     if bid == "beat_00_intro":
       if slot_u == "PINK_BULLETIN":
-        return [(_pick_existing(["intimate.mp3", "sparkle.mp3"]), 0.25, 0.0)]
+        return _pick_existing(["intimate.mp3", "sparkle.mp3"], ""), 0.21
       if slot_u == "OWLS_BOX":
-        return [(_pick_existing(["crickets.mp3", "intro.mp3"]), 0.22, 0.0)]
-      return [(_pick_existing(["intro.mp3", "alert.mp3"]), 0.24, 0.0)]
+        return _pick_existing(["crickets.mp3", "intro.mp3"], ""), 0.19
+      return _pick_existing(["intro.mp3", "alert.mp3"], ""), 0.20
     if bid == "beat_99_outro":
-      return [(_pick_existing(["heartwarm.mp3", "chime.mp3"]), 0.24, 0.0)]
+      return _pick_existing(["heartwarm.mp3", "chime.mp3"], ""), 0.19
 
-    # 1. Explicit Gemini situational cue if verified on disk
-    entry_file = ""
-    entry_vol = 0.20
-    if cue_hint.endswith(".mp3") and os.path.isfile(os.path.join(sfx_root, cue_hint)):
-      entry_file = cue_hint
-      entry_vol = 0.21 if is_new_segment else 0.15
+    # On continuation beats (Beats 2/3 of the same story), stay SILENT unless a distinct utility section starts
+    is_utility_shift = reg in ("MARKETS", "BULLION", "CULINARY", "WEATHER", "WELLNESS", "ANIME", "ASTROLOGY")
+    if not is_new_segment and not is_utility_shift:
+      return "", 0.0
+    # On 4-beat Rashifal, chime ONLY on Beat 1 (not all 4 beats)
+    if reg == "ASTROLOGY" and not is_new_segment and not bid.endswith("_1"):
+      return "", 0.0
 
-    # 2. Content-aware semantic mapping across your full SFX folder
-    bonus_rank = 8 if slot_u == "PINK_BULLETIN" else 6
-    if not entry_file:
-      if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and int(b.get("story_rank", 0)) == bonus_rank and is_new_segment:
-        entry_file, entry_vol = _pick_existing(["heartwarm.mp3", "chime.mp3"]), 0.24
-      elif reg == "LADIES_GYM":
-        entry_file, entry_vol = _pick_existing(["levelup.mp3", "cheer1.mp3", "sparkle.mp3"]), 0.19
-      elif reg == "EATING_HABITS":
-        entry_file, entry_vol = _pick_existing(["cooking1.mp3", "dishes.mp3", "sparkle.mp3"]), 0.18
-      elif re.search(r"\b(blast|explosion|detonat|bomb|fire|missile|strike)\b", txt):
-        entry_file, entry_vol = _pick_existing(["explosion.mp3", "rumble.mp3", "impact.mp3"]), 0.19
-      elif re.search(r"\b(brick|shatter|smash|window|glass|crash|accident|collis)\b", txt):
-        entry_file, entry_vol = _pick_existing(["glass_break.mp3", "impact.mp3", "thud.mp3"]), 0.19
-      elif re.search(r"\b(gunshot|shoot|firing|encounter|bullet)\b", txt):
-        entry_file, entry_vol = _pick_existing(["impact.mp3", "alert.mp3"]), 0.19
-      elif re.search(r"\b(protest|clash|mob|rally|convoy|march|crowd|standoff)\b", txt):
-        entry_file, entry_vol = _pick_existing(["crowd_murmur.mp3", "wardrum.mp3", "alert.mp3"]), 0.18
-      elif re.search(r"\b(court|judge|verdict|bill|law|assembly|parliament|summon|arrest|ban)\b", txt):
-        entry_file, entry_vol = _pick_existing(["slam.mp3", f"paper{(b_idx % 4) + 1}.mp3", "gong.mp3"]), 0.20
-      elif re.search(r"\b(war|army|defence|defense|border|ceasefire|troops|military)\b", txt):
-        entry_file, entry_vol = _pick_existing(["wardrum.mp3", "rumble.mp3", "alert.mp3"]), 0.18
-      elif re.search(r"\b(heavy\s+rain|cyclone|thunder|storm|lightning)\b", txt):
-        entry_file, entry_vol = _pick_existing(["thunder.mp3", "heavyrain.mp3", "rain.mp3"]), 0.18
-      elif re.search(r"\b(rain|drizzle|monsoon|wet|umbrella)\b", txt):
-        entry_file, entry_vol = _pick_existing(["rain.mp3", "drip.mp3", "wind1.mp3"]), 0.17
-      elif re.search(r"\b(beach|coast|sea|digha|mandarmani|ocean|wave|boat|river)\b", txt):
-        entry_file, entry_vol = _pick_existing(["ocean.mp3", "splash.mp3", "wind2.mp3"]), 0.18
-      elif re.search(r"\b(hill|mountain|darjeeling|shimla|manali|forest|valley|trek|sittong|ziro)\b", txt):
-        entry_file, entry_vol = _pick_existing(["forest.mp3", f"wind{(b_idx % 3) + 1}.mp3"]), 0.18
-      elif re.search(r"\b(train|metro|railway|sealdah|howrah|express)\b", txt):
-        entry_file, entry_vol = _pick_existing(["steam_engine.mp3", "car1.mp3"]), 0.16
-      elif re.search(r"\b(drive|traffic|highway|commute|taxi|car|road\s+trip)\b", txt):
-        entry_file, entry_vol = _pick_existing([f"car{(b_idx % 2) + 1}.mp3", "wind1.mp3"]), 0.16
-      elif reg == "MARKETS" or re.search(r"\b(nifty|sensex|stock|dalal\s+street|shares|market)\b", txt):
-        entry_file, entry_vol = _pick_existing(["market.mp3", "coin.mp3", "interface.mp3"]), 0.19
-      elif reg == "BULLION" or re.search(r"\b(gold|silver|jewell|bullion|24k|22k)\b", txt):
-        entry_file, entry_vol = _pick_existing(["coin.mp3", "sparkle.mp3", "chime.mp3"]), 0.21
-      elif reg == "CULINARY" or re.search(r"\b(dinner|cook|recipe|kitchen|fry|spice|dish|khichdi|biryani|snack)\b", txt):
-        entry_file, entry_vol = _pick_existing([f"cooking{(b_idx % 3) + 1}.mp3", "cooking.mp3", "dishes.mp3"]), 0.18
-      elif reg == "SPORTS_OTT" or re.search(r"\b(cricket|football|goal|match|wicket|test|century|medal|trophy|won)\b", txt):
-        entry_file, entry_vol = _pick_existing([f"cheer{(b_idx % 3) + 1}.mp3", "cheer.mp3", "achievement.mp3"]), 0.17
-      elif reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION"):
-        entry_file, entry_vol = _pick_existing(["sparkle.mp3", "swish.mp3"]), 0.21
-      elif reg == "SELFIE":
-        entry_file, entry_vol = _pick_existing(["interface.mp3", "sparkle.mp3", "chime.mp3"]), 0.20
-      elif reg == "ASTROLOGY":
-        entry_file, entry_vol = _pick_existing(["chime.mp3", "bells.mp3", "sparkle.mp3"]), 0.19
-      elif reg == "REMEDY":
-        entry_file, entry_vol = _pick_existing(["heartwarm.mp3", "crackle.mp3", "chime.mp3"]), 0.19
-      elif reg in ("WOMEN_WINS", "COMEBACK"):
-        entry_file, entry_vol = _pick_existing(["achievement.mp3" if emo == "PROUD_TRIUMPHANT" else "heartwarm.mp3", "bells.mp3"]), 0.21
-      elif reg in ("OTT", "ANIME"):
-        entry_file, entry_vol = _pick_existing(["interface.mp3", "levelup.mp3", "teleport.mp3"]), 0.19
-      elif reg in ("WEATHER", "TRAVEL"):
-        entry_file, entry_vol = _pick_existing([f"wind{(b_idx % 3) + 1}.mp3", "wind.mp3"]), 0.16
-      elif reg == "WELLNESS" or re.search(r"\b(tomorrow|watchlist|deadline|morning|schedule)\b", txt):
-        entry_file, entry_vol = _pick_existing(["clock.mp3", "chime.mp3"]), 0.18
-      elif is_new_segment and b.get("story_rank") == 1:
-        entry_file, entry_vol = _pick_existing(["alert.mp3", "impact.mp3"]), 0.20
-      elif not is_new_segment:
-        entry_file, entry_vol = _pick_existing(["swish.mp3" if slot_u == "PINK_BULLETIN" else f"whoosh{(b_idx % 4) + 1}.mp3"]), 0.15
-      else:
-        entry_file, entry_vol = _pick_existing([f"whoosh{(b_idx % 4) + 1}.mp3", "whoosh.mp3"]), 0.18
+    # High-impact situational cues mapped directly to verified files in D:\Projects\AINewsroom\sfx
+    if re.search(r"\b(gunfire|gunshot|shots?\s+fired|shoot|firing|bullet)\b", txt):
+      return _pick_existing(["gunshot.mp3", "impact.mp3"], ""), 0.16
+    if re.search(r"\b(clip(?:ped)?\s+tails?|collis|crash|bikers?\s+pulled|skid|accident)\b", txt):
+      return _pick_existing(["screech.mp3", "impact.mp3"], ""), 0.15
+    if re.search(r"\b(blast|explosion|detonat|methane|mine\s+shaft|earthquake)\b", txt):
+      return _pick_existing(["rumble.mp3", "explosion.mp3", "impact.mp3"], ""), 0.17
+    if re.search(r"\b(murder|hostage|killed|horrific\s+crime)\b", txt):
+      return _pick_existing(["impact.mp3", "thud.mp3"], ""), 0.16
+    if re.search(r"\b(high\s+court|supreme\s+court|rejected\s+his\s+plea|verdict|sentence|jailed)\b", txt):
+      return _pick_existing(["slam.mp3", "gong.mp3"], ""), 0.17
+    if re.search(r"\b(stay\s+on|cleared\s+for|won|victory|medal|trophy|champion)\b", txt):
+      return _pick_existing(["achievement.mp3", "cheer1.mp3"], ""), 0.16
+    if re.search(r"\b(war|invasion|troops|border|missile|strike|putin|ukraine)\b", txt):
+      return _pick_existing(["wardrum.mp3", "rumble.mp3"], ""), 0.15
+    if re.search(r"\b(heavy\s+rain|cyclone|thunder|storm)\b", txt):
+      return _pick_existing(["thunder.mp3", "rain.mp3"], ""), 0.15
+    if reg == "MARKETS":
+      return _pick_existing(["market.mp3", "interface.mp3"], ""), 0.17
+    if reg == "BULLION":
+      return _pick_existing(["coin.mp3", "sparkle.mp3"], ""), 0.18
+    if reg == "CULINARY" or reg == "EATING_HABITS":
+      return _pick_existing(["cooking1.mp3", "chime.mp3"], ""), 0.16
+    if reg == "ASTROLOGY":
+      return _pick_existing(["bells.mp3", "chime.mp3"], ""), 0.15
+    if reg == "WEATHER":
+      return _pick_existing(["wind1.mp3", "wind.mp3"], ""), 0.14
+    if reg == "TRAVEL":
+      return _pick_existing(["ocean.mp3" if "river" in txt or "sea" in txt or "hooghly" in txt else "forest.mp3", "wind1.mp3"], ""), 0.14
+    if reg == "LADIES_GYM":
+      return _pick_existing(["levelup.mp3", "sparkle.mp3"], ""), 0.15
+    if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE"):
+      return _pick_existing(["sparkle.mp3", "chime.mp3"], ""), 0.15
+    if reg in ("OTT", "ANIME"):
+      return _pick_existing(["interface.mp3", "chime.mp3"], ""), 0.15
+    if reg == "REMEDY":
+      return _pick_existing(["heartwarm.mp3", "chime.mp3"], ""), 0.16
+    if reg in ("WOMEN_WINS", "COMEBACK"):
+      return _pick_existing(["achievement.mp3" if emo == "PROUD_TRIUMPHANT" else "heartwarm.mp3"], ""), 0.17
+    if reg == "WELLNESS":
+      return _pick_existing(["clock.mp3", "chime.mp3"], ""), 0.14
 
-    cues: list[tuple[str, float, float]] = [(entry_file, entry_vol, 0.0)]
-
-    # 3. Subtle mid-beat accent cue on longer beats (>= 9.5s)
-    if dur >= 9.5:
-      mid_file, mid_vol = "", 0.13
-      if emo == "PROUD_TRIUMPHANT" and reg in ("WOMEN_WINS", "COMEBACK", "SPORTS_OTT"):
-        mid_file, mid_vol = _pick_existing(["reward.mp3", "bells.mp3"]), 0.15
-      elif emo == "TENSE_URGENT" and reg in ("WEST_BENGAL", "INDIA", "WORLD"):
-        mid_file, mid_vol = _pick_existing(["heartbeat.mp3", f"paper{(b_idx % 4) + 1}.mp3"]), 0.13
-      elif emo == "PLAYFUL_TEASING" and slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
-        mid_file, mid_vol = _pick_existing(["gasp.mp3" if b_idx % 2 == 0 else "sparkle.mp3"]), 0.13
-      elif reg == "CULINARY":
-        mid_file, mid_vol = _pick_existing(["dishes.mp3", "crackle.mp3"]), 0.13
-      elif reg == "WEATHER" and slot_u == "OWLS_BOX":
-        mid_file, mid_vol = _pick_existing(["crickets.mp3", "wind2.mp3"]), 0.12
-      if mid_file and mid_file != entry_file:
-        cues.append((mid_file, mid_vol, 0.42))
-    return cues
+    # Clean, subtle fallback ONLY on brand-new story openers
+    return _pick_existing(["interface.mp3" if reg == "WORLD" else "whoosh1.mp3"], ""), 0.13
 
   placed = 0
   prev_rk = None
+  prev_reg = None
+  last_sfx_sec = -20.0
+  last_react_sec = -30.0
+  react_used_ranks: set = set()
+  react_map = {
+      "WARM_SIGH": ["sigh.mp3", "short_breath_female.mp3"],
+      "SURPRISE_GASP": ["gasp.mp3", "short_breath_female.mp3"],
+      "SOFT_CHUCKLE": ["short_breath_female1.mp3", "short_breath_female2.mp3"],
+  }
+
   for idx, b in enumerate(timeline.get("beats", [])):
     rk = b.get("story_rank")
-    is_new_seg = rk != prev_rk
+    reg_cur = str(b.get("region", "")).upper()
+    is_new_seg = (rk != prev_rk) or (reg_cur != prev_reg and reg_cur in ("MARKETS", "BULLION", "CULINARY", "WEATHER", "WELLNESS", "ANIME", "ASTROLOGY"))
     prev_rk = rk
+    prev_reg = reg_cur
     b_start = float(b.get("start_sec", 0.0))
     b_dur = float(b.get("duration_sec", 4.0))
-    for fname, vol, off_ratio in pick_beat_sfx_plan(b, is_new_seg, idx):
+    bid = str(b.get("beat_id", ""))
+
+    # 1. Minimal primary cue with 8s spacing guard (exempting intro & outro)
+    fname, vol = pick_minimal_sfx(b, is_new_seg, idx)
+    if fname and (bid in ("beat_00_intro", "beat_99_outro") or (b_start - last_sfx_sec) >= 8.0):
       arr = load_sfx(fname)
-      if arr is None or len(arr) == 0:
-        continue
-      pos = max(0, int((b_start + b_dur * off_ratio) * sr))
-      end = min(total_samples, pos + len(arr))
-      if end > pos:
-        mix[pos:end] += arr[: end - pos] * vol
-        placed += 1
+      if arr is not None and len(arr) > 0:
+        pos = max(0, int(b_start * sr))
+        end = min(total_samples, pos + len(arr))
+        if end > pos:
+          mix[pos:end] += arr[: end - pos] * vol
+          last_sfx_sec = b_start
+          placed += 1
+
+    # 2. Controlled female micro-reactions (PINK_BULLETIN & OWLS_BOX ONLY, max 1/segment, >=25s cooldown)
+    if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and rk not in react_used_ranks and (b_start - last_react_sec) >= 25.0:
+      turns_b = b.get("dialogue_turns") or []
+      total_w = sum(max(1, len(str(t.get("line", "")).split())) for t in turns_b)
+      cum_w = 0
+      for t in turns_b:
+        vr = str(t.get("vocal_react") or "").strip().upper()
+        if vr in react_map:
+          r_file = _pick_existing(react_map[vr], "")
+          r_arr = load_sfx(r_file) if r_file else None
+          if r_arr is not None and len(r_arr) > 0:
+            t_sec = b_start + (cum_w / max(1, total_w)) * max(0.5, b_dur - 0.3)
+            pos = max(0, int(t_sec * sr))
+            end = min(total_samples, pos + len(r_arr))
+            if end > pos:
+              mix[pos:end] += r_arr[: end - pos] * 0.11
+              last_react_sec = t_sec
+              react_used_ranks.add(rk)
+              placed += 1
+          break
+        cum_w += max(1, len(str(t.get("line", "")).split()))
 
   # Layer soft tactile paper-flick SFX onto each falling portrait card during the stacked intro
   drop_times_json = os.path.join("build", "intro_drop_times.json")
@@ -554,7 +550,13 @@ def render_final_broadcast():
   has_sfx = build_synced_sfx_track(timeline, edition_slot, MASTER_SFX_WAV)
 
   ass_rel = SUBTITLES_ASS.replace("\\", "/")
+  fonts_rel = "assets/fonts"
+  sub_filter = f"subtitles='{ass_rel}':fontsdir='{fonts_rel}'"
   dur_str = f"{total_duration:.3f}"
+  intro_beats = [b for b in timeline.get("beats", []) if b.get("beat_id") == "beat_00_intro"]
+  intro_end_sec = float(intro_beats[0].get("end_sec", 0.0)) if intro_beats else 0.0
+  intro_end_str = f"{intro_end_sec:.3f}"
+  after_intro = f"gte(t\\,{intro_end_str})"
 
   if is_tickerless:
     print(f"Step 5A: {edition_slot} full-height tickerless mode (chapter bar + clean subtitles only)...", flush=True)
@@ -570,9 +572,9 @@ def render_final_broadcast():
     next_idx = 4
     video_chain = (
         f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-        f"[0:v]subtitles='{ass_rel}',drawbox=x=0:y=64:w=1080:h=6:color=#0F172A@0.55:t=fill[v_sub];"
-        f"[v_sub][2:v]overlay=x='-1080+1080*t/{dur_str}':y=64:shortest=1[v_b2];"
-        f"[v_b2][3:v]overlay=x=0:y=64:shortest=1[v_out];"
+        f"[0:v]{sub_filter},drawbox=x=0:y=64:w=1080:h=6:color=#0F172A@0.55:t=fill:enable='{after_intro}'[v_sub];"
+        f"[v_sub][2:v]overlay=x='-1080+1080*t/{dur_str}':y=64:shortest=1:enable='{after_intro}'[v_b2];"
+        f"[v_b2][3:v]overlay=x=0:y=64:shortest=1:enable='{after_intro}'[v_out];"
     )
   else:
     print(f"Step 5A: Building modern borderless {edition_slot} header, slim HIGHLIGHTS ticker & chapter bar...", flush=True)
@@ -580,10 +582,6 @@ def render_final_broadcast():
     build_twinkle_dot_png(TWINKLE_DOT_PNG)
     build_ticker_badge_png(TICKER_BADGE_PNG, label="HIGHLIGHTS", edition_slot=edition_slot)
     strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
-    intro_beats = [b for b in timeline.get("beats", []) if b.get("beat_id") == "beat_00_intro"]
-    intro_end_sec = float(intro_beats[0].get("end_sec", 0.0)) if intro_beats else 0.0
-    intro_end_str = f"{intro_end_sec:.3f}"
-    after_intro = f"gte(t\\,{intro_end_str})"
     x_expr = f"-mod(max(0\\,t-{intro_end_str})*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
     ticker_hex = "#0C222C@0.92" if slot_u == "EVENING" else "#0E1C36@0.92"
 
@@ -603,7 +601,7 @@ def render_final_broadcast():
     next_idx = 8
     video_chain = (
         f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-        f"[0:v]subtitles='{ass_rel}'[v_sub];"
+        f"[0:v]{sub_filter}[v_sub];"
         f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
         f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
         f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + (HEADER_H - 26) // 2}:shortest=1[v_dot];"

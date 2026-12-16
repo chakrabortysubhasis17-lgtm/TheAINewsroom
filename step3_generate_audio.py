@@ -1,4 +1,5 @@
 import asyncio
+from difflib import SequenceMatcher
 import hashlib
 import json
 import os
@@ -448,15 +449,11 @@ class DirectedTurn(BaseModel):
   turn_index: int = Field(description="Exact 0-based turn_index from input beat.")
   tts_spoken_line: str = Field(
       description=(
-          "Exact spoken line rewritten ONLY for Edge-TTS neural voice pronunciation in warm, natural Kolkata-style "
-          "Indian English (subtitles keep original spellings!). Convert tricky Bengali, Hindi, English, acronym, "
-          "OTT, and brand words into phonetic plain-English spellings that Indian/global neural voices speak cleanly "
-          "(e.g. 'Owl's Box' -> 'owl's box', 'anime' -> 'aa-nee-may', 'ZEE5' -> 'Zee Five', 'chamomile' -> 'kamo-mile', "
-          "'nolen gur' -> 'no-lenn gurr', 'chhena' -> 'chhaa-naa', 'tok doi' -> 'tawk doy', 'narkel tael' -> 'naar-kel tael', "
-          "'mulmul' -> 'mal-mal', 'Sohini' -> 'Soheeni', 'almirah' -> 'al-mee-raa', 'co-ord' -> 'cord', "
-          "'gajra' -> 'gajraa', 'U-pins' -> 'U shaped hair pins', 'AI' -> 'A-I', 'US' -> 'U-S', 'BJP' -> 'B-J-P', 'TMC' -> 'T-M-C'). "
-          "Use natural spoken contractions ('let's', 'that's', 'it's', 'don't', 'you'll') and natural commas for "
-          "Kolkata conversational rhythm & breathing. NEVER omit facts, numbers, recipes, or steps!"
+          "MINIMAL-TOUCH spoken line for Indian Edge-TTS (`en-IN` neural voices). Copy standard English words, "
+          "numbers, dates, and familiar Indian names/cities (`Asansol`, `Amit`, `Haryana`, `Vinesh`, `Bengal`, "
+          "`Vladimir`, `G20`, `selfie`) VERBATIM without altering a single letter! ONLY respell the few words "
+          "English TTS genuinely mispronounces (soft Bengali food/places/Rashis like `luchi`->`loo-chee`, "
+          "`doi`->`doy`, `Makar`->`Muk-kur`, `Toubro`->`Too-bro`, `EU`->`E U`) and add natural breathing commas."
       )
   )
   rate_delta: int = Field(
@@ -509,8 +506,10 @@ def apply_critical_tts_guard(text: str) -> str:
       spoken,
   )
   # Catch raw ALL-CAPS initialisms (case-sensitive so lowercase 'us'/'ed'/'it' are untouched, and 'OTT' stays 'OTT')
+  # Prevent 'India-EU' from slurring into 'India-you' in Edge-TTS
+  spoken = re.sub(r"\bIndia[\s\-–—]+EU\b", "India, E U", spoken)
   _tight_acronyms = {
-      "US": "U-S", "UK": "U-K", "UN": "U-N", "EU": "E-U", "AI": "A-I", "ED": "E-D",
+      "US": "U-S", "UK": "U-K", "UN": "U-N", "EU": "E U", "AI": "A-I", "ED": "E-D",
       "DC": "D-C", "IT": "I-T", "PM": "P-M", "CM": "C-M", "MP": "M-P", "MLA": "M-L-A",
       "BJP": "B-J-P", "TMC": "T-M-C", "CPIM": "C-P-I-M", "CBI": "C-B-I", "RBI": "R-B-I",
       "SEBI": "S-E-B-I", "NSE": "N-S-E", "BSE": "B-S-E", "FIR": "F-I-R", "STF": "S-T-F",
@@ -524,7 +523,153 @@ def apply_critical_tts_guard(text: str) -> str:
       lambda m: _tight_acronyms[m.group(1)],
       spoken,
   )
-  return spoken
+  # Fix helpline reading slips (never hardcode political titles — trust live scraped articles verbatim)
+  # Expand raw NSE ticker codes & fix helpline slips (NEVER rewrite political titles!)
+  ticker_spoken = {
+      "LT": "Larsen and Too-bro", "L&T": "Larsen and Too-bro", "INFY": "Infosys", "INFSY": "Infosys",
+      "SUNPHARMA": "Sun Pharma", "HDFCBANK": "H-D-F-C Bank", "ICICIBANK": "I-C-I-C-I Bank",
+      "AXISBANK": "Axis Bank", "KOTAKBANK": "Kotak Bank", "BAJFINANCE": "Bajaj Finance",
+      "BHARTIARTL": "Bharti Airtel", "TATAMOTORS": "Tata Motors", "ADANIENT": "Adani Enterprises",
+      "SBIN": "S-B-I",
+  }
+  spoken = re.sub(
+      r"\b(" + "|".join(re.escape(k) for k in ticker_spoken) + r")\b",
+      lambda m: ticker_spoken[m.group(1)],
+      spoken,
+  )
+  spoken = re.sub(r"\bten\s+zero\s+nine\s+one\b", "one zero nine one", spoken, flags=re.I)
+  helpline_digits = {
+      "1091": "one zero nine one",
+      "1098": "one zero nine eight",
+      "1930": "one nine three zero",
+      "1915": "one nine one five",
+      "1070": "one zero seven zero",
+      "112": "one one two",
+  }
+  spoken = re.sub(
+      r"\b(call|dial|helpline(?:\s+at)?)\s+(1091|1098|1930|1915|1070|112)\b",
+      lambda m: f"{m.group(1)} {helpline_digits[m.group(2)]}",
+      spoken,
+      flags=re.I,
+  )
+
+  # Strip raw laugh/stage-direction strings that cause Edge-TTS robotic voice artifacts (pronunciation is 100% Gemini-directed)
+  spoken = re.sub(r"\*[^*]{1,24}\*", "", spoken)
+  spoken = re.sub(r"\b(?:ha){2,}\b|\b(?:he){2,}\b|\blol\b", "", spoken, flags=re.I)
+  return re.sub(r"\s{2,}", " ", spoken).strip()
+
+
+_ALLOWED_ALNUM_UNITS = {
+    "st", "nd", "rd", "th", "am", "pm", "k", "l", "cr", "g", "kg", "km", "cm", "mm",
+    "hr", "hrs", "c", "f", "x", "d", "m", "b", "s", "g20", "g7", "zee5", "i4c", "bns",
+}
+_NUMBER_WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}
+
+
+def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> str:
+  """Rejects Flash-Lite typos/mutations (e.g. '25'->'20Y', 'Vinesh'->'six nesh', 'Vladimir'->'Aladimir')."""
+  orig = str(orig_text or "").strip()
+  cand = str(rewritten_text or "").strip()
+  if not orig or not cand:
+    return orig
+
+  # 1. Catch hallucinated alphanumeric glitches not in the original (e.g. '20Y', 'G20Y', '25Y')
+  orig_low = orig.lower()
+  for tok in re.findall(r"\b[A-Za-z]*\d+[A-Za-z]+\b", cand):
+    tl = tok.lower()
+    if tl in orig_low or tl in _ALLOWED_ALNUM_UNITS:
+      continue
+    m_unit = re.match(r"^\d+([a-z]+)$", tl)
+    if m_unit and m_unit.group(1) in _ALLOWED_ALNUM_UNITS:
+      continue
+    print(f"     [Step 3A Guard] Rejected numeric glitch '{tok}' in {label}; keeping original line.", flush=True)
+    return orig
+
+  # 2. Catch wild over-rewrites or dropped clauses (minimal-touch rewrites stay close to original)
+  orig_words = re.findall(r"[A-Za-z0-9'’-]+", orig)
+  cand_words = re.findall(r"[A-Za-z0-9'’-]+", cand)
+  if len(orig_words) >= 6:
+    ratio = SequenceMatcher(None, orig_low, cand.lower()).ratio()
+    len_drift = abs(len(cand_words) - len(orig_words)) / max(1, len(orig_words))
+    if ratio < 0.62 or len_drift > 0.38:
+      print(
+          f"     [Step 3A Guard] Over-rewrite blocked in {label} (sim={ratio:.2f}, drift={len_drift:.2f}); keeping original.",
+          flush=True,
+      )
+      return orig
+
+  # 3. Token-level protection against dropped first consonants ('Vladimir'->'Aladimir', 'Chinakuri'->'Hinakure')
+  #    or proper nouns turned into number words ('Vinesh'->'six nesh') or wrong English words ('selfie'->'self-it')
+  orig_toks = orig.split()
+  cand_toks = cand.split()
+  sm = SequenceMatcher(None, [w.lower() for w in orig_toks], [w.lower() for w in cand_toks])
+  fixed_toks: list[str] = []
+  for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    if tag == "delete":
+      # Never let Gemini silently drop proper nouns or numbers (e.g. 'Larsen and' before 'Toubro')
+      del_span = orig_toks[i1:i2]
+      if any((w[:1].isupper() and len(w) >= 3) or any(ch.isdigit() for ch in w) for w in del_span):
+        print(f"     [Step 3A Guard] Restored deleted words '{' '.join(del_span)}' in {label}.", flush=True)
+        fixed_toks.extend(del_span)
+      continue
+    if tag != "replace":
+      fixed_toks.extend(cand_toks[j1:j2])
+      continue
+    o_span = orig_toks[i1:i2]
+    c_span = cand_toks[j1:j2]
+    # Prevent multi-word proper names from collapsing to just their last word ('Larsen and Toubro' -> 'Too-bro')
+    if len(o_span) >= 2 and len(c_span) == 1 and o_span[0][:1].isupper() and len(o_span[0]) >= 3:
+      if o_span[0][:3].lower() not in c_span[0].lower():
+        print(f"     [Step 3A Guard] Preserved leading words '{' '.join(o_span[:-1])}' before '{c_span[0]}' in {label}.", flush=True)
+        fixed_toks.extend(o_span[:-1])
+        fixed_toks.extend(c_span)
+        continue
+    o_join = " ".join(o_span)
+    c_join = " ".join(c_span)
+    o_alpha = re.sub(r"[^A-Za-z]", "", o_join)
+    c_alpha = re.sub(r"[^A-Za-z]", "", c_join)
+
+    # Guard A: Single non-numeric word replaced by a number-word + garbage (e.g. 'Vinesh' -> 'six nesh')
+    if (
+        len(o_span) == 1
+        and o_alpha.isalpha()
+        and o_alpha.lower() not in _NUMBER_WORDS
+        and c_span
+        and re.sub(r"[^a-z]", "", c_span[0].lower()) in _NUMBER_WORDS
+    ):
+      print(f"     [Step 3A Guard] Restored '{o_join}' (blocked '{c_join}') in {label}.", flush=True)
+      fixed_toks.extend(o_span)
+      continue
+
+    # Guard B: First consonant dropped on a >=5-char word (e.g. 'Vladimir'->'Aladimir', 'Chinakuri'->'Hinakure')
+    if (
+        len(o_span) == 1
+        and len(c_span) == 1
+        and len(o_alpha) >= 5
+        and len(c_alpha) >= 4
+        and o_alpha[0].lower() != c_alpha[0].lower()
+        and not o_alpha.lower().startswith(("ph", "kn", "wr", "ps", "ch", "sh", "gh", "kh", "gn"))
+        and SequenceMatcher(None, o_alpha[1:].lower(), c_alpha.lower()).ratio() >= 0.72
+    ):
+      print(f"     [Step 3A Guard] Restored '{o_join}' (blocked first-letter drop '{c_join}') in {label}.", flush=True)
+      fixed_toks.extend(o_span)
+      continue
+
+    # Guard C: Standard English word mutated into a broken hyphenated form ('selfie'->'self-it', 'Makar'->'Marker')
+    if len(o_span) == 1 and len(c_span) == 1:
+      o_low = o_alpha.lower()
+      c_low = c_alpha.lower()
+      if o_low in {"selfie", "selfies", "asansol", "amit", "haryana", "vinesh", "vladimir", "bengal", "kolkata"} and c_low != o_low:
+        print(f"     [Step 3A Guard] Kept native Indian-TTS word '{o_join}' (blocked '{c_join}') in {label}.", flush=True)
+        fixed_toks.extend(o_span)
+        continue
+      if o_low == "makar" and "mark" in c_low:
+        fixed_toks.append("Muk-kur")
+        continue
+
+    fixed_toks.extend(c_span)
+
+  return " ".join(fixed_toks)
 
 
 def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot: str):
@@ -559,6 +704,7 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
                   "speaker": str(t.get("speaker") or "ANCHOR").upper(),
                   "voice_accent": str(t.get("voice_accent") or "INDIA").upper(),
                   "emotion": str(t.get("emotion") or b.get("emotion") or "COZY_INTIMATE").upper(),
+                  "vocal_react": str(t.get("vocal_react") or "").strip(),
                   "line": str(t.get("line") or "").strip(),
               }
               for t_i, t in enumerate(turns)
@@ -568,42 +714,31 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
 
     is_news_show = slot_u in ("MORNING", "EVENING")
     show_acting_guide = (
-        """### NEWSROOM KOLKATA VOICE ACTING (`ANANYA` + `MEERA` — WARM, AUTHORITATIVE, VERY EASY KOLKATA ENGLISH):
-- **ANANYA (Lead Anchor):** Crisp, confident, engaging Kolkata newsroom lead. Hit 3-second opening hooks with alert clarity (`rate_delta: +1..+3`, `pitch_delta: +1..+2`, `pause_after_ms: 65`). Never sound robotic or shouty.
-- **MEERA (Analyst & Co-Anchor):** Grounded, warm, conversational Kolkata voice explaining *why it matters* to everyday families (`rate_delta: -2..+1`, `pitch_delta: -2..+1`). Add a slight inquisitive lift (`pitch_delta: +1..+3`) on twists (`"Wait, here's the catch,"` / questions `?`).
-- **Disasters, Accidents & Crime Victims (`EMPATHETIC_SOFT`):** Respectful, unhurried drop (`rate_delta: -4..-2`, `pitch_delta: -3..-1`, `pause_after_ms: 165-210`).
-- **12 Rashis (`ASTROLOGY`), Weather, Gold & Dalal Street (`MARKETS`/`BULLION`):** Steady, warm, ultra-clear pacing (`rate_delta: -2..0`, `pitch_delta: -1..+2`, `pause_after_ms: 115-150`) with crisp commas between every Rashi sign, temperature, and stock price so listeners never miss a number!"""
+        """### KOLKATA BENGALI SPEAKER PERSONAS BY AGE & SITUATION (NEWS DESK):
+- **ANANYA (Early-30s Kolkata Bengali Woman — Sharp Prime-Time Lead):** Speaks like a crisp, smart, well-traveled South Kolkata journalist in her early 30s. High-alert clarity on opening hooks (`rate_delta: +1..+3`, `pitch_delta: +1..+2`, `pause_after_ms: 55-75`), shifting immediately to softer, slower empathy on tragedies or rescues (`rate_delta: -4..-2`, `pitch_delta: -3..-1`, `pause_after_ms: 165-210`).
+- **MEERA (Mid-30s Kolkata Bengali Woman — Grounded Analyst & Co-Anchor):** Speaks like a warm, perceptive Kolkata professional in her mid-30s explaining real household/wallet impact to a friend (`rate_delta: -2..+1`, `pitch_delta: -2..+1`). Add a curious upward lilt (`pitch_delta: +2..+3`) when challenging a claim or revealing a catch (`"Wait, here's the catch,"` / questions `?`).
+- **Markets, Gold, Weather, Dinner & 12-Rashi:** Speak like a relatable 30s Kolkata local sharing practical tips—steady pacing (`rate_delta: -2..0`, `pitch_delta: -1..+2`, `pause_after_ms: 110-145`) with clean breathing commas around every number, Rashi sign, and dish."""
         if is_news_show
-        else """### CONVERSATIONAL KOLKATA SHOW ACTING (`PINK_BULLETIN` / `OWLS_BOX`):
-- Playful teasing / surprise / `"Wait, really?!"`: `rate_delta: +3..+5`, `pitch_delta: +3..+5`, `pause_after_ms: 55`
-- Step-by-step recipe / warm elder sister (`NANDINI` / `DIDI`): `rate_delta: -3..-1`, `pitch_delta: -2..0`, `pause_after_ms: 120`
-- Curious question (`?`): `rate_delta: -1..+1`, `pitch_delta: +2..+4`, `pause_after_ms: 110`
-- Emotional setback / empathetic moment: `rate_delta: -5..-3`, `pitch_delta: -4..-2`, `pause_after_ms: 190`
-- Proud triumph / inspiring breakthrough: `rate_delta: +1..+3`, `pitch_delta: +2..+4`, `pause_after_ms: 150`
-- Global guest (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.): keep `rate_delta` in `-3..+2` and `pitch_delta` in `-2..+2` for natural clarity."""
+        else """### KOLKATA BENGALI SPEAKER PERSONAS BY AGE & SITUATION (ADDA & LIFESTYLE SHOWS):
+- **20s Kolkata Bengali Girl (`SOHINI`, `KOEL`):** Energetic, expressive, quick-witted 22–26 year old Kolkata girl—playful teasing, bright upward pitch on surprise or skepticism (`rate_delta: +2..+5`, `pitch_delta: +2..+5`, `pause_after_ms: 45-70`).
+- **30s Kolkata Bengali Woman (`NANDINI`, `SHREYA`, `MOHUA`):** Warm, poised 30–36 year old Kolkata *Didi* / close friend—nurturing, unhurried, and crystal-clear when walking through a recipe, fashion drape, travel route, or emotional comeback (`rate_delta: -3..+1`, `pitch_delta: -2..+2`, `pause_after_ms: 95-145`), shifting to enthusiastic warmth on proud breakthroughs (`pitch_delta: +2..+3`).
+- **40s–50s Kolkata Bengali Elder (`DIDI`):** Comforting, unhurried 40s–50s Kolkata elder sharing home remedies and life wisdom with calm authority and warm breathing pauses (`rate_delta: -5..-2`, `pitch_delta: -4..-1`, `pause_after_ms: 155-225`).
+- **Global Female Guests (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.):** Keep their authentic native cadence relaxed and crisp (`rate_delta: -3..+1`, `pitch_delta: -2..+2`)."""
     )
 
     director_prompt = f"""
-You are the Full-Fledged Executive Kolkata Voice, Pronunciation & Expression Director preparing scripts for neural Edge-TTS synthesis on **{slot_u}**.
-Subtitles will display the original spelling — your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) for EVERY turn so the voices sound like expressive, warm, educated Kolkata locals speaking effortless, very easy Indian English with **100% accurate pronunciation**.
+You are the Executive Kolkata Voice, Pronunciation & Expression Director preparing scripts for neural Edge-TTS synthesis on **{slot_u}**.
+Subtitles keep the original written text—your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) so EVERY Indian speaker sounds naturally like an authentic **Kolkata-based Bengali woman in her 20s, 30s, or 40s** matched to the exact speaker and emotional situation.
 
-### 1. VERY EASY, NATURAL KOLKATA-ENGLISH RHYTHM & EXPRESSION:
-- Always use natural spoken contractions (`let's`, `that's`, `it's`, `here's`, `what's`, `don't`, `can't`, `won't`, `you'll` — NEVER stiff `let us` or `that is`!).
-- Insert natural breathing commas before big numbers, twists, contrasting clauses (`"but on the ground,"`, `"officially,"`), and right after Rashi names so TTS breathes like a real Kolkata speaker instead of rushing in one flat breath.
-- Keep **100% of every fact, figure, stock price, temperature, recipe, name, and helpline** — NEVER drop or shorten factual content!
-
-### 2. FULL-FLEDGED PHONETIC RESPELLING FOR NEURAL TTS (NEWS + BENGAL + RASHIFAL + MARKETS + GLOBAL):
-- **Acronyms, Brands & Show Names (CRITICAL):**
-  - Keep pronounceable words/brands intact: `"owl's box"` (lowercase), **`OTT` strictly as `OTT`** (NEVER `O-T-T`, `O. T. T.`, or `Oo Tea Tea`!), `VIX` -> `Vix`, `Sensex` -> `Sen-sex`.
-  - **TIGHT HYPHENATED ACRONYMS (NEVER USE PERIODS LIKE `U. S.` OR `B. J. P.` — PERIODS CAUSE ODD PAUSES!):** Write all letter-by-letter acronyms with tight hyphens so TTS reads them swiftly in one breath without ever saying "us" or pausing: `US` -> `U-S`, `UK` -> `U-K`, `DC` -> `D-C`, `AI` -> `A-I`, `TMC` -> `T-M-C`, `BJP` -> `B-J-P`, `CPIM` -> `C-P-I-M`, `CBI` -> `C-B-I`, `ED` -> `E-D`, `FIR` -> `F-I-R`, `STF` -> `S-T-F`, `NSE` -> `N-S-E`, `BSE` -> `B-S-E`, `RBI` -> `R-B-I`, `SEBI` -> `S-E-B-I`, `UPI` -> `U-P-I`, `APK` -> `A-P-K`, `SPF` -> `S-P-F`, `BBC` -> `B-B-C`, `I4C` -> `I four C`, `PMAY` -> `P-M-A-Y`.
-  - Brand/Word fixes: `ZEE5` -> `Zee Five`, `co-ord sets` -> `cord sets`, `U-pins` -> `U shaped hair pins`, `anime` -> `aa-nee-may`, `chamomile` -> `kamo-mile`, `terrace` -> `teh-riss`, `chic` -> `sheek`, `cadres` -> `kaa-ders`, `analyses` -> `uh-nal-uh-seez`, `26/11` -> `twenty-six eleven`.
-- **NSE Stock Tickers -> Natural Spoken Company Names:** Convert raw stock ticker codes into clean spoken names (`INFY` -> `Infosys`, `AXISBANK` -> `Axis Bank`, `HDFCBANK` -> `H-D-F-C Bank`, `ICICIBANK` -> `I-C-I-C-I Bank`, `KOTAKBANK` -> `Kotak Bank`, `SBIN` -> `S-B-I`, `BAJFINANCE` -> `Bajaj Finance`, `BHARTIARTL` -> `Bharti Airtel`, `TATAMOTORS` -> `Tata Motors`, `SUNPHARMA` -> `Sun Pharma`, `ADANIENT` -> `Uh-daa-nee Enterprises`, `TCS` -> `T-C-S`, `ITC` -> `I-T-C`, `NTPC` -> `N-T-P-C`).
-- **Helplines & Websites:** Speak 4-digit Indian helplines digit-by-digit (`1930` -> `one nine three zero`, `1915` -> `one nine one five`), pause between toll-free groups (`1800, 11, 4000`), and speak URLs naturally (`cybercrime.gov.in` -> `cybercrime dot gov dot in`, `airsewa.gov.in` -> `air say-waa dot gov dot in`).
-- **All 12 Bengali Rashis & Panchang (MANDATORY ON ASTROLOGY BEATS):**
-  `Rahu Kaal` -> `Raa-hoo Kaal`, `Mesh` -> `Maysh`, `Brisha`/`Vrishabha` -> `Bree-shaa`, `Mithun` -> `Mee-thoon`, `Karkat` -> `Kar-kut`, `Singha` -> `Shing-ho`, `Kanya` -> `Kun-yaa` (NEVER "Kenya"!), `Tula` -> `Too-lah`, `Vrishchik` -> `Vrish-chik`, `Dhanu` -> `Dhaa-noo`, `Makar` -> `Mak-kar`, `Kumbha` -> `Koom-bhaa`, `Meen` -> `Meen`; plus clear English zodiacs (`Aries` -> `Air-eez`, `Taurus` -> `Taw-rus`, `Gemini` -> `Jem-in-eye`, `Virgo` -> `Vur-go`, `Libra` -> `Lee-brah`, `Pisces` -> `Pie-seez`).
-- **Authentic Kolkata, West Bengal & Indian Names/Places/Culture:**
-  `West Bengal` -> `West Beng-gawl`, `Paschim Banga` -> `Posh-chim-bongo`, `Trinamool` -> `Tree-no-mool`, `Narendra` -> `Narendruh`, `Adani` -> `Uh-daa-nee`, `Birbhum` -> `Beer-bhoom`, `Madhyamgram` -> `Mod-dhom-graam`, `Kaliachak` -> `Kaa-lee-aa-chok`, `Joka` -> `Joe-kaa`, `Taki` -> `Taa-kee`, `Bawali` -> `Baa-waa-lee`, `Kurseong` -> `Kahr-shong`, `Sittong` -> `Sit-tong`, `Gariahat` -> `Go-ree-aa-haat`, `Hatibagan` -> `Haa-tee-baa-gaan`, `Dakshinapan` -> `Dok-shee-naa-pon`, `narkel tael` -> `naar-kel tael`, `shorsher tael` -> `shor-sher tael`, `nolen gur` -> `no-lenn gurr`, `chhena` -> `chhaa-naa`, `tok doi` -> `tawk doy`, `kacha holud` -> `kaa-chaa ho-lood`, `mulmul` -> `mal-mal`, `Jamdani` -> `Jaam-daa-nee`, `Kantha` -> `Kaan-thaa`, `Sohini` -> `Soheeni`, `adda` -> `ahd-daa`, `Hoichoi` -> `Hoy-choy`.
-- **Dynamic World & Regional Catch-All:** Proactively respell ANY tricky foreign leader, city, parliament, athlete, movie, dish, or district appearing in today's chunk (e.g. `Kyiv` -> `Kee-yiv`, `Houthi` -> `Hoo-thee`, `Knesset` -> `Kuh-ness-et`, `Sotheby's` -> `Suth-uh-beez`, `Gukesh` -> `Goo-kaysh`, Bengali/South Indian surnames) so the exact `voice_accent` reads it smoothly on the very first take!
+### 1. MINIMAL-TOUCH KOLKATA BENGALI-ENGLISH DIRECTION (ZERO UNNECESSARY RESPELLING!):
+Indian neural voices (`en-IN`) ALREADY pronounce everyday English words, numbers, and common Indian cities/names cleanly when left untouched!
+- **LEAVE UNTOUCHED (COPY VERBATIM):** Do NOT respell standard English words (`selfie`, `summit`, `peace`), digits/dates (`25`, `G20`, `2026`, `2 billion`), or standard Indian/world names (`Asansol`, `Amit`, `Haryana`, `Vinesh`, `Bengal`, `Kolkata`, `Vladimir`, `Brussels`). NEVER drop first letters or alter digits!
+- **SURGICAL RESPELLING ONLY WHERE TTS ACTUALLY FAILS:**
+  - **Bengali/Rashi vowel & consonant traps:** Respell ONLY unfamiliar Bengali towns, foods, or Rashis where English rules fail (e.g. `luchi` -> `loo-chee`, `doi` -> `doy`, `Chinakuri` -> `Cheena-kooree`, `Guskara` -> `Goosh-kora`, `Raichak` -> `Roy-chok`, `Mesh` -> `Maysh`, `Singha` -> `Shing-ho`, `Vrishchik` -> `Vrish-chik`, `Makar` -> `Muk-kur` [NEVER `Marker`!], `Kanya` -> `Kun-yaa`).
+  - **Clarity spacing & tricky acronyms:** Write `India-EU` as `India, E U` (NEVER `India-EU` or `E-U`, which slurs into "India-you"), `Larsen and Toubro` as `Larsen and Too-bro` (NEVER drop `Larsen and`!), `OTT` strictly as `OTT`, `ZEE5` as `Zee Five`, `anime` as `aa-nee-may`, and insert brief breathing commas around word-boundary slurs (e.g. `connects, two billion people`, `helps, end the war`).
+  - **Letter acronyms, NSE tickers & helplines:** Hyphenate letter acronyms (`U-S`, `U-K`, `A-I`, `B-J-P`, `T-M-C`, `C-B-I`, `R-B-I`, `S-E-B-I`, `N-S-E`, `U-P-I`), expand NSE tickers (`INFY` -> `Infosys`, `SUNPHARMA` -> `Sun Pharma`), speak EVERY digit of 4-digit helplines individually (`1930` -> `one nine three zero`, `1091` -> `one zero nine one` — NEVER `"ten zero nine one"`!), and speak URLs naturally (`cybercrime dot gov dot in`).
+  - **Controlled Micro-Reactions:** Shape `vocal_react` naturally via prosody/commas (`"Aww..."`, `"Ooh!"`, `"Wait—what?!"`)—NEVER output `"haha"`, `"hehe"`, `"lol"`, or `*stage directions*`.
+  - Keep **100% of every fact, figure, number, name, and helpline** intact!
 
 {show_acting_guide}
 
@@ -644,7 +779,7 @@ INPUT BEATS CHUNK:
         schema_cls=DirectedAudioChunk,
         validator_fn=_validate_chunk,
         stage_label=chunk_label,
-        temperature=0.35,
+        temperature=0.15,
     )
 
     by_id_out = {str(x.get("beat_id", "")): x for x in directed_chunk.get("beats", [])}
@@ -657,12 +792,14 @@ INPUT BEATS CHUNK:
         for t_i, t in enumerate(orig_turns):
           dt = t_map.get(t_i)
           if dt:
-            t["tts_spoken_line"] = str(dt.get("tts_spoken_line") or "").strip()
+            raw_spoken = str(dt.get("tts_spoken_line") or "").strip()
+            t["tts_spoken_line"] = guard_tts_rewrite(t.get("line", ""), raw_spoken, label=f"{bid}[{t_i}]")
             t["tts_rate_delta"] = max(-6, min(6, int(dt.get("rate_delta", 0))))
             t["tts_pitch_delta"] = max(-5, min(5, int(dt.get("pitch_delta", 0))))
             t["tts_pause_ms"] = max(40, min(260, int(dt.get("pause_after_ms", 100))))
       else:
-        orig_b["tts_spoken_text"] = str(db.get("solo_tts_text") or "").strip()
+        raw_solo = str(db.get("solo_tts_text") or "").strip()
+        orig_b["tts_spoken_text"] = guard_tts_rewrite(orig_b.get("narration", ""), raw_solo, label=bid)
       directed_dump[bid] = db
 
   cache_path = os.path.join(BUILD_DIR, "tts_direction_cache.json")
@@ -925,7 +1062,15 @@ def format_ass_time(seconds: float) -> str:
   return f"{hrs}:{mins:02d}:{secs:05.2f}"
 
 
-def write_ass_subtitles(all_words: List[dict], out_ass_path: str, words_per_caption: int = 5):
+def write_ass_subtitles(
+    all_words: List[dict], out_ass_path: str, words_per_caption: int = 5, edition_slot: str = "MORNING"
+):
+  slot_u = (edition_slot or "MORNING").upper()
+  is_casual = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
+  font_name = "Outfit" if is_casual else "DM Sans"
+  font_size = 46 if is_casual else 45
+  letter_spacing = 1.2 if is_casual else 1.4
+  # BorderStyle=1 (borderless transparent text with crisp shadow), Alignment=1 (flush-left inside card dock), MarginR=144
   header = f"""[Script Info]
 Title: AI Newsroom Broadcast Subtitles
 ScriptType: v4.00+
@@ -936,7 +1081,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: NewsCap,Trebuchet MS,44,&H00FFFFFF,&H0000D7FF,&HAA0B1020,&HAA0B1020,-1,0,0,0,100,100,0.6,0,3,13,0,2,64,64,{SUBTITLE_MARGIN_V},1
+Style: NewsCap,{font_name},{font_size},&H00FFFFFF,&H0000D7FF,&H99060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,2.6,1.8,1,98,144,{SUBTITLE_MARGIN_V},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1281,7 +1426,7 @@ async def run_audio_pipeline():
 
   ass_path = os.path.join(BUILD_DIR, "broadcast_subtitles.ass")
   print(f"[Step 3] Writing synced ASS subtitles ({len(global_words)} word events) -> {ass_path}", flush=True)
-  write_ass_subtitles(global_words, ass_path)
+  write_ass_subtitles(global_words, ass_path, edition_slot=slot)
 
   timeline_data = {
       "edition_id": package.get("edition_id", ""),

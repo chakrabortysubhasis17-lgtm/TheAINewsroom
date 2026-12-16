@@ -100,10 +100,9 @@ class Option2FacebookPost(BaseModel):
   )
   lead_boom_catchphrase: str = Field(
       description=(
-          "Problem-Fix or High-Stakes Hook (10-15 words, Title Case, ZERO emojis, ZERO hashtags) phrased as "
-          "'[Specific Everyday Problem / High-Stakes Hook]? Try This [Concrete Named Hack / Fix]!' "
-          "(e.g. 'Dry Winter Lips, Dull Skin & Back Pain? Try This Overnight Honey-Malai, Linen Kurta & Core Fix!' or "
-          "'57 Miners Trapped in Asansol Blast & Gold at Rs 1,20,213? Check Today's Kolkata News & Markets!')."
+          "Mattress-Rule Visceral Hook (10-15 words, Title Case, ZERO emojis, ZERO hashtags, use CRISP DIGITS): "
+          "For News, put the reader inside real human/wallet stakes (e.g. '57 Miners Trapped in Pitch Darkness & Holiday Flights Cancelled Till Dec 31 — Who Pays?'). "
+          "For Pink/Owl's Box, paint a lived sensory moment + fix (e.g. 'Dry Winter Lips & Back Pain? Picture This 2-Minute Honey-Malai & Core Reset!')."
       )
   )
   lead_teaser: str = Field(
@@ -140,7 +139,9 @@ class Option2FacebookPost(BaseModel):
 
 
 def _normalize_hashtag(raw: str) -> str:
-  cleaned = re.sub(r"[^A-Za-z0-9]", "", str(raw).lstrip("#")).strip()
+  import unicodedata
+  nfkc = unicodedata.normalize("NFKC", str(raw or ""))
+  cleaned = re.sub(r"[^A-Za-z0-9]", "", nfkc.lstrip("#")).strip()
   if len(cleaned) < 3 or len(cleaned) > 26 or not cleaned[0].isalpha():
     return ""
   return f"#{cleaned[0].upper()}{cleaned[1:]}"
@@ -455,12 +456,13 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 1. **STRICT VIDEO-TO-DESCRIPTION TRUTH LOCK (ZERO MISMATCHES ALLOWED!):**
    - Treat `stories[].narration`, `headline`, `bullets`, and `visual_stats` (what viewers actually hear and see in the final video) as the **STRICT SINGLE SOURCE OF TRUTH**.
    - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
-2. **Problem-Fix Hook & First-400-Char Wide-Net Lead (`lead_boom_catchphrase`, `lead_teaser` — ZERO EMOJIS, ZERO HASHTAGS):**
-   - Frame `lead_boom_catchphrase` as a **Problem-Fix or High-Stakes Hook (10–15 words, Title Case, ZERO emojis/hashtags)** like `"[Pain Point / Big Event]? Try This [Named Hack / Fix]!"` (keep health wording practical, never claim medical cures).
+2. **Mattress-Rule Hook & First-400-Char Wide-Net Lead (`lead_boom_catchphrase`, `lead_teaser` — ZERO EMOJIS, ZERO HASHTAGS, CRISP DIGITS):**
+   - Frame `lead_boom_catchphrase` using **the Mattress Rule (10–15 words, Title Case, ZERO emojis/hashtags, CRISP DIGITS)**: put the reader inside real human/wallet stakes on News (never force `"Try This Safety Audit!"` onto disasters) or inside a vivid lived sensory moment on Pink/Owl's Box.
    - Write `lead_teaser` as **1 ultra-tight wide-net keyword sentence (12–18 words, ZERO emojis/hashtags)** listing the other high-search topics covered today so Line 1 hashtags + `lead_boom_catchphrase` + `lead_teaser` stay strictly inside the **first 400 characters**!
    - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as natural editorial prose (NO emojis, NO timestamps, NO `ALL-CAPS SLUG:` prefixes, NO `#` hashtags).
-   - Put your 8–10 highest-search episode-specific entity & hack tags (names, remedies, films, OTT shows, anime, places, stocks) inside `fb_high_search_hashtags` — Python packs them into Line 1 inside the first 400 characters!
-3. **`top_headlines` (Natural Editorial Prose — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefixes; keep STRICTLY {per_item_words} per item so ALL items fit under 2,190 chars cleanly!):**
+   - Put your 8–10 highest-search ASCII PascalCase episode tags (`#ChinakuriMineBlast`, `#StockMarketIndia`, `#KolkataGoldRate`, `#DunePartThree`) inside `fb_high_search_hashtags` — NEVER use stylized Unicode math fonts!
+3. **`top_headlines` (Mattress-Rule Human-Impact Prose + Crisp Digits — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefixes; keep STRICTLY {per_item_words} per item!):**
+   - Lead each micro-paragraph with **human impact or lived stakes** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
    - For `PINK_BULLETIN`, emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Beauty & Grooming -> Indian Fashion -> Global Beauty -> Ladies Gym -> Eating Habits -> Selfie Portraits -> Cinema/OTT/Anime -> Bonus Achiever). Base `lead_teaser` strictly on spoken narration (never say "saree" if Segment #2 is a kurta!). On item #7, ALWAYS name ALL THREE titles — the theatrical film (`/10`), the OTT show + platform, AND the anime title + platform — and on item #3 name the global guest/city alongside the Kolkata swap. Leave `helpful_resources` as `[]`.
