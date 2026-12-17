@@ -6,7 +6,9 @@ import os
 import re
 from typing import Optional
 
-LEDGER_PATH = os.path.join("assets", "evergreen_history.json")
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+LEDGER_PATH = os.path.join(_BASE_DIR, "assets", "evergreen_history.json")
 
 # Regions tracked by the rolling ledger (hard news regions WEST_BENGAL/INDIA/WORLD/MARKETS/BULLION/ASTROLOGY stay exempt)
 EVERGREEN_REGIONS = {
@@ -56,6 +58,9 @@ _STOPWORDS = {
     "selfie", "portrait", "remedy", "bedtime", "sleep", "bonus", "achiever", "comeback",
     "woman", "women", "ladies", "girls", "today", "tonight", "fresh", "warm", "hot",
     "soft", "crisp", "natural", "simple", "daily", "new", "top", "big", "real", "out",
+    "comedy", "horror", "action", "thriller", "drama", "romance", "mystery", "crime",
+    "fantasy", "chicken", "paneer", "masala", "saree", "blouse", "kurta", "kurti",
+    "kajal", "eyeliner", "bengal", "cinema", "classic", "regional", "hidden", "sleeper",
 }
 
 _SUBJECT_STAT_KEYS = (
@@ -219,7 +224,7 @@ def _today_date(target_date: Optional[str] = None) -> datetime.date:
       return datetime.date.fromisoformat(str(target_date)[:10])
     except ValueError:
       pass
-  return datetime.date.today()
+  return datetime.datetime.now(_IST).date()
 
 
 def _normalize_text(s: str) -> str:
@@ -252,8 +257,8 @@ def load_ledger(ledger_path: str = LEDGER_PATH) -> list[dict]:
 
 def save_ledger(entries: list[dict], ledger_path: str = LEDGER_PATH) -> None:
   os.makedirs(os.path.dirname(os.path.abspath(ledger_path)), exist_ok=True)
-  # Keep last 75 days cleanly
-  cutoff = (datetime.date.today() - datetime.timedelta(days=75)).isoformat()
+  # Keep last 75 days cleanly (IST)
+  cutoff = (datetime.datetime.now(_IST).date() - datetime.timedelta(days=75)).isoformat()
   pruned = [e for e in entries if str(e.get("date", "")) >= cutoff]
   with open(ledger_path, "w", encoding="utf-8") as f:
     json.dump(pruned, f, indent=2, ensure_ascii=False)
@@ -267,7 +272,7 @@ def _extract_subjects_from_beat(beat: dict) -> list[str]:
   raw_candidates: list[str] = []
   ps = str(beat.get("primary_subject") or "").strip()
   if ps:
-    raw_candidates.extend(re.split(r"[|;•/]+", ps))
+    raw_candidates.extend(re.split(r"[|;•]+", ps))
 
   for vs in (beat.get("visual_stats") or []):
     vs_str = str(vs or "").strip()
@@ -363,28 +368,27 @@ def build_rotation_and_ban_prompt(
   ]
 
   if slot_u == "PINK_BULLETIN":
-    for reg_k, wheel in PINK_WHEELS.items():
-      lines.append(f"  * **{reg_k}:** {wheel[idx]}")
+    lines.append(f"  * **OTT & ANIME PLATFORM LENS:** {PINK_WHEELS['OTT'][idx]}")
     lines.append(
         "  * **THEATRE OVERFLOW RULE:** If today's top Friday Kolkata theatre releases appear in the BANNED list below, "
         "do NOT re-review them—pick a still-running underrated regional/indie theatre film or an upcoming Friday preview!"
     )
+    lines.append("  * **OTHER SEGMENTS:** Follow `todays_pink_blueprint` in LIVE_GROUNDING_DATA strictly without repeating any banned item below.")
     relevant_regs = list(PINK_WHEELS.keys()) + ["ANIME"]
   elif slot_u == "OWLS_BOX":
-    for reg_k, wheel in OWLS_WHEELS.items():
-      lines.append(f"  * **{reg_k}:** {wheel[idx]}")
+    lines.append(f"  * **OTT & ANIME PLATFORM LENS:** {OWLS_WHEELS['OTT'][idx]}")
     lines.append(
         "  * **DISJOINT FROM PINK BULLETIN & THEATRE OVERFLOW:** Never pick any film, OTT series, or anime reviewed on "
         "Pink Bulletin today or in the last 14 days. If top Friday theatre films are banned, pick an underrated still-running "
         "thriller/regional release or an upcoming Friday preview!"
     )
+    lines.append("  * **OTHER SEGMENTS:** Follow `todays_owls_blueprint` & `todays_bedtime_remedy_pick` strictly without repeating any banned item below.")
     relevant_regs = list(OWLS_WHEELS.keys()) + ["ANIME"]
   elif slot_u == "EVENING":
-    lines.append(f"  * **CULINARY (20-Min Dinner):** {EVENING_DINNER_WHEEL[idx]}")
-    lines.append(f"  * **WEATHER (1-Hr Weekend Escape):** {KOLKATA_ESCAPE_WHEEL[idx]}")
+    lines.append("  * **DINNER & ESCAPE:** Follow `todays_20min_dinner_pick` & `weekend_1hr_tours` strictly without repeating any banned item below.")
     relevant_regs = ["CULINARY", "WEATHER", "TRAVEL"]
   else:  # MORNING
-    lines.append(f"  * **WEATHER (1-Hr Weekend Escape):** {KOLKATA_ESCAPE_WHEEL[(idx + 3) % 7]}")
+    lines.append("  * **1-HR ESCAPE:** Follow `weekend_1hr_tours` strictly without repeating any banned item below.")
     relevant_regs = ["WEATHER", "TRAVEL"]
 
   ban_lines: list[str] = []
@@ -421,7 +425,7 @@ def _is_subject_match(candidate_text: str, banned_item: str) -> bool:
     overlap = len(b_toks & c_toks)
     if len(b_toks) >= 2 and overlap / len(b_toks) >= 0.75:
       return True
-    if len(b_toks) == 1 and len(next(iter(b_toks))) >= 6 and overlap == 1:
+    if len(b_toks) == 1 and len(next(iter(b_toks))) >= 7 and overlap == 1 and len(c_toks) <= 8:
       return True
   # 3. Direct fuzzy title match
   if len(c_norm) <= len(b_norm) * 2.2 and SequenceMatcher(None, b_norm, c_norm).ratio() >= 0.84:
@@ -440,9 +444,9 @@ def find_evergreen_repeats(
   if not banned_map and not same_day_food:
     return []
 
-  # Collect all beats whether passed full package, stories[], or utility_segments[]
+  # Collect all beats whether passed full package (top_stories), stories[], or utility_segments[]
   beats: list[dict] = []
-  for key in ("stories", "utility_segments", "segments"):
+  for key in ("top_stories", "stories", "utility_segments", "segments"):
     for st in (package_or_segments.get(key) or []):
       st_reg = str(st.get("region") or "").upper()
       for b in (st.get("beats") or []):
@@ -498,6 +502,10 @@ def filter_scraped_entertainment(
 
   fresh, demoted = [], []
   for art in articles:
+    bkt = str(art.get("bucket") or "").upper()
+    if bkt and bkt != "OTT_ANIME":
+      fresh.append(art)
+      continue
     hay = f"{art.get('title', '')} {art.get('headline', '')} {art.get('summary', '')}"
     if any(_is_subject_match(hay, b_item) for b_item in ent_banned):
       demoted.append(art)
@@ -524,15 +532,9 @@ def record_evergreen_history(
   slot_u = (edition_slot or "MORNING").upper()
   entries = load_ledger(ledger_path)
 
-  # Remove any previous run from the EXACT same date + slot (supports clean --revert-run without self-blocking)
-  entries = [
-      e for e in entries
-      if not (str(e.get("date", "")) == today_iso and str(e.get("edition_slot", "")).upper() == slot_u)
-  ]
-
   per_region: dict[str, list[str]] = {}
   all_beats: list[dict] = []
-  for key in ("stories", "utility_segments", "segments"):
+  for key in ("top_stories", "stories", "utility_segments", "segments"):
     for st in (package_dict.get(key) or []):
       st_reg = str(st.get("region") or "").upper()
       for b in (st.get("beats") or []):
@@ -552,6 +554,15 @@ def record_evergreen_history(
       bucket = per_region.setdefault(reg, [])
       if sub not in bucket:
         bucket.append(sub)
+
+  if not any(per_region.values()):
+    return 0
+
+  # Replace previous run from the EXACT same date + slot ONLY when new subjects were extracted
+  entries = [
+      e for e in entries
+      if not (str(e.get("date", "")) == today_iso and str(e.get("edition_slot", "")).upper() == slot_u)
+  ]
 
   added = 0
   for reg, subs in per_region.items():

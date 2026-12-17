@@ -67,7 +67,7 @@ def purge_previous_build(slot: str = ""):
     shutil.rmtree(build_dir, ignore_errors=True)
   os.makedirs(build_dir, exist_ok=True)
 
-  for root_f in ("broadcast_package.json", "desc.txt"):
+  for root_f in ("broadcast_package.json", "desc.txt", "caption_short.txt", "first_comment.txt"):
     fp = os.path.join(BASE_DIR, root_f)
     if os.path.isfile(fp):
       try:

@@ -282,8 +282,17 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
   keys = load_gemini_keys()
   expected_ranks = {int(s["story_rank"]) for s in story_items}
   region_by_rank = {int(s["story_rank"]): str(s.get("region", "INDIA")).upper() for s in story_items}
+  from prompt_examples_loader import format_section_examples
+
   locks_by_rank = {int(s["story_rank"]): list(s.get("visual_locks") or []) for s in story_items}
   suggested_style = _pick_unique_edition_style(edition_id)
+  art_key = "ART_PINK_OWLS" if any(k in str(edition_id).upper() for k in ("PINK", "OWLS")) else "ART_NEWS"
+  art_examples = format_section_examples(
+      "step4_art_director",
+      art_key,
+      seed=f"{edition_id}:art",
+      header_label=f"VISUAL COMPOSITION EXAMPLES ({art_key} — 2 RANDOMIZED)",
+  )
 
   prompt = f"""
 You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
@@ -298,6 +307,8 @@ You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
 2. **FACTUAL GROUND SCENES ONLY:** NEVER draw a smiling TV anchor at a desk—illustrate the actual ground event, airport terminal, rescue workers (plain solid orange-and-navy unmarked Indian rescue coveralls + yellow hard hats), or warm Kolkata home/living-room scene.
 3. **BILATERAL SUMMITS:** Show both countries' national flags side-by-side behind the leaders.
 4. **SAFE-ZONE HEADROOM & CLEAN SURFACES:** Medium-wide shot centered with generous open headroom above, clean unadorned walls, zero posters, zero text, zero signs. For `MARKETS`, render a glowing emerald-green and ruby-red 3D candlestick chart over a crisp dark grid.
+
+{art_examples}
 
 Return one entry for EVERY `story_rank` in `{sorted(expected_ranks)}`.
 
@@ -868,8 +879,10 @@ def render_fullbleed_frame(
 
     raw_hl = str(beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").strip()
     if is_pink:
-      _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI"}
-      hl_txt = " ".join(w.upper() if w.strip(".,!?:;&").upper() in _keep_upper else w.capitalize() for w in raw_hl.split())
+      _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI", "EU", "US", "UK", "UPI", "G20", "IPL", "ISL", "IST"}
+      def _pink_tc_tok(tok: str) -> str:
+        return "-".join(p.upper() if p.strip(".,!?:;&").upper() in _keep_upper else p.capitalize() for p in tok.split("-"))
+      hl_txt = " ".join(_pink_tc_tok(w) for w in raw_hl.split())
       hl_tr = 1.4
     else:
       hl_txt = raw_hl.upper()
@@ -960,8 +973,10 @@ def render_fullbleed_frame(
 
   raw_hl_d = str(beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").strip()
   if is_pink:
-    _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI"}
-    hl_txt = " ".join(w.upper() if w.strip(".,!?:;&").upper() in _keep_upper else w.capitalize() for w in raw_hl_d.split())
+    _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI", "EU", "US", "UK", "UPI", "G20", "IPL", "ISL", "IST"}
+    def _pink_tc_tok_d(tok: str) -> str:
+      return "-".join(p.upper() if p.strip(".,!?:;&").upper() in _keep_upper else p.capitalize() for p in tok.split("-"))
+    hl_txt = " ".join(_pink_tc_tok_d(w) for w in raw_hl_d.split())
     hl_tr = 1.2
   else:
     hl_txt = raw_hl_d.upper()
@@ -1300,6 +1315,13 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         (r"\b(trump|united\s+states|u\.s\.|miami|washington)\b", "United States Stars and Stripes flag"),
         (r"\b(eisenkot|israel|israeli|jerusalem|netanyahu)\b", "Israeli blue-and-white Star of David national flag"),
         (r"\b(modi|india|indian|new\s+delhi)\b", "Indian saffron-white-green Ashoka Chakra tricolor flag"),
+        (r"\b(european\s+union|brussels|e\.u\.|india-eu)\b", "European Union blue flag with gold stars"),
+        (r"\b(putin|russia|russian|moscow)\b", "Russian white-blue-red tricolor national flag"),
+        (r"\b(zelensky|ukraine|ukrainian|kyiv)\b", "Ukrainian blue-and-yellow national flag"),
+        (r"\b(british|u\.k\.|london|burnham|starmer)\b", "United Kingdom Union Jack national flag"),
+        (r"\b(china|chinese|beijing|xi\s+jinping)\b", "Chinese red national flag"),
+        (r"\b(japan|japanese|tokyo)\b", "Japanese white flag with red sun circle"),
+        (r"\b(bangladesh|dhaka)\b", "Bangladeshi dark green flag with red circle"),
         (r"\b(canada|canadian|ottawa|carney)\b", "Canadian red-and-white Maple Leaf national flag"),
         (r"\b(sri\s+lanka|dissanayake|colombo)\b", "Sri Lankan lion national flag"),
     ]
@@ -1317,13 +1339,20 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         v_locks.append("wearing bright electric royal blue Indian national team jersey with saffron-orange shoulder accents")
       if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|rohit|kohli|virat|mandhana)\b", blob_l):
         v_locks.append("holding a wooden willow cricket bat with batting pads and helmet beside wooden cricket stumps on a green pitch")
-      if re.search(r"\bmohun\s+bagan\b", blob_l):
+      has_mb = bool(re.search(r"\bmohun\s+bagan\b", blob_l))
+      has_eb = bool(re.search(r"\beast\s+bengal\b", blob_l))
+      if has_mb and has_eb:
+        v_locks.append("Kolkata football derby players in maroon-and-green striped jerseys competing against players in red-and-gold halved jerseys inside a packed floodlit stadium")
+      elif has_mb:
         v_locks.append("wearing maroon and dark green vertical striped Mohun Bagan football jersey")
-      if re.search(r"\beast\s+bengal\b", blob_l):
+      elif has_eb:
         v_locks.append("wearing red and gold halved East Bengal football jersey")
 
     if reg_g == "WEATHER":
-      v_locks.append("pure outdoor scenic Kolkata Howrah Bridge, yellow taxis, misty winter morning skyline")
+      if re.search(r"\b(kolkata|bengal|hooghly|howrah)\b", blob_l):
+        v_locks.append("pure outdoor scenic Kolkata Howrah Bridge, yellow taxis, misty winter morning skyline")
+      else:
+        v_locks.append("pure outdoor scenic misty Indian winter morning skyline and hills, luminous natural atmosphere, no people")
     elif reg_g == "BEAUTY_WEATHER" and re.search(r"\b(intimate|period|menstrual|innerwear|hygiene|chafing|urinary|cotton\s+towel)\b", blob_l):
       v_locks.append(
           "serene sunlit pastel vanity flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh white chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure editorial wellness still life, no people"
@@ -1352,7 +1381,18 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       g_info["visual_locks"] = v_locks
 
   manifest_path = os.path.join(BG_ART_DIR, "cf_manifest.json")
-  fp_hash = hashlib.md5(json.dumps({"edition_id": timeline.get("edition_id", ""), "stories": {str(a): i.get("headlines", [])[:2] for a, i in sorted(grouped_stories.items())}}, sort_keys=True).encode("utf-8")).hexdigest()
+  fp_hash = hashlib.md5(
+      json.dumps(
+          {
+              "edition_id": timeline.get("edition_id", ""),
+              "stories": {
+                  str(a): [i.get("headlines", [])[:2], str(i.get("story_context", ""))[:120]]
+                  for a, i in sorted(grouped_stories.items())
+              },
+          },
+          sort_keys=True,
+      ).encode("utf-8")
+  ).hexdigest()
   prev_hash = ""
   if os.path.isfile(manifest_path):
     try:
@@ -1557,6 +1597,8 @@ def render_scroll_text_strip(
 
   content_h = max(y + pad_bot, (y + 20 + widget_h + 8) if widget_kind else 0)
   total_h = max(vh, content_h)
+  if measure_only:
+    return total_h, max(0, content_h - vh), content_h
   strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
   s_draw = ImageDraw.Draw(strip)
 

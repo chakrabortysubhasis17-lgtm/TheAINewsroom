@@ -64,7 +64,6 @@ VOICE_CANDIDATES = [
 ]
 DEFAULT_RATE = "+1%"
 DEFAULT_PITCH = "+0Hz"
-MAX_REEL_SECONDS = 300.0
 
 CANVAS_W = 1080
 CANVAS_H = 1920
@@ -173,11 +172,11 @@ def get_speaker_ass_color(speaker: str) -> str:
   return GUEST_ASS_PALETTE[idx]
 
 
-def sanitize_tts_text(text: str) -> str:
+def sanitize_tts_text(text: str, ensure_terminal_punct: bool = True) -> str:
   text = re.sub(r"[\u2014\u2013]", ", ", text)
   text = re.sub(r"\s+", " ", text).strip()
-  if text and text[-1] not in ".!?":
-    text += "."
+  if ensure_terminal_punct and text and text[-1] not in ".!?":
+    text = text.rstrip(",;:") + "."
   return text
 
 
@@ -445,6 +444,14 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
 # Legacy critical TTS guard list removed — Gemini Step 3A handles pronunciation
 
 
+class SpokenPhrase(BaseModel):
+  text: str = Field(description="Short spoken phrase copied cleanly from tts_spoken_line (2+ words, zero dropped words/digits).")
+  rate_delta: int = Field(description="Phrase speed delta from -6 (slow/grave/clear digits) to +6 (snappy hook/teasing).")
+  pitch_delta: int = Field(description="Phrase pitch delta in Hz from -5 (warm low/grave) to +5 (bright lift/surprise).")
+  gain_db: float = Field(default=0.0, description="Subtle word/phrase emphasis gain in dB from -1.0 to +1.8.")
+  pause_after_ms: int = Field(description="Pause after this phrase in ms: 55-180 (0 ignored on final phrase).")
+
+
 class DirectedTurn(BaseModel):
   turn_index: int = Field(description="Exact 0-based turn_index from input beat.")
   tts_spoken_line: str = Field(
@@ -464,6 +471,13 @@ class DirectedTurn(BaseModel):
   )
   pause_after_ms: int = Field(
       description="Natural beat pause after this turn in ms: 45-70 (snappy banter), 95-130 (normal), 170-240 (punchline/warm pause)."
+  )
+  phrases: List[SpokenPhrase] = Field(
+      default_factory=list,
+      description=(
+          "OPTIONAL phrase-level acting split (2 to 3 phrases) ONLY for key hooks, warnings, shocking numbers, "
+          "helplines, price contrasts, or emotional turns. Leave [] for tiny 3-6 word turns!"
+      ),
   )
 
 
@@ -591,7 +605,8 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
   if len(orig_words) >= 6:
     ratio = SequenceMatcher(None, orig_low, cand.lower()).ratio()
     len_drift = abs(len(cand_words) - len(orig_words)) / max(1, len(orig_words))
-    if ratio < 0.62 or len_drift > 0.38:
+    max_drift = 0.65 if len(orig_words) < 10 else 0.38
+    if ratio < 0.62 or len_drift > max_drift:
       print(
           f"     [Step 3A Guard] Over-rewrite blocked in {label} (sim={ratio:.2f}, drift={len_drift:.2f}); keeping original.",
           flush=True,
@@ -672,8 +687,9 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
   return " ".join(fixed_toks)
 
 
-def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot: str):
+def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot: str, edition_id: str = ""):
   """Step 3A: Uses Step 2's exact Flash-Lite models + recursive key rotation for Kolkata-style pronunciation & acting."""
+  from prompt_examples_loader import format_section_examples
   from step2_gemini_editor import call_gemini_structured, load_gemini_keys
 
   keys = load_gemini_keys()
@@ -726,6 +742,22 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
 - **Global Female Guests (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.):** Keep their authentic native cadence relaxed and crisp (`rate_delta: -3..+1`, `pitch_delta: -2..+2`)."""
     )
 
+    chunk_regs = {str(b.get("region") or "").upper() for b in chunk}
+    if slot_u == "PINK_BULLETIN":
+      voice_ex_key = "VOICE_PINK_SISTERS_GUEST"
+    elif slot_u == "OWLS_BOX":
+      voice_ex_key = "VOICE_OWLS_ADDA_DIDI"
+    elif chunk_regs & {"ASTROLOGY", "WEATHER", "BULLION", "MARKETS", "CULINARY"}:
+      voice_ex_key = "VOICE_NEWS_ANALYST_UTILITY"
+    else:
+      voice_ex_key = "VOICE_NEWS_BREAKING_EMPATHY"
+    voice_examples = format_section_examples(
+        "step3a_voice_direction",
+        voice_ex_key,
+        seed=f"{edition_id or slot_u}:{chunk[0]['beat_id']}",
+        header_label=f"PHRASE & WORD TONE EXAMPLES ({voice_ex_key} — 2 RANDOMIZED)",
+    )
+
     director_prompt = f"""
 You are the Executive Kolkata Voice, Pronunciation & Expression Director preparing scripts for neural Edge-TTS synthesis on **{slot_u}**.
 Subtitles keep the original written text—your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) so EVERY Indian speaker sounds naturally like an authentic **Kolkata-based Bengali woman in her 20s, 30s, or 40s** matched to the exact speaker and emotional situation.
@@ -741,6 +773,12 @@ Indian neural voices (`en-IN`) ALREADY pronounce everyday English words, numbers
   - Keep **100% of every fact, figure, number, name, and helpline** intact!
 
 {show_acting_guide}
+
+### 2. OPTIONAL PHRASE-LEVEL ACTING (`phrases` — 2 TO 3 SPANS ON KEY TURNS ONLY):
+- On hook lines, warnings, shocking figures, helplines, contrasts, or emotional shifts, split `tts_spoken_line` into **2 to 3 clean `phrases`** (joining them MUST reproduce `tts_spoken_line` word-for-word with zero dropped digits/names!).
+- Give the warning/hook phrase slightly brighter pitch + `+0.6` to `+1.2 dB` `gain_db` + `95–140ms` pause, slow down (`rate_delta: -4..-2`) on tragic tolls, recipes, and 4-digit helplines, and leave `phrases: []` on short 3–6 word lines.
+
+{voice_examples}
 
 Return EVERY `beat_id` and EVERY `turn_index` from the input chunk below without skipping a single one.
 
@@ -797,6 +835,34 @@ INPUT BEATS CHUNK:
             t["tts_rate_delta"] = max(-6, min(6, int(dt.get("rate_delta", 0))))
             t["tts_pitch_delta"] = max(-5, min(5, int(dt.get("pitch_delta", 0))))
             t["tts_pause_ms"] = max(40, min(260, int(dt.get("pause_after_ms", 100))))
+            raw_phrases = dt.get("phrases") or []
+            valid_p: list[dict] = []
+            if isinstance(raw_phrases, list) and 2 <= len(raw_phrases) <= 3:
+              all_ok = True
+              for ph in raw_phrases:
+                if not isinstance(ph, dict):
+                  all_ok = False
+                  break
+                p_txt = str(ph.get("text") or "").strip()
+                if len(re.findall(r"[A-Za-z0-9]+", p_txt)) < 2:
+                  all_ok = False
+                  break
+                valid_p.append({
+                    "text": p_txt,
+                    "rate_delta": max(-6, min(6, int(ph.get("rate_delta", 0)))),
+                    "pitch_delta": max(-5, min(5, int(ph.get("pitch_delta", 0)))),
+                    "gain_db": round(max(-1.0, min(1.8, float(ph.get("gain_db", 0.0)))), 2),
+                    "pause_after_ms": max(50, min(220, int(ph.get("pause_after_ms", 100)))),
+                })
+              if all_ok:
+                joined_p = " ".join(p["text"] for p in valid_p)
+                guarded_p = guard_tts_rewrite(t.get("line", ""), joined_p, label=f"{bid}[{t_i}]:phrases")
+                if re.sub(r"[^\w]", "", guarded_p.lower()) != re.sub(r"[^\w]", "", joined_p.lower()):
+                  print(f"     [Step 3A Guard] Phrase split altered text in {bid}[{t_i}]; using single-line turn.", flush=True)
+                  valid_p = []
+              else:
+                valid_p = []
+            t["tts_phrases"] = valid_p
       else:
         raw_solo = str(db.get("solo_tts_text") or "").strip()
         orig_b["tts_spoken_text"] = guard_tts_rewrite(orig_b.get("narration", ""), raw_solo, label=bid)
@@ -936,7 +1002,8 @@ async def synthesize_dialogue_beat(
       er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
 
     tail_p = line_raw.rstrip("\"'”’)] ")
-    q_pitch = +2 if tail_p.endswith("?") else (+1 if tail_p.endswith("!") else 0)
+    raw_q = +2 if tail_p.endswith("?") else (+1 if tail_p.endswith("!") else 0)
+    q_pitch = min(1, raw_q) if base_p >= 4 else raw_q
     if is_global_guest:
       r_int = max(-6, min(5, base_r + er))
       p_int = max(-4, min(4, base_p + ep + q_pitch))
@@ -944,8 +1011,8 @@ async def synthesize_dialogue_beat(
       r_int = max(-5, min(6, base_r + er))
       p_int = max(-5, min(5, base_p + ep + q_pitch))
     else:
-      r_int = max(-9, min(10, base_r + er))
-      p_int = max(-9, min(9, base_p + ep + q_pitch))
+      r_int = max(-9, min(9, base_r + er))
+      p_int = max(-8, min(7, base_p + ep + q_pitch))
     rate_str = f"{r_int:+d}%"
     pitch_str = f"{p_int:+d}Hz"
 
@@ -959,22 +1026,101 @@ async def synthesize_dialogue_beat(
     t_raw = f"{out_mp3}.t_raw_{t_idx}.mp3"
     t_clean = f"{out_mp3}.t_{t_idx}.mp3"
 
-    ok = await _tts_save_clause(spoken_line, t_raw, rate_str, pitch_str, voice_id)
-    if not ok:
+    async def _save_with_fallback(txt_in: str, dst_mp3: str, r_s: str, p_s: str, v_id: str) -> bool:
+      cur_v = _VOICE_FALLBACK_CACHE.get(v_id, v_id)
+      if await _tts_save_clause(txt_in, dst_mp3, r_s, p_s, cur_v):
+        return True
       fallback_voices: list[str] = []
       if accent in GLOBAL_FEMALE_VOICES:
-        fallback_voices.extend(v for v in GLOBAL_FEMALE_VOICES[accent][0] if v != voice_id)
+        fallback_voices.extend(v for v in GLOBAL_FEMALE_VOICES[accent][0] if v != cur_v)
       anchor_v = voice_cast["ANCHOR"][0]
-      if anchor_v not in fallback_voices and anchor_v != voice_id:
+      if anchor_v not in fallback_voices and anchor_v != cur_v:
         fallback_voices.append(anchor_v)
       for fb_v in fallback_voices:
-        print(f"     [TTS Fallback] Switching {spk} turn from {voice_id} -> {fb_v} (locked for run)...", flush=True)
-        ok = await _tts_save_clause(spoken_line, t_raw, "+0%", "+0Hz", fb_v)
-        if ok:
-          _VOICE_FALLBACK_CACHE[voice_id] = fb_v
+        print(f"     [TTS Fallback] Switching {spk} turn from {cur_v} -> {fb_v} (locked for run)...", flush=True)
+        if await _tts_save_clause(txt_in, dst_mp3, "+0%", "+0Hz", fb_v):
+          _VOICE_FALLBACK_CACHE[cur_v] = fb_v
           if accent in _GLOBAL_VOICE_CACHE:
             _GLOBAL_VOICE_CACHE[accent] = (fb_v, base_r, base_p)
+          return True
+      return False
+
+    ok = False
+    phrase_timings: list[tuple[int, float, float]] = []
+    tts_phrases = turn.get("tts_phrases") or []
+    if 2 <= len(tts_phrases) <= 3:
+      p_files: list[str] = []
+      p_all_ok = True
+      for p_idx, ph in enumerate(tts_phrases):
+        is_last_ph = (p_idx == len(tts_phrases) - 1)
+        ph_raw_txt = str(ph.get("text") or "").strip()
+        ph_spoken = apply_critical_tts_guard(sanitize_tts_text(ph_raw_txt, ensure_terminal_punct=is_last_ph))
+        ph_tail = ph_raw_txt.rstrip("\"'”’)] ")
+        raw_ph_q = +2 if ph_tail.endswith("?") else (+1 if ph_tail.endswith("!") else 0)
+        ph_q = min(1, raw_ph_q) if base_p >= 4 else raw_ph_q
+        if is_global_guest:
+          p_r = max(-6, min(5, base_r + int(ph.get("rate_delta", 0))))
+          p_p = max(-4, min(4, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+        elif is_news:
+          p_r = max(-5, min(6, base_r + int(ph.get("rate_delta", 0))))
+          p_p = max(-5, min(5, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+        else:
+          p_r = max(-9, min(9, base_r + int(ph.get("rate_delta", 0))))
+          p_p = max(-8, min(7, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+        g_db = max(-1.0, min(1.8, float(ph.get("gain_db", 0.0))))
+        p_gap = max(0.05, min(0.22, float(ph.get("pause_after_ms", 100)) / 1000.0)) if not is_last_ph else 0.0
+        p_pad = f",apad=pad_dur={p_gap:.3f}" if p_gap > 0.01 else ""
+        vol_f = f",volume={g_db:.2f}dB" if abs(g_db) >= 0.05 else ""
+        p_raw = f"{out_mp3}.t{t_idx}_p_raw_{p_idx}.mp3"
+        p_clean = f"{out_mp3}.t{t_idx}_p_{p_idx}.mp3"
+        if not await _save_with_fallback(ph_spoken, p_raw, f"{p_r:+d}%", f"{p_p:+d}Hz", voice_id):
+          p_all_ok = False
           break
+        p_af = (
+            "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
+            "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-64dB,"
+            "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-60dB,areverse,"
+            f"afade=t=in:st=0:d=0.004,areverse,afade=t=in:st=0:d=0.010,areverse{vol_f}{p_pad}"
+        )
+        await asyncio.to_thread(
+            subprocess.run,
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", p_raw, "-af", p_af,
+                "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k",
+                p_clean,
+            ],
+            check=True,
+        )
+        if os.path.exists(p_raw):
+          os.remove(p_raw)
+        p_dur = get_audio_duration(p_clean)
+        phrase_timings.append((max(1, len(ph_raw_txt.split())), max(0.08, p_dur - p_gap), p_dur))
+        p_files.append(p_clean)
+      if p_all_ok and len(p_files) == len(tts_phrases):
+        p_list = f"{out_mp3}.t{t_idx}.plist.txt"
+        with open(p_list, "w", encoding="utf-8") as pf:
+          for pf_path in p_files:
+            pf.write(f"file '{os.path.abspath(pf_path).replace(os.sep, '/')}'\n")
+        await asyncio.to_thread(
+            subprocess.run,
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-f", "concat", "-safe", "0", "-i", p_list,
+                "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "24000", "-ac", "1",
+                t_raw,
+            ],
+            check=True,
+        )
+        if os.path.exists(p_list):
+          os.remove(p_list)
+        ok = os.path.isfile(t_raw) and os.path.getsize(t_raw) > 400
+      for pf_path in p_files:
+        if os.path.exists(pf_path):
+          os.remove(pf_path)
+
+    if not ok:
+      ok = await _save_with_fallback(spoken_line, t_raw, rate_str, pitch_str, voice_id)
     if not ok:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 
@@ -1007,13 +1153,39 @@ async def synthesize_dialogue_beat(
 
     t_dur = get_audio_duration(t_clean)
     speech_dur = max(0.15, t_dur - gap_after)
-    for ev in estimate_word_events(clean_line, speech_dur):
-      word_events.append({
-          "word": ev["word"],
-          "start": cursor + ev["start"],
-          "end": cursor + ev["end"],
-          "speaker": spk,
-      })
+    if phrase_timings and ok and len(phrase_timings) == len(tts_phrases):
+      all_cl_words = clean_line.split()
+      tot_ph_w = sum(pt[0] for pt in phrase_timings)
+      tot_ph_dur = sum(pt[2] for pt in phrase_timings)
+      scale_t = (speech_dur / tot_ph_dur) if tot_ph_dur > 0.05 else 1.0
+      w_pos = 0
+      p_cur = 0.0
+      for pi, (pw_cnt, p_sp_d, p_tot_d) in enumerate(phrase_timings):
+        if pi == len(phrase_timings) - 1:
+          slice_w = all_cl_words[w_pos:]
+        else:
+          take_n = max(1, int(round(len(all_cl_words) * (pw_cnt / max(1, tot_ph_w)))))
+          remain_p = len(phrase_timings) - 1 - pi
+          take_n = min(take_n, max(1, len(all_cl_words) - w_pos - remain_p))
+          slice_w = all_cl_words[w_pos : w_pos + take_n]
+          w_pos += len(slice_w)
+        if slice_w:
+          for ev in estimate_word_events(" ".join(slice_w), max(0.06, p_sp_d * scale_t)):
+            word_events.append({
+                "word": ev["word"],
+                "start": cursor + p_cur + ev["start"],
+                "end": cursor + p_cur + ev["end"],
+                "speaker": spk,
+            })
+        p_cur += p_tot_d * scale_t
+    else:
+      for ev in estimate_word_events(clean_line, speech_dur):
+        word_events.append({
+            "word": ev["word"],
+            "start": cursor + ev["start"],
+            "end": cursor + ev["end"],
+            "speaker": spk,
+        })
     cursor += t_dur
     turn_files.append(t_clean)
 
@@ -1100,9 +1272,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       current = []
     current.append(w)
     clean_tok = w["word"].strip(".,!?:;\"'").lower()
-    if clean_tok in _keep_with_next and len(current) <= words_per_caption:
+    cur_chars = sum(len(x["word"]) + 1 for x in current)
+    if clean_tok in _keep_with_next and len(current) < words_per_caption and cur_chars <= 30:
       continue
-    if len(current) >= words_per_caption or (
+    if len(current) >= words_per_caption or cur_chars >= 36 or (
         w["word"].endswith((".", "!", "?")) and len(current) >= 3
     ):
       chunks.append(current)
@@ -1198,7 +1371,7 @@ async def run_audio_pipeline():
   cursor_sec = 0.0
 
   slot = (package.get("edition_slot") or "MORNING").upper()
-  direct_pronunciation_and_acting_with_gemini(beats, slot)
+  direct_pronunciation_and_acting_with_gemini(beats, slot, edition_id=str(package.get("edition_id") or ""))
   voice_cast = await resolve_show_voice_cast(slot)
   anchor_voice = voice_cast["ANCHOR"][0]
   print(f"[Step 3] Synthesizing {len(beats)} expressive beats for {slot}...", flush=True)

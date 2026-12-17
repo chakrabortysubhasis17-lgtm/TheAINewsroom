@@ -11,6 +11,8 @@ PACKAGE_JSON = os.path.join(BASE_DIR, "broadcast_package.json")
 DOSSIER_JSON = os.path.join(BASE_DIR, "build", "deep_research_dossier.json")
 TIMELINE_JSON = os.path.join(BASE_DIR, "build", "timeline.json")
 DESC_TXT = os.path.join(BASE_DIR, "desc.txt")
+CAPTION_SHORT_TXT = os.path.join(BASE_DIR, "caption_short.txt")
+FIRST_COMMENT_TXT = os.path.join(BASE_DIR, "first_comment.txt")
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_FB_CHARS = 2190
@@ -19,14 +21,14 @@ TOP_WIDENET_TAGS = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
 UNIVERSAL_REELS_TAGS = ["#FacebookReels", "#ReelsIndia"]
 
 PINK_HASHTAG_CLUSTERS = {
-    "general": ["#WomenTips", "#GirlsHacks", "#DailyTipsForWomen", "#LifeHacksForGirls", "#WomenLifestyle", "#TrendingReels"],
-    "beauty": ["#BeautyTips", "#SkincareTips", "#MakeupHacks", "#NaturalBeauty", "#GlowingSkinTips", "#WomenBeauty", "#FBReels", "#ViralReels"],
-    "fashion": ["#FashionTips", "#StylingHacks", "#WomenFashion", "#OutfitIdeas", "#StyleTipsForWomen", "#DesiFashion", "#ExplorePage"],
-    "wellness": ["#WomensHealth", "#SelfCareTips", "#WellnessForWomen", "#HealthyHabits", "#FitnessTipsForWomen", "#WomenEmpowerment", "#Trending"],
+    "general": ["#WomenTips", "#GirlsHacks", "#DailyTipsForWomen", "#LifeHacksForGirls", "#WomenLifestyle"],
+    "beauty": ["#BeautyTips", "#SkincareTips", "#MakeupHacks", "#NaturalBeauty", "#GlowingSkinTips", "#WomenBeauty"],
+    "fashion": ["#FashionTips", "#StylingHacks", "#WomenFashion", "#OutfitIdeas", "#StyleTipsForWomen", "#DesiFashion"],
+    "wellness": ["#WomensHealth", "#SelfCareTips", "#WellnessForWomen", "#HealthyHabits", "#FitnessTipsForWomen", "#WomenEmpowerment"],
 }
 
 OWLS_HASHTAG_CLUSTERS = {
-    "general": ["#OwlsBox", "#LateNightAdda", "#NightOwlsIndia", "#KolkataNightlife", "#TrendingReels", "#ExplorePage", "#ViralReels"],
+    "general": ["#OwlsBox", "#LateNightAdda", "#NightOwlsIndia", "#KolkataNightlife"],
     "cinema_ott": ["#MovieReviews", "#CinemaReview", "#OTTReviews", "#WebSeriesIndia", "#AnimeIndia", "#NetflixIndia", "#Hoichoi", "#MustWatch"],
     "travel_sports": ["#IndianTravel", "#WeekendGetawayKolkata", "#OffbeatIndia", "#IndianSports", "#CricketIndia", "#ComebackStory", "#MotivationIndia"],
     "night_hacks": ["#HomeRemedies", "#SleepTips", "#MidnightSnacks", "#LifeHacksIndia", "#TechTipsIndia", "#DailyRashifal", "#WellnessIndia"],
@@ -102,13 +104,22 @@ class Option2FacebookPost(BaseModel):
       description=(
           "Mattress-Rule Visceral Hook (10-15 words, Title Case, ZERO emojis, ZERO hashtags, use CRISP DIGITS): "
           "For News, put the reader inside real human/wallet stakes (e.g. '57 Miners Trapped in Pitch Darkness & Holiday Flights Cancelled Till Dec 31 — Who Pays?'). "
-          "For Pink/Owl's Box, paint a lived sensory moment + fix (e.g. 'Dry Winter Lips & Back Pain? Picture This 2-Minute Honey-Malai & Core Reset!')."
+          "For Pink/Owl's Box, paint a lived sensory moment + fix (e.g. 'Dry Winter Lips & Back Pain? Picture This 2-Minute Besan-Curd & Core Reset!')."
       )
   )
   lead_teaser: str = Field(
       description=(
           "1 ultra-tight wide-net keyword sentence (12-18 words, ZERO emojis, ZERO hashtags) naming the remaining high-search "
-          "topics in today's episode so Line 1 hashtags + lead_boom_catchphrase + lead_teaser fit strictly inside the first 400 characters."
+          "topics in today's episode."
+      )
+  )
+  short_all_keywords_line: str = Field(
+      description=(
+          "STRICTLY 180 to 235 characters total (ZERO emojis, ZERO hashtags, crisp digits like 12.9°C, 45°, 8.8/10, ₹500): "
+          "One punchy, complete keyword-packed line naming EVERY SINGLE segment's core topic/entity/title ONCE with zero repetition "
+          "(e.g. 'Emerald wing kajal, raw Tussar drape & 12.9°C thermal cream — plus gym calf raises, methi-almond mix, 45° saree "
+          "portraits, Freida Pinto's Netflix hit (8.8/10), Crunchyroll anime & 500 Dhenkanal women farmers turning directors!'). "
+          "Used as Line 2 of BOTH caption_short.txt and desc.txt so Line 1 hashtags + Line 2 ALWAYS fit strictly inside 400 characters."
       )
   )
   top_headlines: List[HeadlineItem] = Field(
@@ -265,13 +276,17 @@ def _strip_emoticons(text: str) -> str:
   return re.sub(r" {2,}", " ", cleaned).strip()
 
 
-def _strip_prose_artifacts(text: str) -> str:
+def _strip_prose_artifacts(text: str, strip_slug_prefix: bool = True) -> str:
   s = _strip_emoticons(str(text or "").replace("**", ""))
   # Strip any stray timestamps ('00:13 -', '[01:36]') or inline #hashtags past Line 1
   s = re.sub(r"^\s*\[?\d{1,2}:\d{2}\]?\s*[-–—:]?\s*", "", s)
   s = re.sub(r"#([A-Za-z0-9_]+)", r"\1", s)
-  # Strip robotic ALL-CAPS prefix slugs if Gemini emits one (e.g. 'SHAKHA POLA FUSION: ...')
-  s = re.sub(r"^[A-Z0-9&/\-\s]{4,42}:\s+", "", s)
+  s = re.sub(r"\b(\d+(?:\.\d+)?)\s*degrees?\s+Celsius\b", r"\1°C", s, flags=re.I)
+  s = re.sub(r"\b(\d+(?:\.\d+)?)\s*out\s+of\s+10\b", r"\1/10", s, flags=re.I)
+  s = re.sub(r"\b(\d+)\s*-?\s*degrees?\b", r"\1°", s, flags=re.I)
+  if strip_slug_prefix:
+    # Strip robotic ALL-CAPS prefix slugs if Gemini emits one (e.g. 'SHAKHA POLA FUSION: ...')
+    s = re.sub(r"^[A-Z0-9&/\-\s]{4,42}:\s+", "", s)
   return re.sub(r" {2,}", " ", s).strip()
 
 
@@ -290,40 +305,47 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
 
   boom = _strip_prose_artifacts(payload.lead_boom_catchphrase)
   teaser = _strip_prose_artifacts(chai_clean_re.sub("settle in for the night", payload.lead_teaser))
+  short_all = _strip_prose_artifacts(chai_clean_re.sub("settle in for the night", getattr(payload, "short_all_keywords_line", "") or ""))
   voice_q = _strip_prose_artifacts(payload.your_voice_question)
 
   if slot_up == "PINK_BULLETIN":
     teaser = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "Today's afternoon adda", teaser, flags=re.I)
     teaser = re.sub(r"\bthis\s+morning\b", "today", teaser, flags=re.I)
+    short_all = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "today's afternoon", short_all, flags=re.I)
 
-  # Keep Line 2 (Problem-Fix Hook + Wide-Net Keywords) <= 210 chars so Line 1 hashtags + Line 2 ALWAYS fit inside 400 chars
-  line2 = f"{boom} {teaser}".strip()
-  if len(line2) > 210:
-    cut = line2[:210]
-    last_end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "), cut.rfind(", "))
-    if last_end >= 110:
-      line2 = cut[: last_end + 1].rstrip(", ")
+  # Line 2: All-segment keyword summary (target 180-240 chars, hard fallback cap 250) leaving >=149 chars for Line 1 hashtags inside 400 chars
+  line2 = short_all if len(short_all) >= 80 else f"{boom} {teaser}".strip()
+  if len(line2) > 250:
+    cut = line2[:250]
+    last_end = max(cut.rfind("! "), cut.rfind("? "), cut.rfind(". "), cut.rfind("; "), cut.rfind(" — "), cut.rfind(", "))
+    if last_end >= 145:
+      line2 = cut[: last_end + 1].rstrip(",; —")
       if line2 and line2[-1] not in ".!?":
-        line2 += "."
+        line2 += "!"
     else:
       sp = cut.rfind(" ")
-      line2 = (cut[:sp].rstrip(",; ") + ".") if sp >= 100 else cut
+      line2 = (cut[:sp].rstrip(",; —") + "!") if sp >= 130 else cut
 
-  # Pack 100% of broad + episode entity/hack hashtags into Line 1 strictly within the first 400 chars
+  # Pack core geo/show tags + today's episode entity tags + top category tags strictly inside (400 - len(line2) - 1) chars (ZERO generic filler!)
   if slot_up == "PINK_BULLETIN":
-    anchor_tags = ["#Kolkata", "#WestBengal", "#BeautyTips", "#SkincareTips", "#FashionTips", "#HomeRemedies"]
+    core_tags = ["#Kolkata", "#WestBengal", "#PinkBulletin"]
+    cat_tags = ["#BeautyTips", "#FashionTips", "#OTTReviews", "#SkincareTips", "#AnimeIndia", "#WomensHealth", "#SelfieTips"]
   elif slot_up == "OWLS_BOX":
-    anchor_tags = ["#Kolkata", "#WestBengal", "#MovieReviews", "#OTTReviews", "#AnimeIndia", "#IndianTravel"]
+    core_tags = ["#Kolkata", "#WestBengal", "#OwlsBox"]
+    cat_tags = ["#MovieReviews", "#OTTReviews", "#AnimeIndia", "#IndianTravel", "#IndianSports", "#HomeRemedies", "#DailyRashifal"]
   elif slot_up == "EVENING":
-    anchor_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews", "#StockMarketIndia", "#GoldRate"]
+    core_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
+    cat_tags = ["#StockMarketIndia", "#GoldRate", "#KolkataWeather", "#BengaliFood"]
   else:
-    anchor_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews", "#BreakingNews", "#KolkataWeather"]
+    core_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
+    cat_tags = ["#BreakingNews", "#DailyRashifal", "#GoldRate", "#Nifty50", "#KolkataWeather"]
 
+  filler_tags = {"#viralreels", "#trendingreels", "#explorepage", "#fbreels", "#trending", "#viral"}
   merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
   fallback_cluster = build_bottom_hashtags(package, merged_entity_tags).split()
-  candidate_pool = anchor_tags + merged_entity_tags + fallback_cluster + ["#FacebookReels", "#ReelsIndia"]
+  candidate_pool = core_tags + merged_entity_tags + cat_tags + fallback_cluster
 
-  max_line1_chars = max(130, 400 - len(line2) - 1)
+  max_line1_chars = max(125, 400 - len(line2) - 1)
   chosen_tags: List[str] = []
   seen_low: set[str] = set()
   cur_len = 0
@@ -332,7 +354,7 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     if not norm:
       continue
     low = norm.lower()
-    if low in seen_low:
+    if low in seen_low or low in filler_tags:
       continue
     if slot_up in ("PINK_BULLETIN", "OWLS_BOX") and low in {"#indianews", "#worldnews", "#breakingnews"}:
       continue
@@ -342,7 +364,7 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     chosen_tags.append(norm)
     seen_low.add(low)
     cur_len += add_len
-    if len(chosen_tags) >= 16:
+    if len(chosen_tags) >= 12:
       break
   line1_tags = " ".join(chosen_tags)
 
@@ -361,7 +383,7 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       body_lines.append(summ)
 
   if slot_up in ("MORNING", "EVENING"):
-    res_list = [_strip_prose_artifacts(r) for r in (payload.helpful_resources or []) if r and r.strip()][:3]
+    res_list = [_strip_prose_artifacts(r, strip_slug_prefix=False) for r in (payload.helpful_resources or []) if r and r.strip()][:3]
     if not res_list:
       res_list = ["Cyber Fraud 1930 (cybercrime.gov.in)", "Kolkata Police 100", "IMD mausam.imd.gov.in"]
     resources_line = "Helplines: " + " | ".join(res_list)
@@ -427,10 +449,25 @@ def generate_descriptions():
 
   from google import genai
   from google.genai import types
+  from prompt_examples_loader import format_section_examples
   from step2_gemini_editor import MODEL_CANDIDATES, SAFETY_SETTINGS, clean_and_parse_json, load_gemini_keys
 
   keys = load_gemini_keys()
   slot_code = str(package.get("edition_slot", "DAILY")).upper()
+  desc_key = "DESC_PINK" if slot_code == "PINK_BULLETIN" else ("DESC_OWLS" if slot_code == "OWLS_BOX" else "DESC_NEWS")
+  desc_excl: tuple[str, ...] = ()
+  if slot_code == "PINK_BULLETIN":
+    s1_beats = ((package.get("top_stories") or [{}])[0]).get("beats") or []
+    s1_txt = " ".join(f"{b.get('screen_headline', '')} {b.get('narration', '')}" for b in s1_beats).lower()
+    if not re.search(r"\b(intimate|period|menstrual|vaginal|gynecolog|gynaecolog|innerwear)\b", s1_txt):
+      desc_excl = ("INTIMATE_HYGIENE",)
+  desc_examples = format_section_examples(
+      "step6_social_desc",
+      desc_key,
+      seed=f"{package.get('edition_id', slot_code)}:desc",
+      exclude_subtopics=desc_excl,
+      header_label=f"TOP-400-CHAR CAPTION EXAMPLES ({desc_key} — 2 RANDOMIZED, FRAMING ONLY)",
+  )
   is_morning_8 = slot_code == "MORNING"
   per_item_words = (
       "20–28 words (1–2 crisp, natural editorial sentences with exact spoken recipes, numbers, ratings, colors, or legal caveats — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefix!)"
@@ -456,11 +493,10 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 1. **STRICT VIDEO-TO-DESCRIPTION TRUTH LOCK (ZERO MISMATCHES ALLOWED!):**
    - Treat `stories[].narration`, `headline`, `bullets`, and `visual_stats` (what viewers actually hear and see in the final video) as the **STRICT SINGLE SOURCE OF TRUTH**.
    - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
-2. **Mattress-Rule Hook & First-400-Char Wide-Net Lead (`lead_boom_catchphrase`, `lead_teaser` — ZERO EMOJIS, ZERO HASHTAGS, CRISP DIGITS):**
-   - Frame `lead_boom_catchphrase` using **the Mattress Rule (10–15 words, Title Case, ZERO emojis/hashtags, CRISP DIGITS)**: put the reader inside real human/wallet stakes on News (never force `"Try This Safety Audit!"` onto disasters) or inside a vivid lived sensory moment on Pink/Owl's Box.
-   - Write `lead_teaser` as **1 ultra-tight wide-net keyword sentence (12–18 words, ZERO emojis/hashtags)** listing the other high-search topics covered today so Line 1 hashtags + `lead_boom_catchphrase` + `lead_teaser` stay strictly inside the **first 400 characters**!
-   - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as natural editorial prose (NO emojis, NO timestamps, NO `ALL-CAPS SLUG:` prefixes, NO `#` hashtags).
-   - Put your 8–10 highest-search ASCII PascalCase episode tags (`#ChinakuriMineBlast`, `#StockMarketIndia`, `#KolkataGoldRate`, `#DunePartThree`) inside `fb_high_search_hashtags` — NEVER use stylized Unicode math fonts!
+2. **All-Segment First-400-Char Top Block (`short_all_keywords_line`, `fb_high_search_hashtags` — ZERO EMOJIS, CRISP DIGITS):**
+   - Write `short_all_keywords_line` as **ONE tight, punchy, complete line strictly between 180 and 235 characters** (ZERO emojis, ZERO hashtags, use `°C`, `°`, `/10`, `₹` — NEVER spell out `"degree Celsius"` or `"out of 10"`) that names **EVERY SINGLE segment's core keyword/entity/title ONCE** with zero repetition, so Line 1 hashtags + `short_all_keywords_line` fit strictly inside the **first 400 characters** of BOTH `desc.txt` and `caption_short.txt` without cutting off a single segment!
+   - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as natural editorial prose (NO emojis, NO timestamps, NO `ALL-CAPS SLUG:` prefixes, NO `#` hashtags, crisp `°C`, `°`, `/10`, `₹` digits).
+   - **STRICT HASHTAG-TO-PROSE TRUTH LOCK:** Put 6–8 highest-search ASCII PascalCase episode tags (`#ChinakuriMineBlast`, `#TussarSilk`, `#UnaccustomedEarth`, `#SkipAndLoafer`) inside `fb_high_search_hashtags`. Every entity hashtag MUST match a title, fabric, place, or person actually spoken in `stories[].narration` AND named in `top_headlines` — NEVER emit orphan hashtags (e.g. never tag a movie title that wasn't covered in `top_headlines`) and NEVER use filler tags like `#ViralReels` or `#TrendingReels`!
 3. **`top_headlines` (Mattress-Rule Human-Impact Prose + Crisp Digits — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefixes; keep STRICTLY {per_item_words} per item!):**
    - Lead each micro-paragraph with **human impact or lived stakes** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
@@ -471,7 +507,9 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**
    - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.
    - Proofread every word, proper noun, show title, Indian city, and hashtag letter-by-letter—ZERO typos, ZERO stray letters, and ZERO doubled words.
-   - `your_voice_question` must be ONE relatable middle-class either/or question on Story #1 (use `package.your_voice_debate_cta` if provided).
+   - `your_voice_question` must be ONE relatable middle-class either/or question strictly anchored in a topic/fabric/story ACTUALLY featured in today's spoken `stories[].narration` (e.g. raw Tussar silk if Segment #2 is Tussar — NEVER invent Jamdani or another episode's garment/story!).
+
+{desc_examples}
 
 BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
 {json.dumps({
@@ -545,14 +583,23 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
                 break
           parsed_dict = clean_and_parse_json(raw_text)
           payload_obj = Option2FacebookPost(**parsed_dict)
-          ranks_present = {int(getattr(it, "story_rank", 0) or 0) for it in payload_obj.top_headlines}
+          ranks_present = {int(getattr(it, "story_rank", 0) or 0) for it in payload_obj.top_headlines if int(getattr(it, "story_rank", 0) or 0) >= 1}
           expected_show_cnt = len(package.get("top_stories") or [])
           has_all_show_chapters = (
-              1 in ranks_present and len(payload_obj.top_headlines) >= expected_show_cnt
+              1 in ranks_present and len(ranks_present) >= expected_show_cnt
           )
           cand_txt = assemble_option2_post(payload_obj, package)
-          first_two = "\n".join(cand_txt.splitlines()[:2])
-          if len(cand_txt) >= 950 and has_all_show_chapters and len(first_two) <= 400:
+          cand_lines = cand_txt.splitlines()
+          first_two = "\n".join(cand_lines[:2])
+          short_raw_len = len(_strip_prose_artifacts(getattr(payload_obj, "short_all_keywords_line", "") or ""))
+          line1_tag_cnt = len(cand_lines[0].split()) if cand_lines else 0
+          if (
+              len(cand_txt) >= 950
+              and has_all_show_chapters
+              and len(first_two) <= 400
+              and 110 <= short_raw_len <= 255
+              and line1_tag_cnt >= 7
+          ):
             print(
                 f"[Gemini Call 3 - Facebook Desc] OK via Key {idx} ({model_name}) in {time.perf_counter() - t_req:.1f}s "
                 f"(top_block={len(first_two)}/400 chars, total={len(cand_txt)} chars).",
@@ -592,7 +639,20 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
     out.write(facebook_desc.strip() + "\n")
     out.flush()
 
-  print(f"[OK] Saved Option 2 Facebook description ({len(facebook_desc)} chars) to: {DESC_TXT}", flush=True)
+  desc_lines = facebook_desc.strip().splitlines()
+  short_cap = "\n".join(desc_lines[:2]).strip()
+  pinned_body = "\n".join(desc_lines[2:]).strip()
+  with open(CAPTION_SHORT_TXT, "w", encoding="utf-8-sig") as out_s:
+    out_s.write(short_cap + "\n")
+  with open(FIRST_COMMENT_TXT, "w", encoding="utf-8-sig") as out_c:
+    out_c.write(pinned_body + "\n")
+
+  print(
+      f"[OK] Saved full desc ({len(facebook_desc)} chars) -> {DESC_TXT} | "
+      f"<=400-char caption ({len(short_cap)} chars) -> {CAPTION_SHORT_TXT} | "
+      f"pinned comment -> {FIRST_COMMENT_TXT}",
+      flush=True,
+  )
 
 
 if __name__ == "__main__":

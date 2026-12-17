@@ -23,6 +23,12 @@ from evergreen_rotation import (
     find_evergreen_repeats,
     record_evergreen_history,
 )
+from prompt_examples_loader import (
+    format_global_guardrails,
+    format_news_examples,
+    format_section_examples,
+    new_episode_state,
+)
 
 DB_PATH = "news_pipeline.db"
 OUTPUT_JSON = "broadcast_package.json"
@@ -852,7 +858,7 @@ class VisualBeat(BaseModel):
   dialogue_turns: List[DialogueTurn] = Field(
       default_factory=list,
       description=(
-          "REQUIRED on ALL shows: for MORNING/EVENING News, Slide 1 has ANANYA reading solo (1-2 turns) and Slides 2-3 "
+          "REQUIRED on ALL shows: for MORNING/EVENING News, Slide 1 has ANANYA reading solo (3 crisp turns) and Slides 2-3 "
           "are a 2-woman Indian discussion between ANANYA and MEERA (3-4 turns). For PINK_BULLETIN & OWLS_BOX, emit "
           "5 to 7 cozy turns per beat (including today's rotating global female guests)."
       ),
@@ -2093,25 +2099,39 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             "AXISBANK": "Axis Bank", "KOTAKBANK": "Kotak Bank", "SUNPHARMA": "Sun Pharma",
             "BAJFINANCE": "Bajaj Finance", "BHARTIARTL": "Bharti Airtel",
             "TATAMOTORS": "Tata Motors", "ADANIENT": "Adani Enterprises", "RELIANCE": "Reliance",
+            "ITC": "ITC", "MARUTI": "Maruti Suzuki", "NTPC": "NTPC",
+            "ONGC": "ONGC", "TITAN": "Titan", "WIPRO": "Wipro",
         }
         nifty_p = (idx_map.get("NIFTY_50") or {}).get("price")
         if nifty_p:
           nifty_str = f"{nifty_p:,.1f}"
           b["hero_stat"] = f"NIFTY {nifty_p:,.0f}"
           tks_sync = [f"Nifty stands at {nifty_str}"]
+          chips_sync = []
           if buys:
             b0 = buys[0]
             b_name = ticker_names.get(b0["symbol"], b0["symbol"])
             tks_sync.append(f"Buy {b_name} on dips near ₹{b0['buy_zone_inr']}")
+            chips_sync.append(f"BUY: {b0['symbol']} ₹{b0['buy_zone_inr']}")
           if avoids:
             a0 = avoids[0]
             a_name = ticker_names.get(a0["symbol"], a0["symbol"])
             tks_sync.append(f"Avoid fresh buying in {a_name} at ₹{a0['current_price_inr']}")
+            chips_sync.append(f"AVOID: {a0['symbol']} ₹{a0['current_price_inr']}")
           b["card_takeaways"] = tks_sync[:3]
-          # Replace stale hallucinated Nifty / stock prices & raw tickers in spoken lines
+          if chips_sync:
+            b["screen_bullets"] = chips_sync[:2]
+          # Replace stale hallucinated Nifty / stock prices & raw tickers in spoken lines (respecting weekends!)
           b_sym_spoken = ticker_names.get(buys[0]["symbol"], buys[0]["symbol"]) if buys else ""
           a_sym_spoken = ticker_names.get(avoids[0]["symbol"], avoids[0]["symbol"]) if avoids else ""
-          open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from" if str(edition_slot).upper() == "MORNING" else "Dalal Street closed with Nifty at"
+          day_ctx_m = live_grounding_data.get("day_and_holiday_context") or {}
+          is_mkt_open = day_ctx_m.get("nse_market_open_today", True)
+          if not is_mkt_open:
+            open_lbl = "Markets are closed for the weekend, with Nifty resting at"
+          elif str(edition_slot).upper() == "MORNING":
+            open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from"
+          else:
+            open_lbl = "Dalal Street closed with Nifty at"
           t0_line = f"{open_lbl} {nifty_str} points."
           t1_parts = []
           if buys:
@@ -2171,9 +2191,9 @@ def get_daily_pink_blueprint(now_ist: datetime, recently_aired: Optional[List[di
       {"key": "BEAUTY:CHALER_GURO_RAW_MILK_GLOW", "subtopic": "Bengali Kitchen Exfoliation", "focus": "Soaked chaler guro (rice flour) + raw milk gentle brightening paste made at home (exact spoon ratio, 8-minute soft polish)"},
       {"key": "BEAUTY:OFFICE_LOW_MESSY_BUN_GAJRA", "subtopic": "Quick Hairstyles", "focus": "3-minute twist-and-pin low messy bun for office-to-biye-bari transition with optional Gariahat fresh gajra (flower garland) upgrade"},
       {"key": "BEAUTY:HOODED_EYE_TIGHTLINE_TRICK", "subtopic": "Eyeliner & Eye Shape Hacks", "focus": "Tightlining upper waterline + micro-flick eyeliner for hooded or deep-set eyes so lids look lifted without panda smudges"},
-      {"key": "BEAUTY:SHORSHER_TAEL_METHI_HAIR_MASK", "subtopic": "Bengali Home Hair Care", "focus": "Warm shorsher tael (mustard oil) + soaked methi (fenugreek) seeds pre-wash scalp oil made at home to stop winter hair fall"},
+      {"key": "BEAUTY:SHORSHER_TAEL_METHI_HAIR_MASK", "subtopic": "Bengali Home Hair Care", "focus": "Warm shorsher tael (mustard oil) + soaked methi (fenugreek) seeds pre-wash scalp oil made at home to nourish dry winter scalps and reduce hair breakage"},
       {"key": "BEAUTY:MINIMAL_ALTA_NAIL_GROOMING", "subtopic": "Nail, Alta & Hand Grooming", "focus": "Home lemon-sugar cuticle soak, clean short-squoval nail shaping & modern thin-line Bengali alta (red lac dye) festive design"},
-      {"key": "BEAUTY:BESAN_MALAI_GULAB_JAL_PACK", "subtopic": "Bengali Kitchen Glow Pack", "focus": "Besan (gram flour) + fresh malai (milk cream) + gulab jal (rose water) home ubtan with exact measurements for dry skin"},
+      {"key": "BEAUTY:BESAN_MALAI_GULAB_JAL_PACK", "subtopic": "Bengali Kitchen Glow Pack", "focus": "Besan (gram flour) + tok doi (plain curd) + gulab jal (rose water) 10-minute rinse-off home ubtan (add 1/2 tsp malai only for very dry skin, skip malai if acne-prone)"},
       {"key": "BEAUTY:FRIZZ_FREE_SIDE_BRAID_HACK", "subtopic": "Humidity-Proof Hairstyles", "focus": "Taming Kolkata humidity baby-hair frizz using 2 drops of aloe gel on a clean toothbrush + soft crown-volume side braid"},
       {"key": "BEAUTY:WHEATISH_LIP_UNDERTONE_MATCH", "subtopic": "Lipstick & Undertone Guide", "focus": "Finding flattering terracotta, rose-brown & berry lip shades for warm Bengali wheatish/dusky skin + Vaseline-blush tint hack"},
       {"key": "BEAUTY:NEEM_TULSI_ICE_PORE_TONER", "subtopic": "Home Herbal Skincare", "focus": "Simmering fresh neem & tulsi (holy basil) leaves at home for 10 minutes into a cooling pore-calming mist for oily T-zones"},
@@ -2526,7 +2546,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES 
 **TRUE LOCAL ADDA, HOLIDAY MOOD & PLAYFUL SQUABBLING:** **SHREYA**, **KOEL** & **MOHUA** (`voice_accent: "INDIA"`) meet on these cushions **EVERY SINGLE NIGHT**—NEVER say *"long time no see"*!
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On **Weekdays**, start with tired-day banter (*"How was your boss today?"*, *"Did your manager leave early?"*). On **Saturday**, tease whoever had a working Saturday vs. holiday. On **Sunday**, cozy full-holiday vibe (zero boss/office complaints, maybe teasing about Monday alarms).
 - **AFFECTIONATE MOCK QUARRELING & SIMPLE LOCAL ENGLISH:** Include warm friend squabbles (*"Excuse me, you gave that terrible show 8 out of 10 last week!"*, *"Who ate all the chanachur?"*, *"Stop spoiling the ending!"*, *"Wait, seriously?"*). Keep global guests' lines short (6–10 plain words) and explain any unfamiliar term inline so every local listener catches it effortlessly!
-- **STORY-BUILDER RULE:** Segments **1–5** play out as ONE continuous hangout inside `todays_story_situation`, with Segment **6** as the explicit **BONUS WIND-DOWN** before sleep. Put **2 short hook takeaways** in `intro_beat.card_takeaways`!
+- **STORY-BUILDER RULE:** Segments **1–5** play out as ONE continuous hangout inside `todays_story_situation`, with Segment **6** as the explicit **BONUS WIND-DOWN** before sleep.
 - **MULTI-VOICE GLOBAL DROP-INS (USE `todays_global_guests` FROM `LIVE_GROUNDING_DATA`):**
   1. In **Segment #1 Beat 2 (Anime Review)**, pull in `todays_global_guests.anime_guest` (exact uppercase `name` & `voice_accent`) for 2–3 candid turns rating the anime & sub vs. Hindi dub!
   2. In **Segment #3 (Indian Travel)**, pull in `todays_global_guests.travel_guest` (exact uppercase `name` & `voice_accent`) as a friend backpacking/living in India giving honest route & homestay tips!
@@ -2584,6 +2604,8 @@ def generate_broadcast_package(edition_override: str = ""):
   if show_mode != "NEWS":
     candidates = filter_scraped_entertainment(candidates, edition_slot=edition_slot)
   evergreen_block = build_rotation_and_ban_prompt(edition_slot)
+  ex_state = new_episode_state()
+  global_ex_rules = format_global_guardrails()
 
   if len(candidates) < 10:
     print(f"Only {len(candidates)} fresh unseen stories found. Run step1_ingest_news.py first.")
@@ -2690,12 +2712,21 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
 - Score `base_virality_score` (0–50), `region_weight` (`WEST_BENGAL` +40, `INDIA` +25, `WORLD` +10), `archetype_weight` (+6 to +10), and `buzz_weight` (+4 per extra source).
 """
 
+  call1_ex_key = "NEWS" if show_mode == "NEWS" else edition_slot
+  call1_examples = format_section_examples(
+      "step2_call1_prioritization",
+      call1_ex_key,
+      seed=f"{edition_id}:call1",
+      header_label=f"PRIORITIZATION EXAMPLES ({call1_ex_key} — 2 RANDOMIZED)",
+  )
+
   # GEMINI CALL 1: HEAVY PRIORITIZATION, WEIGHTED SCORING & DEBATE EXTRACTION
   call1_prompt = f"""
 {call1_role_header}
 
 {call1_rules_block}
 {evergreen_block if show_mode != "NEWS" else ""}
+{call1_examples}
 
 ### STRICT ANTI-REPEAT & MAJOR-UPDATE-ONLY RULE (APPLIES ACROSS ALL LANGUAGES — BENGALI, HINDI, ENGLISH & REGIONAL):
 - Default rule: **DO NOT select** any candidate (even if written in Bengali, Hindi, or another language!) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
@@ -2856,6 +2887,11 @@ CANDIDATE STORIES:
           if rk == 2
           else "- Do NOT include any 'Save this reel' line on this story."
       )
+      news_ex_block = format_news_examples(
+          brief,
+          seed=f"{edition_id}:story{rk}",
+          state=ex_state,
+      )
       per_story_prompt = f"""
 You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Deep-dive into **Story #{rk} of {target_news_cnt} ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
@@ -2900,16 +2936,22 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - Order `card_takeaways` strictly in the **exact chronological order** those points are spoken in `dialogue_turns` (Step 4 reveals each bullet & Bento tile progressively as they speak!).
 - **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; populate 2–3 ultra-plain `card_takeaways` (5–9 words each), exact `highlight_words` from `screen_headline`, optional `visual_stats` (3 crisp `LABEL: VALUE` rows on data-heavy stories), and a situational `sfx_cue`.
 - **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
-
+{global_ex_rules}
+{news_ex_block}
 STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
 {json.dumps(brief, ensure_ascii=False)}
 """
       print(f"[{edition_id}] GEMINI CALL 2A ({rk}/{target_news_cnt}): Deep-Dive Studied Articulation -> {slug_lbl}...", flush=True)
+      _ph_re = re.compile(r"\[(?:Full Name|Exact |Use verified)[^\]]*\]", re.I)
       story_out = call_gemini_structured(
           keys=keys,
           prompt=per_story_prompt,
           schema_cls=SingleDeepStoryOutput,
-          validator_fn=lambda d: bool(d.get("story_package", {}).get("beats")) and bool(d.get("studied_research_brief")),
+          validator_fn=lambda d: (
+              bool(d.get("story_package", {}).get("beats"))
+              and bool(d.get("studied_research_brief"))
+              and not _ph_re.search(json.dumps(d.get("story_package", {}), ensure_ascii=False))
+          ),
           stage_label=f"Gemini Call 2A ({rk}/{target_news_cnt}) - {slug_lbl}",
           temperature=0.42,
       )
@@ -2929,10 +2971,7 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
     os.makedirs(os.path.dirname(DOSSIER_JSON), exist_ok=True)
     with open(DOSSIER_JSON, "w", encoding="utf-8") as df:
       json.dump(deep_research_dossier, df, indent=2, ensure_ascii=False)
-    print(f"[Step 2 | Dossier] Saved 5 BBC-depth research briefs -> {DOSSIER_JSON}", flush=True)
-
-    st1_beat1_narr = deep_news_list[0]["beats"][0]["narration"] if (deep_news_list and deep_news_list[0].get("beats")) else ""
-    st1_first_sent = re.split(r"(?<=[.!?])\s+", st1_beat1_narr.strip())[0] if st1_beat1_narr else ""
+    print(f"[Step 2 | Dossier] Saved {len(deep_news_list)} BBC-depth research briefs -> {DOSSIER_JSON}", flush=True)
 
     deep_hooks_summary = [
         {
@@ -2949,6 +2988,21 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
     ]
 
     util_num_lbl = "#9 & #10" if edition_slot == "MORNING" else "#6 & #7"
+    util_keys = (
+        ["INTRO_MORNING", "ASTROLOGY_RASHIFAL", "WEATHER_TRAVEL", "BULLION_GOLD", "MARKETS_CALLS", "OUTRO_NEWS"]
+        if edition_slot == "MORNING"
+        else ["INTRO_EVENING", "MARKETS_CALLS", "BULLION_GOLD", "WEATHER_TRAVEL", "CULINARY_DINNER", "OUTRO_NEWS"]
+    )
+    util_ex_parts = [
+        format_section_examples(
+            "step2_news_utilities",
+            uk,
+            seed=f"{edition_id}:2b:{uk}",
+            state=ex_state,
+        )
+        for uk in util_keys
+    ]
+    util_examples_block = "\n### UTILITY & PACKAGING EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n" + "\n\n".join(p for p in util_ex_parts if p) + "\n"
     call2b_prompt = f"""
 You are the Showrunner & Voice Director for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl}), Outro & Packaging**.
@@ -2981,6 +3035,8 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 - Proofread EVERY word in `bulletin_title`, `lead_boom_catchphrase`, `intro_beat`, `utility_segments`, and `outro_beat` (`screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`) letter-by-letter!
 - ZERO typos, ZERO glued/stray letters, ZERO doubled words, and exact spellings for every Indian city, stock name, Rashi sign, and dish.
 
+{global_ex_rules}
+{util_examples_block}
 ### 5. ANTI-REPEAT MEMORY:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
 
@@ -2994,8 +3050,13 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
     rashi_checks_2b = [0]
     repeat_checks_2b = [0]
 
+    _ph_re_2b = re.compile(r"\[(?:Full Name|Exact |Use verified)[^\]]*\]", re.I)
+
     def _validate_2b(d: dict) -> bool:
       if len(d.get("utility_segments", [])) < 2 or not d.get("intro_beat"):
+        return False
+      if _ph_re_2b.search(json.dumps(d, ensure_ascii=False)):
+        print("[Step 2 | Placeholder Guard 2B] Literal bracket placeholder detected; retrying...", flush=True)
         return False
       repeats = find_evergreen_repeats(d, edition_slot=edition_slot)
       if repeats and repeat_checks_2b[0] < 2:
@@ -3077,6 +3138,32 @@ Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} 
 
 {special_instructions}
 """
+    if edition_slot == "PINK_BULLETIN":
+      bty_key = str(((live_grounding_data.get("todays_pink_blueprint") or {}).get("beauty_segment_pick") or {}).get("key") or "").upper()
+      if "INTIMATE" in bty_key:
+        bty_sub, bty_excl = "INTIMATE_HYGIENE", ()
+      elif any(tok in bty_key for tok in ("KAJAL", "LINER", "BUN", "BRAID", "HAIR", "MEHENDI", "NAIL")):
+        bty_sub, bty_excl = "EYELINER_HAIR", ("INTIMATE_HYGIENE",)
+      else:
+        bty_sub, bty_excl = "SKINCARE", ("INTIMATE_HYGIENE",)
+      show_ex_parts = [
+          format_section_examples("step2_pink_bulletin", "INTRO_PINK", seed=f"{edition_id}:INTRO_PINK", state=ex_state),
+          format_section_examples("step2_pink_bulletin", "BEAUTY_WEATHER", seed=f"{edition_id}:BEAUTY_WEATHER", state=ex_state, subtopic_filter=bty_sub, exclude_subtopics=bty_excl),
+          *[
+              format_section_examples("step2_pink_bulletin", sk, seed=f"{edition_id}:{sk}", state=ex_state)
+              for sk in ("FASHION", "BEAUTY_GLOBAL", "LADIES_GYM", "EATING_HABITS", "SELFIE", "OTT_CINEMA_PINK", "ANIME_PINK", "WOMEN_WINS", "OUTRO_PINK")
+          ],
+      ]
+    else:
+      show_ex_parts = [
+          format_section_examples("step2_owls_box", ok, seed=f"{edition_id}:{ok}", state=ex_state)
+          for ok in ("INTRO_OWLS", "OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "TRAVEL_OWLS", "WEATHER_WILDCARD_OWLS", "COMEBACK_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
+      ]
+    show_examples_block = (
+        f"\n### SEGMENT-MATCHED {edition_slot} EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n"
+        + "\n\n".join(p for p in show_ex_parts if p)
+        + "\n"
+    )
     call2_prompt = f"""
 You are the Showrunner, Lead Scriptwriter & Voice/Audio Director for **{show_name}** (`{edition_slot}`).
 Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Direction** for **{show_name}** ({edition_date_display} | {edition_id}).
@@ -3097,6 +3184,8 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 - **VOICE ACTING & BGM:** Set explicit `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and situational `sfx_cue` on EVERY beat.
 - **SYNCED PACKAGING FIELDS:** Set punchy `bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, and relatable plain-English `your_voice_debate_cta` (with concrete A:/B: stances in `outro_beat.screen_bullets`—NEVER `A: YES IT DOES`).
 
+{global_ex_rules}
+{show_examples_block}
 ### STRICT 14-DAY ANTI-REPEAT MEMORY (ZERO REPEATS ACROSS EPISODES):
 NEVER repeat ANY beauty ritual, fashion color combo, selfie angle, OTT/anime title, travel spot, comeback hero, woman achiever, or home remedy already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below!
 
@@ -3115,6 +3204,8 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     repeat_checks_show = [0]
     min_spoken_words = int(cfg["word_min"] * 0.72)
 
+    _ph_re_show = re.compile(r"\[(?:Full Name|Exact |Use verified)[^\]]*\]", re.I)
+
     def _validate_show(d: dict) -> bool:
       stories_out = d.get("top_stories") or []
       if len(stories_out) < expected_segments:
@@ -3122,6 +3213,9 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
             f"[Step 2 | Segment Check] Returned {len(stories_out)}/{expected_segments} segments in top_stories; retrying...",
             flush=True,
         )
+        return False
+      if _ph_re_show.search(json.dumps(d, ensure_ascii=False)):
+        print("[Step 2 | Placeholder Guard] Literal bracket placeholder detected; retrying...", flush=True)
         return False
       repeats = find_evergreen_repeats(d, edition_slot=edition_slot)
       if repeats and repeat_checks_show[0] < 2:
@@ -3157,12 +3251,19 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
             for b_item in (bonus_seg.get("beats") or [])
             for t in (b_item.get("dialogue_turns") or [])
         )
-        bonus_card_txt = " ".join(str(b_item.get("screen_headline", "")) for b_item in (bonus_seg.get("beats") or []))
-        proper_names = [
-            w for w in re.findall(r"\b[A-Z][a-z]{2,}\b", bonus_card_txt.title())
-            if w.lower() not in {"bonus", "woman", "women", "project", "story", "india", "gujarat", "bengal", "bihar", "transforms", "anganwadi"}
+        bonus_subj = " ".join(
+            str(b_item.get("primary_subject", "")) for b_item in (bonus_seg.get("beats") or [])
+        ).strip() or str(bonus_seg.get("category_slug", "")).strip()
+        _non_names = {
+            "bonus", "woman", "women", "achiever", "project", "story", "india", "indian",
+            "gujarat", "bengal", "kolkata", "bihar", "transforms", "anganwadi", "founder",
+            "doctor", "scientist", "coach", "village", "rural", "local", "wins", "award",
+        }
+        name_tokens = [
+            w for w in re.findall(r"\b[A-Za-z]{3,}\b", bonus_subj)
+            if w.lower() not in _non_names
         ]
-        if proper_names and not any(pn.lower() in bonus_spoken.lower() for pn in proper_names) and length_checks_show[0] < 3:
+        if name_tokens and not any(nt.lower() in bonus_spoken.lower() for nt in name_tokens[:3]) and length_checks_show[0] < 3:
           length_checks_show[0] += 1
           print(
               f"[Step 2 | Completeness Check] Bonus woman achiever name ({proper_names[0]}) missing from spoken dialogue; regenerating...",

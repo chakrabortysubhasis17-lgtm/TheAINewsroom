@@ -615,7 +615,7 @@ TOPIC_RSS_FEEDS = {
     # --- 2. INDIAN & GLOBAL BEAUTY, SKINCARE, SELFIE & FASHION (All 70 Publishers Covered) ---
     # Indian Direct RSS
     "Vogue India": ("https://www.vogue.in/feed/rss", "INDIA", "en", "BEAUTY_FASHION"),
-    "Pinkvilla Fashion & Beauty": ("https://www.pinkvilla.com/rss.xml", "INDIA", "en", "BEAUTY_FASHION"),
+    "Pinkvilla Fashion & Beauty": ("https://news.google.com/rss/search?q=site:pinkvilla.com/fashion+OR+site:pinkvilla.com/lifestyle+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "MissMalini": ("https://www.missmalini.com/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "StyleCraze": ("https://www.stylecraze.com/feed/", "INDIA", "en", "BEAUTY_FASHION"),
     "Homegrown India": ("https://homegrown.co.in/feed", "INDIA", "en", "BEAUTY_FASHION"),
@@ -1170,7 +1170,7 @@ def get_current_edition(override: str = "") -> str:
   """
   now_ist = datetime.now(IST)
   date_str = now_ist.strftime("%Y-%m-%d")
-  valid_slots = ("MORNING", "AFTERNOON", "EVENING", "NIGHTLY")
+  valid_slots = ("MORNING", "AFTERNOON", "PINK_BULLETIN", "EVENING", "NIGHTLY", "OWLS_BOX")
   if override and override.strip().upper() in valid_slots:
     slot = override.strip().upper()
   else:
@@ -2000,7 +2000,7 @@ def run_ingestion(edition_slot: str = ""):
     yt_anime_items = fetch_youtube_anime_channels()
     reddit_items = fetch_reddit_community_feeds(wanted_buckets=wanted_buckets)
     print(
-        f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Official YT Anime (25 ch): {len(yt_anime_items)} | "
+        f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Official YT Anime ({len(YOUTUBE_ANIME_CHANNELS)} ch): {len(yt_anime_items)} | "
         f"Community Pulse: {len(reddit_items)}",
         flush=True,
     )

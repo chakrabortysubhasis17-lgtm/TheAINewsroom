@@ -299,21 +299,23 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     if reg == "ASTROLOGY" and not is_new_segment and not bid.endswith("_1"):
       return "", 0.0
 
-    # High-impact situational cues mapped directly to verified files in D:\Projects\AINewsroom\sfx
-    if re.search(r"\b(gunfire|gunshot|shots?\s+fired|shoot|firing|bullet)\b", txt):
-      return _pick_existing(["gunshot.mp3", "impact.mp3"], ""), 0.16
-    if re.search(r"\b(clip(?:ped)?\s+tails?|collis|crash|bikers?\s+pulled|skid|accident)\b", txt):
-      return _pick_existing(["screech.mp3", "impact.mp3"], ""), 0.15
-    if re.search(r"\b(blast|explosion|detonat|methane|mine\s+shaft|earthquake)\b", txt):
-      return _pick_existing(["rumble.mp3", "explosion.mp3", "impact.mp3"], ""), 0.17
-    if re.search(r"\b(murder|hostage|killed|horrific\s+crime)\b", txt):
-      return _pick_existing(["impact.mp3", "thud.mp3"], ""), 0.16
-    if re.search(r"\b(high\s+court|supreme\s+court|rejected\s+his\s+plea|verdict|sentence|jailed)\b", txt):
-      return _pick_existing(["slam.mp3", "gong.mp3"], ""), 0.17
-    if re.search(r"\b(stay\s+on|cleared\s+for|won|victory|medal|trophy|champion)\b", txt):
-      return _pick_existing(["achievement.mp3", "cheer1.mp3"], ""), 0.16
-    if re.search(r"\b(war|invasion|troops|border|missile|strike|putin|ukraine)\b", txt):
-      return _pick_existing(["wardrum.mp3", "rumble.mp3"], ""), 0.15
+    # High-impact hard-news dramatic cues (gated so Fashion 'border' or Selfie 'shoot' never fires war/gunshot SFX!)
+    is_hard_news_beat = reg in ("WEST_BENGAL", "INDIA", "WORLD", "")
+    if is_hard_news_beat:
+      if re.search(r"\b(gunfire|gunshot|shots?\s+fired|firing|bullet)\b", txt):
+        return _pick_existing(["gunshot.mp3", "impact.mp3"], ""), 0.16
+      if re.search(r"\b(clip(?:ped)?\s+tails?|collis|crash|bikers?\s+pulled|skid|accident)\b", txt):
+        return _pick_existing(["screech.mp3", "impact.mp3"], ""), 0.15
+      if re.search(r"\b(blast|explosion|detonat|methane|mine\s+shaft|earthquake)\b", txt):
+        return _pick_existing(["rumble.mp3", "explosion.mp3", "impact.mp3"], ""), 0.17
+      if re.search(r"\b(murder|hostage|killed|horrific\s+crime)\b", txt):
+        return _pick_existing(["impact.mp3", "thud.mp3"], ""), 0.16
+      if re.search(r"\b(high\s+court|supreme\s+court|rejected\s+his\s+plea|verdict|sentence|jailed)\b", txt):
+        return _pick_existing(["slam.mp3", "gong.mp3"], ""), 0.17
+      if re.search(r"\b(stay\s+on|cleared\s+for|won|victory|medal|trophy|champion)\b", txt):
+        return _pick_existing(["achievement.mp3", "cheer1.mp3"], ""), 0.16
+      if re.search(r"\b(war|invasion|troops|border|missile|strike|putin|ukraine)\b", txt):
+        return _pick_existing(["wardrum.mp3", "rumble.mp3"], ""), 0.15
     if re.search(r"\b(heavy\s+rain|cyclone|thunder|storm)\b", txt):
       return _pick_existing(["thunder.mp3", "rain.mp3"], ""), 0.15
     if reg == "MARKETS":
@@ -602,9 +604,9 @@ def render_final_broadcast():
     video_chain = (
         f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
         f"[0:v]{sub_filter}[v_sub];"
-        f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1[v_hdr];"
+        f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1:enable='{after_intro}'[v_hdr];"
         f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
-        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + (HEADER_H - 26) // 2}:shortest=1[v_dot];"
+        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + (HEADER_H - 26) // 2}:shortest=1:enable='{after_intro}'[v_dot];"
         f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill:enable='{after_intro}',"
         f"drawbox=x=0:y=206:w=1080:h=6:color=#0F172A@0.80:t=fill:enable='{after_intro}'[v_bar];"
         f"[3:v]crop=w={strip_width + 856}:h={TICKER_H}:x=0:y=0[tk_trim];"

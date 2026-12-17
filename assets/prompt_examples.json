@@ -1,0 +1,1734 @@
+{
+  "meta": {
+    "version": "1.0",
+    "max_examples_per_prompt": 2,
+    "require_distinct_angles": true,
+    "max_direct_warning_per_episode": 1,
+    "global_guardrails": [
+      "FRAMING ONLY: Borrow ONLY the hook structure, human-stake translation, and rhythm from these examples—NEVER copy sample rupee figures, dates, names, or claims into today's story.",
+      "DYNAMIC INSIDER IDENTITY: Never rely on a fixed nickname list. For any sports club, national team, city, festival, or market worldwide, dynamically use the verified winner's or subject's authentic fan nickname, team colors, or local cultural shorthand—strictly bound to the verified subject in today's source dossier.",
+      "NO MONOTONY: Never use the same opener word ('STOP', 'DON'T', 'WAIT') in consecutive stories or segments. Rotate across interrupt angles.",
+      "ZERO ENGAGEMENT BAIT: Never write 'share this with your family group', 'comment below', 'vote in comments', 'stop scrolling', or 'like and tag a friend'. Earn private shares through genuine safety, wallet, or emotional urgency.",
+      "TONE DISCIPLINE: Reserve high-energy exclamations for sports wins, comebacks, and upbeat lifestyle/money shocks. Keep tragedies, disasters, and violent crimes serious, empathetic, and action-focused.",
+      "MEDICAL & FACT HONESTY: Never claim a home pack or snack gives 'instant glass skin' or 'stops hair fall overnight'. Frame realistic benefits ('supports stronger roots', 'helps calm dryness') and keep all fees/rules strictly faithful to verified source articles."
+    ]
+  },
+
+  "step2_call1_prioritization": {
+    "NEWS": [
+      {
+        "id": "c1_news_01",
+        "bad": "Selecting a routine ministry conference and a 3-day-old foreign obituary while splitting one PM summit trip into 3 separate stories.",
+        "good": "Merging all 3 summit headlines into ONE powerhouse story via related_article_ids, dropping the stale obituary, and leading Story #1 with a breaking Bengal safety or commuter shock backed by multiple papers.",
+        "why": "Maximizes story diversity, enforces max 1 story per summit/event, and leads with immediate local stakes."
+      },
+      {
+        "id": "c1_news_02",
+        "bad": "Tagging an Indian bilateral summit abroad as WORLD (+10) and tagging an airline IT meltdown as HEALTH.",
+        "good": "Tagging any Indian PM/minister foreign deal as INDIA (+25), tagging flight cancellations accurately as AVIATION, and extracting exact household impact for every selected brief.",
+        "why": "Prevents TRP misranking and wrong category badges on screen."
+      },
+      {
+        "id": "c1_news_03",
+        "bad": "Repeating an already-aired ongoing disaster with the exact same casualty count and background recap.",
+        "good": "Skipping the repeat unless a concrete post-broadcast breakthrough occurred (new arrests, court order, signed pact), then setting is_major_update_to_aired=true with the exact new delta.",
+        "why": "Keeps daily editions fresh while treating true breaking twists as new news."
+      },
+      {
+        "id": "c1_news_04",
+        "bad": "Picking a dry corporate award press release over a high-impact court ruling or power-tariff amendment affecting households.",
+        "good": "Prioritizing the court ruling or tariff bill that directly hits monthly electricity bills, commuters, or citizen rights, with a clear either/or middle-class debate question.",
+        "why": "High-TRP Indian front-page news always ties directly to wallet, safety, or public accountability."
+      }
+    ],
+    "PINK_BULLETIN": [
+      {
+        "id": "c1_pink_01",
+        "bad": "Picking an imported ₹4,500 French serum article and a male-dominated action movie for Pink Bulletin.",
+        "good": "Selecting a 1.5x Bengali-home kitchen care topic (or pairing any global ritual with a Bengali home swap) and a women-led ongoing theatre film plus a fresh non-banned OTT pick.",
+        "why": "Respects the 1.5x home accessibility priority and Pink Bulletin's women-centric curation."
+      },
+      {
+        "id": "c1_pink_02",
+        "bad": "Choosing the exact same Friday blockbuster and top trending OTT show reviewed over the past 3 days.",
+        "good": "Filtering out recently reviewed titles and pulling a fresh regional/women-led OTT release or an underrated still-running theatre film.",
+        "why": "Eliminates cross-episode fatigue across Pink Bulletin and Owl's Box."
+      },
+      {
+        "id": "c1_pink_03",
+        "bad": "Including a political scandal or crime blotter inside Pink Bulletin's ticker or achiever slot.",
+        "good": "Selecting two verified positive women achievers (one to air today with concrete impact numbers, one held for tomorrow) and 100% on-theme lifestyle ticker highlights.",
+        "why": "Protects Pink Bulletin's warm, uplifting afternoon identity."
+      },
+      {
+        "id": "c1_pink_04",
+        "bad": "Selecting vague wellness clickbait claiming a single drink cures PCOS or stops hair fall instantly.",
+        "good": "Selecting evidence-aligned women's nutrition and gym habits rooted in everyday Indian foods (dal, chhena, sattu, seasonal greens) with realistic benefits.",
+        "why": "Builds long-term credibility and follow conversion with women viewers."
+      }
+    ],
+    "OWLS_BOX": [
+      {
+        "id": "c1_owls_01",
+        "bad": "Picking a women-only fashion romance and a murder investigation for Owl's Box.",
+        "good": "Selecting a mass-appeal crime/sci-fi thriller in theatres, a sharp seinen/shonen anime, a high-stakes sports turning point, an offbeat Indian train escape, and an underdog comeback of any gender.",
+        "why": "Keeps Owl's Box strictly gender-neutral and completely free of hard-news crime/politics."
+      },
+      {
+        "id": "c1_owls_02",
+        "bad": "Selecting generic Darjeeling Mall Road travel and the exact same anime reviewed earlier on Pink Bulletin.",
+        "good": "Selecting an offbeat East/Northeast/Himalayan hamlet reachable overnight from Howrah/Sealdah and a completely disjoint thriller/anime pick.",
+        "why": "Gives Kolkata night owls genuinely fresh discovery value."
+      },
+      {
+        "id": "c1_owls_03",
+        "bad": "Picking a vague 'inspiring person' blurb without a full name, setback year, or verified achievement.",
+        "good": "Selecting a named comeback hero with concrete hardship details, exact timeline, and measurable breakthrough.",
+        "why": "Specific human struggles create real late-night emotional hooks."
+      },
+      {
+        "id": "c1_owls_04",
+        "bad": "Picking routine IPL transfer gossip when a dramatic Kolkata derby, chess breakthrough, or clutch Test finish happened.",
+        "good": "Selecting the single highest-drama match with a clear tactical turning point or fan-debate angle.",
+        "why": "Fuels lively late-night adda between Shreya, Koel, and Mohua."
+      }
+    ]
+  },
+
+  "step2_news_categories": {
+    "DISASTER_HAZARD": [
+      {
+        "id": "news_dis_01",
+        "interrupt_angle": "URGENT_ACTION",
+        "boring": "An explosion occurred near the central metro station this morning, prompting a police investigation into the incident.",
+        "catchy": "Avoid Central Metro Gate 2 right now—trains are skipping the station after a morning blast, so take these two alternate routes for your office commute.",
+        "why": "Leads with an immediate commuter safety action instead of passive wire phrasing."
+      },
+      {
+        "id": "news_dis_02",
+        "interrupt_angle": "FAMILY_CHECK",
+        "boring": "Authorities have cordoned off the market area following a loud blast reported around 9:00 AM today.",
+        "catchy": "If your family commutes through Central Station, check on them right away—police just sealed the market after a 9 AM blast, and emergency control lines are live.",
+        "why": "Creates organic, non-bait urgency that naturally motivates viewers to check on loved ones."
+      },
+      {
+        "id": "news_dis_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Multiple domestic flights were delayed or cancelled due to dense fog and technical disruptions across major airports.",
+        "catchy": "Stuck staring at a red 'Cancelled' board with your holiday bags packed? Over 140 flights just stalled, and here is what your airline legally owes you on a refund.",
+        "why": "Drops viewers straight into the terminal frustration before delivering a real passenger-rights payoff."
+      },
+      {
+        "id": "news_dis_04",
+        "interrupt_angle": "ELAPSED_ACCOUNTABILITY",
+        "boring": "Rescue operations continued for a third day at the flooded coal mine shaft where workers were trapped after a methane leak.",
+        "catchy": "Three days fighting toxic gas underground—and unions now say a shift worker flagged the methane leak 24 hours before the blast. Who ignored that warning?",
+        "why": "Respects the gravity of a tragedy while exposing the human accountability question."
+      }
+    ],
+
+    "POLICY_TAX_POLITICS": [
+      {
+        "id": "news_pol_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "The government has introduced a new digital transaction levy and urban road tax starting next month.",
+        "catchy": "Your monthly household budget could shrink by ₹2,500 next month—here is why your daily commute and big digital bills are about to feel heavier.",
+        "why": "Translates an abstract levy into a concrete monthly rupee hit."
+      },
+      {
+        "id": "news_pol_02",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "The State Legislative Assembly passed the Power Tariff Amendment Bill today following a four-hour debate between ruling and opposition members.",
+        "catchy": "Zero electricity bill for families up to 300 units, but a 15% tariff hike for local shops—will traders pass that extra power cost onto your daily groceries?",
+        "why": "Replaces a dry assembly summary with the exact winner-vs-loser clash affecting everyday buyers."
+      },
+      {
+        "id": "news_pol_03",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Citizens across metro cities will experience updated transport and payment rules from the first of next month.",
+        "catchy": "Driving your own car to office next month? That new congestion rule could add ₹2,200 to your commute—unless you know the exact peak-hour exemption.",
+        "why": "Taps a specific commuter avatar on the shoulder within 3 seconds."
+      },
+      {
+        "id": "news_pol_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "According to an official circular released today, revised charges and cross-subsidies will take effect from the upcoming billing cycle.",
+        "catchy": "Hold on—who is really paying for that new subsidy? We broke down what a middle-class family of four actually gains or loses over a full year.",
+        "why": "Replaces 'according to an official circular' with a sharp 'who really pays?' family breakdown."
+      },
+      {
+        "id": "news_pol_05",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Financial analysts discussed the implications of updated merchant payment charges and transit tolls for urban consumers.",
+        "catchy": "Skip the rumor panic over digital payment fees—here is what the official rule actually charges merchants versus consumers, and two clean ways to avoid surprises.",
+        "why": "Uses myth-clearing relief while staying 100% faithful to the verified legal rule."
+      }
+    ],
+
+    "CRIME_COURT": [
+      {
+        "id": "news_crm_01",
+        "interrupt_angle": "ELAPSED_ACCOUNTABILITY",
+        "boring": "Local police have registered an FIR and arrested one suspect in connection with an assault case reported in the East Zone yesterday.",
+        "catchy": "48 hours after a woman was attacked near the East Zone bus terminal, police have made an arrest—here is what CCTV caught, and why locals say broken streetlights made it possible.",
+        "why": "Moves past police-blotter wording into verifiable evidence and civic safety failure."
+      },
+      {
+        "id": "news_crm_02",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "Cybercrime officials issued an advisory warning citizens against fraudulent APK files circulated via messaging platforms.",
+        "catchy": "Never tap a wedding-invite or courier APK link on WhatsApp—scammers just drained ₹17 lakh across Kolkata using this exact trick, and dialing 1930 fast is the only freeze button.",
+        "why": "Pairs a relatable real-world lure with exact local scale and an immediate Indian helpline."
+      },
+      {
+        "id": "news_crm_03",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "The High Court dismissed the petitioner's application seeking suspension of his twenty-year prison sentence today.",
+        "catchy": "No easy bail this time—the High Court just shut the door on suspending a 20-year sentence, calling it a severe breach of public trust. What happens to the appeal now?",
+        "why": "Turns stiff legal phrasing into clear public-accountability stakes."
+      },
+      {
+        "id": "news_crm_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Investigators have questioned municipal officials regarding alleged irregularities in road repair contracts.",
+        "catchy": "Ever wondered why your newly paved lane breaks open after one shower? Investigators just raided civic contract files—here is what they claim went missing, and what officials deny.",
+        "why": "Connects a corruption probe directly to daily commuter frustration while maintaining fair legal balance."
+      }
+    ],
+
+    "ECONOMY_STOCKS": [
+      {
+        "id": "news_eco_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Tata Motors Limited posted a 35% year-on-year increase in consolidated net profit for the third quarter and declared an interim dividend of ₹10 per share.",
+        "catchy": "Own 100 shares of Tata Motors? ₹1,000 is heading straight to your bank account after a 35% profit jump—plus why EV demand has analysts watching what comes next.",
+        "why": "Multiplies raw per-share figures into instant pocket math a retail investor feels immediately."
+      },
+      {
+        "id": "news_eco_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "The Reserve Bank of India kept the repo rate unchanged during its bi-monthly monetary policy review today.",
+        "catchy": "Waiting for your home-loan EMI to drop this month? The RBI just hit pause on rate cuts again—here is what that means for your monthly outgo and FD returns.",
+        "why": "Translates central-bank policy directly into EMIs and fixed deposits."
+      },
+      {
+        "id": "news_eco_03",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "India and the European Union concluded talks on a broad free trade agreement covering tariff reductions and research funding.",
+        "catchy": "Two billion people, 25% of the global economy—India and the EU just unlocked a massive trade pact, bringing cheaper European imports and a €93 billion research pool for Indian startups.",
+        "why": "Frames a diplomatic trade deal through scale, consumer goods, and startup jobs."
+      },
+      {
+        "id": "news_eco_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Retail inflation rose marginally last month driven by higher vegetable and edible oil prices, official MoSPI data showed.",
+        "catchy": "Feeling your weekly bazaar bag get lighter for the same ₹500? Official MoSPI numbers show why veggies and cooking oil jumped—and when traders expect prices to cool.",
+        "why": "Anchors macro CPI data inside an everyday Kolkata market run."
+      }
+    ],
+
+    "SPORTS": [
+      {
+        "id": "news_spt_01",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "Team A defeated their city rivals 2-1 in yesterday's football derby at the packed stadium with a late goal.",
+        "catchy": "[Use verified winner's authentic fan identity/colors] roar in stoppage time! A 92nd-minute stunner just silenced 60,000 rivals and snapped a three-year derby drought.",
+        "why": "Demonstrates dynamically pulling the verified winner's real fan identity and emotional climax without hardcoding specific clubs."
+      },
+      {
+        "id": "news_spt_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "The High Court granted an interim stay on the six-month suspension imposed on the national wrestler by the federation.",
+        "catchy": "The federation tried to sideline her for six months—and the Delhi High Court just stepped in to clear her path for the trials. Why this ruling changes athlete rights.",
+        "why": "Highlights underdog grit and institutional fairness beyond a dry court headline."
+      },
+      {
+        "id": "news_spt_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "India drew the final day of the Test match after a strong lower-order partnership prevented a defeat.",
+        "catchy": "If you switched off the TV at lunch thinking it was over, you missed one of the gutsiest rescue acts of the season—here is the single over that flipped the Test.",
+        "why": "Triggers FOMO for fans who missed live action and zooms into the tactical turning point."
+      },
+      {
+        "id": "news_spt_04",
+        "interrupt_angle": "ORIGIN_CONTRAST",
+        "boring": "The 19-year-old Indian player won the international championship title in straight rounds yesterday.",
+        "catchy": "Two years ago she was training on a cracked district court with borrowed gear—last night she beat the world number two to bring gold home.",
+        "why": "Builds emotional pride through concrete struggle-to-triumph contrast."
+      }
+    ],
+
+    "WORLD_GEOPOLITICS": [
+      {
+        "id": "news_wld_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Tensions escalated in the Strait of Hormuz after three commercial oil tankers reported explosions near a key shipping lane.",
+        "catchy": "Three oil tankers just caught fire in the world's busiest fuel choke point—and because India imports over 80% of its crude, your petrol pump could feel this shock next.",
+        "why": "Connects distant global conflict directly to an Indian household's fuel and inflation bill."
+      },
+      {
+        "id": "news_wld_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "The Russian President addressed the G20 summit via video link and stated Moscow remains open to peace negotiations.",
+        "catchy": "Wait—is a Ukraine peace breakthrough actually close, or just summit optics? Putin says Russia is open to talks, European leaders hit back hard, and Zelenskyy just dropped a huge twist.",
+        "why": "Turns a multi-leader diplomatic wire into a sharp 3-way suspense arc."
+      },
+      {
+        "id": "news_wld_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Two commercial passenger jets clipped wings during pushback on the tarmac at JFK Airport in New York.",
+        "catchy": "Picture buckling your seatbelt for takeoff and hearing metal crunch behind your seat—310 passengers just had a narrow escape on JFK's tarmac, raising fresh air-traffic alarms.",
+        "why": "Uses the Mattress Rule to place viewers inside the cabin before delivering verified facts."
+      },
+      {
+        "id": "news_wld_04",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "New US visa processing rules and fee revisions for skilled workers will take effect from the upcoming fiscal quarter.",
+        "catchy": "Got a cousin or friend working in the US on an H-1B? One quiet change in the new visa rule just raised renewal costs and wait times—here is who gets hit hardest.",
+        "why": "Grounds foreign policy inside real Bengali and Indian diaspora family concerns."
+      }
+    ],
+
+    "HEALTH_SCIENCE": [
+      {
+        "id": "news_hlt_01",
+        "interrupt_angle": "URGENT_ACTION",
+        "boring": "Health authorities reported a rise in seasonal respiratory infections across eastern India and advised preventive measures.",
+        "catchy": "Notice half your office coughing this week? Kolkata doctors say this stubborn winter flu is mimicking ordinary colds for three days—watch for two red-flag symptoms before self-medicating.",
+        "why": "Matches real neighborhood experience and gives safe, practical medical awareness."
+      },
+      {
+        "id": "news_hlt_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "A new medical study linked ultra-processed packaged snacks to rising metabolic risks among urban young adults.",
+        "catchy": "That 'low-fat baked' snack in your office drawer might be spiking your blood sugar faster than regular home food—here is the one label line doctors want you to read first.",
+        "why": "Flips a common middle-class assumption into a simple 5-second grocery habit."
+      },
+      {
+        "id": "news_hlt_03",
+        "interrupt_angle": "ORIGIN_CONTRAST",
+        "boring": "ISRO successfully completed testing of a reusable propulsion module at its southern test facility today.",
+        "catchy": "At a fraction of NASA's budget, ISRO just nailed a reusable booster test that could slash satellite launch bills—here is why global space firms are lining up in India.",
+        "why": "Turns dry engineering news into proud, easy-to-follow global context."
+      },
+      {
+        "id": "news_hlt_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Air quality indices crossed poor levels across Kolkata and Howrah due to winter temperature inversion.",
+        "catchy": "Before stepping out for that 6:30 AM Rabindra Sarobar walk, check today's air reading—winter mist is trapping smog right at breathing height until 9 AM.",
+        "why": "Translates AQI numbers into a concrete local Kolkata morning decision."
+      }
+    ]
+  },
+
+  "step2_news_utilities": {
+    "INTRO_MORNING": [
+      {
+        "id": "int_morn_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Good morning and welcome to Morning Riser. Today we will cover West Bengal, India, world news, Rashifal, weather, gold, and stock market updates.",
+        "catchy": "Trapped miners in Asansol, a massive India-EU trade pact, and stranded JFK flyers—plus stay for your 12-Rashi trap, wedding gold rates, and today's key stock call!",
+        "why": "Zero greetings, vivid 3-second stakes, and strictly names payoffs that actually exist in Morning Riser."
+      },
+      {
+        "id": "int_morn_02",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Here are the top eight news stories for this morning along with your daily astrology and financial briefing.",
+        "catchy": "A ₹2,500 budget shock, a major High Court verdict, and Kolkata's morning chill—plus your 12-sign luck check and Dalal Street opening levels ahead!",
+        "why": "Hits wallet stakes immediately and hooks the working-age morning audience."
+      },
+      {
+        "id": "int_morn_03",
+        "interrupt_angle": "URGENT_ACTION",
+        "boring": "Morning Riser brings you all the important headlines from Kolkata, India, and around the world right now.",
+        "catchy": "Metro disruption warnings in Kolkata, a surprise global peace twist, and a big sports comeback—plus wedding gold and pre-market buy zones waiting for you!",
+        "why": "Leads with local utility before widening to world and market payoffs."
+      },
+      {
+        "id": "int_morn_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Let us begin today's morning news bulletin with breaking developments from Bengal and across the country.",
+        "catchy": "Before you head out into Kolkata's morning mist—three Bengal and India shocks you need to know, plus 12-Rashi warnings and today's 9:15 AM Nifty setup!",
+        "why": "Anchors in the viewer's physical morning moment without feeling like a dry table of contents."
+      }
+    ],
+
+    "INTRO_EVENING": [
+      {
+        "id": "int_eve_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Good evening viewers. Welcome to Quick Evening Bites where we discuss five top stories, markets, weather, and a dinner recipe.",
+        "catchy": "Big power-bill shake-up, a dramatic derby finish, and Nifty's closing move—plus Kolkata gold rates and a 20-minute winter dinner waiting at the finish!",
+        "why": "Connects 7 PM wind-down energy with real money and dinner payoffs."
+      },
+      {
+        "id": "int_eve_02",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Here is your evening roundup of today's major national, international, and financial developments.",
+        "catchy": "Heading home from a long day? Five fast shocks from Bengal to the world, one stock to avoid tomorrow morning, and tonight's cozy 20-minute comfort bowl!",
+        "why": "Speaks directly to the 7 PM commute exhale with an open-loop finish."
+      },
+      {
+        "id": "int_eve_03",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Today on Quick Evening Bites we cover breaking news, bullion rates, weather forecast, and tomorrow's watchlist.",
+        "catchy": "Before you close your day—what just shifted in Bengal politics, where Dalal Street landed, tonight's chill drop, and three triggers to watch tomorrow morning!",
+        "why": "Crisp, adult, zero fluff, and plants tomorrow's watchlist hook."
+      },
+      {
+        "id": "int_eve_04",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "Let us look at the five biggest headlines from today's news cycle followed by gold and weather updates.",
+        "catchy": "Relief for families on bills, trouble for local traders, and a surprise court order—plus wedding gold rates and a quick Bengali dinner you can cook in 20 minutes!",
+        "why": "Uses sharp contrast right at 0:00 while promising practical evening value."
+      }
+    ],
+
+    "ASTROLOGY_RASHIFAL": [
+      {
+        "id": "util_ast_01",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Welcome to your daily cosmic briefing. Today Mesh, Brisha, and Mithun will experience mixed planetary alignments.",
+        "catchy": "Hold big signatures during Rahu Kaal from 12:00 to 1:30 PM! Mesh, grab an unexpected work lead; Brisha, skip impulse online buys; Mithun, clear one pending family call today.",
+        "why": "Ditches robotic cosmic filler and delivers concrete wins/traps for all three signs right inside Beat 1."
+      },
+      {
+        "id": "util_ast_02",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Continuing our twelve sign forecast for Karkat, Singha, and Kanya, today brings steady energies.",
+        "catchy": "Karkat, lean on family advice before a money call; Singha, speak up in today's office meeting; Kanya, finish that one half-done task before 4 PM.",
+        "why": "Every sign gets one sharp, relatable weekday action instead of vague astrology clichés."
+      },
+      {
+        "id": "util_ast_03",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Moving forward to Tula, Vrishchik, and Dhanu, be careful with finances and work relationships.",
+        "catchy": "Tula, an evening chat brings warm clarity; Vrishchik, double-check a business bill before paying; Dhanu, a short weekend drive plan finally clicks.",
+        "why": "Practical, punchy, and easy for listeners to remember for their own sign."
+      },
+      {
+        "id": "util_ast_04",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Finally for Makar, Kumbha, and Meen, the stars indicate stability and wellness today.",
+        "catchy": "Makar, quiet consistency beats loud office politics today; Kumbha, an old friend's text sparks a great idea; Meen, protect your energy and skip late-night overthinking.",
+        "why": "Feels like a sharp Kolkata life-coach check-in rather than a generic newspaper column."
+      }
+    ],
+
+    "WEATHER_TRAVEL": [
+      {
+        "id": "util_wth_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Kolkata recorded a minimum temperature of 13.3 degrees Celsius and a maximum of 21.7 degrees Celsius today.",
+        "catchy": "Grab a light shawl this morning—Kolkata dipped to a crisp 13.3°C before warming to a pleasant 21.7°C by afternoon. Bookmark Raichak's Hooghly breeze for a 1.2-hour weekend escape!",
+        "why": "Pairs exact morning min vs. afternoon max cleanly with a real Kolkata 1-hour getaway."
+      },
+      {
+        "id": "util_wth_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Foggy conditions are expected in parts of North Bengal and Delhi while southern metros remain mild.",
+        "catchy": "Driving out early toward NH16 or Diamond Harbour? Wait till mist clears around 8:30 AM—while Darjeeling shivers at 4°C, Deulti's riverside makes a breezy 1-hour winter day-trip.",
+        "why": "Turns raw temperatures into smart commuter and weekend-drive timing."
+      },
+      {
+        "id": "util_wth_03",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Evening temperatures in Kolkata will drop tonight with dry winds and clear skies across South Bengal.",
+        "catchy": "Still leaving the fan on at night? Kolkata drops to 14°C tonight while Delhi hits 8°C—perfect weather to plan a Sunday morning Bandel-Chandannagar bakery loop.",
+        "why": "Relatable Kolkata home detail that bridges cleanly into the next utility beat."
+      },
+      {
+        "id": "util_wth_04",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Weather remains dry across West Bengal with mild afternoon sunshine and cool nights.",
+        "catchy": "Skip pricey overnight hill hotels this weekend—with Kolkata afternoons sitting at a sunny 23°C, Taki's Ichamati boat ride gives you a full winter reset in 90 minutes.",
+        "why": "Connects live weather directly to a budget-friendly local Bengali outing."
+      }
+    ],
+
+    "BULLION_GOLD": [
+      {
+        "id": "util_gld_01",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "24-karat gold is priced at ₹1,19,966 per ten grams and silver stands at ₹1,38,734 per kilogram today.",
+        "catchy": "Shopping for a winter biye-bari gift this week? 24K gold sits near ₹1,19,966 per 10 grams and 22K around ₹1,09,890—remember jeweller making charges and 3% GST add on top!",
+        "why": "Hooks into wedding-season buying and reminds families of the real checkout bill."
+      },
+      {
+        "id": "util_gld_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Gold and silver prices saw minor movement in line with global bullion rates and rupee levels.",
+        "catchy": "Hold on before locking your wedding jewellery rate—silver just touched ₹1,38,734 a kilo alongside firm 24K gold, so comparing local making charges could save thousands.",
+        "why": "Gives practical middle-class buyer framing instead of dry commodity figures."
+      },
+      {
+        "id": "util_gld_03",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Bullion markets recorded steady demand for 22-karat gold ornaments across Kolkata jewellery hubs.",
+        "catchy": "Even a ₹1,000 swing per 10 grams changes a bridal set budget fast—check today's Bowbazar benchmark for 22K gold and silver before stepping into the showroom.",
+        "why": "Uses local Kolkata framing and wallet math."
+      },
+      {
+        "id": "util_gld_04",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Domestic precious metal prices mirrored international cues today.",
+        "catchy": "Buying festive coins or family gifts? Check today's 24K gold and silver rates first—and always ask for the HUID hallmark stamp before paying.",
+        "why": "Adds real consumer protection alongside live bullion data."
+      }
+    ],
+
+    "MARKETS_CALLS": [
+      {
+        "id": "util_mkt_01",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Nifty 50 closed at 25,710.8 points. Larsen & Toubro gained while Infosys declined during the session.",
+        "catchy": "Ahead of the 9:15 AM opening bell, Nifty starts from 25,710.8 points—watch Larsen & Toubro as a buy on dips near ₹4,272, and avoid fresh buying in Infosys around ₹1,133, for educational study only.",
+        "why": "Crisp pre-open calendar accuracy, full spoken company names, and exact widget-synced numbers."
+      },
+      {
+        "id": "util_mkt_02",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "Indian equity benchmarks ended mixed with banking stocks outperforming IT counters today.",
+        "catchy": "Markets are closed for the weekend, so lock your Monday watchlist now—Nifty rests at 25,921, with Axis Bank showing buy-on-dips strength while IT lags, purely for study.",
+        "why": "Demonstrates accurate weekend market-closed framing without pretending markets are open."
+      },
+      {
+        "id": "util_mkt_03",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "Sensex and Nifty tracked global cues with select heavyweights showing momentum.",
+        "catchy": "Dalal Street split right down the middle today—Nifty settled at 25,710.8 as capital goods led the charge and tech slipped. Here is one dip zone to study and one stock to skip.",
+        "why": "Frames market closing action as a clear sector contrast before giving exact numbers."
+      },
+      {
+        "id": "util_mkt_04",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Analysts shared technical support and resistance levels for two Nifty 50 constituents.",
+        "catchy": "Before placing any morning order at 9:15 AM, check Nifty's 25,710.8 base—note the exact buy-on-dips zone on today's leader and where weak momentum says stay cautious, for educational study only.",
+        "why": "Protects retail viewers with clear timing and compliant educational framing."
+      }
+    ],
+
+    "CULINARY_DINNER": [
+      {
+        "id": "util_din_01",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Tonight's quick recipe suggestion is Palong and Masoor Dal Soup with toasted bread, which takes twenty minutes.",
+        "catchy": "Skip pricey delivery apps tonight—in 20 minutes, simmer fresh palong (spinach) and red masoor dal with garlic and a dash of ghee for a steaming winter bowl under ₹60!",
+        "why": "Pairs cost savings, sensory aroma, and authentic Bengali-English clarity."
+      },
+      {
+        "id": "util_din_02",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "You can prepare Dhaba-style egg torka or koraishuti chilla for a quick high-protein dinner.",
+        "catchy": "Too tired to roll rotis after a chilly commute? Toss boiled dim (eggs) into spiced onion-ginger gravy—piping hot Dim Kosha hits the table in 20 flat minutes!",
+        "why": "Hits real 7 PM kitchen fatigue before delivering the aroma and speed payoff."
+      },
+      {
+        "id": "util_din_03",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "A light Bengali stew with winter vegetables and toast is an easy evening meal option.",
+        "catchy": "Craving comfort without a heavy oily stomach? One pot of peppery Kolkata chicken stew with carrots, whole garam masala, and crisp buttered toast warms up a 14°C night.",
+        "why": "Evokes unmistakable Kolkata nostalgia and winter warmth."
+      },
+      {
+        "id": "util_din_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Sheem bhorta with steamed rice is a traditional Bengali winter dish you can cook quickly.",
+        "catchy": "Got leftover winter beans sitting in the fridge? Mash pan-charred sheem (flat beans) with raw shorsher tael (mustard oil), green chilli, and kalonji—pure Bengali comfort in 15 minutes.",
+        "why": "Uses 1.5x Bengali home-fridge staples with clear cooking cues."
+      }
+    ],
+
+    "OUTRO_NEWS": [
+      {
+        "id": "out_news_01",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "Thank you for joining us. Please vote in the comments below and like and share this video.",
+        "catchy": "Should monthly third-party safety audits in coal mines be legally mandatory, or will strict penalties on operators work faster? Catch Pink Bulletin at 2 PM and Quick Evening Bites at 7 PM on The AI Newsroom.",
+        "why": "Zero webinar filler, zero Meta engagement bait, sharp either/or civic debate, clean show promo."
+      },
+      {
+        "id": "out_news_02",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Before we wrap up, tell us your thoughts in the comments and follow our page for more updates.",
+        "catchy": "Is free household electricity worth a 15% power hike on local shops if grocery prices climb? Join Owl's Box tonight and Morning Riser tomorrow at 8 AM on The AI Newsroom.",
+        "why": "Frames a real middle-class dilemma and moves smoothly into the next show time."
+      },
+      {
+        "id": "out_news_03",
+        "interrupt_angle": "ELAPSED_ACCOUNTABILITY",
+        "boring": "We will keep watching this story closely. Drop a comment and share this with friends.",
+        "catchy": "Should airlines pay automatic instant cash refunds for delays past four hours, or are travel vouchers enough? Meet us on Quick Evening Bites at 7 PM and Owl's Box tonight.",
+        "why": "Turns a daily frustration into a clean two-sided question without begging for comments."
+      },
+      {
+        "id": "out_news_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "That is all for today's edition. Stay tuned for tomorrow's morning news bulletin.",
+        "catchy": "Should urban congestion fees fund better Metro lines first, or start only after public buses improve? Catch Pink Bulletin tomorrow at 2 PM and Morning Riser at 8 AM.",
+        "why": "Concise, practical, and completely aligned with Meta 2026 rules."
+      }
+    ]
+  },
+
+  "step2_pink_bulletin": {
+    "INTRO_PINK": [
+      {
+        "id": "int_pink_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Good afternoon viewers. In today's women's lifestyle bulletin we will cover beauty, fashion, fitness, nutrition, selfies, OTT, and a business profile.",
+        "catchy": "Chilly Kolkata breeze, dry skin panic, a ₹500 saree-blouse upgrade, and a small-town Bengal achiever—stay till the bonus story!",
+        "why": "14–18 words, sensory Kolkata afternoon hook, plants the end-of-reel goosebumps loop without false 'under 2 min' claims."
+      },
+      {
+        "id": "int_pink_02",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Welcome back to your favorite afternoon break! Sit back and relax while we share five lifestyle tips today.",
+        "catchy": "Turning Ma's plain saree into a ₹10,000 wedding look, a ₹15 kitchen glow pack, and tonight's binge-worthy thriller—let's jump in!",
+        "why": "Skips slow greeting fluff so cold non-followers hook inside the first 3 seconds."
+      },
+      {
+        "id": "int_pink_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Today on Pink Bulletin, Nandini and Sohini discuss skincare, Indian outfits, gym workouts, and cinema reviews.",
+        "catchy": "Ditch pricey winter creams and boring drapes—kitchen skincare, a 5-minute bedroom workout, candid portrait angles, and one unforgettable Bengal achiever ahead!",
+        "why": "Zero greetings, high-ROI value stack, natural sisterly momentum."
+      },
+      {
+        "id": "int_pink_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Ladies, here is your daily roundup of skincare, fashion styling, healthy eating, and entertainment updates.",
+        "catchy": "Taking a quick breather between classes or office calls? Budget wedding drape tricks, smart evening nutrition, and Friday's honest movie verdict await!",
+        "why": "Relatable afternoon check-in without overused 'stop scrolling' or 'chai' clichés."
+      }
+    ],
+
+    "BEAUTY_WEATHER": [
+      {
+        "id": "pink_bty_01",
+        "subtopic_tag": "SKINCARE",
+        "interrupt_angle": "DIRECT_WARNING",
+        "boring": "Mix besan, milk, and turmeric to make a natural face pack that helps cleanse and brighten your skin at home.",
+        "catchy": "STOP scrubbing raw lemon and baking soda on your face—dermatologists warn those viral hacks burn your skin barrier! Try Thakuma's gentle 3-ingredient besan and tok doi pack instead.",
+        "why": "Uses the reel's lone 'STOP' warning on a genuine dermatologist-backed hazard before giving a safe Bengali home swap."
+      },
+      {
+        "id": "pink_bty_02",
+        "subtopic_tag": "SKINCARE",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Home remedies using natural kitchen ingredients are good for all skin types during the winter season.",
+        "catchy": "Stubborn T-zone breakouts before a college event? A ₹10 multani mitti and gulab jal spot-pack helps calm oily patches in 10 minutes without drying out your cheeks.",
+        "why": "Specific skin-type micro-moment, crisp price anchor, realistic dermatology-safe claim."
+      },
+      {
+        "id": "pink_bty_03",
+        "subtopic_tag": "SKINCARE",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Cold weather and pollution can make facial skin look dull and dry during December.",
+        "catchy": "Before splurging ₹1,500 on a heavy winter cream, try a gentle 10-minute raw milk and honey rinse-off pack for soft, dewy hydration—and skip heavy overnight creams if you break out easily.",
+        "why": "Strong price-swap hook while keeping acne-prone skin safe (rinse-off instead of pore-clogging overnight leave-on)."
+      },
+      {
+        "id": "pink_bty_04",
+        "subtopic_tag": "EYELINER_HAIR",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Here is how to apply winged kajal and style a neat low bun for festive occasions.",
+        "catchy": "Hate how your kajal turns into panda smudges halfway through a Metro ride? Tap loose powder under your lash line first—here is the 60-second smudge-proof Bengali wing.",
+        "why": "Anchors a makeup hack inside an unmistakable Kolkata commute pain point."
+      },
+      {
+        "id": "pink_bty_05",
+        "subtopic_tag": "INTIMATE_HYGIENE",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Dermatologists and gynecologists recommend avoiding fragranced hygiene products and non-breathable fabrics to maintain natural vaginal pH balance.",
+        "catchy": "Hold on before buying scented intimate washes—doctors warn perfumed washes can disturb your natural pH and trigger recurring itching. Plain lukewarm external water and breathable cotton work best.",
+        "why": "Urgent myth-busting, dignified Reels-safe phrasing, medically aligned with ACOG/NHS guidance."
+      },
+      {
+        "id": "pink_bty_06",
+        "subtopic_tag": "INTIMATE_HYGIENE",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Women of all ages should follow proper intimate hygiene practices during humid weather and after workouts.",
+        "catchy": "Sitting in damp gym leggings after a workout or surviving long office washroom commutes? Here is the 30-second breathable-cotton habit gynecologists recommend to avoid rashes and discomfort.",
+        "why": "Taps an exact daily body-friction moment with calm, actionable sisterly guidance."
+      }
+    ],
+
+    "FASHION": [
+      {
+        "id": "pink_fsh_01",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "This winter wedding season, velvet blouses, handloom sarees, and structured jackets are popular choices.",
+        "catchy": "Ditch the panic of buying a brand-new saree for every biye-bari—fix three bulky pleat mistakes and pair Ma's plain Tant saree with one ₹500 contrast velvet blouse for a ₹10,000 designer vibe!",
+        "why": "Strong rupee-ratio anchor, specific pleat/fabric craft, authentic Kolkata almirah warmth."
+      },
+      {
+        "id": "pink_fsh_02",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Here are some tips on how to layer sarees with shawls and jackets during winter evenings.",
+        "catchy": "Freezing at a December night reception in a sleeveless blouse? Try this belted Kantha-stole cape drape—stay warm without hiding your Banarasi or Jamdani border!",
+        "why": "Solves a painful winter wedding dilemma with concrete drape mechanics."
+      },
+      {
+        "id": "pink_fsh_03",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "In today's fashion segment, we showcase popular blouse necklines and sleeve designs.",
+        "catchy": "One elbow-sleeve boat-neck blouse in champagne gold or charcoal, five totally different saree looks—see how smart piping and cuts save thousands in Gariahat tailor bills!",
+        "why": "Classic '1 item, 5 looks' saveable ROI paired with exact neckline/sleeve cuts."
+      },
+      {
+        "id": "pink_fsh_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Fusion saree styling is trending among young women attending college events and sangeets.",
+        "catchy": "Wearing a saree to your college farewell or friend's sangeet? Trade the stiff matching blouse for a crisp collared shirt, slim belt, and sneakers over a light chiffon drape.",
+        "why": "Speaks directly to younger viewers with concrete silhouette details."
+      }
+    ],
+
+    "BEAUTY_GLOBAL": [
+      {
+        "id": "pink_glb_01",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Today our international guest shares a traditional Japanese skincare routine using fermented rice and camellia oil.",
+        "catchy": "Everyone thinks Kyoto skin glow takes ten pricey bottles—Yuki says her grandmother uses just two kitchen steps, and you can recreate it tonight with Kolkata soaked chaler guro!",
+        "why": "Breaks the expensive-routine myth and bridges seamlessly to a 1.5x Bengali home swap."
+      },
+      {
+        "id": "pink_glb_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Korean skincare emphasizes hydration and gentle barrier repair during cold months.",
+        "catchy": "Before ordering another ₹2,000 imported essence online, listen to Minji from Seoul—her real winter barrier secret takes 30 seconds on damp skin, using plain aloe and green tea from home.",
+        "why": "Wallet-aware curiosity hook introducing the global female voice organically."
+      },
+      {
+        "id": "pink_glb_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "French pharmacy skincare focuses on gentle cleansing and thermal water misting.",
+        "catchy": "Skip harsh foaming scrubs that leave cheeks tight—Camille from Lyon swears by a cold-water morning splash and rosewater seal you can copy with ₹30 gulab jal!",
+        "why": "Contrasts harsh habit vs. effortless minimalist ritual with local swap."
+      },
+      {
+        "id": "pink_glb_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Moroccan hammam rituals use natural clay and plant oils to soften dry skin.",
+        "catchy": "Dry, flaky elbows every December? Moroccan clay rituals polish skin gently without harsh beads—and our local multani mitti plus two drops of pure narkel tael mimics it at home.",
+        "why": "Ties global culture to a specific winter body problem."
+      }
+    ],
+
+    "LADIES_GYM": [
+      {
+        "id": "pink_gym_01",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Glute bridges and wall angels are effective exercises for posture and lower-back strength.",
+        "catchy": "Lower back aching after eight hours at a laptop? Skip endless crunches—three sets of gym glute bridges, or freehand bedroom floor bridges, unlock stiff hips in five minutes.",
+        "why": "Ties directly to desk pain and always delivers both gym + freehand bedroom options."
+      },
+      {
+        "id": "pink_gym_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Incline pushups and dumbbell rows help tone upper body muscles for women.",
+        "catchy": "Afraid light weights will make your arms bulky? Sohini busts that myth—try cable rows at the gym or 1-litre water-bottle rows at home for graceful saree-blouse shoulder posture.",
+        "why": "Directly addresses a common Indian women's gym fear with a zero-equipment home swap."
+      },
+      {
+        "id": "pink_gym_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Sit-to-stand squats and step-ups build knee stability and everyday stamina.",
+        "catchy": "Knees complaining every time you climb Metro stairs? Pair light goblet squats at the gym with slow freehand chair sit-to-stands at home—zero jumping, pure joint support.",
+        "why": "Relatable Kolkata commuter knee pain with safe, accessible form."
+      },
+      {
+        "id": "pink_gym_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Gentle mobility stretches can help ease menstrual cramps and evening stiffness.",
+        "catchy": "Wait before skipping movement altogether on heavy cycle days—five minutes of gentle cat-cow and child's pose on your bedroom mat eases pelvic tightness far better than curling up stiff.",
+        "why": "Empathetic, realistic, and tailored specifically to women's daily life."
+      }
+    ],
+
+    "EATING_HABITS": [
+      {
+        "id": "pink_eat_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Spinach paired with lentils and lemon provides iron and vitamin C for women's health.",
+        "catchy": "Hitting a brutal 4 PM energy crash even after lunch? Pair winter palong shaak (spinach) and masoor dal with fresh squeezed lebu—Vitamin C unlocks the plant iron your body actually absorbs!",
+        "why": "Explains both WHAT it has and WHY it helps a woman's afternoon fatigue."
+      },
+      {
+        "id": "pink_eat_02",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Roasted fox nuts and black chickpeas are healthy evening snack alternatives.",
+        "catchy": "Trade your 5 PM cream biscuits for dry-roasted makhana and sprouted chhola—you get slow protein and steady blood sugar without that bloated evening slump.",
+        "why": "Swap-based hook targeting a classic Bengali 5 PM snack habit."
+      },
+      {
+        "id": "pink_eat_03",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Sesame seeds and jaggery contain calcium and magnesium beneficial for bone health.",
+        "catchy": "Think milk is the only way to protect your bones after 25? One small homemade roasted til (sesame) and nolen gur bite packs natural calcium and magnesium for cycle comfort too.",
+        "why": "Busts a common nutrition assumption using a beloved seasonal Bengali staple."
+      },
+      {
+        "id": "pink_eat_04",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Boiled eggs, cottage cheese, and sprouts provide protein that supports healthy hair and skin.",
+        "catchy": "Forget ₹2,000 hair gummies—two boiled dim (eggs) or fresh home chhena with moong sprouts gives daily protein and iron that steadily support stronger hair roots over time.",
+        "why": "Price contrast + honest, dermatology-safe phrasing (supports roots steadily, no overnight miracle claim)."
+      }
+    ],
+
+    "SELFIE": [
+      {
+        "id": "pink_slf_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Face a natural window at a 45-degree angle for better indoor portrait lighting.",
+        "catchy": "Ever wonder why harsh ceiling tube lights give you dark under-eye shadows in wedding photos? Turn 45 degrees toward a side window and lock phone focus on your cheek for a soft magazine half-portrait!",
+        "why": "Names the exact lighting culprit AND the exact portrait look you get."
+      },
+      {
+        "id": "pink_slf_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Hold the camera lower when taking full-length saree pictures.",
+        "catchy": "Wait before letting your friend shoot your saree from eye level—drop the lens to waist height and point one toe forward for an instant elongating full-frame silhouette portrait!",
+        "why": "Exact physical cue + clear visual result viewers want to try immediately."
+      },
+      {
+        "id": "pink_slf_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Using burst mode while moving creates natural candid photographs.",
+        "catchy": "Ditch that stiff 'passport smile' at family gatherings—hit burst mode while gently adjusting your saree aanchal and glancing off-camera for an effortless candid editorial shot.",
+        "why": "Replaces awkward posing with a concrete natural hand motion."
+      },
+      {
+        "id": "pink_slf_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Use 2x zoom and the camera grid to avoid distortion in mirror outfit photos.",
+        "catchy": "Why do wide-angle mirror outfit checks warp your kurta pleats? Switch to 2x zoom and place your eyes on the top grid line for crisp, distortion-free fashion-blog framing.",
+        "why": "Practical phone-camera trick that drives saves."
+      }
+    ],
+
+    "OTT_CINEMA_PINK": [
+      {
+        "id": "pink_ott_01",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "The newly released suspense thriller runs for two hours and twenty minutes and features strong performances.",
+        "catchy": "Think twice before booking ₹500 weekend movie tickets—we watched Friday's big release so you don't have to! Here is our 45-second Theatre vs. Wait-for-OTT verdict.",
+        "why": "Protects the viewer's weekend ticket budget with a tight segment-level payoff."
+      },
+      {
+        "id": "pink_ott_02",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "New OTT releases include Call Me Bae Season 2 on Prime Video and a campus mystery series.",
+        "catchy": "Girls' night in sorted! Skip the slow romances—Ananya Panday's Call Me Bae Season 2 on Prime Video serves chaotic Mumbai fashion drama, plus a 6-episode mystery with a twist every 20 minutes.",
+        "why": "Turns a release calendar into a vivid mood plan while naming exact titles and platforms."
+      },
+      {
+        "id": "pink_ott_03",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Several family-friendly films are streaming on major OTT platforms this weekend.",
+        "catchy": "Planning a Sunday living-room watch with parents or in-laws? Check our 'Zero Awkward Scenes' verdict on this week's top heartfelt Bengali and Hindi OTT pick!",
+        "why": "Addresses a hugely relatable Indian family-watching pain point."
+      },
+      {
+        "id": "pink_ott_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "A new women-led regional drama has debuted on Hoichoi with positive audience reviews.",
+        "catchy": "Wait before rewatching the same comfort sitcom for the fifth time—this tight 6-episode Hoichoi Bengali drama scores 8.6 out of 10 and hooks you in the first ten minutes!",
+        "why": "Combines relatability, exact platform, and crisp /10 verdict."
+      }
+    ],
+
+    "ANIME_PINK": [
+      {
+        "id": "pink_ani_01",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Frieren is a fantasy anime available on Netflix and Crunchyroll with high viewer ratings.",
+        "catchy": "Think anime is only loud sword fights? Frieren on Netflix scores a massive 9.1 out of 10—it feels like a warm winter blanket about friendship, memory, and quiet healing.",
+        "why": "Pulls non-anime viewers in by flipping the genre stereotype with a concrete mood and score."
+      },
+      {
+        "id": "pink_ani_02",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "The Apothecary Diaries is a historical mystery anime featuring a clever female lead.",
+        "catchy": "Love sharp detective dramas with palace intrigue? Meet Maomao in The Apothecary Diaries on Crunchyroll—she solves royal poison mysteries using pure herb science, 8.9 out of 10!",
+        "why": "Hooks mystery lovers with the heroine's exact hook and platform."
+      },
+      {
+        "id": "pink_ani_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Skip and Loafer is a slice-of-life anime streaming online with English subtitles.",
+        "catchy": "Need zero stress after a chaotic weekday? Trade doom-scrolling for Skip and Loafer—22-minute bursts of pure high-school warmth and wholesome friendships, 8.5 out of 10!",
+        "why": "Matches late-afternoon comfort intent with exact runtime and score."
+      },
+      {
+        "id": "pink_ani_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "A cozy culinary anime is streaming free on Muse India YouTube this season.",
+        "catchy": "Zero paid subscription needed—head straight to Muse India on YouTube for this cozy kitchen anime that scores 8.4 out of 10 and works great in Hindi dub too!",
+        "why": "Highlights free YouTube accessibility and sub/Hindi-dub clarity."
+      }
+    ],
+
+    "WOMEN_WINS": [
+      {
+        "id": "pink_win_01",
+        "interrupt_angle": "ORIGIN_CONTRAST",
+        "boring": "A female entrepreneur from West Bengal built a successful sustainable textile business over several years.",
+        "catchy": "She started with ₹5,000 in savings and two borrowed sewing machines in Nadia—today [Full Name] runs a ₹34 crore handloom collective employing 400 village women!",
+        "why": "Tiny starting stake to massive verified impact creates instant goosebumps."
+      },
+      {
+        "id": "pink_win_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "An Indian woman scientist received a national award for her research in affordable clean water technology.",
+        "catchy": "Everyone told [Full Name] rural clinics could never afford lab-grade water testing—so she built a ₹20 paper strip that now protects 120 villages across eastern India!",
+        "why": "Leads with the skepticism she overcame and the concrete rupee breakthrough."
+      },
+      {
+        "id": "pink_win_03",
+        "interrupt_angle": "ELAPSED_ACCOUNTABILITY",
+        "boring": "A woman coach trained young athletes from a small town who won medals at the national championship.",
+        "catchy": "Ten years ago [Full Name] had zero stadium funding and cleared weeds off a mud field herself—this week, four of her girls just returned with national gold!",
+        "why": "Puts vivid visual grit ahead of the trophy."
+      },
+      {
+        "id": "pink_win_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Today's bonus story highlights a woman doctor who set up mobile healthcare camps.",
+        "catchy": "Wait before you scroll past—[Full Name] turned down a plush city hospital job to launch boat clinics in the Sundarbans, delivering over 1,200 safe check-ups in one year.",
+        "why": "Centers a sharp personal sacrifice that makes the viewer proud to finish the reel."
+      }
+    ],
+
+    "OUTRO_PINK": [
+      {
+        "id": "out_pink_01",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "Thanks for watching Pink Bulletin. Don't forget to comment, like, and subscribe for more tips.",
+        "catchy": "Winter biye-bari pick: classic handloom Jamdani with a shawl cape, or belted Indo-western fusion? Follow Pink Bulletin on The AI Newsroom—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM!",
+        "why": "Fun either/or wardrobe question, zero engagement bait, clean show handoff."
+      },
+      {
+        "id": "out_pink_02",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Before we end, drop a comment below about your favorite tip from today's episode.",
+        "catchy": "Sunday recharge style: a 10-minute home kitchen face pack or a 6-episode thriller marathon under blankets? Meet us tomorrow at 2 PM on Pink Bulletin, and catch Owl's Box tonight!",
+        "why": "Warm sisterly wrap-up that fits Pink Bulletin's cozy identity."
+      },
+      {
+        "id": "out_pink_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "That wraps up today's women's bulletin. Share this with your girlfriends today.",
+        "catchy": "Team 15-minute bedroom freehand workout or team morning park walk? Follow Pink Bulletin on The AI Newsroom for tomorrow's 2 PM adda, plus Quick Evening Bites at 7 PM!",
+        "why": "Clean two-option poll matching A:/B: screen boxes with zero bait."
+      },
+      {
+        "id": "out_pink_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Thank you for joining Nandini and Sohini. See you in the next episode.",
+        "catchy": "Weekend cinema call: pay for the big-screen thriller or wait for OTT with homemade snacks? Catch us tomorrow at 2 PM on Pink Bulletin and Owl's Box tonight!",
+        "why": "Ties directly back to Segment #7 for a tight narrative close."
+      }
+    ]
+  },
+
+  "step2_owls_box": {
+    "INTRO_OWLS": [
+      {
+        "id": "int_owls_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Good evening night owls. Tonight on Owl's Box we cover movie reviews, anime, sports, travel, weather, and bedtime remedies.",
+        "catchy": "Lights low, midnight chill outside—a ₹500 theatre verdict, an overnight sleeper-train hill escape, and Didi's 2-minute sleep trick waiting ahead!",
+        "why": "Gender-neutral cozy couch mood, zero 'chai' cliché, strong end-of-reel payoff."
+      },
+      {
+        "id": "int_owls_02",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "Welcome to Owl's Box with Shreya, Koel, and Mohua for tonight's late-night entertainment roundup.",
+        "catchy": "Before you waste two hours scrolling OTT tonight—an 8.8-rated thriller, a wild sports debate, an under-₹3,500 escape, and tomorrow's 12-Rashi peek!",
+        "why": "Solves the exact 11 PM couch problem in 3 seconds."
+      },
+      {
+        "id": "int_owls_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Here are six late-night segments covering films, cricket, travel destinations, and home remedies.",
+        "catchy": "Skip mindless midnight scrolling—Friday's honest movie score, a hidden anime gem, a 5-minute kitchen snack, and a goosebumps comeback story await!",
+        "why": "Universal tone for everyone—guys, girls, students, and late-shift workers."
+      },
+      {
+        "id": "int_owls_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Let us start tonight's Owl's Box with our first review and sports highlights.",
+        "catchy": "Still wide awake past 11? Grab a cushion—we're rating tonight's big cinema drop, plotting a Howrah overnight trek, and checking Didi's throat remedy!",
+        "why": "Natural Kolkata living-room warmth without greetings or spoilers."
+      }
+    ],
+
+    "OTT_CINEMA_OWLS": [
+      {
+        "id": "owls_ott_01",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "The new action thriller playing in cinemas has strong technical values and a runtime of two hours twenty minutes.",
+        "catchy": "Save your ₹500 multiplex ticket until you hear this—[Exact Film Title] nails the interval twist, but the second half drags. Our honest 7.2 out of 10 verdict: wait for OTT!",
+        "why": "Money-gatekeeper hook, exact film name, candid /10 rating, clear Theatre vs. OTT call."
+      },
+      {
+        "id": "owls_ott_02",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "A Malayalam crime thriller web series is now streaming on SonyLIV with subtitles and Hindi audio.",
+        "catchy": "Tired of guessing the killer in episode one? [Exact Show Title] on SonyLIV drops a jaw-dropping twist every 20 minutes—zero filler, 8.9 out of 10, watch tonight!",
+        "why": "Calls out thriller-fan fatigue and names exact title, platform, and pacing payoff."
+      },
+      {
+        "id": "owls_ott_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "A free indie short film and comedy mini-series are available to watch on YouTube.",
+        "catchy": "Zero OTT subscription needed—skip the ₹299 renewal and stream [Exact Title] free on YouTube tonight. Tight 35-minute writing, crisp dark humor, solid 8.5 out of 10!",
+        "why": "Wallet-friendly late-night find with real specificity."
+      },
+      {
+        "id": "owls_ott_04",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "A Bengali detective series on Hoichoi brings back classic sleuth storytelling.",
+        "catchy": "Big Hollywood budget or razor-sharp Kolkata noir? [Exact Show Title] on Hoichoi beats half the big-ticket thrillers this month with pure old-city suspense—8.4 out of 10!",
+        "why": "Playful rating contrast that sparks natural couch banter."
+      }
+    ],
+
+    "ANIME_OWLS": [
+      {
+        "id": "owls_ani_01",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Solo Leveling is a popular action anime streaming on Crunchyroll in Japanese and Hindi dub.",
+        "catchy": "Think it's just another overpowered-hero show? Our guest Yuki rates [Exact Anime Title] on Crunchyroll 8.8 out of 10—the boss-fight animation is insane, and Japanese sub beats the dub here!",
+        "why": "Brings in the global guest naturally with an honest sub-vs-dub opinion."
+      },
+      {
+        "id": "owls_ani_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "A psychological sci-fi anime series is trending among viewers this week.",
+        "catchy": "Hold on—don't start [Exact Anime Title] at 1 AM if you have a 9 AM meeting! Twelve tight episodes of mind-bending twists on Netflix, 9.0 out of 10.",
+        "why": "Relatable night-owl warning that creates immediate curiosity."
+      },
+      {
+        "id": "owls_ani_03",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "A sports underdog anime is streaming free on Muse India YouTube.",
+        "catchy": "Missing real match adrenaline tonight? Fire up [Exact Anime Title] free on Muse India YouTube—pure last-second goosebumps, 8.7 out of 10, Hindi dub works cleanly!",
+        "why": "Bridges smoothly into Segment #2 (Sports Adda)."
+      },
+      {
+        "id": "owls_ani_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "A retro cyberpunk anime film remains a cult classic among animation fans.",
+        "catchy": "Still haven't watched the cult thriller that inspired half of modern sci-fi? [Exact Anime Title] packs zero filler into 90 minutes—easy 9.2 out of 10!",
+        "why": "Gives cult-rewatch wheels punchy authority."
+      }
+    ],
+
+    "SPORTS_OWLS": [
+      {
+        "id": "owls_spt_01",
+        "interrupt_angle": "WINNER_CONTRAST",
+        "boring": "The Kolkata football derby ended 2-1 after a decisive late goal at Salt Lake Stadium.",
+        "catchy": "[Use verified winner's authentic fan identity/colors] just stole the Salt Lake night in the 92nd minute! Koel says it was pure tactical nerve—Shreya says the defense gifted it. Who's right?",
+        "why": "Dynamic fan identity + ping-pong couch disagreement."
+      },
+      {
+        "id": "owls_spt_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "The Indian chess grandmaster won another classical round at the international tournament.",
+        "catchy": "Who says chess can't feel like a last-over thriller? With just four minutes left on the clock, [Exact Player] sacrificed a rook and stunned a former world finalist!",
+        "why": "Makes non-cricket spotlights thrilling for general viewers."
+      },
+      {
+        "id": "owls_spt_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "The cricket match turned in the eighteenth over when two quick wickets fell.",
+        "catchy": "Every fan was already celebrating at 16 overs—then one slower bouncer changed everything! Here is the exact captaincy gamble that flipped the scoreboard.",
+        "why": "Zooms into the tactical turning point rather than reciting dry batting cards."
+      },
+      {
+        "id": "owls_spt_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Selectors announced the squad for the upcoming international series with two surprise omissions.",
+        "catchy": "Clutch big-match player left out for a flashy IPL hitter? Our couch is officially split—here is why the numbers actually back the underdog.",
+        "why": "Sparks authentic late-night fan debate."
+      }
+    ],
+
+    "TRAVEL_OWLS": [
+      {
+        "id": "owls_trv_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "Sittong in North Bengal is a peaceful village known for orange orchards and homestays.",
+        "catchy": "Board a Friday-night sleeper from Sealdah to NJP and wake up in Sittong's misty orange hills—two nights in a cozy homestay, momos included, for under ₹3,500!",
+        "why": "Exact Kolkata train logistics + real budget math."
+      },
+      {
+        "id": "owls_trv_02",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Zuluk in East Sikkim offers winding mountain roads and sunrise views of Kanchenjunga.",
+        "catchy": "Skip crowded Darjeeling Mall Road—Emily just got back from Zuluk's 32 hairpin bends in Sikkim, where sunrise over Kanchenjunga costs zero entry fee and zero traffic jams.",
+        "why": "Contrasts an overcrowded cliché against an offbeat named place with the global travel guest."
+      },
+      {
+        "id": "owls_trv_03",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Purulia's Ajodhya Hills are an accessible winter road trip from Kolkata.",
+        "catchy": "Burnt out by horns and EM Bypass traffic? Six hours west of Kolkata, Purulia's red-earth lakes and pine silence reset your brain in one weekend—drive or catch the morning Purulia Express!",
+        "why": "Speaks directly to urban burnout with exact train/drive routes."
+      },
+      {
+        "id": "owls_trv_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Bhitarkanika National Park in Odisha is a mangrove sanctuary reachable from Kolkata.",
+        "catchy": "Wait before booking pricey flights to Goa—six hours down NH16 from Kolkata, Odisha's Bhitarkanika mangroves give you quiet boat creeks, giant crocs, and ₹1,200 eco-cottages!",
+        "why": "Budget comparison + vivid sensory hooks."
+      }
+    ],
+
+    "WEATHER_WILDCARD_OWLS": [
+      {
+        "id": "owls_wld_01",
+        "interrupt_angle": "WALLET_MATH",
+        "boring": "You can make egg toast at home in five minutes instead of ordering late-night food.",
+        "catchy": "About to pay ₹420 plus surge fee for soggy midnight delivery? Beat two eggs with green chilli, onion, and black salt—crispy Kolkata dim-pauruti hits your plate in five minutes for ₹25!",
+        "why": "Hits the exact midnight delivery-app impulse with concrete Bengali kitchen steps."
+      },
+      {
+        "id": "owls_wld_02",
+        "interrupt_angle": "GATEKEEPER",
+        "boring": "Reviewing phone privacy settings before bed can protect UPI accounts and battery life.",
+        "catchy": "Check two phone switches before locking your screen tonight—hiding lock-screen OTP previews and silencing unknown international calls takes 30 seconds and shuts down midnight scam traps.",
+        "why": "Ultra-actionable 30-second digital safety shortcut."
+      },
+      {
+        "id": "owls_wld_03",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "Human sleep operates in roughly ninety-minute cycles, which affects morning alertness.",
+        "catchy": "Ever wake up feeling wrecked after 7 hours, yet weirdly fresh after 6? Blame 90-minute sleep cycles—setting your alarm for 6 or 7.5 hours stops you waking mid-deep-sleep!",
+        "why": "Fascinating night science explained in plain conversational English."
+      },
+      {
+        "id": "owls_wld_04",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Classic 1990s television cartoons remain nostalgic favorites for Indian viewers.",
+        "catchy": "Be honest—could today's glossy shows ever beat rushing home at 5 PM for Swat Kats, DuckTales, or Shaktimaan? Koel and Mohua just started a full-blown 90s nostalgia war!",
+        "why": "Names concrete nostalgic titles and fuels affectionate friend banter."
+      }
+    ],
+
+    "COMEBACK_OWLS": [
+      {
+        "id": "owls_cmb_01",
+        "interrupt_angle": "ORIGIN_CONTRAST",
+        "boring": "An Indian athlete recovered from a severe knee injury to win a medal at the international championship.",
+        "catchy": "Doctors told [Full Name] a torn ligament meant never running competitively again—18 brutal months of solo rehab later, they just stood on the podium with national gold!",
+        "why": "Full real name, darkest setback, and emotional payoff."
+      },
+      {
+        "id": "owls_cmb_02",
+        "interrupt_angle": "MYTH_FLIP",
+        "boring": "A small-town founder overcame business failure to build a profitable manufacturing company.",
+        "catchy": "Most people quit after one bankrupt venture—[Full Name] lost everything at age 41, rebuilt from a single rented shed, and now exports to 14 countries!",
+        "why": "Late-bloomer grit that resonates deeply with working-age night owls."
+      },
+      {
+        "id": "owls_cmb_03",
+        "interrupt_angle": "ELAPSED_ACCOUNTABILITY",
+        "boring": "A young filmmaker faced numerous rejections before receiving festival acclaim.",
+        "catchy": "Twenty-three studios slammed the door on [Full Name]'s script—so they shot it on a shoestring budget with local theatre actors, and just swept the festival awards.",
+        "why": "Concrete rejection number makes the victory land emotionally."
+      },
+      {
+        "id": "owls_cmb_04",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "A dropped player returned to domestic cricket and earned a recall to the national side.",
+        "catchy": "Written off as 'finished' two winters ago, [Full Name] went back to quiet Ranji grounds, piled up 1,100 runs, and forced selectors to pick them again.",
+        "why": "Grounded in real numbers and universal underdog respect."
+      }
+    ],
+
+    "REMEDY_OWLS": [
+      {
+        "id": "owls_rem_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Roasted ajwain and fennel water helps reduce post-dinner acidity and bloating.",
+        "catchy": "Heavy biryani dinner keeping you tossing at midnight? Didi's kitchen fix: steep half a teaspoon of roasted ajwain and mouri (fennel) in warm water for five minutes to calm acidity gently.",
+        "why": "Warm Didi voice, exact spoon measurement, realistic comfort benefit."
+      },
+      {
+        "id": "owls_rem_02",
+        "interrupt_angle": "HABIT_CALLOUT",
+        "boring": "Cold spoons and warm herbal steeps help relieve late-night eye strain from screens.",
+        "catchy": "Eyes burning after staring at spreadsheets and reels all night? Rest two chilled metal spoons over closed lids for 60 seconds, then sip warm chamomile-tulsi tea—screens off!",
+        "why": "Immediate sensory relief with zero pricey gadgets."
+      },
+      {
+        "id": "owls_rem_03",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Warm milk with turmeric, black pepper, and a pinch of nutmeg can soothe a dry winter throat.",
+        "catchy": "Dry Kolkata winter air scratching your throat before sleep? Simmer one cup of milk with a pinch of haldi, crushed black pepper, and tiny nutmeg—sip warm, and see a doctor if fever hits.",
+        "why": "Step-by-step recipe with calm medical responsibility."
+      },
+      {
+        "id": "owls_rem_04",
+        "interrupt_angle": "DITCH_SWAP",
+        "boring": "Slow 4-7-8 breathing and a warm salt-water gargle support restful sleep.",
+        "catchy": "Skip doom-scrolling till 2 AM trying to feel sleepy—do one warm salt gargle for dust-tired throats, then try four slow rounds of 4-7-8 breathing on your pillow.",
+        "why": "Practical 2-minute wind-down bridging cleanly into the 12-Rashi sneak peek."
+      }
+    ],
+
+    "OUTRO_OWLS": [
+      {
+        "id": "out_owls_01",
+        "interrupt_angle": "RUINED_MOMENT",
+        "boring": "Good night everyone. Please like and share Owl's Box and watch tomorrow.",
+        "catchy": "Shreya: Same cushions, same time tomorrow on Owl's Box—keep spreading warmth! | Koel: Be gentle with yourself tonight, good night! | Mohua: Sleep tight, dream big, and spread love!",
+        "why": "Preserves the 3-voice warm Owl's Box sign-off with zero engagement bait."
+      },
+      {
+        "id": "out_owls_02",
+        "interrupt_angle": "PAUSE_HESITATION",
+        "boring": "Thank you for listening to tonight's Owl's Box episode. We will be back tomorrow night.",
+        "catchy": "Shreya: Put the phone down right after this and meet us same place tomorrow! | Koel: Peaceful sleep to every night owl out there—spread love! | Mohua: Good night, rest well, see you tomorrow!",
+        "why": "Caring late-night buddy tone across all three voices."
+      }
+    ]
+  },
+
+  "step3a_voice_direction": {
+    "VOICE_NEWS_BREAKING_EMPATHY": [
+      {
+        "id": "v3_news_01",
+        "context": "Urgent opening hook shifting immediately into grave empathy on a disaster",
+        "bad": {
+          "tts_spoken_line": "Ten more bodies just pulled from Asansol's Hinakure coal mine shaft pushing toll to 18.",
+          "rate_delta": 3,
+          "pitch_delta": 3,
+          "pause_after_ms": 60,
+          "problem": "Mangled 'Chinakuri' into 'Hinakure' and rushed a tragic death toll with upbeat speed and high pitch."
+        },
+        "good": {
+          "tts_spoken_line": "Ten more bodies just pulled from Asansol's Cheena-kooree coal mine shaft, pushing toll to 18.",
+          "phrases": [
+            { "text": "Ten more bodies just pulled from Asansol's Cheena-kooree coal mine shaft", "rate_delta": -1, "pitch_delta": 0, "gain_db": 0.4, "pause_after_ms": 100 },
+            { "text": "pushing toll to 18.", "rate_delta": -4, "pitch_delta": -2, "gain_db": 0.0, "pause_after_ms": 190 }
+          ],
+          "rate_delta": -2,
+          "pitch_delta": -1,
+          "pause_after_ms": 190,
+          "why": "Preserves every word and digit verbatim, surgically fixes 'Chinakuri' -> 'Cheena-kooree', and slows respectfully on the toll."
+        }
+      },
+      {
+        "id": "v3_news_02",
+        "context": "Commuter warning with emphatic first phrase + clear action pause",
+        "bad": {
+          "tts_spoken_line": "Avoid Central Metro Gate two traffic is blocked and trains are skipping the station.",
+          "rate_delta": 0,
+          "pitch_delta": 0,
+          "pause_after_ms": 80,
+          "problem": "Flat monotonic delivery with zero pause after the warning command."
+        },
+        "good": {
+          "tts_spoken_line": "Avoid Central Metro Gate 2, right now—trains are skipping the station after a morning blast.",
+          "phrases": [
+            { "text": "Avoid Central Metro Gate 2, right now!", "rate_delta": 3, "pitch_delta": 2, "gain_db": 1.2, "pause_after_ms": 130 },
+            { "text": "Trains are skipping the station, after a morning blast.", "rate_delta": 0, "pitch_delta": -1, "gain_db": 0.0, "pause_after_ms": 120 }
+          ],
+          "rate_delta": 2,
+          "pitch_delta": 1,
+          "pause_after_ms": 120,
+          "why": "Front-loads urgent pitch and +1.2dB punch on the action command, pauses 130ms so it lands, then delivers the reason calmly."
+        }
+      },
+      {
+        "id": "v3_news_03",
+        "context": "Acronym slur prevention + crisp numerical weight",
+        "bad": {
+          "tts_spoken_line": "Prime Minister Modi finalized the India-EU pact connecting two billion people.",
+          "rate_delta": 2,
+          "pitch_delta": 2,
+          "pause_after_ms": 70,
+          "problem": "'India-EU' slurs into 'India-you' in Edge-TTS and 'two billion' gets rushed."
+        },
+        "good": {
+          "tts_spoken_line": "Prime Minister Modi just finalized the India, E U trade pact—connecting, two billion people!",
+          "phrases": [
+            { "text": "Prime Minister Modi just finalized the India, E U trade pact,", "rate_delta": 1, "pitch_delta": 1, "gain_db": 0.0, "pause_after_ms": 110 },
+            { "text": "connecting, two billion people!", "rate_delta": -1, "pitch_delta": 2, "gain_db": 1.0, "pause_after_ms": 140 }
+          ],
+          "rate_delta": 0,
+          "pitch_delta": 1,
+          "pause_after_ms": 140,
+          "why": "Separates 'India, E U' cleanly and slows slightly to let the massive scale ('two billion people') punch through."
+        }
+      },
+      {
+        "id": "v3_news_04",
+        "context": "Helpline clarity + skeptical co-anchor challenge",
+        "bad": {
+          "tts_spoken_line": "Wait did police miss this call ten zero nine one if you need help.",
+          "rate_delta": 2,
+          "pitch_delta": 0,
+          "pause_after_ms": 60,
+          "problem": "Misread 1091 as 'ten zero nine one' and rushed a critical helpline number."
+        },
+        "good": {
+          "tts_spoken_line": "Wait, Meera—how did officials miss that? If you ever need urgent help, dial one zero nine one.",
+          "phrases": [
+            { "text": "Wait, Meera—how did officials miss that?", "rate_delta": 2, "pitch_delta": 3, "gain_db": 0.6, "pause_after_ms": 130 },
+            { "text": "If you ever need urgent help, dial, one zero nine one.", "rate_delta": -4, "pitch_delta": -1, "gain_db": 0.8, "pause_after_ms": 180 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 1,
+          "pause_after_ms": 180,
+          "why": "Sharp curious upward lift on the challenge, then slows cleanly (-4%) so every helpline digit is crystal clear."
+        }
+      }
+    ],
+
+    "VOICE_NEWS_ANALYST_UTILITY": [
+      {
+        "id": "v3_util_01",
+        "context": "Markets Buy/Avoid clarity (zero dropped company words)",
+        "bad": {
+          "tts_spoken_line": "Watch Too-bro on dips near rupees 4,272 and avoid INFSY around rupees 1,133 for study only.",
+          "rate_delta": 3,
+          "pitch_delta": 2,
+          "pause_after_ms": 60,
+          "problem": "Dropped 'Larsen and' and left raw broken ticker 'INFSY' unexpanded."
+        },
+        "good": {
+          "tts_spoken_line": "Watch Larsen and Too-bro on dips near rupees 4,272, and avoid Infosys around rupees 1,133, for study only.",
+          "phrases": [
+            { "text": "Watch Larsen and Too-bro on dips, near rupees 4,272", "rate_delta": -1, "pitch_delta": 1, "gain_db": 0.6, "pause_after_ms": 115 },
+            { "text": "and avoid Infosys, around rupees 1,133, for study only.", "rate_delta": -2, "pitch_delta": -1, "gain_db": 0.0, "pause_after_ms": 150 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 0,
+          "pause_after_ms": 150,
+          "why": "Preserves every word verbatim, keeps full company names, and contrasts bright 'buy' vs. grounded 'avoid'."
+        }
+      },
+      {
+        "id": "v3_util_02",
+        "context": "12-Rashi authentic Bengali pronunciation + rhythmic pacing",
+        "bad": {
+          "tts_spoken_line": "Mash, Kenya, and Marker will have good career growth today.",
+          "rate_delta": 2,
+          "pitch_delta": 1,
+          "pause_after_ms": 50,
+          "problem": "Mangled Rashis into 'Mash', 'Kenya', and 'Marker' with no breathing between signs."
+        },
+        "good": {
+          "tts_spoken_line": "Maysh, grab that work lead; Kun-yaa, close pending tasks; and Muk-kur, steady career growth awaits.",
+          "phrases": [
+            { "text": "Maysh, grab that work lead.", "rate_delta": 0, "pitch_delta": 2, "gain_db": 0.4, "pause_after_ms": 130 },
+            { "text": "Kun-yaa, close pending tasks.", "rate_delta": -1, "pitch_delta": 1, "gain_db": 0.0, "pause_after_ms": 130 },
+            { "text": "And Muk-kur, steady career growth awaits.", "rate_delta": -2, "pitch_delta": 0, "gain_db": 0.0, "pause_after_ms": 170 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 1,
+          "pause_after_ms": 170,
+          "why": "Authentic Kolkata Rashi phonetics with clean 130ms beats between zodiac signs so listeners catch their own sign."
+        }
+      },
+      {
+        "id": "v3_util_03",
+        "context": "Wallet math contrast (free electricity vs. 15% shop hike)",
+        "bad": {
+          "tts_spoken_line": "Families get zero bills up to 300 units while shops face a 15 percent hike.",
+          "rate_delta": 0,
+          "pitch_delta": 0,
+          "pause_after_ms": 80,
+          "problem": "Flat reading misses the dramatic contrast between winners and losers."
+        },
+        "good": {
+          "tts_spoken_line": "Zero electricity bill for families up to 300 units—while local shops face a steep 15 percent hike!",
+          "phrases": [
+            { "text": "Zero electricity bill for families, up to 300 units,", "rate_delta": 1, "pitch_delta": 2, "gain_db": 0.8, "pause_after_ms": 130 },
+            { "text": "while local shops face a steep, 15 percent hike!", "rate_delta": -2, "pitch_delta": -1, "gain_db": 1.0, "pause_after_ms": 170 }
+          ],
+          "rate_delta": 0,
+          "pitch_delta": 1,
+          "pause_after_ms": 170,
+          "why": "Upward relief tone on 'Zero bill', then drops pitch and slows slightly on 'steep, 15 percent hike' to dramatize the twist."
+        }
+      },
+      {
+        "id": "v3_util_04",
+        "context": "Weather chill + weekend getaway warmth",
+        "bad": {
+          "tts_spoken_line": "Kolkata is 13.3 degrees and Raichak is 1.2 hours away.",
+          "rate_delta": 1,
+          "pitch_delta": 0,
+          "pause_after_ms": 70,
+          "problem": "Dry robot weather report with anglicized 'Raichak'."
+        },
+        "good": {
+          "tts_spoken_line": "Kolkata woke up to a crisp 13.3 degrees Celsius—perfect to bookmark Roy-chok on the Hooghly this weekend!",
+          "phrases": [
+            { "text": "Kolkata woke up to a crisp, 13.3 degrees Celsius,", "rate_delta": -1, "pitch_delta": 1, "gain_db": 0.0, "pause_after_ms": 100 },
+            { "text": "perfect to bookmark Roy-chok on the Hooghly, this weekend!", "rate_delta": -2, "pitch_delta": 2, "gain_db": 0.4, "pause_after_ms": 150 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 1,
+          "pause_after_ms": 150,
+          "why": "Natural Kolkata pronunciation ('Roy-chok') and warm weekend lift."
+        }
+      }
+    ],
+
+    "VOICE_PINK_SISTERS_GUEST": [
+      {
+        "id": "v3_pink_01",
+        "context": "Playful younger sister Sohini (20s) interrupting elder sister Nandini (30s) with price-swap shock",
+        "bad": {
+          "tts_spoken_line": "Haha Wait seriously Didi one 500-rupee blouse makes an old Tant saree look designer.",
+          "rate_delta": 0,
+          "pitch_delta": 0,
+          "pause_after_ms": 100,
+          "problem": "Contains robotic literal 'Haha' and flat 0/0 prosody that erases Sohini's bright 20s teasing energy."
+        },
+        "good": {
+          "tts_spoken_line": "Wait—seriously, Didi?! One 500-rupee blouse makes an old Taant saree look designer?",
+          "phrases": [
+            { "text": "Wait—seriously, Didi?!", "rate_delta": 3, "pitch_delta": 4, "gain_db": 0.8, "pause_after_ms": 90 },
+            { "text": "One 500-rupee blouse makes an old Taant saree look designer?", "rate_delta": 2, "pitch_delta": 2, "gain_db": 0.0, "pause_after_ms": 65 }
+          ],
+          "rate_delta": 2,
+          "pitch_delta": 3,
+          "pause_after_ms": 65,
+          "why": "Strips robotic 'haha', keeps every real word intact, and gives bright 20s disbelief followed by a snappy 65ms handoff."
+        }
+      },
+      {
+        "id": "v3_pink_02",
+        "context": "Warm elder sister Nandini (30s) explaining a Bengali kitchen recipe unhurriedly",
+        "bad": {
+          "tts_spoken_line": "Mix two spoons of besan with tok doi and raw milk and leave it on for 8 minutes.",
+          "rate_delta": 3,
+          "pitch_delta": 2,
+          "pause_after_ms": 60,
+          "problem": "Too fast for a recipe; 'doi' risks sounding like 'dui'."
+        },
+        "good": {
+          "tts_spoken_line": "Mix two spoons of bay-son with tawk doy and raw milk, and leave it on for 8 minutes.",
+          "phrases": [
+            { "text": "Mix two spoons of bay-son with tawk doy and raw milk", "rate_delta": -3, "pitch_delta": -1, "gain_db": 0.0, "pause_after_ms": 110 },
+            { "text": "and leave it on, for 8 minutes.", "rate_delta": -4, "pitch_delta": -2, "gain_db": 0.0, "pause_after_ms": 150 }
+          ],
+          "rate_delta": -3,
+          "pitch_delta": -1,
+          "pause_after_ms": 150,
+          "why": "Zero added words, unhurried 30s Kolkata Didi cadence, authentic 'bay-son' and 'tawk doy' vowels, clear pause before the 8-minute timer."
+        }
+      },
+      {
+        "id": "v3_pink_03",
+        "context": "Dignified, empathetic tone on intimate hygiene myth-busting",
+        "bad": {
+          "tts_spoken_line": "Stop using scented washes they ruin pH and cause itching!",
+          "rate_delta": 5,
+          "pitch_delta": 4,
+          "pause_after_ms": 50,
+          "problem": "Too loud and frantic for a sensitive health/hygiene tip."
+        },
+        "good": {
+          "tts_spoken_line": "Hold on before picking up scented washes—doctors say plain lukewarm water protects your natural P-H balance far better.",
+          "phrases": [
+            { "text": "Hold on before picking up scented washes,", "rate_delta": -1, "pitch_delta": 1, "gain_db": 0.4, "pause_after_ms": 120 },
+            { "text": "doctors say plain lukewarm water, protects your natural P-H balance far better.", "rate_delta": -3, "pitch_delta": -2, "gain_db": 0.0, "pause_after_ms": 160 }
+          ],
+          "rate_delta": -2,
+          "pitch_delta": -1,
+          "pause_after_ms": 160,
+          "why": "Warm, reassuring sisterly care with crisp 'P-H' articulation and calm pacing."
+        }
+      },
+      {
+        "id": "v3_pink_04",
+        "context": "Proud emotional rise on Bonus Woman Achiever breakthrough",
+        "bad": {
+          "tts_spoken_line": "She started with 5000 rupees and now runs a 34 crore business.",
+          "rate_delta": 0,
+          "pitch_delta": 0,
+          "pause_after_ms": 90,
+          "problem": "Flattens the emotional contrast between ₹5,000 and ₹34 crore."
+        },
+        "good": {
+          "tts_spoken_line": "She started with just 5,000 rupees in Nadia—and today, she leads a 34 crore collective employing 400 women!",
+          "phrases": [
+            { "text": "She started with just, 5,000 rupees in Nadia,", "rate_delta": -3, "pitch_delta": -2, "gain_db": 0.0, "pause_after_ms": 150 },
+            { "text": "and today, she leads a 34 crore collective employing 400 women!", "rate_delta": 1, "pitch_delta": 3, "gain_db": 1.0, "pause_after_ms": 200 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 1,
+          "pause_after_ms": 200,
+          "why": "Humble low-soft opening on the tiny start, 150ms beat pause, then a proud triumphant swell on the breakthrough."
+        }
+      }
+    ],
+
+    "VOICE_OWLS_ADDA_DIDI": [
+      {
+        "id": "v3_owls_01",
+        "context": "Playful late-night rating squabble between Koel (20s) and Shreya (30s) on OTT/Anime",
+        "bad": {
+          "tts_spoken_line": "Excuse me 8.5 out of 10 you gave that anime too much score.",
+          "rate_delta": 0,
+          "pitch_delta": 0,
+          "pause_after_ms": 100,
+          "problem": "Flat delivery kills the friend banter and mispronounces 'anime'."
+        },
+        "good": {
+          "tts_spoken_line": "Excuse me—8.5 out of 10?! Shreya, you're way too generous, this aa-nee-may dragged right after episode four!",
+          "phrases": [
+            { "text": "Excuse me—8.5 out of 10?!", "rate_delta": 4, "pitch_delta": 5, "gain_db": 1.0, "pause_after_ms": 95 },
+            { "text": "Shreya, you're way too generous, this aa-nee-may dragged right after episode four!", "rate_delta": 3, "pitch_delta": 2, "gain_db": 0.0, "pause_after_ms": 55 }
+          ],
+          "rate_delta": 3,
+          "pitch_delta": 3,
+          "pause_after_ms": 55,
+          "why": "Bright 20s mock outrage on the score, clean 'aa-nee-may' phonetics, snappy 55ms jump to Shreya's defense."
+        }
+      },
+      {
+        "id": "v3_owls_02",
+        "context": "Comforting 40s-50s Didi (ELDER_INDIA) sharing a bedtime home remedy",
+        "bad": {
+          "tts_spoken_line": "Steep half a spoon of roasted ajwain and mouri in warm water for five minutes before bed.",
+          "rate_delta": 2,
+          "pitch_delta": 1,
+          "pause_after_ms": 70,
+          "problem": "Rushed news-anchor speed ruins Didi's soothing midnight elder persona."
+        },
+        "good": {
+          "tts_spoken_line": "Steep half a spoon of roasted aj-waain and mow-ree in warm water, for five minutes before bed.",
+          "phrases": [
+            { "text": "Steep half a spoon of roasted aj-waain and mow-ree in warm water", "rate_delta": -4, "pitch_delta": -2, "gain_db": 0.0, "pause_after_ms": 140 },
+            { "text": "for five minutes before bed.", "rate_delta": -5, "pitch_delta": -3, "gain_db": 0.0, "pause_after_ms": 210 }
+          ],
+          "rate_delta": -4,
+          "pitch_delta": -3,
+          "pause_after_ms": 210,
+          "why": "Zero added words, slow soothing 40s-50s Kolkata elder warmth with clean 'aj-waain' / 'mow-ree' clarity and a 210ms bedtime exhale."
+        }
+      },
+      {
+        "id": "v3_owls_03",
+        "context": "Cozy midnight travel daydreaming by Mohua (30s)",
+        "bad": {
+          "tts_spoken_line": "Take the Friday sleeper train from Sealdah to NJP and reach Sittong for under 3500 rupees.",
+          "rate_delta": 2,
+          "pitch_delta": 0,
+          "pause_after_ms": 80,
+          "problem": "Sounds like a railway announcement instead of cozy travel excitement."
+        },
+        "good": {
+          "tts_spoken_line": "Board Friday's sleeper from Shee-aal-daa to N-J-P—and wake up in Sittong's orange hills, for under 3,500 rupees!",
+          "phrases": [
+            { "text": "Board Friday's sleeper from Shee-aal-daa to N-J-P,", "rate_delta": -1, "pitch_delta": 0, "gain_db": 0.0, "pause_after_ms": 110 },
+            { "text": "and wake up in Sittong's orange hills, for under 3,500 rupees!", "rate_delta": -2, "pitch_delta": 2, "gain_db": 0.6, "pause_after_ms": 150 }
+          ],
+          "rate_delta": -1,
+          "pitch_delta": 1,
+          "pause_after_ms": 150,
+          "why": "Authentic Kolkata pronunciation ('Shee-aal-daa'), clean acronym ('N-J-P'), and dreamy lift on the hill payoff."
+        }
+      },
+      {
+        "id": "v3_owls_04",
+        "context": "Global anime/travel guest (e.g., Japan/Ireland) keeping relaxed native cadence",
+        "bad": {
+          "tts_spoken_line": "I loved Zuluk's 32 hairpin bends and sunrise over Kanchenjunga so much!",
+          "rate_delta": 4,
+          "pitch_delta": 4,
+          "pause_after_ms": 50,
+          "problem": "Excessive speed/pitch makes non-Indian Edge-TTS voices sound shrill."
+        },
+        "good": {
+          "tts_spoken_line": "Honestly, Zuluk's 32 hairpin bends took my breath away—that sunrise over Kaan-chen-jun-gaa is unreal!",
+          "phrases": [
+            { "text": "Honestly, Zuluk's 32 hairpin bends took my breath away,", "rate_delta": -2, "pitch_delta": 1, "gain_db": 0.0, "pause_after_ms": 120 },
+            { "text": "that sunrise over Kaan-chen-jun-gaa is unreal!", "rate_delta": -3, "pitch_delta": 2, "gain_db": 0.4, "pause_after_ms": 140 }
+          ],
+          "rate_delta": -2,
+          "pitch_delta": 1,
+          "pause_after_ms": 140,
+          "why": "Keeps global guest voices relaxed and natural while guiding Indian mountain pronunciation."
+        }
+      }
+    ]
+  },
+
+  "step4_art_director": {
+    "ART_NEWS": [
+      {
+        "id": "art_news_01",
+        "bad": "A smiling TV news anchor sitting behind a glowing breaking-news desk with text screens showing 'MINE BLAST'.",
+        "good": "Medium-wide documentary photograph of male Indian disaster rescue workers in plain solid orange-and-navy unmarked coveralls and yellow hard hats standing beside a misty coal mine shaft entrance at dawn, dramatic beams of flashlight cutting through fog, generous open sky headroom above, zero text or signs.",
+        "why": "Ground-level photojournalism, strict gender/attire lock, zero anchor desks, clean headroom for card overlays."
+      },
+      {
+        "id": "art_news_02",
+        "bad": "Politicians arguing in a crowded room with Indian flags and big banners.",
+        "good": "Medium-wide cinematic editorial shot of an Indian middle-class household kitchen table with a crisp unmarked electricity meter box softly out of focus beside a warm morning cup and notebook, natural sunlit depth, generous uncluttered wall headroom above, zero text or labels.",
+        "why": "Illustrates the human household stake cleanly when a policy bill has no dramatic outdoor photo."
+      },
+      {
+        "id": "art_news_03",
+        "bad": "Close-up face of a soccer player in a green jersey holding a trophy.",
+        "good": "Medium-wide action shot inside a roaring floodlit Kolkata stadium showing a footballer in the verified winning club's exact jersey colors celebrating a stoppage-time strike in front of blurred ecstatic stands, generous dark night-sky headroom above, zero logos or text.",
+        "why": "Binds jersey colors strictly to the verified winner and preserves clean framing."
+      },
+      {
+        "id": "art_news_04",
+        "bad": "A cluttered stock market trading floor full of glowing numbers and green arrows.",
+        "good": "Sleek glowing emerald-green and ruby-red 3D glass candlestick bars rising over a clean dark obsidian grid with subtle golden rim light, minimalist wide composition with generous dark headroom above, strictly zero text or numbers.",
+        "why": "Matches the clean 2050 full-bleed Markets aesthetic without garbled AI digits."
+      }
+    ],
+
+    "ART_PINK_OWLS": [
+      {
+        "id": "art_show_01",
+        "bad": "A woman applying messy yellow paste to her face in a cluttered bathroom with branded shampoo bottles.",
+        "good": "Luminous sunlit lifestyle photograph of a smiling 26-year-old Bengali woman in a soft pastel cotton kurta sitting near a sunlit Kolkata balcony table holding a small terracotta bowl of besan and fresh curd, warm cream bokeh, generous open headroom above, zero text or brand labels.",
+        "why": "Editorial magazine beauty matching Pink Bulletin's warm rose-cream aesthetic."
+      },
+      {
+        "id": "art_show_02",
+        "bad": "A dark gym with heavy barbells and a woman bent into an awkward yoga contortion.",
+        "good": "Bright sunlit modern bedroom studio with a cheerful 27-year-old Indian woman in a modest athletic tee and leggings standing upright with natural straight posture holding light dumbbells at waist level, clean cream wall headroom above, natural anatomy, zero text.",
+        "why": "Prevents Flux anatomy distortions while keeping the frame clean and relatable."
+      },
+      {
+        "id": "art_show_03",
+        "bad": "Movie posters plastered across a bedroom wall behind people watching TV.",
+        "good": "Cozy late-night South Kolkata living room bathed in warm golden table-lamp glow and midnight indigo bokeh, three cheerful young Indian women friends relaxing on floor cushions chatting animatedly against a clean smooth unadorned wall, generous headroom above, zero posters or text.",
+        "why": "Avoids Flux garbled poster text and preserves Owl's Box cozy midnight atmosphere."
+      },
+      {
+        "id": "art_show_04",
+        "bad": "A crowded tourist bus parking lot in front of a hotel billboard.",
+        "good": "Atmospheric sunrise photograph of a quiet misty Himalayan ridge village in North Bengal with wooden homestays, terracotta roofs, orange trees, and golden clouds drifting across distant peaks, generous open sky headroom above, zero text or signs.",
+        "why": "Evokes authentic offbeat travel wanderlust cleanly behind the card."
+      }
+    ]
+  },
+
+  "step6_social_desc": {
+    "DESC_NEWS": [
+      {
+        "id": "desc_news_01",
+        "bad": "Good morning! In today's video we discuss an explosion near Central Metro, a new power bill, Tata Motors profit, and Rashifal. Like, share, and comment below! #Viral #Trending #News",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #IndiaNews #WorldNews #PowerBill #TataMotors #KolkataMetro\nZero Power Bills for Homes, 15% Hike for Shops — Who Really Pays? Plus Central Metro Gate 2 alert, Tata Motors ₹10 dividend math, 12-Rashi traps and today's Nifty levels.",
+          "why": "Packs high-search entity hashtags + Mattress-Rule stakes + crisp digits strictly inside 400 characters with zero engagement bait."
+        }
+      },
+      {
+        "id": "desc_news_02",
+        "bad": "Today's Evening Briefing covers five news items including a mine rescue, trade summit, High Court ruling, bullion rates, and dinner.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #IndiaNews #WorldNews #Chinakuri #IndiaEUTrade #GoldRate\n18 Dead in Asansol's Flooded Coal Mine — Were Gas Warnings Ignored? Plus India-EU trade pact, High Court verdicts, Kolkata 24K gold rate and a 20-minute winter dinner.",
+          "why": "Leads with human accountability and scannable digits while mirroring spoken video facts 100%."
+        }
+      },
+      {
+        "id": "desc_news_03",
+        "bad": "Check out today's important updates on UPI rules, road congestion charges, and Indian stock market tips! Share this with your family group now!",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #IndiaNews #StockMarketIndia #UPIRules #KolkataWeather\nBudget Hit or Rumor Panic? What New Digital & Commute Rules Actually Cost a Family of Four — plus Larsen & Toubro dip zones, wedding gold rates and Kolkata's 13.3°C chill.",
+          "why": "Strong wallet hook, exact spoken stock name, zero clickbait or share-begging."
+        }
+      },
+      {
+        "id": "desc_news_04",
+        "bad": "Breaking sports and world news from today's Morning Riser edition including football, aviation, and geopolitics.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #IndiaNews #WorldNews #KolkataDerby #JFKAirport #DailyRashifal\n92nd-Minute Derby Stunner at Salt Lake & 310 Passengers' Narrow Escape on JFK Tarmac — plus Putin's G20 twist, Kolkata 22K gold rates and all 12 Rashis.",
+          "why": "High-search entity keywords woven naturally into human-impact phrasing."
+        }
+      }
+    ],
+
+    "DESC_PINK": [
+      {
+        "id": "desc_pink_01",
+        "bad": "Good afternoon ladies! Watch Pink Bulletin for skincare tips, saree ideas, gym moves, and OTT news. Tag your bestie below!",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #BeautyTips #SkincareTips #FashionTips #PinkBulletin #OTTReviews\nOne ₹500 Blouse Swap for a ₹10,000 Wedding Saree Look & Why Doctors Warn Against Lemon Face Packs — plus Call Me Bae S2 verdict and a Bengal grassroots achiever.",
+          "why": "Price-swap hook + named OTT title + grassroots achiever strictly under 400 characters, zero 'morning' slip, zero tag-bait."
+        }
+      },
+      {
+        "id": "desc_pink_02",
+        "subtopic_tag": "INTIMATE_HYGIENE",
+        "bad": "Pink Bulletin afternoon episode with home remedies, intimate care advice, healthy eating, and selfies.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #WomensHealth #SkincareIndia #SareeStyle #SelfieTips #PinkBulletin\nWhy Scented Intimate Washes Backfire & The 30-Second Post-Workout Cotton Rule — plus Kantha shawl-drapes, iron-boosting winter palong dal and window-light portrait tricks.",
+          "why": "Specific, dignified health-and-style hooks woven with natural Kolkata search phrases."
+        }
+      },
+      {
+        "id": "desc_pink_03",
+        "bad": "Check out today's women's lifestyle hacks, Japanese skincare, and anime recommendations in under two minutes!",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #GlobalBeauty #LadiesGym #HealthyEating #AnimeIndia #PinkBulletin\nKyoto's 2-Step Rice Glow Copied With Kolkata Chaler Guro & 5-Minute Desk-Back Relief — plus waist-level saree photo framing, Frieren 9.1/10 review and today's bonus hero.",
+          "why": "Authentic Bengali-English terms, exact anime title + rating, zero misleading runtime claims."
+        }
+      },
+      {
+        "id": "desc_pink_04",
+        "bad": "Today Nandini and Sohini discuss winter beauty, blouses, nutrition, and cinema.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #IndianFashion #BeautyTips #HomeRemedies #MovieReviews #PinkBulletin\nFreezing in a Sleeveless Blouse at Winter Weddings? 3 Chic Shawl Drapes, ₹10 Multani Mitti Spot-Fix, Freehand Bedroom Toning & Friday's ₹500 Movie Ticket Verdict.",
+          "why": "Every phrase mirrors a real lived winter dilemma with high search intent."
+        }
+      }
+    ],
+
+    "DESC_OWLS": [
+      {
+        "id": "desc_owls_01",
+        "bad": "Good night! Grab a warm cup of chai and watch Owl's Box for movie reviews, sports, travel, and sleep remedies. Comment below!",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #MovieReviews #OTTReviews #AnimeIndia #IndianTravel #OwlsBox\nWorth ₹500 in Theatres or Wait for OTT? Friday's Honest Verdict, Sittong's Under-₹3,500 Sealdah Sleeper Escape, 5-Min Dim-Pauruti Hack & Didi's Ajwain-Mouri Sleep Fix.",
+          "why": "Gender-neutral, zero 'chai' cliché, exact travel place + budget math + named hacks under 400 characters."
+        }
+      },
+      {
+        "id": "desc_owls_02",
+        "bad": "Late-night adda with Shreya, Koel, and Mohua covering thriller web series, football, weather, and Rashifal.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #OTTReviews #IndianSports #OffbeatIndia #DailyRashifal #OwlsBox\nA Plot Twist Every 20 Minutes on SonyLIV & Why 90-Minute Sleep Cycles Beat 7-Hour Alarms — plus Kolkata Derby drama, Zuluk's 32 bends and tomorrow's 12-Rashi sneak peek.",
+          "why": "Hits curiosity across thriller pacing, sleep science, sports, and offbeat travel."
+        }
+      },
+      {
+        "id": "desc_owls_03",
+        "bad": "Watch tonight's Owl's Box for family movies, phone tips, a comeback story, and home remedies.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #WebSeriesIndia #TechTipsIndia #ComebackStory #HomeRemedies #OwlsBox\nZero Awkward Scenes Family OTT Picks & 30-Second Midnight UPI Scam Shield — plus Purulia's 6-hour winter drive, an unforgettable comeback hero and Didi's throat care.",
+          "why": "High-value utility hooks that appeal to every night-owl demographic."
+        }
+      },
+      {
+        "id": "desc_owls_04",
+        "bad": "Tonight on Owl's Box we review anime, cricket, Odisha travel, and 90s cartoons.",
+        "good": {
+          "visible_top_400_chars": "#Kolkata #WestBengal #AnimeIndia #CricketIndia #WeekendGetawayKolkata #OwlsBox\nFree YouTube Anime Gem Rated 8.7/10 & The Single Over That Flipped Tonight's Match — plus Bhitarkanika's ₹1,200 eco-cottages, 90s cartoon nostalgia and 12-Rashi traps.",
+          "why": "Crisp ratings, free accessibility angle, and clean Kolkata travel framing."
+        }
+      }
+    ]
+  }
+}
