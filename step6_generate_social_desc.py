@@ -20,6 +20,28 @@ MAX_FB_CHARS = 2190
 TOP_WIDENET_TAGS = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
 UNIVERSAL_REELS_TAGS = ["#FacebookReels", "#ReelsIndia"]
 
+# Dynamic Rotating Audience Pools (Layer 1 — rotated daily via assets/hashtag_history.json)
+NEWS_ALL_ROTATING_POOL = [
+    "#KolkataNews", "#WestBengalNews", "#IndiaNewsToday", "#BreakingNewsIndia",
+    "#KolkataUpdates", "#BengalUpdates", "#DailyBriefingIndia", "#WorldNewsToday",
+    "#IndianEconomy", "#KolkataLive", "#MorningBriefing", "#EveningNewsIndia",
+    "#CityOfJoy", "#BharatNews", "#NewsReelsIndia", "#HeadlinesToday",
+]
+
+PINK_GIRLS_ROTATING_POOL = [
+    "#WomenOfIndia", "#GirlsTalkIndia", "#IndianWomen", "#KolkataGirls",
+    "#WomensWellness", "#SelfCareForWomen", "#SisterhoodIndia", "#BeautyTipsIndia",
+    "#DesiFashion", "#WomenLifestyleIndia", "#SkincareIndia", "#PeriodCareIndia",
+    "#GirlsLifestyle", "#SmartWomenIndia", "#BengaliWomen", "#EverydaySelfCare",
+]
+
+OWLS_AWAKE_ROTATING_POOL = [
+    "#NightOwlsIndia", "#LateNightAdda", "#StillAwake", "#AfterWorkUnwind",
+    "#MidnightAdda", "#LateNightVibesIndia", "#KolkataNights", "#NightShiftIndia",
+    "#BingeTonight", "#InsomniaClubIndia", "#MidnightThoughts", "#LateNightTalks",
+    "#WeekendBingeIndia", "#AnimeIndia", "#LitRPG", "#OTTIndia",
+]
+
 PINK_HASHTAG_CLUSTERS = {
     "general": ["#WomenTips", "#GirlsHacks", "#DailyTipsForWomen", "#LifeHacksForGirls", "#WomenLifestyle"],
     "beauty": ["#BeautyTips", "#SkincareTips", "#MakeupHacks", "#NaturalBeauty", "#GlowingSkinTips", "#WomenBeauty"],
@@ -28,10 +50,10 @@ PINK_HASHTAG_CLUSTERS = {
 }
 
 OWLS_HASHTAG_CLUSTERS = {
-    "general": ["#OwlsBox", "#LateNightAdda", "#NightOwlsIndia", "#KolkataNightlife"],
-    "cinema_ott": ["#MovieReviews", "#CinemaReview", "#OTTReviews", "#WebSeriesIndia", "#AnimeIndia", "#NetflixIndia", "#Hoichoi", "#MustWatch"],
-    "travel_sports": ["#IndianTravel", "#WeekendGetawayKolkata", "#OffbeatIndia", "#IndianSports", "#CricketIndia", "#ComebackStory", "#MotivationIndia"],
-    "night_hacks": ["#HomeRemedies", "#SleepTips", "#MidnightSnacks", "#LifeHacksIndia", "#TechTipsIndia", "#DailyRashifal", "#WellnessIndia"],
+    "general": ["#OwlsBox", "#LateNightAdda", "#NightOwlsIndia", "#StillAwake"],
+    "cinema_ott": ["#MovieReviews", "#OTTReviews", "#WebSeriesIndia", "#AnimeIndia", "#LitRPG", "#NetflixIndia", "#Hoichoi", "#MustWatch"],
+    "travel_sports": ["#IndianSports", "#CricketIndia", "#KolkataNights", "#WeekendGetawayKolkata", "#AfterWorkUnwind"],
+    "night_hacks": ["#HomeRemedies", "#SleepTips", "#MidnightSnacks", "#LifeHacksIndia", "#TechTipsIndia", "#DailyRashifal"],
 }
 
 STOPWORDS = {
@@ -326,24 +348,31 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       sp = cut.rfind(" ")
       line2 = (cut[:sp].rstrip(",; —") + "!") if sp >= 130 else cut
 
-  # Pack core geo/show tags + today's episode entity tags + top category tags strictly inside (400 - len(line2) - 1) chars (ZERO generic filler!)
+  # 3-Layer Dynamic Rotating Hashtags (varies daily for max traffic: News=All, Pink=All Girls, Owls=Everyone Awake)
+  from evergreen_rotation import get_recent_hashtags
+  recent_tags = get_recent_hashtags(slot_up, last_n_runs=3)
+  day_idx = now_ist.timetuple().tm_yday
+
+  def _pick_rotating(pool: List[str], count: int) -> List[str]:
+    shifted = [pool[(day_idx + i) % len(pool)] for i in range(len(pool))]
+    fresh = [t for t in shifted if t.lower() not in recent_tags]
+    ordered = fresh + [t for t in shifted if t not in fresh]
+    return ordered[:count]
+
   if slot_up == "PINK_BULLETIN":
-    core_tags = ["#Kolkata", "#WestBengal", "#PinkBulletin"]
-    cat_tags = ["#BeautyTips", "#FashionTips", "#OTTReviews", "#SkincareTips", "#AnimeIndia", "#WomensHealth", "#SelfieTips"]
+    anchor_tag = ["#PinkBulletin"]
+    rotating_audience = _pick_rotating(PINK_GIRLS_ROTATING_POOL, 3)
   elif slot_up == "OWLS_BOX":
-    core_tags = ["#Kolkata", "#WestBengal", "#OwlsBox"]
-    cat_tags = ["#MovieReviews", "#OTTReviews", "#AnimeIndia", "#IndianTravel", "#IndianSports", "#HomeRemedies", "#DailyRashifal"]
-  elif slot_up == "EVENING":
-    core_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
-    cat_tags = ["#StockMarketIndia", "#GoldRate", "#KolkataWeather", "#BengaliFood"]
+    anchor_tag = ["#OwlsBox"]
+    rotating_audience = _pick_rotating(OWLS_AWAKE_ROTATING_POOL, 3)
   else:
-    core_tags = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
-    cat_tags = ["#BreakingNews", "#DailyRashifal", "#GoldRate", "#Nifty50", "#KolkataWeather"]
+    anchor_tag = ["#Kolkata"]
+    rotating_audience = _pick_rotating(NEWS_ALL_ROTATING_POOL, 3)
 
   filler_tags = {"#viralreels", "#trendingreels", "#explorepage", "#fbreels", "#trending", "#viral"}
   merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
-  fallback_cluster = build_bottom_hashtags(package, merged_entity_tags).split()
-  candidate_pool = core_tags + merged_entity_tags + cat_tags + fallback_cluster
+  # Strongest 2-3 episode Meat tags + 2-3 rotating Audience tags + 1 Show anchor (top 3-5 sit first for IG/YT/FB)
+  candidate_pool = merged_entity_tags[:3] + rotating_audience + anchor_tag + merged_entity_tags[3:]
 
   max_line1_chars = max(125, 400 - len(line2) - 1)
   chosen_tags: List[str] = []
@@ -364,7 +393,7 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     chosen_tags.append(norm)
     seen_low.add(low)
     cur_len += add_len
-    if len(chosen_tags) >= 12:
+    if len(chosen_tags) >= 8:
       break
   line1_tags = " ".join(chosen_tags)
 
@@ -459,7 +488,7 @@ def generate_descriptions():
   if slot_code == "PINK_BULLETIN":
     s1_beats = ((package.get("top_stories") or [{}])[0]).get("beats") or []
     s1_txt = " ".join(f"{b.get('screen_headline', '')} {b.get('narration', '')}" for b in s1_beats).lower()
-    if not re.search(r"\b(intimate|period|menstrual|vaginal|gynecolog|gynaecolog|innerwear)\b", s1_txt):
+    if not re.search(r"\b(intimate|period|menstrual|vaginal|gynecolog|gynaecolog|innerwear|breast|nipple|burning|urinary|cramp)\b", s1_txt):
       desc_excl = ("INTIMATE_HYGIENE",)
   desc_examples = format_section_examples(
       "step6_social_desc",
@@ -501,8 +530,8 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - Lead each micro-paragraph with **human impact or lived stakes** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
-   - For `PINK_BULLETIN`, emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Beauty & Grooming -> Indian Fashion -> Global Beauty -> Ladies Gym -> Eating Habits -> Selfie Portraits -> Cinema/OTT/Anime -> Bonus Achiever). Base `lead_teaser` strictly on spoken narration (never say "saree" if Segment #2 is a kurta!). On item #7, ALWAYS name ALL THREE titles — the theatrical film (`/10`), the OTT show + platform, AND the anime title + platform — and on item #3 name the global guest/city alongside the Kolkata swap. Leave `helpful_resources` as `[]`.
-   - For `OWLS_BOX` (100% gender-neutral late-night show for ALL viewers—NEVER use `"chai"`!), emit **6 ordered natural-prose items (`story_rank: 1..6`)** matching the exact video order: ongoing theatrical film review (`/10` + theatre-vs-OTT verdict) + named anime & OTT picks, sports, named Indian travel commute from Kolkata, weather + tonight's Midnight Wildcard hack, named comeback hero, AND bedtime home remedy + 12-Rashi Sneak Peek. Leave `helpful_resources` as `[]`.
+   - For `PINK_BULLETIN` (targeting all girls & women), emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Grooming & Body Care -> Fashion & Styling -> Global Beauty Rituals -> Fitness & Movement -> Smart Nutrition -> Filming & Portraits -> Genre/Language Film, OTT & Anime -> Growth & Achiever). Keep any breast/cycle/intimate wellness phrasing dignified and Reels-safe. Base `lead_teaser` strictly on spoken narration. Leave `helpful_resources` as `[]`.
+   - For `OWLS_BOX` (targeting everyone awake — 4 tired friends unwinding after work, ZERO international guests, NEVER use `"chai"`!), emit **6 ordered natural-prose items (`story_rank: 1..6`)** matching the exact video order: language Cinema + genre/language OTT + Anime/LitRPG picks (`/10`), Indian/International sports, food-genre Night Kitchen (plus any Kolkata-radius escape if discussed), weather + tech/money/curiosity wildcard, late-night curiosity/debate, AND gender-neutral bedtime remedy + 12-Rashi Sneak Peek. Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**
    - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.
@@ -598,7 +627,7 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
               and has_all_show_chapters
               and len(first_two) <= 400
               and 110 <= short_raw_len <= 255
-              and line1_tag_cnt >= 7
+              and line1_tag_cnt >= 4
           ):
             print(
                 f"[Gemini Call 3 - Facebook Desc] OK via Key {idx} ({model_name}) in {time.perf_counter() - t_req:.1f}s "
@@ -646,6 +675,10 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
     out_s.write(short_cap + "\n")
   with open(FIRST_COMMENT_TXT, "w", encoding="utf-8-sig") as out_c:
     out_c.write(pinned_body + "\n")
+
+  from evergreen_rotation import record_hashtag_history
+  if desc_lines:
+    record_hashtag_history(slot_code, [t for t in desc_lines[0].split() if t.startswith("#")])
 
   print(
       f"[OK] Saved full desc ({len(facebook_desc)} chars) -> {DESC_TXT} | "

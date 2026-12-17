@@ -282,6 +282,8 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     emo = str(b.get("emotion", "")).upper()
     txt = f"{b.get('screen_headline', '')} {b.get('category', '')} {b.get('narration', '')}".lower()
 
+    if bid == "beat_00_cold_open":
+      return _pick_existing(["chime.mp3", "sparkle.mp3", "intro.mp3"], ""), 0.18
     if bid == "beat_00_intro":
       if slot_u == "PINK_BULLETIN":
         return _pick_existing(["intimate.mp3", "sparkle.mp3"], ""), 0.21

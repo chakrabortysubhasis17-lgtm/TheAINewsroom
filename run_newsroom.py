@@ -245,6 +245,10 @@ def main():
     backup_database_before_run(slot)
     purge_previous_build(slot)
 
+  if args.start_step == 1:
+    from evergreen_rotation import lock_episode_blueprint
+    lock_episode_blueprint(slot)
+
   try:
     for step_num, title, script, step_args, outputs in steps:
       if step_num < args.start_step:

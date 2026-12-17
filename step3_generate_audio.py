@@ -159,6 +159,7 @@ SPEAKER_ASS_COLORS = {
     "SHREYA": "&H00D7FF&",    # Warm Owl Gold
     "KOEL": "&HFFE47A&",      # Crisp Electric Cyan
     "MOHUA": "&HC8A8FF&",     # Cozy Lavender-Pink
+    "RIYA": "&H99FFCC&",      # Soft Midnight Mint
     "DIDI": "&H90EEB4&",      # Warm Herbal Mint
 }
 GUEST_ASS_PALETTE = ["&HB4FF99&", "&HFFB3E6&", "&H99F2FF&", "&HD4B3FF&", "&H80D4FF&"]
@@ -273,12 +274,14 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
         "ANCHOR": (v0, -2, -3),
     }
   elif slot == "OWLS_BOX":
+    v3_in = next((v for v in in_voices if v not in (v0, v1_in, v2_in)), None) or v1_in
     cast = {
-        "SHREYA": (v0, 0, -2),
-        "KOEL": (v1_in, +4, +5),
-        "MOHUA": (v2_in, -2, +2),
+        "SHREYA": (v0, -1, -2),
+        "KOEL": (v1_in, +3, +4),
+        "MOHUA": (v2_in, -2, +1),
+        "RIYA": (v3_in, +1, -4),
         "DIDI": (v1_in, -5, -6),
-        "ANCHOR": (v0, 0, -2),
+        "ANCHOR": (v0, -1, -2),
     }
   else:
     # Distinct, natural Kolkata female news anchors (5Hz warm/crisp split, authoritative & never cartoonish)
@@ -735,11 +738,16 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
 - **MEERA (Mid-30s Kolkata Bengali Woman — Grounded Analyst & Co-Anchor):** Speaks like a warm, perceptive Kolkata professional in her mid-30s explaining real household/wallet impact to a friend (`rate_delta: -2..+1`, `pitch_delta: -2..+1`). Add a curious upward lilt (`pitch_delta: +2..+3`) when challenging a claim or revealing a catch (`"Wait, here's the catch,"` / questions `?`).
 - **Markets, Gold, Weather, Dinner & 12-Rashi:** Speak like a relatable 30s Kolkata local sharing practical tips—steady pacing (`rate_delta: -2..0`, `pitch_delta: -1..+2`, `pause_after_ms: 110-145`) with clean breathing commas around every number, Rashi sign, and dish."""
         if is_news_show
-        else """### KOLKATA BENGALI SPEAKER PERSONAS BY AGE & SITUATION (ADDA & LIFESTYLE SHOWS):
-- **20s Kolkata Bengali Girl (`SOHINI`, `KOEL`):** Energetic, expressive, quick-witted 22–26 year old Kolkata girl—playful teasing, bright upward pitch on surprise or skepticism (`rate_delta: +2..+5`, `pitch_delta: +2..+5`, `pause_after_ms: 45-70`).
-- **30s Kolkata Bengali Woman (`NANDINI`, `SHREYA`, `MOHUA`):** Warm, poised 30–36 year old Kolkata *Didi* / close friend—nurturing, unhurried, and crystal-clear when walking through a recipe, fashion drape, travel route, or emotional comeback (`rate_delta: -3..+1`, `pitch_delta: -2..+2`, `pause_after_ms: 95-145`), shifting to enthusiastic warmth on proud breakthroughs (`pitch_delta: +2..+3`).
-- **40s–50s Kolkata Bengali Elder (`DIDI`):** Comforting, unhurried 40s–50s Kolkata elder sharing home remedies and life wisdom with calm authority and warm breathing pauses (`rate_delta: -5..-2`, `pitch_delta: -4..-1`, `pause_after_ms: 155-225`).
-- **Global Female Guests (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc.):** Keep their authentic native cadence relaxed and crisp (`rate_delta: -3..+1`, `pitch_delta: -2..+2`)."""
+        else (
+            """### PINK BULLETIN — INTIMATE 2-SISTER AFTERNOON GATHERING (+ OPTIONAL INTERNATIONAL GUEST):
+- **NANDINI (Elder Sister, ~35):** Warm, compassionate, grounded elder Kolkata *Didi* solving everyday problems with zero judgment (`rate_delta: -3..0`, `pitch_delta: -3..+1`, `pause_after_ms: 110-160`). Soften gently on body, cycle, or intimate care topics.
+- **SOHINI (Younger Sister, 20s):** Curious, candid, expressive younger sister asking real everyday questions and teasing lightly (`rate_delta: +1..+4`, `pitch_delta: +2..+4`, `pause_after_ms: 55-90`).
+- **International Female Guest (`UK`, `IRELAND`, `JAPAN`, `KOREA`, `FRANCE`, etc. — PINK ONLY):** Relaxed, natural native cadence (`rate_delta: -3..+1`, `pitch_delta: -2..+2`)."""
+            if slot_u == "PINK_BULLETIN"
+            else """### OWL'S BOX — 4 TIRED FRIENDS UNWINDING AFTER WORK (NO INTERNATIONAL GUESTS):
+- **SHREYA, KOEL, MOHUA & RIYA:** Four tired-but-relaxed Kolkata friends catching up after a long day before calling it a night—chatterly, unwinding, playful banter (`SHREYA` grounded host `rate_delta: -2..+1`; `KOEL` witty/teasing `rate_delta: +1..+4`, `pitch_delta: +1..+4`; `MOHUA` warm storyteller `rate_delta: -3..0`; `RIYA` dry-humored/chill late-night realist `rate_delta: -2..+2`, `pitch_delta: -3..0`).
+- **DIDI (Optional Elder Voice on Bedtime Comfort):** Calm, unhurried bedtime reassurance (`rate_delta: -5..-2`, `pitch_delta: -4..-1`, `pause_after_ms: 155-225`)."""
+        )
     )
 
     chunk_regs = {str(b.get("region") or "").upper() for b in chunk}
@@ -987,13 +995,18 @@ async def synthesize_dialogue_beat(
     if not line_raw:
       continue
 
-    if is_cozy and accent not in ("INDIA", "IN", "") and spk not in ("NANDINI", "SOHINI", "SHREYA", "KOEL", "MOHUA"):
+    is_pink_guest = (
+        slot_u == "PINK_BULLETIN"
+        and accent not in ("INDIA", "IN", "ELDER_INDIA", "")
+        and spk not in ("NANDINI", "SOHINI")
+    )
+    if is_pink_guest:
       voice_id, base_r, base_p = await resolve_global_guest_voice(accent, voice_cast["ANCHOR"])
     else:
       voice_id, base_r, base_p = voice_cast.get(spk, voice_cast["ANCHOR"])
     voice_id = _VOICE_FALLBACK_CACHE.get(voice_id, voice_id)
 
-    is_global_guest = is_cozy and accent not in ("INDIA", "IN", "") and spk not in ("NANDINI", "SOHINI", "SHREYA", "KOEL", "MOHUA")
+    is_global_guest = is_pink_guest
     if "tts_rate_delta" in turn and "tts_pitch_delta" in turn:
       er = int(turn["tts_rate_delta"])
       ep = int(turn["tts_pitch_delta"])
@@ -1132,6 +1145,8 @@ async def synthesize_dialogue_beat(
       spk_eq = ",equalizer=f=180:t=q:w=1.2:g=3.2,equalizer=f=3400:t=q:w=1.4:g=-1.6"
     elif spk in ("ANANYA", "SOHINI", "KOEL"):
       spk_eq = ",equalizer=f=180:t=q:w=1.2:g=-1.6,equalizer=f=2700:t=q:w=1.4:g=2.6,equalizer=f=5200:t=q:w=1.5:g=1.4"
+    elif spk == "RIYA":
+      spk_eq = ",equalizer=f=220:t=q:w=1.2:g=2.0,equalizer=f=1800:t=q:w=1.3:g=1.4,equalizer=f=4800:t=q:w=1.5:g=-1.2"
     trim_af = (
         "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
         "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-64dB,"
@@ -1305,6 +1320,42 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def build_ordered_beats(package: dict) -> List[dict]:
   ordered = []
   slot_up = (package.get("edition_slot") or "DAILY").upper()
+
+  # Optional RJ Cold Open + Stark Black Typewriter Catchphrase Card (Option 2 Edge-TTS or Option 1 Sting)
+  from evergreen_rotation import ensure_episode_blueprint
+  bp = ensure_episode_blueprint(slot_up)
+  opener_cfg = bp.get("opener_cold_open") or {}
+  catch_txt = str(opener_cfg.get("catchphrase") or "").strip()
+  rj_greet = str(opener_cfg.get("rj_greeting") or "").strip()
+  if catch_txt:
+    ordered.append({
+        "beat_id": "beat_00_cold_open",
+        "story_rank": -1,
+        "region": slot_up if slot_up in ("PINK_BULLETIN", "OWLS_BOX") else "INDIA & WORLD",
+        "category": "COLD OPEN",
+        "card_style": "HOOK_CARD",
+        "emotion": "COZY_INTIMATE",
+        "voice_rate": "-5%",
+        "voice_pitch": "-1Hz",
+        "bgm_mood": "AMBIENT_NIGHT" if slot_up == "OWLS_BOX" else "CULINARY_LIFESTYLE",
+        "sfx_cue": "chime.mp3",
+        "hero_stat": "",
+        "highlight_words": [],
+        "camera_angle": "WIDE_STUDIO",
+        "screen_tag": "COLD OPEN",
+        "screen_headline": catch_txt,
+        "screen_bullets": [],
+        "card_takeaways": [],
+        "visual_stats": [],
+        "weather_grid": [],
+        "narration": f"{rj_greet} {catch_txt}".strip(),
+        "rj_greeting": rj_greet,
+        "rj_catchphrase": catch_txt,
+        "rj_sting_file": str(opener_cfg.get("sting_file") or "").strip(),
+        "dialogue_turns": [],
+        "pause_after": 0.22,
+    })
+
   intro = dict(package["intro_beat"])
   intro["beat_id"] = "beat_00_intro"
   intro["story_rank"] = 0
@@ -1356,6 +1407,61 @@ def build_ordered_beats(package: dict) -> List[dict]:
   return ordered
 
 
+async def synthesize_cold_open_beat(beat: dict, out_mp3: str, voice: str) -> List[dict]:
+  """Plays optional pre-recorded RJ sting (Option 1) or warm Edge-TTS RJ greeting (Option 2) + 220ms pause + catchphrase."""
+  rj_greet = str(beat.get("rj_greeting") or "").strip()
+  catch_txt = str(beat.get("rj_catchphrase") or beat.get("screen_headline") or "").strip()
+  sting_file = str(beat.get("rj_sting_file") or "").strip()
+
+  parts: list[str] = []
+  g_mp3 = out_mp3 + ".greet.mp3"
+  p_mp3 = out_mp3 + ".gap.mp3"
+  c_mp3 = out_mp3 + ".catch.mp3"
+
+  if sting_file and os.path.isfile(sting_file) and os.path.getsize(sting_file) > 1000:
+    await asyncio.to_thread(enhance_beat_vocal_eq, sting_file, g_mp3, True)
+    parts.append(g_mp3)
+  elif rj_greet:
+    g_raw = out_mp3 + ".greet_raw.mp3"
+    if await _tts_save_clause(sanitize_tts_text(rj_greet), g_raw, "-6%", "+4Hz", voice):
+      await asyncio.to_thread(enhance_beat_vocal_eq, g_raw, g_mp3, True)
+      if os.path.exists(g_raw):
+        os.remove(g_raw)
+      parts.append(g_mp3)
+
+  if parts and catch_txt:
+    generate_silence_mp3(0.22, p_mp3)
+    parts.append(p_mp3)
+
+  if catch_txt:
+    c_raw = out_mp3 + ".catch_raw.mp3"
+    if await _tts_save_clause(sanitize_tts_text(catch_txt), c_raw, "-5%", "-1Hz", voice):
+      await asyncio.to_thread(enhance_beat_vocal_eq, c_raw, c_mp3, True)
+      if os.path.exists(c_raw):
+        os.remove(c_raw)
+      parts.append(c_mp3)
+
+  if not parts:
+    generate_silence_mp3(2.5, out_mp3)
+    return []
+
+  c_list = out_mp3 + ".cold.txt"
+  with open(c_list, "w", encoding="utf-8") as cf:
+    for sf in parts:
+      cf.write(f"file '{os.path.abspath(sf).replace(os.sep, '/')}'\n")
+  await asyncio.to_thread(
+      subprocess.run,
+      ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_list,
+       "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "24000", "-ac", "1", out_mp3],
+      check=True,
+  )
+  for tmp in parts + [c_list]:
+    if os.path.exists(tmp):
+      os.remove(tmp)
+  # Return empty word_events so ASS subtitles stay off during the clean black typewriter card
+  return []
+
+
 async def run_audio_pipeline():
   if not os.path.isfile(PACKAGE_JSON):
     raise FileNotFoundError(f"Missing {PACKAGE_JSON}. Run step2_gemini_editor.py first.")
@@ -1371,7 +1477,11 @@ async def run_audio_pipeline():
   cursor_sec = 0.0
 
   slot = (package.get("edition_slot") or "MORNING").upper()
-  direct_pronunciation_and_acting_with_gemini(beats, slot, edition_id=str(package.get("edition_id") or ""))
+  direct_pronunciation_and_acting_with_gemini(
+      [b for b in beats if b.get("beat_id") != "beat_00_cold_open"],
+      slot,
+      edition_id=str(package.get("edition_id") or ""),
+  )
   voice_cast = await resolve_show_voice_cast(slot)
   anchor_voice = voice_cast["ANCHOR"][0]
   print(f"[Step 3] Synthesizing {len(beats)} expressive beats for {slot}...", flush=True)
@@ -1383,7 +1493,10 @@ async def run_audio_pipeline():
     emo = str(beat.get("emotion", "TENSE_URGENT")).upper()
     turns = beat.get("dialogue_turns") or []
 
-    if turns:
+    if beat.get("beat_id") == "beat_00_cold_open":
+      print(f"[Step 3 | Beat {idx}/{len(beats)}] Cold Open RJ Greeting + Catchphrase...", flush=True)
+      word_events = await synthesize_cold_open_beat(beat, beat_mp3, voice=anchor_voice)
+    elif turns:
       print(
           f"[Step 3 | Beat {idx}/{len(beats)}] Multi-voice {beat['beat_id']} "
           f"({len(turns)} turns, mood={emo})...",
@@ -1526,7 +1639,7 @@ async def run_audio_pipeline():
     max_news_rank = 8 if slot == "MORNING" else 5
     news_beats = [
         b for b in timeline_beats
-        if b.get("beat_id") == "beat_00_intro"
+        if b.get("beat_id") in ("beat_00_cold_open", "beat_00_intro")
         or (1 <= int(b.get("story_rank", 0)) <= max_news_rank and str(b.get("region", "")).upper() not in special_regions)
     ]
     special_beats = [b for b in timeline_beats if b not in news_beats]

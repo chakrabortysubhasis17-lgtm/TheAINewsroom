@@ -1,0 +1,96 @@
+{
+  "NEWS": [
+    {
+      "label": "X VIP: Kolkata Civic & Weather",
+      "enabled": true,
+      "region": "WEST_BENGAL",
+      "bucket": "NEWS",
+      "timelimit": "w",
+      "handles": ["KolkataPolice", "kmc_kolkata", "metrorailwaykol", "IMDWeather"]
+    },
+    {
+      "label": "X VIP: India Official Agencies",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "NEWS",
+      "timelimit": "d",
+      "handles": ["PIB_India", "RBI", "isro", "SEBI_India"]
+    },
+    {
+      "label": "X VIP: Indian Courts & Wires",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "NEWS",
+      "timelimit": "d",
+      "handles": ["LiveLawIndia", "barandbench", "PTI_News", "ANI"]
+    },
+    {
+      "label": "X VIP: Global Breaking Wires",
+      "enabled": true,
+      "region": "WORLD",
+      "bucket": "NEWS",
+      "timelimit": "d",
+      "handles": ["Reuters", "AP", "BBCBreaking", "AFP"]
+    }
+  ],
+  "PINK_BULLETIN": [
+    {
+      "label": "X VIP: Pink OTT & Cinema",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "OTT_ANIME",
+      "timelimit": "w",
+      "handles": ["NetflixIndia", "PrimeVideoIN", "hoichoitv", "ZEE5Shows"]
+    },
+    {
+      "label": "X VIP: Pink Fashion & Culture",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "BEAUTY_FASHION",
+      "timelimit": "w",
+      "handles": ["VOGUEIndia", "ELLEINDIA", "BazaarIndia", "FeminaIndia"]
+    },
+    {
+      "label": "X VIP: Pink Women & Growth",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "WOMEN_WINS",
+      "timelimit": "w",
+      "handles": ["SheThePeople", "thebetterindia", "YourStoryCo"]
+    }
+  ],
+  "OWLS_BOX": [
+    {
+      "label": "X VIP: Owls OTT & Anime",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "OTT_ANIME",
+      "timelimit": "w",
+      "handles": ["hoichoitv", "NetflixIndia", "Crunchyroll", "PrimeVideoIN"]
+    },
+    {
+      "label": "X VIP: Owls Indian & Kolkata Sports",
+      "enabled": true,
+      "region": "INDIA",
+      "bucket": "SPORTS",
+      "timelimit": "d",
+      "handles": ["BCCI", "MohunBaganSG", "eastbengal_fc", "ChessbaseIndia"]
+    },
+    {
+      "label": "X VIP: Owls Global Sports",
+      "enabled": true,
+      "region": "WORLD",
+      "bucket": "SPORTS",
+      "timelimit": "d",
+      "handles": ["ICC", "F1", "BBCSport", "premierleague"]
+    },
+    {
+      "label": "X VIP: Owls Tech & Cyber Safety",
+      "enabled": true,
+      "region": "WORLD",
+      "bucket": "NIGHT_TECH",
+      "timelimit": "w",
+      "handles": ["BleepinComputer", "TheHackersNews", "verge", "arstechnica"]
+    }
+  ]
+}

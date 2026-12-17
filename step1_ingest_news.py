@@ -481,6 +481,114 @@ RSS_FEEDS = {
         "WORLD",
         "en",
     ),
+    # --- Priority 1C: Fast Bengal TV & Vernacular Breaking ---
+    "GNews Bengal TV & Dailies": (
+        "https://news.google.com/rss/search?q=site:tv9bangla.com+OR+site:zeenews.india.com/bengali+OR+site:bengali.news18.com+OR+site:bartamanpatrika.com+OR+site:aajkaal.in+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    # --- Priority 2C: Indian Courts, Policy, Markets & Wires ---
+    "LiveLaw India": (
+        "https://www.livelaw.in/google_feeds.xml",
+        "INDIA",
+        "en",
+    ),
+    "Sangbad Pratidin Bengal": (
+        "https://www.sangbadpratidin.in/bengal/feed/",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "GNews Bar & Bench": (
+        "https://news.google.com/rss/search?q=site:barandbench.com+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "Moneycontrol Latest": (
+        "https://www.moneycontrol.com/rss/latestnews.xml",
+        "INDIA",
+        "en",
+    ),
+    "ThePrint India": (
+        "https://theprint.in/category/india/feed/",
+        "INDIA",
+        "en",
+    ),
+    "ThePrint Science": (
+        "https://theprint.in/category/science/feed/",
+        "INDIA",
+        "en",
+    ),
+    "GNews Scroll & DownToEarth": (
+        "https://news.google.com/rss/search?q=site:scroll.in+OR+site:downtoearth.org.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews PTI & ANI Wires": (
+        "https://news.google.com/rss/search?q=site:ptinews.com+OR+site:aninews.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Priority 3F: Global Public Broadcasters, Wires & Breaking Science/Tech ---
+    "DW News World": (
+        "https://rss.dw.com/rdf/rss-en-all",
+        "WORLD",
+        "en",
+    ),
+    "France 24 World": (
+        "https://www.france24.com/en/rss",
+        "WORLD",
+        "en",
+    ),
+    "Euronews World": (
+        "https://www.euronews.com/rss",
+        "WORLD",
+        "en",
+    ),
+    "ABC Australia World": (
+        "https://www.abc.net.au/news/feed/45910/rss.xml",
+        "WORLD",
+        "en",
+    ),
+    "CBC World": (
+        "https://www.cbc.ca/webfeed/rss/rss-world",
+        "WORLD",
+        "en",
+    ),
+    "Sky News World": (
+        "https://feeds.skynews.com/feeds/rss/world.xml",
+        "WORLD",
+        "en",
+    ),
+    "GNews AP & Reuters Wires": (
+        "https://news.google.com/rss/search?q=site:apnews.com+OR+site:reuters.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WORLD",
+        "en",
+    ),
+    "The Verge Breaking": (
+        "https://www.theverge.com/rss/index.xml",
+        "WORLD",
+        "en",
+    ),
+    "Ars Technica": (
+        "https://feeds.arstechnica.com/arstechnica/index",
+        "WORLD",
+        "en",
+    ),
+    "Wired News": (
+        "https://www.wired.com/feed/rss",
+        "WORLD",
+        "en",
+    ),
+    "Phys.org News": (
+        "https://phys.org/rss-feed/",
+        "WORLD",
+        "en",
+    ),
+    "ScienceDaily Top": (
+        "https://www.sciencedaily.com/rss/top.xml",
+        "WORLD",
+        "en",
+    ),
 }
 
 # Official Government, Statistical Bureau & Central Bank Metric Feeds (bucket='OFFICIAL_METRICS', cached 6h, kept 7d)
@@ -1081,17 +1189,77 @@ TOPIC_RSS_FEEDS = {
     "GNews Blouse & Saree Drape Designs": ("https://news.google.com/rss/search?q=saree+blouse+neck+design+OR+saree+draping+hack+OR+kantha+stitch+kurti+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "GNews Mehendi Nail & Grooming": ("https://news.google.com/rss/search?q=minimal+mehendi+design+OR+nail+care+tips+OR+personal+grooming+habits+women+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "GNews Women Sleep & Stress Reset": ("https://news.google.com/rss/search?q=women+stress+relief+OR+better+sleep+habits+home+mobility+stretches+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_FITNESS"),
+
+    # --- 15. PINK-ONLY MENTAL HEALTH, RELATIONSHIPS & VETTED BODY CARE (bucket='WOMEN_HEALTH_MIND') ---
+    "Psychology Today": ("https://www.psychologytoday.com/us/front/feed", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    "ScienceDaily Health": ("https://www.sciencedaily.com/rss/top/health.xml", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    "Medium Mental Health": ("https://medium.com/feed/tag/mental-health", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    "GNews Vetted Women Clinical": ("https://news.google.com/rss/search?q=(breast+OR+menstrual+OR+PCOS+OR+UTI+OR+thyroid+OR+perimenopause+OR+intimate)+(site:healthshots.com+OR+site:nhs.uk+OR+site:mayoclinic.org+OR+site:clevelandclinic.org+OR+site:verywellhealth.com)+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    "GNews Verywell Mind & Relationships": ("https://news.google.com/rss/search?q=site:verywellmind.com+OR+site:gottman.com+OR+site:mindbodygreen.com+relationships+OR+boundaries+OR+burnout+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+
+    # --- 16. PINK-ONLY PERSONAL FINANCE, CAREER & WOMEN'S RIGHTS (bucket='WOMEN_MONEY_CAREER') ---
+    "Freefincal India": ("https://freefincal.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "FundsIndia Blog": ("https://www.fundsindia.com/blog/feed", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "ReLakhs Finance": ("https://www.relakhs.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "BasuNivesh": ("https://www.basunivesh.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "iPleaders Legal Rights": ("https://blog.ipleaders.in/feed", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "LiveLaw Women & Rights": ("https://www.livelaw.in/google_feeds.xml", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "Medium Personal Finance": ("https://medium.com/feed/tag/personal-finance", "WORLD", "en", "WOMEN_MONEY_CAREER"),
+    "Medium Women In Tech": ("https://medium.com/feed/tag/women-in-tech", "WORLD", "en", "WOMEN_MONEY_CAREER"),
+    "GNews ET Wealth & Moneycontrol PF": ("https://news.google.com/rss/search?q=(site:economictimes.indiatimes.com/wealth+OR+site:moneycontrol.com/news/business/personal-finance)+SIP+OR+tax+OR+gold+OR+insurance+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+
+    # --- 17. PINK-ONLY FILMING, PORTRAITS & PHOTOGRAPHY (bucket='FILMING_PORTRAITS') ---
+    "PetaPixel": ("https://petapixel.com/feed/", "WORLD", "en", "FILMING_PORTRAITS"),
+    "Fstoppers": ("https://fstoppers.com/rss.xml", "WORLD", "en", "FILMING_PORTRAITS"),
+    "DIY Photography": ("https://www.diyphotography.net/feed/", "WORLD", "en", "FILMING_PORTRAITS"),
+    "Digital Photography School": ("https://digital-photography-school.com/feed/", "WORLD", "en", "FILMING_PORTRAITS"),
+    "Medium Photography": ("https://medium.com/feed/tag/photography", "WORLD", "en", "FILMING_PORTRAITS"),
+
+    # --- 18. PINK-ONLY HOME, DECOR, PLANTS & LIVING (bucket='HOME_LIVING') ---
+    "Becoming Minimalist": ("https://www.becomingminimalist.com/feed/", "WORLD", "en", "HOME_LIVING"),
+    "GNews Indian Home Decor & Plants": ("https://news.google.com/rss/search?q=site:architecturaldigest.in+OR+site:beautifulhomes.asianpaints.com+OR+site:apartmenttherapy.com+OR+site:thespruce.com+decor+OR+plants+OR+declutter+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "HOME_LIVING"),
+
+    # --- 19. OWLS-ONLY LITRPG, PROGRESSION FANTASY & SFF (bucket='LITRPG_SFF') ---
+    "Reactor Mag SFF": ("https://reactormag.com/feed", "WORLD", "en", "LITRPG_SFF"),
+    "Royal Road Blog": ("https://www.royalroad.com/blog/feed", "WORLD", "en", "LITRPG_SFF"),
+    "GNews LitRPG & Progression": ("https://news.google.com/rss/search?q=(LitRPG+OR+\"progression+fantasy\"+OR+webnovel+OR+xianxia+OR+\"Royal+Road\")+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "LITRPG_SFF"),
+
+    # --- 20. EXPANDED INTERNATIONAL & INDIAN SPORTS (bucket='SPORTS') ---
+    "BBC Sport Main": ("https://feeds.bbci.co.uk/sport/rss.xml", "WORLD", "en", "SPORTS"),
+    "BBC Sport Football": ("https://feeds.bbci.co.uk/sport/football/rss.xml", "WORLD", "en", "SPORTS"),
+    "BBC Sport Cricket": ("https://feeds.bbci.co.uk/sport/cricket/rss.xml", "WORLD", "en", "SPORTS"),
+    "BBC Sport Motorsport": ("https://feeds.bbci.co.uk/sport/motorsport/rss.xml", "WORLD", "en", "SPORTS"),
+    "BBC Sport Tennis": ("https://feeds.bbci.co.uk/sport/tennis/rss.xml", "WORLD", "en", "SPORTS"),
+    "GNews Sportstar & ChessBase India": ("https://news.google.com/rss/search?q=site:sportstar.thehindu.com+OR+site:chessbase.in+OR+site:cricbuzz.com+OR+site:autosport.com+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "SPORTS"),
+
+    # --- 21. OWLS-ONLY NIGHT TECH, CYBER/UPI SAFETY & PRODUCTIVITY (bucket='NIGHT_TECH') ---
+    "BleepingComputer": ("https://www.bleepingcomputer.com/feed/", "WORLD", "en", "NIGHT_TECH"),
+    "The Hacker News": ("https://feeds.feedburner.com/TheHackersNews", "WORLD", "en", "NIGHT_TECH"),
+    "Lifehacker": ("https://lifehacker.com/rss", "WORLD", "en", "NIGHT_TECH"),
+    "The Verge Night": ("https://www.theverge.com/rss/index.xml", "WORLD", "en", "NIGHT_TECH"),
+    "Ars Technica Night": ("https://feeds.arstechnica.com/arstechnica/index", "WORLD", "en", "NIGHT_TECH"),
+    "TechRadar": ("https://www.techradar.com/feeds.xml", "WORLD", "en", "NIGHT_TECH"),
+    "Hacker News Frontpage": ("https://hnrss.org/frontpage?count=15", "WORLD", "en", "NIGHT_TECH"),
+    "Hacker News Ask": ("https://hnrss.org/ask?count=12", "WORLD", "en", "NIGHT_TECH"),
+    "Lemmy Technology": ("https://lemmy.world/feeds/c/technology.xml?sort=Hot", "WORLD", "en", "NIGHT_TECH"),
+    "GNews Indian Tech & Scams": ("https://news.google.com/rss/search?q=(site:gadgets360.com+OR+site:beebom.com)+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "NIGHT_TECH"),
+    "GNews India UPI & Cyber Scams": ("https://news.google.com/rss/search?q=(\"UPI+scam\"+OR+\"cyber+fraud\"+OR+\"digital+arrest\")+India+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "NIGHT_TECH"),
+
+    # --- 22. OWLS-ONLY SCIENCE, SPACE, HISTORY, BOOKS & KOLKATA LORE (bucket='NIGHT_CURIOSITY') ---
+    "Quanta Magazine": ("https://api.quantamagazine.org/feed/", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Atlas Obscura": ("https://www.atlasobscura.com/feeds/latest", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "ScienceDaily Strange & Offbeat": ("https://www.sciencedaily.com/rss/strange_offbeat.xml", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "ScienceDaily Science": ("https://www.sciencedaily.com/rss/top/science.xml", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Phys.org Curiosity": ("https://phys.org/rss-feed/", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Space.com": ("https://www.space.com/feeds/all", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Lemmy TodayILearned": ("https://lemmy.world/feeds/c/todayilearned.xml?sort=Hot", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Lemmy Books": ("https://lemmy.world/feeds/c/books.xml?sort=Hot", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "GNews My Kolkata & LBB Kolkata": ("https://news.google.com/rss/search?q=site:telegraphindia.com/my-kolkata+OR+site:lbb.in/kolkata+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "NIGHT_CURIOSITY"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
 # Format: "Source Name": (url, region, lang_code, min_chars)
 HTML_SCRAPE_SOURCES = {
-    "Sangbad Pratidin": (
-        "https://www.sangbadpratidin.in/bengal/",
-        "WEST_BENGAL",
-        "bn",
-        18,
-    ),
     "Ei Samay": (
         "https://eisamay.com/west-bengal-news",
         "WEST_BENGAL",
@@ -1293,6 +1461,11 @@ def parse_single_rss(
     summary = clean_text(
         entry.get("summary", "") or entry.get("description", "")
     )
+    # Bluesky & Mastodon native RSS items often omit <title> and store post copy in <description>
+    if len(title) < 10 and len(summary) >= 15:
+      snippet = summary[:140]
+      cut = snippet.rfind(" ")
+      title = (snippet[:cut] if cut >= 40 else snippet).strip(" -:|,;")
     if not title or not url or len(title) < 10:
       continue
 
@@ -1539,11 +1712,26 @@ def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list
       ("r/IndianOTTbestof", "INDIA", "OTT_ANIME"),
       ("r/AnimeMirchi", "INDIA", "OTT_ANIME"),
       ("r/IndianCinema", "INDIA", "OTT_ANIME"),
+      ("r/LitRPG", "WORLD", "LITRPG_SFF"),
+      ("r/ProgressionFantasy", "WORLD", "LITRPG_SFF"),
       ("r/IndianSports", "INDIA", "SPORTS"),
+      ("r/IndianFootball", "INDIA", "SPORTS"),
+      ("r/f1india", "INDIA", "SPORTS"),
       ("r/SoloTravel_India", "INDIA", "TRAVEL"),
+      ("r/kolkata", "WEST_BENGAL", "NIGHT_CURIOSITY"),
+      ("r/IndianFood", "INDIA", "FOOD"),
       ("r/TwoXIndia", "INDIA", "WOMEN_WINS"),
       ("r/xxfitness", "WORLD", "WOMEN_FITNESS"),
       ("r/HealthyFood", "WORLD", "WOMEN_NUTRITION"),
+      ("r/PersonalFinanceIndia", "INDIA", "WOMEN_MONEY_CAREER"),
+      ("r/MentalHealthIndia", "INDIA", "WOMEN_HEALTH_MIND"),
+      ("r/PCOS", "WORLD", "WOMEN_HEALTH_MIND"),
+      ("r/WomensHealth", "WORLD", "WOMEN_HEALTH_MIND"),
+      ("r/IndianHomeDecor", "INDIA", "HOME_LIVING"),
+      ("r/IndianBooks", "INDIA", "NIGHT_CURIOSITY"),
+      ("r/gadgets", "WORLD", "NIGHT_TECH"),
+      ("r/sleep", "WORLD", "NIGHT_CURIOSITY"),
+      ("r/todayilearned", "WORLD", "NIGHT_CURIOSITY"),
   ]
   if wanted_buckets:
     subreddits = [s for s in subreddits if s[2] in wanted_buckets]
@@ -1615,6 +1803,590 @@ def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list
       except Exception:
         continue
   return out
+
+
+def fetch_social_media_pulse(mode: str) -> list[dict]:
+  """Pulls free public social posts via FxTwitter (X), Bluesky native RSS, and Mastodon tags (zero paid APIs)."""
+  # Format: (label, url, region, bucket, max_age_hours)
+  if mode == "NEWS":
+    feeds = [
+        # X / Twitter official Indian & global wire handles via FxTwitter
+        ("X @PIB_India", "https://fxtwitter.com/PIB_India/feed.xml?count=12&safe=1", "INDIA", "NEWS", 24.0),
+        ("X @IMDWeather", "https://fxtwitter.com/IMDWeather/feed.xml?count=10&safe=1", "INDIA", "NEWS", 24.0),
+        ("X @isro", "https://fxtwitter.com/isro/feed.xml?count=10&safe=1", "INDIA", "NEWS", 48.0),
+        ("X @KolkataPolice", "https://fxtwitter.com/KolkataPolice/feed.xml?count=10&safe=1", "WEST_BENGAL", "NEWS", 24.0),
+        ("X @ANI", "https://fxtwitter.com/ANI/feed.xml?count=15&safe=1", "INDIA", "NEWS", 24.0),
+        ("X @PTI_News", "https://fxtwitter.com/PTI_News/feed.xml?count=15&safe=1", "INDIA", "NEWS", 24.0),
+        # Bluesky native public RSS handles
+        ("Bluesky @thehindu.com", "https://bsky.app/profile/thehindu.com/rss", "INDIA", "NEWS", 24.0),
+        ("Bluesky @thenewsminute.com", "https://bsky.app/profile/thenewsminute.com/rss", "INDIA", "NEWS", 24.0),
+        ("Bluesky @cseindia", "https://bsky.app/profile/cseindia.bsky.social/rss", "INDIA", "NEWS", 48.0),
+        ("Bluesky @nytimes.com", "https://bsky.app/profile/nytimes.com/rss", "WORLD", "NEWS", 24.0),
+    ]
+  elif mode == "PINK_BULLETIN":
+    feeds = [
+        ("X @NetflixIndia", "https://fxtwitter.com/NetflixIndia/feed.xml?count=10&safe=1", "INDIA", "OTT_ANIME", 168.0),
+        ("X @PrimeVideoIN", "https://fxtwitter.com/PrimeVideoIN/feed.xml?count=10&safe=1", "INDIA", "OTT_ANIME", 168.0),
+        ("X @hoichoitv", "https://fxtwitter.com/hoichoitv/feed.xml?count=10&safe=1", "WEST_BENGAL", "OTT_ANIME", 168.0),
+        ("Mastodon #skincare", "https://mastodon.social/tags/skincare.rss", "WORLD", "BEAUTY_FASHION", 168.0),
+        ("Mastodon #photography", "https://mastodon.social/tags/photography.rss", "WORLD", "FILMING_PORTRAITS", 168.0),
+        ("Mastodon #books", "https://mastodon.social/tags/books.rss", "WORLD", "OTT_ANIME", 168.0),
+        ("Bluesky @thenewsminute.com", "https://bsky.app/profile/thenewsminute.com/rss", "INDIA", "WOMEN_WINS", 168.0),
+    ]
+  else:  # OWLS_BOX
+    feeds = [
+        ("X @NetflixIndia", "https://fxtwitter.com/NetflixIndia/feed.xml?count=10&safe=1", "INDIA", "OTT_ANIME", 168.0),
+        ("X @PrimeVideoIN", "https://fxtwitter.com/PrimeVideoIN/feed.xml?count=10&safe=1", "INDIA", "OTT_ANIME", 168.0),
+        ("X @hoichoitv", "https://fxtwitter.com/hoichoitv/feed.xml?count=10&safe=1", "WEST_BENGAL", "OTT_ANIME", 168.0),
+        ("X @Crunchyroll", "https://fxtwitter.com/Crunchyroll/feed.xml?count=10&safe=1", "WORLD", "OTT_ANIME", 168.0),
+        ("X @BCCI", "https://fxtwitter.com/BCCI/feed.xml?count=10&safe=1", "INDIA", "SPORTS", 72.0),
+        ("X @ICC", "https://fxtwitter.com/ICC/feed.xml?count=10&safe=1", "WORLD", "SPORTS", 72.0),
+        ("Mastodon #anime", "https://mastodon.social/tags/anime.rss", "WORLD", "OTT_ANIME", 168.0),
+        ("Mastodon #litrpg", "https://mastodon.social/tags/litrpg.rss", "WORLD", "LITRPG_SFF", 336.0),
+        ("Mastodon #cybersecurity", "https://mastodon.social/tags/cybersecurity.rss", "WORLD", "NIGHT_TECH", 168.0),
+        ("Mastodon #science", "https://mastodon.social/tags/science.rss", "WORLD", "NIGHT_CURIOSITY", 168.0),
+        ("Mastodon #cooking", "https://mastodon.social/tags/cooking.rss", "WORLD", "FOOD", 168.0),
+    ]
+
+  out: list[dict] = []
+  with ThreadPoolExecutor(max_workers=10) as s_pool:
+    futs = {
+        s_pool.submit(parse_single_rss, lbl, url, reg, "en", bkt, max_h, False, 6): lbl
+        for lbl, url, reg, bkt, max_h in feeds
+    }
+    for fut in as_completed(futs):
+      res = fut.result()
+      if res:
+        out.extend(res[:8])
+  print(f"[Step 1 | Social Pulse ({mode})] Captured {len(out)} posts across X (FxTwitter), Bluesky & Mastodon.", flush=True)
+  return out
+
+
+X_VIP_PROFILES_PATH = os.path.join("assets", "x_vip_profiles.json")
+
+
+def _load_x_vip_batches(mode: str) -> list[dict]:
+  if not os.path.isfile(X_VIP_PROFILES_PATH):
+    return []
+  try:
+    with open(X_VIP_PROFILES_PATH, "r", encoding="utf-8") as f:
+      data = json.load(f) or {}
+    return [b for b in (data.get(mode) or []) if isinstance(b, dict) and b.get("enabled", True)]
+  except Exception as exc:
+    print(f"[Step 1 | X VIP Config Warning] Could not read {X_VIP_PROFILES_PATH}: {exc}", flush=True)
+    return []
+
+
+def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
+  """Engine-optimized DDGS funnel: VIP X profile batches + ddgs.news() + all drawn Bone categories."""
+  try:
+    from ddgs import DDGS
+    from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
+  except ImportError:
+    try:
+      from duckduckgo_search import DDGS
+      DDGSException = RatelimitException = TimeoutException = Exception
+    except ImportError:
+      print("[Step 1 | DDGS Funnel] Skipped (install with: pip install -U ddgs).", flush=True)
+      return []
+
+  vetted_sites = globals().get(
+      "VETTED_MEDICAL_SITES",
+      "site:healthshots.com OR site:nhs.uk OR site:mayoclinic.org OR site:clevelandclinic.org OR site:webmd.com",
+  )
+
+  # Task tuple: (kind: "text"|"news", label, query, region, bucket, timelimit, max_res, is_vip)
+  tasks: list[tuple[str, str, str, str, str, str, int, bool]] = []
+
+  # 1. VIP X Profile Batches from assets/x_vip_profiles.json (3-4 handles batched with OR per query)
+  for batch in _load_x_vip_batches(mode):
+    handles = [str(h).lstrip("@").strip() for h in (batch.get("handles") or []) if str(h).strip()]
+    if not handles:
+      continue
+    q_vip = " OR ".join(f"site:x.com/{h}" for h in handles[:5])
+    tasks.append((
+        "text",
+        str(batch.get("label") or "X VIP"),
+        q_vip,
+        str(batch.get("region") or "INDIA"),
+        str(batch.get("bucket") or "NEWS"),
+        str(batch.get("timelimit") or ("d" if mode == "NEWS" else "w")),
+        6,
+        True,
+    ))
+
+  # 2. Mode-Specific Discovery & Every Drawn Bone Category
+  if mode == "NEWS":
+    tasks.extend([
+        ("news", "DDGS News Kolkata", "Kolkata OR West Bengal breaking news", "WEST_BENGAL", "NEWS", "d", 8, False),
+        ("news", "DDGS News India", "India breaking news Supreme Court OR RBI OR Parliament", "INDIA", "NEWS", "d", 8, False),
+        ("news", "DDGS News World", "World breaking news geopolitics OR economy", "WORLD", "NEWS", "d", 6, False),
+        ("text", "X Pulse Kolkata", 'site:x.com Kolkata news', "WEST_BENGAL", "NEWS", "w", 5, False),
+    ])
+  else:
+    bone_cats = (blueprint or {}).get("bone_categories") or {}
+    vetted_set = {str(x).lower() for x in ((blueprint or {}).get("vetted_health_categories") or [])}
+    bkt_map = {
+        "BEAUTY_WEATHER": "BEAUTY_FASHION",
+        "FASHION": "BEAUTY_FASHION",
+        "BEAUTY_GLOBAL": "BEAUTY_FASHION",
+        "LADIES_GYM": "WOMEN_FITNESS",
+        "EATING_HABITS": "WOMEN_NUTRITION",
+        "SELFIE": "FILMING_PORTRAITS",
+        "CINEMA": "OTT_ANIME",
+        "OTT": "OTT_ANIME",
+        "ANIME": "OTT_ANIME",
+        "SPORTS_OTT": "SPORTS",
+        "CULINARY": "FOOD",
+        "REMEDY": "WOMEN_HEALTH_MIND" if mode == "PINK_BULLETIN" else "NIGHT_CURIOSITY",
+        "WELLNESS": "NIGHT_TECH",
+        "LATE_CURIOSITY_2": "NIGHT_CURIOSITY",
+        "WOMEN_WINS": "WOMEN_WINS",
+    }
+    social_slots = (
+        {"BEAUTY_WEATHER", "OTT", "WOMEN_WINS"}
+        if mode == "PINK_BULLETIN"
+        else {"ANIME", "CINEMA", "SPORTS_OTT"}
+    )
+    for slot_key, cat_label in bone_cats.items():
+      is_vetted = (mode == "PINK_BULLETIN" and cat_label.lower() in vetted_set)
+      if not is_vetted and slot_key not in social_slots:
+        continue
+      raw_c = re.sub(r"\([^)]*\)", "", str(cat_label or "")).strip()
+      parts_c = [p.strip() for p in re.split(r"\s*(?:&|,|/)\s*", raw_c) if p.strip()]
+      lead_q = " OR ".join(f'"{p}"' if " " in p else p for p in parts_c[:2]) if parts_c else raw_c
+      if not lead_q:
+        continue
+      bkt = bkt_map.get(slot_key, "BEAUTY_FASHION" if mode == "PINK_BULLETIN" else "OTT_ANIME")
+      if is_vetted:
+        tasks.append(("text", f"DDGS Vetted:{slot_key}", f"({lead_q}) ({vetted_sites})", "WORLD", "WOMEN_HEALTH_MIND", "m", 4, False))
+      elif mode == "OWLS_BOX" and re.search(r"\b(litrpg|progression|xianxia|wuxia|isekai|cultivation)\b", cat_label, re.I):
+        tasks.append(("text", f"X Bone:{slot_key}", f"site:x.com ({lead_q} OR #LitRPG)", "WORLD", "LITRPG_SFF", "w", 5, False))
+      else:
+        reg_c = "WEST_BENGAL" if "kolkata" in raw_c.lower() else ("INDIA" if mode == "PINK_BULLETIN" else "WORLD")
+        tasks.append(("text", f"X Bone:{slot_key}", f"site:x.com ({lead_q})", reg_c, bkt, "m", 4, False))
+
+  now_iso = datetime.now(timezone.utc).isoformat()
+  out: list[dict] = []
+  seen_urls: set[str] = set()
+  handle_counts: dict[str, int] = {}
+  source_counts: dict[str, int] = {}
+  consec_rl = 0
+  consec_empty = 0
+
+  try:
+    with DDGS(timeout=10) as ddgs:
+      for kind, lbl, q, reg, bkt, tlim, max_res, is_vip in tasks:
+        if consec_rl >= 2 or consec_empty >= 3:
+          print("[Step 1 | DDGS Funnel] Stopping early after repeated empty/throttled queries.", flush=True)
+          break
+        added_here = 0
+        try:
+          if kind == "news":
+            rows = ddgs.news(q, region="in-en", timelimit=tlim, max_results=max_res, backend="auto") or []
+          else:
+            rows = ddgs.text(q, region="in-en", timelimit=tlim, max_results=max_res, backend="auto") or []
+          consec_rl = 0
+
+          for r in rows:
+            url = str(r.get("url") if kind == "news" else r.get("href") or "").strip()
+            title = clean_text(str(r.get("title") or ""))
+            body = clean_text(str(r.get("body") or ""))
+            if not url or url in seen_urls:
+              continue
+
+            # Deduplicate X accounts (max 2 posts per VIP official handle, max 1 per general X handle)
+            parsed_u = urlparse(url)
+            if "x.com" in parsed_u.netloc.lower() or "twitter.com" in parsed_u.netloc.lower():
+              parts = [p for p in parsed_u.path.split("/") if p]
+              handle = parts[0].lower() if parts else ""
+              cap = 2 if is_vip else 1
+              if handle and handle not in ("i", "search", "hashtag"):
+                if handle_counts.get(handle, 0) >= cap:
+                  continue
+                handle_counts[handle] = handle_counts.get(handle, 0) + 1
+
+            if len(title) < 10 and len(body) >= 15:
+              title = body[:130]
+            if len(title) < 10:
+              continue
+
+            seen_urls.add(url)
+            pub_raw = str(r.get("date") or "").strip() if kind == "news" else ""
+            pub_dt = parse_published_dt(pub_raw) if pub_raw else None
+            src_lbl = f"{lbl} ({r.get('source')})" if (kind == "news" and r.get("source")) else lbl
+
+            out.append({
+                "article_id": make_id(url, title),
+                "source": src_lbl[:80],
+                "region": reg,
+                "lang": "en",
+                "bucket": bkt,
+                "title": title,
+                "summary": body[:600],
+                "url": url,
+                "published_at": pub_dt.isoformat() if pub_dt else now_iso,
+                "fetched_at": now_iso,
+            })
+            added_here += 1
+        except RatelimitException as exc:
+          consec_rl += 1
+          wait_s = 3.5 * consec_rl
+          print(f"[Step 1 | DDGS RateLimit {consec_rl}/2] {lbl} ({str(exc)[:60]}); pausing {wait_s:.1f}s...", flush=True)
+          time.sleep(wait_s)
+          continue
+        except (TimeoutException, DDGSException, Exception) as exc:
+          print(f"[Step 1 | DDGS Skip] {lbl} ({str(exc)[:75]})", flush=True)
+
+        source_counts[lbl] = added_here
+        consec_empty = 0 if added_here > 0 else (consec_empty + 1)
+        time.sleep(2.4)
+  except Exception as exc:
+    print(f"[Step 1 | DDGS Funnel Warning] Session closed early ({str(exc)[:80]})", flush=True)
+
+  summary_str = " | ".join(f"{k}:{v}" for k, v in source_counts.items())
+  print(f"[Step 1 | DDGS Funnel Summary ({mode})] Total: {len(out)} | {summary_str}", flush=True)
+  return out
+
+
+WIKI_HEADERS = {"User-Agent": "AINewsroomPulse/1.0 (local research bot)"}
+
+
+def fetch_google_trends_india(mode: str, limit: int = 18) -> list[dict]:
+  """Fetches India's live Trending Now RSS with approx search volume & linked headlines."""
+  now_iso = datetime.now(timezone.utc).isoformat()
+  out: list[dict] = []
+  try:
+    resp = requests.get("https://trends.google.com/trending/rss?geo=IN", headers=HEADERS, timeout=10)
+    resp.raise_for_status()
+    feed = feedparser.parse(resp.content)
+    bkt = "NEWS" if mode == "NEWS" else ("OTT_ANIME" if mode == "OWLS_BOX" else "WOMEN_WINS")
+    for entry in (feed.entries or [])[:limit]:
+      term = clean_text(entry.get("title", ""))
+      traffic = clean_text(entry.get("ht_approx_traffic", ""))
+      news_title = clean_text(entry.get("ht_news_item_title", ""))
+      news_url = str(entry.get("ht_news_item_url") or entry.get("link") or "").strip()
+      news_src = clean_text(entry.get("ht_news_item_source", ""))
+      if not term or not news_url:
+        continue
+      title_str = f"Trending IN ({traffic}): {term} — {news_title}" if news_title else f"Trending IN ({traffic}): {term}"
+      reg = "WEST_BENGAL" if re.search(r"\b(kolkata|bengal|howrah|mamata|mohun|east\s+bengal)\b", title_str, re.I) else "INDIA"
+      out.append({
+          "article_id": make_id(news_url, title_str),
+          "source": f"Google Trends IN ({news_src})" if news_src else "Google Trends IN",
+          "region": reg,
+          "lang": "en",
+          "bucket": bkt,
+          "title": title_str[:220],
+          "summary": f"Live India search spike ({traffic or 'rising'}): {term}. {news_title}".strip()[:550],
+          "url": news_url,
+          "published_at": now_iso,
+          "fetched_at": now_iso,
+      })
+  except Exception as exc:
+    print(f"[Step 1 | Google Trends] Skipped ({str(exc)[:70]})", flush=True)
+  print(f"[Step 1 | Google Trends IN] Captured {len(out)} trending items.", flush=True)
+  return out
+
+
+def fetch_gdelt_news(mode: str) -> list[dict]:
+  """Queries GDELT 2.0 Doc API for global/South Asian breaking coverage beyond RSS."""
+  try:
+    from gdeltdoc import Filters, GdeltDoc
+  except ImportError:
+    print("[Step 1 | GDELT] Skipped (pip install gdeltdoc).", flush=True)
+    return []
+
+  # (label, keyword_or_list, country_fips_or_None, region, bucket, timespan, limit)
+  if mode == "NEWS":
+    specs = [
+        ("GDELT Bengal", "Kolkata", "IN", "WEST_BENGAL", "NEWS", "24h", 10),
+        ("GDELT India", "India", "IN", "INDIA", "NEWS", "24h", 12),
+        ("GDELT World", "geopolitics", None, "WORLD", "NEWS", "24h", 10),
+    ]
+  elif mode == "PINK_BULLETIN":
+    specs = [
+        ("GDELT Women Health", ["wellness", "skincare", "nutrition"], "IN", "WOMEN_HEALTH_MIND", "7d", 8),
+        ("GDELT Women Leaders", ["women", "entrepreneur"], "IN", "WOMEN_WINS", "7d", 8),
+    ]
+  else:
+    specs = [
+        ("GDELT Science Tech", ["cybersecurity", "ISRO", "space"], None, "NIGHT_TECH", "7d", 8),
+        ("GDELT Global Sports", ["cricket", "football"], "IN", "SPORTS", "48h", 8),
+    ]
+
+  gd = GdeltDoc()
+  now_iso = datetime.now(timezone.utc).isoformat()
+  out: list[dict] = []
+  seen: set[str] = set()
+  for idx_g, (lbl, kw, ctry, reg, bkt, tspan, lim) in enumerate(specs):
+    if idx_g > 0:
+      time.sleep(5.5)
+    try:
+      f_kwargs = {"keyword": kw, "timespan": tspan, "num_records": lim, "language": "English"}
+      if ctry:
+        f_kwargs["country"] = ctry
+      df = gd.article_search(Filters(**f_kwargs))
+      if df is None or df.empty:
+        continue
+      for _, row in df.iterrows():
+        url = str(row.get("url") or "").strip()
+        title = clean_text(str(row.get("title") or ""))
+        dom = str(row.get("domain") or lbl).strip()
+        if not url or url in seen or len(title) < 12:
+          continue
+        seen.add(url)
+        out.append({
+            "article_id": make_id(url, title),
+            "source": f"{lbl} ({dom})"[:80],
+            "region": reg,
+            "lang": "en",
+            "bucket": bkt,
+            "title": title[:220],
+            "summary": f"GDELT indexed from {dom} ({row.get('sourcecountry', '')}).",
+            "url": url,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+    except Exception as exc:
+      print(f"[Step 1 | {lbl}] Skipped ({type(exc).__name__}: {str(exc)[:70]})", flush=True)
+  print(f"[Step 1 | GDELT ({mode})] Captured {len(out)} articles.", flush=True)
+  return out
+
+
+def fetch_wikipedia_trending(mode: str, limit: int = 10) -> list[dict]:
+  """Fetches yesterday's most-viewed English Wikipedia articles + clean REST summaries."""
+  if mode == "NEWS":
+    return []
+  now_utc = datetime.now(timezone.utc)
+  yday = now_utc - timedelta(days=1)
+  now_iso = now_utc.isoformat()
+  bkt = "NIGHT_CURIOSITY" if mode == "OWLS_BOX" else "OTT_ANIME"
+  out: list[dict] = []
+  skip_p = ("Main_Page", "Special:", "Wikipedia:", "Portal:", "File:", "Help:", "Category:", "Template:", "Draft:")
+  try:
+    pv_url = (
+        f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/"
+        f"en.wikipedia/all-access/{yday.strftime('%Y')}/{yday.strftime('%m')}/{yday.strftime('%d')}"
+    )
+    r = requests.get(pv_url, headers=WIKI_HEADERS, timeout=10)
+    if r.status_code != 200:
+      return []
+    for art in (((r.json().get("items") or [{}])[0]).get("articles") or []):
+      if len(out) >= limit:
+        break
+      slug = str(art.get("article") or "").strip()
+      views = int(art.get("views") or 0)
+      if not slug or slug.startswith(skip_p) or slug.lower() in ("search", "cookie_(informatique)"):
+        continue
+      try:
+        sr = requests.get(
+            f"https://en.wikipedia.org/api/rest_v1/page/summary/{quote_plus(slug)}",
+            headers=WIKI_HEADERS,
+            timeout=6,
+        )
+        if sr.status_code != 200:
+          continue
+        sd = sr.json()
+        title = clean_text(sd.get("title") or slug.replace("_", " "))
+        extract = clean_text(sd.get("extract") or "")
+        page_url = ((sd.get("content_urls") or {}).get("desktop") or {}).get("page") or f"https://en.wikipedia.org/wiki/{slug}"
+        if len(extract) < 40:
+          continue
+        out.append({
+            "article_id": make_id(page_url, title),
+            "source": "Wikipedia Trending",
+            "region": "WORLD",
+            "lang": "en",
+            "bucket": bkt,
+            "title": f"Wikipedia Trending ({views:,} views): {title}",
+            "summary": extract[:580],
+            "url": page_url,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+      except Exception:
+        continue
+  except Exception as exc:
+    print(f"[Step 1 | Wikipedia] Skipped ({str(exc)[:70]})", flush=True)
+  print(f"[Step 1 | Wikipedia Trending] Captured {len(out)} summaries.", flush=True)
+  return out
+
+
+def fetch_europe_pmc_studies(mode: str, blueprint: dict | None = None) -> list[dict]:
+  """Fetches peer-reviewed clinical study abstracts from Europe PMC (PubMed) with zero API keys."""
+  now_iso = datetime.now(timezone.utc).isoformat()
+  if mode == "PINK_BULLETIN":
+    vetted = (blueprint or {}).get("vetted_health_categories") or []
+    q = f"({re.sub(r'[&()/]+', ' ', str(vetted[0])).strip()}) AND women" if vetted else "(women health OR menstrual OR PCOS OR thyroid OR skin)"
+    bkt = "WOMEN_HEALTH_MIND"
+  elif mode == "OWLS_BOX":
+    q = "(sleep quality OR circadian rhythm OR screen fatigue OR digestion OR stress recovery)"
+    bkt = "NIGHT_CURIOSITY"
+  else:
+    q = "(public health OR infectious disease OR air pollution OR heatwave) AND India"
+    bkt = "NEWS"
+
+  out: list[dict] = []
+  try:
+    url = (
+        f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?"
+        f"query={quote_plus(q + ' AND HAS_ABSTRACT:Y')}&format=json&resultType=core&pageSize=8&sort=P_PDATE_D%20desc"
+    )
+    resp = requests.get(url, headers=HEADERS, timeout=10)
+    if resp.status_code == 200:
+      for res in ((resp.json().get("resultList") or {}).get("result") or []):
+        title = clean_text(str(res.get("title") or ""))
+        abstract = clean_text(str(res.get("abstractText") or ""))
+        pmid = str(res.get("pmid") or res.get("id") or "").strip()
+        src = str(res.get("source") or "MED").strip()
+        link = f"https://europepmc.org/article/{src}/{pmid}" if pmid else ""
+        if len(title) < 15 or not link:
+          continue
+        journal = clean_text(str(res.get("journalTitle") or "Europe PMC"))
+        out.append({
+            "article_id": make_id(link, title),
+            "source": f"PubMed/EPMC ({journal})"[:80],
+            "region": "WORLD",
+            "lang": "en",
+            "bucket": bkt,
+            "title": f"Clinical Study: {title[:195]}",
+            "summary": abstract[:580],
+            "url": link,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+  except Exception as exc:
+    print(f"[Step 1 | Europe PMC] Skipped ({str(exc)[:70]})", flush=True)
+  print(f"[Step 1 | Europe PMC ({mode})] Captured {len(out)} peer-reviewed studies.", flush=True)
+  return out
+
+
+def fetch_arxiv_science(mode: str, limit: int = 8) -> list[dict]:
+  """Fetches fresh AI, space, astrophysics & tech preprints from arXiv's open Atom feed."""
+  if mode == "PINK_BULLETIN":
+    return []
+  now_iso = datetime.now(timezone.utc).isoformat()
+  bkt = "NEWS" if mode == "NEWS" else "NIGHT_CURIOSITY"
+  cat_q = "cat:cs.AI+OR+cat:astro-ph.EP+OR+cat:physics.pop-ph" if mode == "OWLS_BOX" else "cat:cs.AI+OR+cat:cs.CR+OR+cat:astro-ph"
+  out: list[dict] = []
+  try:
+    url = f"https://export.arxiv.org/api/query?search_query={cat_q}&sortBy=submittedDate&sortOrder=descending&max_results={limit}"
+    resp = requests.get(url, headers=HEADERS, timeout=10)
+    if resp.status_code == 200:
+      feed = feedparser.parse(resp.content)
+      for entry in (feed.entries or [])[:limit]:
+        title = clean_text(entry.get("title", ""))
+        link = str(entry.get("link") or "").strip()
+        summ = clean_text(entry.get("summary", ""))
+        if len(title) < 15 or not link:
+          continue
+        out.append({
+            "article_id": make_id(link, title),
+            "source": "arXiv Research",
+            "region": "WORLD",
+            "lang": "en",
+            "bucket": bkt,
+            "title": f"Science/AI Paper: {title[:195]}",
+            "summary": summ[:580],
+            "url": link,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+  except Exception as exc:
+    print(f"[Step 1 | arXiv] Skipped ({str(exc)[:70]})", flush=True)
+  print(f"[Step 1 | arXiv ({mode})] Captured {len(out)} preprints.", flush=True)
+  return out
+
+
+def fetch_local_searxng_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
+  """Optional zero-limit local metasearch funnel (activates automatically if SEARXNG_URL env var is set)."""
+  base_url = os.environ.get("SEARXNG_URL", "").strip().rstrip("/")
+  if not base_url:
+    return []
+  now_iso = datetime.now(timezone.utc).isoformat()
+  if mode == "NEWS":
+    qs = [
+        ("SearXNG Bengal", "Kolkata West Bengal breaking news", "WEST_BENGAL", "NEWS"),
+        ("SearXNG India", "India breaking news", "INDIA", "NEWS"),
+    ]
+  else:
+    bone_cats = (blueprint or {}).get("bone_categories") or {}
+    qs = [
+        (f"SearXNG:{k}", f"{re.sub(r'[&()/]+', ' ', str(v)).strip()} India", "INDIA", "BEAUTY_FASHION" if mode == "PINK_BULLETIN" else "NIGHT_CURIOSITY")
+        for k, v in list(bone_cats.items())[:4]
+    ]
+  out: list[dict] = []
+  for lbl, q, reg, bkt in qs:
+    try:
+      r = requests.get(
+          f"{base_url}/search",
+          params={"q": q, "format": "json", "categories": "news" if mode == "NEWS" else "general", "time_range": "day" if mode == "NEWS" else "week"},
+          timeout=8,
+      )
+      if r.status_code != 200:
+        continue
+      for item in (r.json().get("results") or [])[:5]:
+        u = str(item.get("url") or "").strip()
+        t = clean_text(str(item.get("title") or ""))
+        c = clean_text(str(item.get("content") or ""))
+        if not u or len(t) < 12:
+          continue
+        out.append({
+            "article_id": make_id(u, t),
+            "source": lbl,
+            "region": reg,
+            "lang": "en",
+            "bucket": bkt,
+            "title": t[:220],
+            "summary": c[:580],
+            "url": u,
+            "published_at": now_iso,
+            "fetched_at": now_iso,
+        })
+    except Exception:
+      continue
+  print(f"[Step 1 | SearXNG ({mode})] Captured {len(out)} results.", flush=True)
+  return out
+
+
+def enrich_youtube_items_with_transcripts(items: list[dict], max_videos: int = 10) -> int:
+  """Enriches fetched YouTube RSS items in-place with actual spoken transcripts before saving to SQLite."""
+  try:
+    from youtube_transcript_api import YouTubeTranscriptApi
+  except ImportError:
+    return 0
+
+  ytt_api = YouTubeTranscriptApi()
+  enriched = 0
+  for it in items:
+    if enriched >= max_videos:
+      break
+    url = str(it.get("url") or "")
+    if "youtube.com/watch" not in url and "youtu.be/" not in url:
+      continue
+    if len(str(it.get("summary") or "")) >= 300:
+      continue
+    m_v = re.search(r"(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})", url)
+    if not m_v:
+      continue
+    vid = m_v.group(1)
+    try:
+      if hasattr(ytt_api, "fetch"):
+        fetched = ytt_api.fetch(vid, languages=["en", "en-IN", "hi"])
+        text_parts = [getattr(s, "text", s.get("text", "") if isinstance(s, dict) else "") for s in fetched]
+      else:
+        fetched = YouTubeTranscriptApi.get_transcript(vid, languages=["en", "en-IN", "hi"])
+        text_parts = [s.get("text", "") for s in fetched]
+      transcript_snip = clean_text(" ".join(text_parts))[:580]
+      if len(transcript_snip) >= 60:
+        it["summary"] = transcript_snip
+        enriched += 1
+    except Exception:
+      continue
+  if enriched:
+    print(f"[Step 1 | YouTube Transcripts] Enriched {enriched} YouTube items with spoken transcripts.", flush=True)
+  return enriched
 
 
 def extract_json_headlines(
@@ -1884,6 +2656,81 @@ def purge_old_articles(conn: sqlite3.Connection, hours: int = 24, keep_aired_day
   return deleted
 
 
+VETTED_MEDICAL_SITES = (
+    "site:healthshots.com OR site:nhs.uk OR site:mayoclinic.org OR site:clevelandclinic.org OR site:webmd.com"
+)
+
+
+def fetch_blueprint_category_feeds(mode: str, blueprint: dict) -> list[dict]:
+  """Fetches fresh RSS/web meat tailored to today's randomized broad categories from build/episode_blueprint.json."""
+  bone_cats = blueprint.get("bone_categories") or {}
+  if not bone_cats:
+    return []
+
+  vetted_set = {str(x).lower() for x in (blueprint.get("vetted_health_categories") or [])}
+  bucket_map = {
+      "BEAUTY_WEATHER": "BEAUTY_FASHION",
+      "FASHION": "BEAUTY_FASHION",
+      "BEAUTY_GLOBAL": "BEAUTY_FASHION",
+      "LADIES_GYM": "WOMEN_FITNESS",
+      "EATING_HABITS": "WOMEN_NUTRITION",
+      "SELFIE": "FILMING_PORTRAITS",
+      "CINEMA": "OTT_ANIME",
+      "OTT": "OTT_ANIME",
+      "ANIME": "OTT_ANIME",
+      "SPORTS_OTT": "SPORTS",
+      "CULINARY": "FOOD",
+      "REMEDY": "WOMEN_HEALTH_MIND" if mode == "PINK_BULLETIN" else "NIGHT_CURIOSITY",
+      "WELLNESS": "NIGHT_TECH",
+      "LATE_CURIOSITY_2": "NIGHT_CURIOSITY",
+      "WOMEN_WINS": "WOMEN_WINS",
+  }
+
+  def _or_query_from_label(label: str) -> str:
+    raw = re.sub(r"\([^)]*\)", "", str(label or "")).strip()
+    parts = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\s*(?:&|,|/)\s*", raw) if p.strip()]
+    quoted = [f'"{p}"' if " " in p else p for p in parts[:3]]
+    return "(" + " OR ".join(quoted) + ")" if len(quoted) > 1 else (quoted[0] if quoted else raw)
+
+  queries: list[tuple[str, str, str, str]] = []
+  for slot_key, cat_label in bone_cats.items():
+    or_q = _or_query_from_label(cat_label)
+    bkt = bucket_map.get(slot_key, "BEAUTY_FASHION" if mode == "PINK_BULLETIN" else "OTT_ANIME")
+    if mode == "PINK_BULLETIN" and cat_label.lower() in vetted_set:
+      q = f"{or_q} ({VETTED_MEDICAL_SITES}) when:30d"
+      src_name = f"VettedMed:{slot_key}"
+    elif mode == "OWLS_BOX" and re.search(r"\b(litrpg|progression|xianxia|wuxia|isekai|cultivation)\b", cat_label, re.I):
+      q = f'{or_q} OR LitRPG OR "progression fantasy" when:30d'
+      src_name = f"BoneLitRPG:{slot_key}"
+      bkt = "LITRPG_SFF"
+    else:
+      q = f"{or_q} when:30d"
+      src_name = f"BoneCat:{slot_key}"
+    url = f"https://news.google.com/rss/search?q={quote_plus(q)}&hl=en-IN&gl=IN&ceid=IN:en"
+    queries.append((src_name, url, "INDIA", bkt))
+
+  if mode == "OWLS_BOX":
+    queries.append((
+        "BoneKolkataEscape",
+        f"https://news.google.com/rss/search?q={quote_plus('(\"weekend getaway\" OR \"road trip\" OR \"offbeat\") (Kolkata OR \"West Bengal\") when:30d')}&hl=en-IN&gl=IN&ceid=IN:en",
+        "WEST_BENGAL",
+        "TRAVEL",
+    ))
+
+  out: list[dict] = []
+  print(f"[Step 1 | Bone Meat Fetch] Querying {len(queries)} targeted category feeds for {mode}...", flush=True)
+  with ThreadPoolExecutor(max_workers=10) as b_pool:
+    futs = {
+        b_pool.submit(parse_single_rss, name, url, reg, "en", bkt, 720.0, False, 8): name
+        for name, url, reg, bkt in queries
+    }
+    for fut in as_completed(futs):
+      res = fut.result()
+      out.extend(res[:8])
+      print(f"[Step 1 | Bone Meat] {futs[fut]}: {len(res[:8])} items", flush=True)
+  return out
+
+
 def run_ingestion(edition_slot: str = ""):
   slot_up = (edition_slot or "").strip().upper()
   if slot_up in ("PINK", "PINK_BULLETIN", "AFTERNOON"):
@@ -1926,6 +2773,13 @@ def run_ingestion(edition_slot: str = ""):
 
     print(f"[Step 1 | {mode}] Scraping {len(HTML_SCRAPE_SOURCES)} regional newspaper portals...", flush=True)
     all_fetched.extend(scrape_all_html_sources())
+    all_fetched.extend(fetch_social_media_pulse("NEWS"))
+    all_fetched.extend(fetch_ddgs_x_pulse("NEWS"))
+    all_fetched.extend(fetch_google_trends_india("NEWS"))
+    all_fetched.extend(fetch_gdelt_news("NEWS"))
+    all_fetched.extend(fetch_europe_pmc_studies("NEWS"))
+    all_fetched.extend(fetch_arxiv_science("NEWS"))
+    all_fetched.extend(fetch_local_searxng_pulse("NEWS"))
 
     # Fetch Official Gov & Central Bank Metrics (smart 6-hour DB cache so Evening reuses Morning's fresh stats!)
     last_off_row = conn.execute(
@@ -1952,11 +2806,67 @@ def run_ingestion(edition_slot: str = ""):
   else:
     # Show Editions (PINK_BULLETIN / OWLS_BOX): fetch ONLY relevant topic buckets + local Kolkata/India English RSS
     wanted_buckets = (
-        {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION"}
+        {
+            "WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION",
+            "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
+        }
         if mode == "PINK_BULLETIN"
-        else {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD"}
+        else {
+            "OTT_ANIME", "LITRPG_SFF", "SPORTS", "TRAVEL", "WOMEN_WINS",
+            "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY",
+        }
     )
-    scoped_topics = {k: v for k, v in TOPIC_RSS_FEEDS.items() if v[3] in wanted_buckets}
+    dead_or_redundant_topics = {
+        "Archana's Kitchen", "Asian Movie Pulse", "BFI Sight & Sound", "BODi Fitness Blog",
+        "Banglar Rannaghor", "BasuNivesh", "Bollywood Hungama Reviews", "Bollywood Life",
+        "Bon Appetit Healthyish", "Bong Eats", "Born Fitness", "British Beauty Blogger",
+        "Byrdie", "CR Fashion Book", "Career Contessa", "Caroline Hirons", "Catalyst Women",
+        "Chocolate & Zucchini", "Cineaste", "Complex Style", "Cook With Manali",
+        "Coralus SheEO", "Cosmopolitan Beauty", "Create & Cultivate", "Criterion Current",
+        "Cruelty-Free Kitty", "Deccan Herald Entertainment", "Delicious Magazine UK",
+        "Disrupt Africa", "ELLE India Direct", "EU-Startups", "Eater Travel & Dining",
+        "Ellevest Magazine", "Empire Magazine", "Entrackr", "Entrepreneur Women",
+        "Ethical Elephant", "Fairygodboss", "FashionNetwork", "FashionUnited",
+        "Female Founders Fund", "Female Founders Fund Blog", "Fibre2Fashion",
+        "Fifty Shades of Snail", "First Round Review", "Firstpost Entertainment",
+        "Food & Wine", "Food52 Recipes", "Forbes Entrepreneurs", "Forbes Leadership",
+        "Forbes Small Business", "Forbes Women", "FundsIndia Blog",
+        "GNews Blouse & Saree Drape Designs", "GNews Indian Beauty Blogs",
+        "GNews Indian Dietitian Tips", "GNews Indian Hairstyles & Haircare",
+        "GNews Mehendi Nail & Grooming", "GNews Shape & Harvard Nutrition",
+        "GNews Women Led OTT India", "Girlboss", "Girls Gone Strong", "Girls Who Code",
+        "Grazia UK", "Great British Chefs", "HealthifyMe Blog", "Hebbars Kitchen",
+        "Hello Glow", "Humans of New York", "Hypebae", "Hypebeast", "IE Hollywood Reviews",
+        "IE Kollywood Reviews", "IE Life Style Sub", "IE Mollywood Reviews", "InStyle Beauty",
+        "InStyle Fashion", "India Today Leisure", "Indian Retailer", "Indie Hackers",
+        "Into The Gloss", "Isabel Eats", "Ketto Impact Stories", "Kind of Stephen", "Koimoi",
+        "Korean Bapsang", "Lean In", "Lemmy TodayILearned", "Letterboxd Journal",
+        "Little White Lies", "Love Sweat Fitness", "MIT Sloan Review", "MUBI Notebook",
+        "Malala Fund", "Marie Claire Beauty", "Masters of Scale", "Metacritic Features",
+        "Mexico In My Kitchen", "Milaap Stories", "Ministry of Curry", "MissMalini",
+        "Mixergy", "Musings of a Muse", "My Heart Beets", "My Korean Kitchen",
+        "NPR How I Built This", "News18 Lifestyle", "Nisha Madhulika", "No Recipes Asian",
+        "Nutrition.gov", "Nykaa Beauty Book", "OTTplay", "Oh She Glows", "Oneindia Feature",
+        "Oneindia Health & Beauty", "Oneindia OTT", "Otaku USA Anime", "Padhuskitchen",
+        "Peach & Lily Blog", "Phyrra", "Pinkvilla Fashion & Beauty", "PopSugar Fashion",
+        "PopSugar Fitness", "Positive News UK", "Precision Nutrition", "Psychology Today",
+        "RUSSH Magazine", "ReLakhs Finance", "Reactor Mag SFF", "Real Simple Beauty",
+        "Red House Spice", "Reverse Shot", "Royal Road Blog", "SHOWstudio", "Saffron Trail",
+        "Sangbad Pratidin Cinema", "Screen Daily", "Screen Rant Movie Reviews", "Seventeen",
+        "SheSimmers Thai", "SheThePeople Direct", "Simply Recipes", "Slant Film",
+        "Snow White and the Asian Pear", "Sourcing Journal", "Starter Story", "StyleCraze",
+        "Swasthi's Recipes", "TOI Health & Diet", "Tarla Dalal", "Temptalia",
+        "The Beauty Brains", "The Beauty Look Book", "The Better India Women", "The Cut",
+        "The Cut Fashion", "The Fashion Spot", "The Klog Soko Glam", "The Quint Entertainment",
+        "The Travel Curry", "The Wire Culture", "UpperStall", "VCCircle", "Vulture Direct",
+        "W Magazine", "Walk In Wonderland", "Well+Good", "Women Who Code",
+        "Women's Media Center", "YT Dice Media", "YourStory SMB", "a16z Blog",
+        "iPleaders Legal Rights",
+    }
+    scoped_topics = {
+        k: v for k, v in TOPIC_RSS_FEEDS.items()
+        if v[3] in wanted_buckets and k not in dead_or_redundant_topics
+    }
     print(f"[Step 1 | {mode}] Fetching {len(scoped_topics)} show-specific topic feeds ({sorted(wanted_buckets)})...", flush=True)
     zero_topics: list[str] = []
     with ThreadPoolExecutor(max_workers=28) as t_pool:
@@ -1968,7 +2878,11 @@ def run_ingestion(edition_slot: str = ""):
               region,
               lang,
               bucket,
-              336.0 if (name.startswith(("YT ", "GNews ")) or bucket in ("TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD", "WOMEN_FITNESS", "WOMEN_NUTRITION")) else 120.0,
+              336.0 if (name.startswith(("YT ", "GNews ")) or bucket in (
+                  "TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD", "WOMEN_FITNESS", "WOMEN_NUTRITION",
+                  "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
+                  "LITRPG_SFF", "NIGHT_TECH", "NIGHT_CURIOSITY",
+              )) else 120.0,
               False,
               8,
           ): name
@@ -2007,6 +2921,20 @@ def run_ingestion(edition_slot: str = ""):
     all_fetched.extend(jikan_items)
     all_fetched.extend(yt_anime_items)
     all_fetched.extend(reddit_items)
+    all_fetched.extend(fetch_social_media_pulse(mode))
+
+    from evergreen_rotation import ensure_episode_blueprint
+    ep_blueprint = ensure_episode_blueprint(mode)
+    bone_items = fetch_blueprint_category_feeds(mode, ep_blueprint)
+    all_fetched.extend(bone_items)
+    all_fetched.extend(fetch_ddgs_x_pulse(mode, blueprint=ep_blueprint))
+    all_fetched.extend(fetch_google_trends_india(mode))
+    all_fetched.extend(fetch_gdelt_news(mode))
+    all_fetched.extend(fetch_wikipedia_trending(mode))
+    all_fetched.extend(fetch_europe_pmc_studies(mode, blueprint=ep_blueprint))
+    all_fetched.extend(fetch_arxiv_science(mode))
+    all_fetched.extend(fetch_local_searxng_pulse(mode, blueprint=ep_blueprint))
+    enrich_youtube_items_with_transcripts(all_fetched, max_videos=10)
 
   print(f"[Step 1] Saving {len(all_fetched)} fetched articles into {DB_PATH}...", flush=True)
   new_items = save_articles(conn, all_fetched)

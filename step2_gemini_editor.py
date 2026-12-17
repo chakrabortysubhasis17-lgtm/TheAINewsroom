@@ -19,8 +19,10 @@ import requests
 
 from evergreen_rotation import (
     build_rotation_and_ban_prompt,
+    ensure_episode_blueprint,
     filter_scraped_entertainment,
     find_evergreen_repeats,
+    record_blueprint_categories,
     record_evergreen_history,
 )
 from prompt_examples_loader import (
@@ -28,6 +30,7 @@ from prompt_examples_loader import (
     format_news_examples,
     format_section_examples,
     new_episode_state,
+    resolve_pink_beauty_subtopic,
 )
 
 DB_PATH = "news_pipeline.db"
@@ -82,7 +85,7 @@ EDITION_CONFIG = {
         "news_count": 8,
         "word_min": 1360,
         "word_max": 1560,
-        "bonus_label": "Unhurried 2-Sister Idle-Time Adda (1-7: Home Remedy -> Fashion Drape/Cut/Stitch -> Global Guest -> Gym + Home Freehand -> Women's Nutrition -> Portrait Guide -> OTT/Anime) + Bonus #8 Woman Achiever",
+        "bonus_label": "Intimate 2-Sister Afternoon Gathering (Elder Nandini ~35 & Younger Sohini 20s + Optional Global Guest): Bone-to-Meat across Grooming/Body Care, Fashion, Global Rituals, Fitness, Smart Nutrition, Filming & Portraits, Genre/Language Film & OTT, and Women's Growth/Achiever",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
@@ -100,7 +103,7 @@ EDITION_CONFIG = {
         "news_count": 6,
         "word_min": 1180,
         "word_max": 1340,
-        "bonus_label": "Gender-Neutral Late-Night Adda for Everyone (Shreya, Koel & Mohua): OTT & Anime (/10) + Sports + Indian Travel + Weather Adda + Comeback Story + Bonus Remedies & 12-Rashi",
+        "bonus_label": "After-Work 4-Friend Hangout for Everyone Awake (Shreya, Koel, Mohua & Riya — No Global Guest): Language Cinema + Genre/Language OTT + Anime/LitRPG + Sports + Food-Genre Night Kitchen + Weather/Curiosity + Gender-Neutral Bedtime Remedies & 12-Rashi",
     },
 }
 
@@ -786,16 +789,16 @@ class DialogueTurn(BaseModel):
   speaker: str = Field(
       description=(
           "Speaker uppercase first name: 'ANANYA' or 'MEERA' (Morning/Evening News); "
-          "'NANDINI', 'SOHINI', or today's global female guest name (Pink Bulletin); "
-          "'SHREYA', 'KOEL', 'MOHUA', 'DIDI', or today's global female guest name (Owl's Box)."
+          "'NANDINI', 'SOHINI', or today's international female guest name (Pink Bulletin ONLY); "
+          "'SHREYA', 'KOEL', 'MOHUA', 'RIYA', or 'DIDI' (Owl's Box — NO international guests)."
       )
   )
   voice_accent: str = Field(
       default="INDIA",
       description=(
-          "Strictly 'INDIA' for MORNING/EVENING News and Indian hosts. For global female guests in PINK_BULLETIN or "
-          "OWLS_BOX ONLY, pick the matching accent code: KOREA, JAPAN, FRANCE, GERMANY, UK, IRELAND, SINGAPORE, "
-          "HONG_KONG, PHILIPPINES, NIGERIA, KENYA, SOUTH_AFRICA, AUSTRALIA, NEW_ZEALAND, CANADA, USA, or ELDER_INDIA."
+          "Strictly 'INDIA' (or 'ELDER_INDIA' for DIDI) for MORNING, EVENING, and OWLS_BOX (ZERO international guests on Owl's Box!). "
+          "For international female guests in PINK_BULLETIN ONLY, pick the matching accent code: KOREA, JAPAN, FRANCE, GERMANY, UK, "
+          "IRELAND, SINGAPORE, HONG_KONG, PHILIPPINES, NIGERIA, KENYA, SOUTH_AFRICA, AUSTRALIA, NEW_ZEALAND, CANADA, or USA."
       ),
   )
   emotion: str = Field(
@@ -1214,7 +1217,11 @@ _WEIGHT_11X_RE = re.compile(
 def compute_bengali_accessibility_weight(item: dict) -> tuple[float, str]:
   """Scores lifestyle/beauty/fashion/food candidates: 1.5x Bengali home -> 1.3x Kolkata market -> 1.1x India market."""
   bkt = str(item.get("bucket", "NEWS")).upper()
-  if bkt not in ("BEAUTY_FASHION", "FOOD", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "WOMEN_FITNESS", "WOMEN_NUTRITION"):
+  if bkt not in (
+      "BEAUTY_FASHION", "FOOD", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "WOMEN_FITNESS", "WOMEN_NUTRITION",
+      "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
+      "NIGHT_TECH", "NIGHT_CURIOSITY",
+  ):
     return 1.0, "STANDARD"
   blob = f"{item.get('title', '')} {item.get('summary', '')} {item.get('source', '')}"
   if _WEIGHT_15X_RE.search(blob):
@@ -1276,8 +1283,14 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
   allowed_buckets = {
       "MORNING": {"NEWS"},
       "EVENING": {"NEWS"},
-      "PINK_BULLETIN": {"WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION", "NEWS"},
-      "OWLS_BOX": {"OTT_ANIME", "SPORTS", "TRAVEL", "WOMEN_WINS", "COMEBACKS", "FOOD", "NEWS"},
+      "PINK_BULLETIN": {
+          "WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION",
+          "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING", "NEWS",
+      },
+      "OWLS_BOX": {
+          "OTT_ANIME", "LITRPG_SFF", "SPORTS", "TRAVEL", "WOMEN_WINS",
+          "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY", "NEWS",
+      },
   }.get(edition_slot, {"NEWS"})
   max_age_hr = 336.0 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
 
@@ -1379,11 +1392,17 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
 
   if edition_slot in ("PINK_BULLETIN", "OWLS_BOX"):
     active_topic_buckets = (
-        ("WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION")
+        (
+            "WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION",
+            "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
+        )
         if edition_slot == "PINK_BULLETIN"
-        else ("OTT_ANIME", "SPORTS", "TRAVEL", "COMEBACKS", "WOMEN_WINS", "FOOD")
+        else (
+            "OTT_ANIME", "LITRPG_SFF", "SPORTS", "TRAVEL", "COMEBACKS",
+            "WOMEN_WINS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY",
+        )
     )
-    per_bkt_limit = 30 if edition_slot == "PINK_BULLETIN" else 28
+    per_bkt_limit = 20
     topic_pool: List[dict] = []
     for bkt in active_topic_buckets:
       bkt_items = [c for c in deduped if c.get("bucket") == bkt]
@@ -1699,18 +1718,9 @@ def get_daily_global_guests(now_ist: datetime, show_type: str) -> dict:
   if show_type == "PINK_BULLETIN":
     return {"global_beauty_guest": pink_pick}
 
-  anime_idx = d % len(owls_anime_guests)
-  if owls_anime_guests[anime_idx]["name"] == pink_pick["name"]:
-    anime_idx = (anime_idx + 1) % len(owls_anime_guests)
-
-  travel_idx = (d + 2) % len(owls_lifestyle_guests)
-  if owls_lifestyle_guests[travel_idx]["name"] == pink_pick["name"]:
-    travel_idx = (travel_idx + 1) % len(owls_lifestyle_guests)
-
+  # Owl's Box strictly has NO international guests — 4 tired after-work friends + optional DIDI for bedtime comfort
   return {
-      "anime_guest": owls_anime_guests[anime_idx],
-      "travel_guest": owls_lifestyle_guests[travel_idx],
-      "remedy_elder": {"name": "DIDI", "voice_accent": "ELDER_INDIA", "role": "Warm elder sister/auntie voice sharing the bedtime kitchen remedy with family warmth"},
+      "remedy_elder": {"name": "DIDI", "voice_accent": "ELDER_INDIA", "role": "Warm elder voice sharing bedtime comfort when needed"},
   }
 
 
@@ -2436,26 +2446,26 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
     held_prev = load_held_achievement()
     pink_guest_info = get_daily_global_guests(now_ist, "PINK_BULLETIN")
     pink_story = get_daily_story_situation(now_ist, "PINK_BULLETIN")
-    pink_blueprint = get_daily_pink_blueprint(now_ist, recently_aired=recently_aired)
+    pink_bone = ensure_episode_blueprint("PINK_BULLETIN")
     live_data = {
         "day_and_holiday_context": day_ctx,
         "todays_story_situation": pink_story,
-        "todays_pink_blueprint": pink_blueprint,
+        "todays_bone_blueprint": pink_bone,
         "todays_global_guest": pink_guest_info["global_beauty_guest"],
         "live_kolkata_and_india_weather": weather,
         "yesterdays_saved_achievement_if_any": held_prev,
         "all_ott_and_anime_tiers": [
-            "Mainstream: JioHotstar, Netflix, Amazon Prime Video, ZEE5, SonyLIV, Apple TV+, Lionsgate Play",
-            "Free/Micro: Amazon MX Player, JioCinema",
-            "Bengali & Regional: Hoichoi, Addatimes, Klikk, Chorki, Aha, Sun NXT, ManoramaMAX, STAGE, Chaupal",
-            "Indie & YouTube: MUBI India, Girliyapa, TVF, FilterCopy, Dice Media, SVF YouTube, Hoichoi TV",
-            "Anime: Crunchyroll, Netflix Anime, Prime Anime Times, Muse India YouTube, Ani-One India YouTube",
+            "By Language: Bengali, Hindi, Malayalam, Tamil, Telugu, Korean/Asian, English & Global (Sub vs Dub)",
+            "By Genre: Feel-Good Comedy/Rom-Com, Family/Relationship Drama, Suspense/Crime/Mystery, Biopic/Period, Cozy/Healing Anime, Short/YouTube Originals",
+            "Platforms: Netflix, Prime Video, Hoichoi, JioHotstar, SonyLIV, ZEE5, Crunchyroll, Muse India YouTube, TVF",
         ],
     }
     instructions = """
-### THE PINK BULLETIN — CONTINUOUS 2-SISTER ADDA STORY (SEGMENTS 1–7) + SEGMENT 8 BONUS:
-**TRUE LOCAL KOLKATA ADDA + STRICT SISTER ROLES:** **NANDINI** (elder sister, `Didi`) & **SOHINI** (younger sister) (`voice_accent: "INDIA"`) live under one roof and chat EVERY DAY—NEVER say *"long time no see"*, NEVER let Nandini call Sohini *"Didi"*, and NEVER speak `"1.5x"` or `"1.3x"` aloud!
-- **ZERO DEFAULT REPEATS:** Follow **`todays_pink_blueprint`** strictly for today's exact beauty/eyeliner/hairstyle pick, fashion cut/drape/colors, gym+freehand move, nutrition habit, and portrait style!
+### THE PINK BULLETIN — INTIMATE 2-SISTER AFTERNOON GATHERING (SEGMENTS 1–7) + SEGMENT 8 BONUS:
+**CAST, AGE & ROOM TEMPERATURE:** **NANDINI** (elder sister, around 35, `Didi`) & **SOHINI** (younger sister, in her 20s) (`voice_accent: "INDIA"`) sit together in a warm afternoon gathering—**intimate, compassionate, women-to-women problem-solving** touching everyday realities without judgment! An **international female guest** (`todays_global_guest`) may join naturally in Segment #3. NEVER say *"long time no see"*, NEVER let Nandini call Sohini *"Didi"*, and NEVER speak `"1.5x"` or `"1.3x"` aloud!
+- **BONE -> MEAT RULE (ZERO HARDCODED RECIPES):** Use the broad categories drawn inside **`todays_bone_blueprint.bone_categories`** as your skeleton and pull the sharpest, freshest real facts/tips/reviews from `SOURCE BRIEFS`!
+- **BODY, BREAST, CYCLE & INTIMATE CARE WOVEN NATURALLY:** Whenever a drawn category touches breast firmness/sagging, bra fitting, nipple itching, menstrual cramps, burning urination/UTI, vaginal/intimate hygiene, or postpartum/hormonal care, address it openly, compassionately, and Reels-safely right inside Grooming, Fashion, Movement, Nutrition, Rituals, or Filming & Portraits—relying strictly on vetted medical guidance and calmly advising a gynaecologist for persistent burning, itching, discharge changes, or lumps.
+- **FILMING & PORTRAITS (SEGMENT #6) + GENRE/LANGUAGE FILM & OTT (SEGMENT #7):** Frame Segment #6 broadly as **Filming & Portraits** (poses, framing, lighting, short video/reels, or digital presence per `todays_bone_blueprint.bone_categories.SELFIE`), and curate Segment #7 by **genre and language** per `todays_bone_blueprint.bone_categories.OTT`.
 - **AUTHENTIC BENGALI + ENGLISH PAIRING:** On first mention of any Bengali word, pair the true Bengali word immediately with its English meaning (e.g. *narkel tael*—pure coconut oil, *tok doi*—plain curd, *chhena*—fresh cottage cheese, *aanchal*—saree end-drape).
 
 - **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
@@ -2463,52 +2473,47 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
   - **1 single punchy sensory hook turn by `NANDINI` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Put the viewer right inside today's lived moment (the Mattress Rule — e.g. *"Picture a crisp Kolkata afternoon—two-minute kitchen glow, Ma's almirah remix, and a thriller worth 9 out of 10!"*) — NEVER say *"Today on Pink Bulletin..."* and NEVER say *"Save"* here!
   - Put **1 crisp 5–8 word topic tagline** in `intro_beat.card_takeaways` (e.g. `["Self-care, fashion, fitness, cinema & wins"]`).
 
-1. **Segment #1 — Beauty, Hair, Eyeliner, Nails & Intimate Self-Care (`region: "BEAUTY_WEATHER"`, `category: "BEAUTY & SELF-CARE"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
-   - **BUILD DIRECTLY AROUND `todays_pink_blueprint.beauty_segment_pick`:** Whether today's pick is a Bengali home skincare totka, winged *kajal*/eyeliner style, quick hairstyle, *mehendi*/nail care, hair mask, or **women's intimate hygiene/period care**, explain clear, practical step-by-step habits!
-   - **INTIMATE CARE SAFETY & REELS-FRIENDLY RULE (WHEN PICKED):** Keep the sisterly tone warm, matter-of-fact, and dignified (zero awkwardness or explicit slang so Reels stay family-friendly). Recommend **strictly external hygiene & breathable-fabric habits ONLY**—NEVER suggest applying turmeric, lemon, curd, or any DIY kitchen mixture internally—and add a brief calm note to consult a gynaecologist for any persistent itching, pain, or discomfort.
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Walk through today's exact `beauty_segment_pick` step-by-step inside `todays_story_situation`, weaving Kolkata's live weather from `live_kolkata_and_india_weather` naturally *after* the hook!
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's exact sub-topic, explain *why* it harms skin/hair/eyes, give an easy Bengali-home fix, and bridge smoothly to opening the almirah.
+1. **Segment #1 — Lead Care, Grooming, Life or Everyday Fix (`region: "BEAUTY_WEATHER"`, `category: "SELF-CARE & LIFE"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_WEATHER`:** Adapt warmly to whichever broad category was drawn today (skincare, haircare, grooming, intimate/urinary/nipple care, relationships/breakups, or home living) using the prioritized meat from `SOURCE BRIEFS`!
+   - **BODY & INTIMATE CARE SAFETY RULE (WHEN APPLICABLE):** Keep sisterly tone compassionate, shame-free, and Reels-safe. Stick strictly to medically vetted external/practical care and calmly advise consulting a gynaecologist for persistent burning, itching, pain, discharge changes, or lumps.
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Unpack the core problem and practical Kolkata/home-first steps inside `todays_story_situation`, weaving Kolkata's live weather only where natural.
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, and bridge smoothly into Segment #2.
 
-2. **Segment #2 — Indian Fashion: Drape, Cuts, Designs, Stitches & Colors (`region: "FASHION"`, `category: "INDIAN FASHION"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~175–200 words total):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `SOHINI`):** Open Segment #2 right after Segment #1 finishes with: *"Wait—if you're busy right now, save this reel! We still have fashion, global beauty, gym, smart eating, selfies, cinema and our bonus achiever coming up."* (Topics ONLY — zero spoilers!)
-   - **BUILD DIRECTLY AROUND `todays_pink_blueprint.fashion_segment_pick`:** Use today's exact garment/weave focus and exact 2 color combos from `todays_pink_blueprint.fashion_segment_pick.colors`! Prioritize home almirah restyling & Kolkata bazaar finds (*Gariahat, Hatibagan, Dakshinapan*) silently.
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "DRAPE • CUT • STITCH"`, **85–100 words across 6 turns**): Detail the exact **drape**, **cuts** (neckline, sleeves, bodice/hem), **designs** (border/motifs/piping), and **stitches** (*kantha*, *chikankari*, pintucks) from today's pick—and *why* it flatters Indian silhouettes!
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "COLOR POWER"`, **85–95 words across 6 turns**): Explain **BOTH** assigned color pairs from `todays_pink_blueprint.fashion_segment_pick.colors` aloud (how border/stitch ties them together + daylight vs. evening glow) and put those exact 2 `COLOR + COLOR` pairs in `screen_bullets`!
+2. **Segment #2 — Fashion, Fit & Styling (`region: "FASHION"`, `category: "FASHION & STYLING"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~175–200 words total):**
+   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `SOHINI`):** Open Segment #2 right after Segment #1 finishes with: *"Wait—if you're busy right now, save this reel! We still have fashion, global rituals, body care, smart nutrition, filming tips, cinema and our growth story coming up."* (Topics ONLY — zero spoilers!)
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.FASHION`:** Pull real ideas from `SOURCE BRIEFS` (whether saree/kurta drapes, upcycling/tailoring, bra fitting & breast support myths, or local bazaar finds).
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "FIT • CUT • STYLE"`, **85–100 words across 6 turns**): Detail practical cuts, drapes, tailoring tweaks, or fit checks that actually work in Kolkata weather and daily routines.
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "SMART PAIRING"`, **85–95 words across 6 turns**): Share 2 specific color or fabric pairings (put 2 clean `COLOR + COLOR` or fit chips in `screen_bullets`) and bridge naturally into Segment #3.
 
-3. **Segment #3 — Global Beauty Secret WITH LIVE INTERNATIONAL GUEST (`region: "BEAUTY_GLOBAL"`, `category: "GLOBAL BEAUTY"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats, ~160–185 words total):**
-   - **MANDATORY AUDIO PATTERN INTERRUPT (LIVE GLOBAL FEMALE VOICE):** Pull in `todays_global_guest` from `LIVE_GROUNDING_DATA`! Use her exact uppercase `name` as `speaker` and her exact `voice_accent` on EVERY line she speaks!
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Nandini introduces her naturally; the guest explains **step-by-step how to prepare her home beauty ritual** (`ritual_hint`) with exact measurements & prep time.
-   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, **80–90 words across 6 turns**): Sohini asks how to recreate it in Kolkata without pricey imported bottles—Nandini & the guest give the exact **Bengali home-kitchen substitute recipe** (true Bengali + English ingredient names, exact prep steps—ZERO mention of `"1.5x"`!).
+3. **Segment #3 — Beauty & Self-Care Rituals WITH OPTIONAL INTERNATIONAL GUEST (`region: "BEAUTY_GLOBAL"`, `category: "BEAUTY RITUALS"`, `source_article_id: "SPECIAL_BEAUTY_GLOBAL"` | 2 beats, ~160–185 words total):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_GLOBAL`:** Pull in `todays_global_guest` (`name` + `voice_accent`) when a cross-cultural comparison adds value (e.g., comparing global beauty/self-care habits or asking how a local Indian/regional tradition compares abroad).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Explain step-by-step how the featured ritual works with real measurements, timing, or practical technique from `SOURCE BRIEFS`.
+   - Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, **80–90 words across 6 turns**): Bridge back to a practical Kolkata home-kitchen or local-bazaar alternative (true Bengali + English ingredient names, ZERO mention of `"1.5x"`!).
 
-4. **Segment #4 — Ladies Gym + Freehand At-Home Move (`region: "LADIES_GYM"`, `category: "LADIES GYM TIPS"`, `source_article_id: "SPECIAL_LADIES_GYM"` | 1 RICH BEAT, ~110–130 words):**
-   - **3-SECOND HOOK (TURN 1 BY `NANDINI`):** Jump straight from the global beauty segment into stretching stiff shoulders/back and asking Sohini for a fast gym-plus-bedroom move (NO Save ask here!).
-   - **YOUNGER SISTER (`SOHINI`) TEACHES ELDER SISTER (`NANDINI`) — BUILD DIRECTLY AROUND `todays_pink_blueprint.gym_segment_pick`:** Give the gym move AND its exact **freehand / no-equipment home version** (stance, sets/reps, breathing cue, form mistake to avoid, and posture/energy benefit).
-   - Populate `visual_stats` with 4 crisp rows: `["GYM MOVE: ...", "HOME FREEHAND: ...", "SETS / REPS: ...", "BENEFIT: ..."]`.
+4. **Segment #4 — Fitness, Body Care & Mindset (`region: "LADIES_GYM"`, `category: "BODY & MOVEMENT"`, `source_article_id: "SPECIAL_LADIES_GYM"` | 1 RICH BEAT, ~110–130 words):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.LADIES_GYM`:** Whether today's drawn category is a workout, menstrual cramp relief, breast firmness/upper-body tone, stretch marks & skin elasticity, posture, or mental wellness, pair practical gym/routine guidance with a **zero-equipment home option** (`SOHINI` & `NANDINI` problem-solving together).
+   - Populate `visual_stats` with 4 crisp rows tailored to today's topic (e.g. `["FOCUS: ...", "HOME OPTION: ...", "ROUTINE: ...", "WHY IT HELPS: ..."]`).
 
-5. **Segment #5 — Smart Women's Eating Habits: What It Has & Why (`region: "EATING_HABITS"`, `category: "EATING HABITS"`, `source_article_id: "SPECIAL_EATING_HABITS"` | 1 RICH BEAT, ~110–130 words):**
-   - **ELDER SISTER (`NANDINI`) TEACHES YOUNGER SISTER (`SOHINI`) — BUILD DIRECTLY AROUND `todays_pink_blueprint.nutrition_segment_pick`:** Explain clearly:
-     1. **Exact 5-minute Bengali home prep** (always pairing Bengali food names with English meanings!).
-     2. **What it has** (protein, iron, calcium, probiotics, slow carbs, fiber, or Vitamin C).
-     3. **Why it matters from a woman's perspective** (hormone & hemoglobin balance, steady afternoon energy without sugar crashes, skin/hair strength, or bloating/cycle comfort). Briefly note food habits support wellness and don't replace a doctor/dietitian.
+5. **Segment #5 — Food, Cycle & Smart Nutrition (`region: "EATING_HABITS"`, `category: "SMART NUTRITION"`, `source_article_id: "SPECIAL_EATING_HABITS"` | 1 RICH BEAT, ~110–130 words):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.EATING_HABITS`:** Grounded in `SOURCE BRIEFS` (and vetted guidance for thyroid/PCOS/hormonal/cycle nutrition), explain:
+     1. **Practical Bengali/Indian home prep** (pairing Bengali food names with English meanings).
+     2. **What nutrients it contains** and **why it specifically supports a woman's body**. Add a brief calm note that diet supports wellness and doesn't replace a doctor/dietitian.
    - Populate `visual_stats` with 4 crisp rows: `["HOME PICK: ...", "WHAT IT HAS: ...", "WHY FOR WOMEN: ...", "BEST TIMING: ..."]`.
 
-6. **Segment #6 — Selfie & Portrait Style Guide (`region: "SELFIE"`, `category: "SELFIE TIPS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats, ~155–180 words total):**
-   - **BUILD DIRECTLY AROUND `todays_pink_blueprint.portrait_segment_pick`:**
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "PORTRAIT STYLE"`, **80–90 words across 6 turns**): Nandini explains the exact lighting, camera height & phone tweak from today's `portrait_segment_pick`, **explicitly naming what type of portrait it produces** and *why* it looks effortless.
-   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "POSE & FRAME"`, **75–90 words across 6 turns**): Give 2 natural hand/drape/gaze poses suited to `todays_story_situation` and what portrait mood each creates—ending with both sisters relaxing to pick tonight's watch.
+6. **Segment #6 — Filming, Portraits & Digital Presence (`region: "SELFIE"`, `category: "FILMING & PORTRAITS"`, `source_article_id: "SPECIAL_SELFIE"` | 2 beats, ~155–180 words total):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.SELFIE`:**
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `hero_stat: "FRAME & LIGHT"`, **80–90 words across 6 turns**): Walk through the exact angle, lighting, framing, or digital/filming tip from `SOURCE BRIEFS` and name the exact look/result it creates.
+   - Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "POSE & SHOOT"`, **75–90 words across 6 turns**): Give 2 practical everyday poses, shooting moves, or safety/editing habits suited to `todays_story_situation`, bridging into Segment #7.
 
-7. **Segment #7 — Ongoing Cinema Film Review, Women-Led OTT & Cozy Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats, ~165–185 words total):**
-   - Unwinding after finishing their prep for `todays_story_situation`, they review **1 ONGOING THEATRICAL FILM currently running in Indian/Kolkata cinemas** PLUS **1 women-led OTT/YouTube pick** AND **1 cozy anime**! (**NEVER just name-drop titles—give the lead heroine, spoiler-free hook, `/10` rating, and Theatre/Platform verdict!**)
-   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`, **85–95 words across 6 turns**):
-     - **EXACT TITLES MANDATORY (BOTH SPOKEN & ON SCREEN!):** Put the exact film title in `screen_headline` AND speak BOTH the exact theatrical film name AND the exact women-led OTT/YouTube series name + its exact OTT platform (`Netflix`, `Prime Video`, `Hoichoi`, `ZEE5`, `JioHotstar`, `SonyLIV`) aloud in `dialogue_turns`!
-     - Populate `visual_stats` with 4 crisp rows: `["RATING: X.X/10", "IN THEATRES: <Exact Film Title>", "VERDICT: Theatre Watch / Wait for OTT", "OTT PICK: <Exact Show> (<Exact Platform>)"]`.
-   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "WOMEN-LED ANIME"`, **80–90 words across 6 turns**): Put the **EXACT ANIME TITLE** in `screen_headline`, speak the **exact anime title + platform** aloud in Turn 1, give its `/10` rating, heroine hook, Hindi dub/sub note, and populate `visual_stats`: `["RATING: X.X/10", "ANIME: <Exact Anime Title>", "PLATFORM: <Exact Platform>", "VERDICT: Sub / Hindi Dub"]`.
+7. **Segment #7 — Film & OTT (By Genre & Language) + Anime (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | 2 beats, ~165–185 words total):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.OTT`:** Pull real titles from `SOURCE BRIEFS` matching today's drawn language/genre lens, giving honest `/10` ratings, Theatre vs. Streaming call, and family/living-room check.
+   - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`, **85–95 words across 6 turns**): Put the exact film/series title in `screen_headline`, speak the exact title(s) + platform aloud, and fill `visual_stats` (`["RATING: X.X/10", "TITLE: <Exact Title>", "PLATFORM: <Theatre / OTT>", "VERDICT: ..."]`).
+   - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `beat_region: "ANIME"`, `beat_category: "ANIME & PICK"`, **80–90 words across 6 turns**): Put the exact anime or secondary pick title in `screen_headline`, speak title + platform + `/10` rating aloud, and fill `visual_stats`.
 
-8. **Segment #8 — BONUS SEGMENT: Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "BONUS ACHIEVER"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats, ~160–180 words total):**
-   - **EXPLICIT BONUS PIVOT:** Nandini pivots cleanly (*"Wait, before we hit play, our bonus story today will genuinely give you goosebumps..."*).
-   - **MANDATORY NAMED STORYTELLING (NEVER LEAVE HER NAME ONLY ON THE CARD!):** In `dialogue_turns`, Nandini and Sohini **MUST speak the woman's FULL REAL NAME, her exact town/state, her background, the exact problem/struggle she faced, and her exact verified breakthrough numbers aloud**!
-   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`, **80–90 words across 6 turns**): Speak her full name, hometown/state, and the toughest barrier she confronted.
-   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`, **80–90 words across 6 turns**): Speak the exact breakthrough & numbers of people/lives she changed, then tease the 2nd named woman achiever saved for tomorrow (populate `held_for_tomorrow_achievement` cleanly—NEVER print a `"Saved ... for tomorrow"` meta-note inside `card_takeaways`!).
+8. **Segment #8 — BONUS SEGMENT: Career, Money, Rights or Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "WOMEN'S GROWTH"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | 2 beats, ~160–180 words total):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.WOMEN_WINS`:** Pivot warmly (*"Wait, before we wrap up, this last one is huge..."*). Pull a real story, career/money strategy, or named woman achiever from `SOURCE BRIEFS`—whenever featuring a real achiever, speak her **FULL REAL NAME**, exact location, barrier, and breakthrough numbers aloud!
+   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`, **80–90 words across 6 turns**): Set up the real struggle, career gap, money trap, or barrier honestly.
+   - Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`, **80–90 words across 6 turns**): Deliver the concrete breakthrough/steps and tease tomorrow's bonus story (`held_for_tomorrow_achievement` cleanly populated—no meta-notes in `card_takeaways`).
 
 - **OUTRO BEAT (`outro_beat` — 42–55 words across 2 turns + VISUAL A-vs-B POLL):**
   - `SOHINI` (`INDIA`, `COZY_INTIMATE`) asks `your_voice_debate_cta` (relatable either/or women's question).
@@ -2517,80 +2522,73 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 """
     return instructions, live_data, 8
 
-  # OWLS_BOX (24-Hr Nightly — Universal Gender-Neutral Randomized Arc 1–5 + Bonus #6)
+  # OWLS_BOX (24-Hr Nightly — 4 Tired After-Work Friends, Bone -> Meat, NO International Guest)
   weather = fetch_live_india_weather()
   owls_guests = get_daily_global_guests(now_ist, "OWLS_BOX")
   owls_story = get_daily_story_situation(now_ist, "OWLS_BOX")
-  owls_blueprint = get_daily_owls_blueprint(now_ist, recently_aired=recently_aired)
+  owls_bone = ensure_episode_blueprint("OWLS_BOX")
   live_data = {
       "day_and_holiday_context": day_ctx,
       "todays_story_situation": owls_story,
-      "todays_owls_blueprint": owls_blueprint,
+      "todays_bone_blueprint": owls_bone,
       "todays_global_guests": owls_guests,
-      "todays_bedtime_remedy_pick": get_daily_bedtime_remedy(now_ist),
       "live_kolkata_and_india_weather": weather,
       "all_ott_and_anime_tiers": [
-          "In Theatres Now: Currently running Hindi, Bengali/Tollywood, South Indian & Hollywood cinema releases",
-          "Mainstream: JioHotstar, Netflix, Amazon Prime Video, ZEE5, SonyLIV, Apple TV+, Lionsgate Play",
-          "Free/Micro: Amazon MX Player, JioCinema",
-          "Bengali & Regional: Hoichoi, Addatimes, Klikk, Chorki, Aha, Sun NXT, ManoramaMAX, STAGE, Chaupal",
-          "Indie & YouTube: MUBI India, TVF, Girliyapa, Dice Media, FilterCopy, The Timeliners, SVF YouTube, Hoichoi TV",
-          "Anime: Crunchyroll, Netflix Anime, Prime Anime Times, Muse India YouTube, Muse Asia, Ani-One India",
+          "Cinema by Language: Bengali, Hindi, Malayalam, Tamil, Telugu, Regional Indian, Hollywood, Korean/Japanese & Global",
+          "OTT by Genre & Language: Crime, Suspense, Sci-Fi, Comedy, Courtroom, Docu-Series across Netflix, Prime, Hoichoi, JioHotstar, SonyLIV, ZEE5, YouTube",
+          "Anime & LitRPG: Shonen, Seinen, Cyberpunk, Sports, Cozy, System/Cultivation/Dungeon/Isekai/Progression LitRPG",
       ],
   }
   instructions = """
-### OWL'S BOX — CONTINUOUS LATE-NIGHT STORY ARC (SEGMENTS 1–5) + SEGMENT 6 BONUS WIND-DOWN:
-ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **SPEAKER VOICES ARE FEMALE, BUT CONTENT HAS ZERO GENDER FILTERS!**
-- **UNIVERSAL GENDER-NEUTRAL AUDIENCE (CRITICAL DIFFERENCE FROM THE PINK BULLETIN):** Unlike *The Pink Bulletin* (which is strictly for girls & women), **Owl's Box is for EVERYONE**—guys, girls, college crowds, working folks, and night owls! Address all listeners naturally (*"everyone"*, *"folks"*, *"night owls"*).
-- **UNFILTERED GENRES & TOPICS:** Cover gritty crime thrillers, action, sci-fi, comedy, shonen/seinen anime, men's AND women's sports, road trips/treks/bike routes, comeback heroes of ANY gender, and universal late-night remedies (throat, acidity, eye strain, winter chill)—NEVER skew the topic mix toward a women-only lens!
-**TRUE LOCAL ADDA, HOLIDAY MOOD & PLAYFUL SQUABBLING:** **SHREYA**, **KOEL** & **MOHUA** (`voice_accent: "INDIA"`) meet on these cushions **EVERY SINGLE NIGHT**—NEVER say *"long time no see"*!
-- **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On **Weekdays**, start with tired-day banter (*"How was your boss today?"*, *"Did your manager leave early?"*). On **Saturday**, tease whoever had a working Saturday vs. holiday. On **Sunday**, cozy full-holiday vibe (zero boss/office complaints, maybe teasing about Monday alarms).
-- **AFFECTIONATE MOCK QUARRELING & SIMPLE LOCAL ENGLISH:** Include warm friend squabbles (*"Excuse me, you gave that terrible show 8 out of 10 last week!"*, *"Who ate all the chanachur?"*, *"Stop spoiling the ending!"*, *"Wait, seriously?"*). Keep global guests' lines short (6–10 plain words) and explain any unfamiliar term inline so every local listener catches it effortlessly!
-- **STORY-BUILDER RULE:** Segments **1–5** play out as ONE continuous hangout inside `todays_story_situation`, with Segment **6** as the explicit **BONUS WIND-DOWN** before sleep.
-- **MULTI-VOICE GLOBAL DROP-INS (USE `todays_global_guests` FROM `LIVE_GROUNDING_DATA`):**
-  1. In **Segment #1 Beat 2 (Anime Review)**, pull in `todays_global_guests.anime_guest` (exact uppercase `name` & `voice_accent`) for 2–3 candid turns rating the anime & sub vs. Hindi dub!
-  2. In **Segment #3 (Indian Travel)**, pull in `todays_global_guests.travel_guest` (exact uppercase `name` & `voice_accent`) as a friend backpacking/living in India giving honest route & homestay tips!
-  3. In **Segment #6 Beat 1 (Bonus Bedtime Remedy)**, pull in `DIDI` (`voice_accent: "ELDER_INDIA"`) for 2 warm bedtime kitchen-remedy turns!
-- Keep current full cozy runtime: populate `dialogue_turns` with **5 to 7 cozy turns (10–16 words each)** AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
-- **SEAMLESS MOHUA INTEGRATION RULE:** Mohua participates naturally from the very first intro/OTT/sports segments and picks up directly from Koel's or Shreya's preceding line!
+### OWL'S BOX — 4 TIRED FRIENDS AFTER-WORK HANGOUT (SEGMENTS 1–5) + SEGMENT 6 WIND-DOWN:
+ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR EVERYONE AWAKE — ZERO GENDER FILTERS!**
+- **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, and **RIYA** (`voice_accent: "INDIA"` ONLY) are **4 tired friends sitting together after work** to catch up, joke, and unwind before calling it a day—chatterly, relaxed, mildly exhausted banter! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
+- **BONE -> MEAT RULE (ZERO HARDCODED SCRIPTS):** Build all 6 segments strictly around today's randomized broad lanes inside **`todays_bone_blueprint.bone_categories`**:
+  1. **Segment #1 (`OTT` / `ANIME` — 3 beats):** Beat 1 = Cinema by language (`CINEMA`), Beat 2 = Anime or LitRPG subgenre (`ANIME` — if a LitRPG/progression subgenre is drawn, discuss real LitRPG/progression web-novels/audiobooks/anime!), Beat 3 = OTT by genre & language (`OTT`) — all with honest `/10` verdicts.
+  2. **Segment #2 (`SPORTS_OTT` — 2 beats):** Indian & International Sports Adda (`SPORTS_OTT`) + post-Segment-1 Save checkpoint.
+  3. **Segment #3 (`CULINARY` — 2 beats):** Night Kitchen by food genre (`CULINARY`) — plus if a weekend/escape daydream fits today's hangout naturally, keep it grounded in real distance/travel time from Kolkata (no separate forced Travel category!).
+  4. **Segment #4 (`WEATHER` / `WELLNESS` — 2 beats):** Live Weather check (`live_kolkata_and_india_weather`) + Tech/Money/Work/Curiosity wildcard (`WELLNESS`).
+  5. **Segment #5 (`WELLNESS` — 2 beats):** Late-Night Curiosity, History, Science, Pop-Culture or Work/Life Debate (`LATE_CURIOSITY_2`) — no forced Comeback category!
+  6. **Segment #6 (`REMEDY` / `ASTROLOGY` — 2 beats):** Gender-Neutral Bedtime Remedy & Wind-Down (`REMEDY` — practical body/sleep reset for anyone awake) + Tomorrow's 12-Rashi Sneak Peek across all 12 signs.
+- **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On weekdays, lean into tired after-work unwinding (*"Survived the commute?"*, *"My eyes are burning from screens"*). On Saturday/Sunday, match weekend energy.
+- **STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous post-work hangout inside `todays_story_situation`, with Segment **6** as the wind-down before calling it a night.
+- Keep full cozy runtime: populate `dialogue_turns` with **5 to 7 relaxed after-work turns (10–16 words each)** across **`SHREYA`, `KOEL`, `MOHUA`, and `RIYA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
 - **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
-  - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS SHOW TITLE** (e.g. `MIDNIGHT ADDA & MORE`, `TONIGHT'S LATE-NIGHT MIX`) — NEVER mention `"Save"` or `"chai"` here, and NEVER spoil Segment #1's exact movie/show!
-  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners right into tonight's couch vibe (the Mattress Rule — e.g. *"Lights low, midnight chill outside, a 9-out-of-10 thriller, an overnight hill escape, and Didi's sleep secret!"*) — NEVER say *"Tonight on Owl's Box..."* and NEVER say *"Save"* here!
-  - Put **1 crisp 5–8 word topic sub-line** in `intro_beat.card_takeaways` (e.g. `["Cinema, OTT, sports, travel, wildcard & 12-Rashi"]`).
+  - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS SHOW TITLE** (e.g. `AFTER-WORK UNWIND`, `LATE-NIGHT ADDA`) — NEVER mention `"Save"` or `"chai"`, and NEVER spoil Segment #1's exact title!
+  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners straight into four tired friends flopping onto cushions after work, teasing the best watch, food craving, and bedtime reset ahead.
+  - Put **1 crisp 5–8 word topic sub-line** in `intro_beat.card_takeaways` (e.g. `["Cinema, OTT, anime/LitRPG, sports, kitchen & 12-Rashi"]`).
 
-1. **Segment #1 — Ongoing Cinema Film Review, Anime & OTT Picks with `/10` Ratings (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
-   - **CRITICAL EXACT-TITLE & PLATFORM MANDATE (ZERO ANONYMOUS REVIEWS!):** On ALL 3 beats, you MUST put the **EXACT REAL MOVIE / ANIME / WEB-SERIES TITLE** inside `screen_headline`, speak the **EXACT TITLE AND EXACT PLATFORM/THEATRES** aloud in Turn 1 of `dialogue_turns`, AND put `TITLE: <Exact Name>` in `visual_stats`! NEVER write generic headlines like `ANIME HIT ON CRUNCHYROLL` or `8.2/10 BINGE IT`, and NEVER say `"this new action thriller hit"` or `"this Bengali thriller"` without naming it!
-   - **FOLLOW `todays_owls_blueprint.cinema_ott_pick` STRICTLY** and check `RECENTLY_AIRED_DO_NOT_REPEAT` so zero titles overlap with Pink Bulletin or recent episodes!
-   - **Beat 1 — ONGOING THEATRICAL FILM REVIEW (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "X.X/10 IN THEATRES"`, `bgm_mood: "TRIUMPH_SPORTS"`):** Review **1 REAL ONGOING FILM currently running in Indian/Kolkata cinemas** from `SOURCE BRIEFS` — put the film's exact title in `screen_headline`, give a sharp 3s hook, spoiler-free plot/performance take, `/10` rating, and **"Theatre ticket or wait for OTT?"** verdict! Populate `visual_stats`: `["RATING: X.X/10", "FILM: <Exact Film Title>", "RELEASE: In Theatres Now", "VERDICT: Theatre Watch / Wait for OTT"]`.
-   - **Beat 2 — ANIME REVIEW (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME REVIEW"`, `hero_stat: "X.X/10 ANIME HIT"`):** With `todays_global_guests.anime_guest`, review **1 SPECIFIC NAMED ANIME** (e.g. *Solo Leveling*, *Sakamoto Days*, *Dandadan*, *Jujutsu Kaisen*, or exact title from `SOURCE BRIEFS`) — put its **EXACT NAME** in `screen_headline` AND speak its name + platform aloud in Turn 1! Populate `visual_stats`: `["RATING: X.X/10", "ANIME: <Exact Anime Title>", "PLATFORM: <Crunchyroll/Netflix/Muse India>", "AUDIO: Sub / Hindi Dub"]`.
-   - **Beat 3 — OTT / REGIONAL / YOUTUBE SLEEPER GEM (`IMPACT_CARD`, `PLAYFUL_TEASING`, `hero_stat: "X.X/10 BINGE IT"`):** Review **1 SPECIFIC NAMED WEB SERIES OR OTT FILM** (e.g. exact named Hoichoi, Netflix, Prime Video, SonyLIV, ZEE5, or TVF title) — put its **EXACT NAME** in `screen_headline` AND speak its exact name + OTT platform aloud in Turn 1, closing with a 1-line bridge teasing tonight's sports controversy! Populate `visual_stats`: `["RATING: X.X/10", "SHOW: <Exact Show Title>", "PLATFORM: <Exact OTT Name>", "VERDICT: Must Watch / Binge"]`.
+1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
+   - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
+   - **Beat 1 — CINEMA (`todays_bone_blueprint.bone_categories.CINEMA`, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Review 1 real film from `SOURCE BRIEFS` matching today's drawn cinema language/category (`/10` rating + Theatre vs. OTT call). Fill 4 `visual_stats` rows.
+   - **Beat 2 — ANIME OR LITRPG (`todays_bone_blueprint.bone_categories.ANIME`, `STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME & LITRPG"`):** All 4 friends (`SHREYA`, `KOEL`, `MOHUA`, `RIYA` — NO foreign guest!) debate 1 real anime or LitRPG/progression title matching today's drawn genre/subgenre (`/10` + platform/audio/read note). Fill 4 `visual_stats` rows.
+   - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT/YouTube show matching today's drawn genre/language lens (`/10` + binge verdict) and bridge into Segment #2 sports.
 
-2. **Segment #2 — Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `KOEL`):** Start Segment #2 right after Segment #1 with: *"Wait—if you're busy right now, save this reel! We still have sports, Indian travel, weather, a midnight wildcard, a comeback story and 12-Rashi ahead."* (Topics ONLY — zero spoilers!) Then immediately hit the 3s sports hook!
-   - **FOLLOW `todays_owls_blueprint.sports_angle_pick`** while keeping the **EXACT SAME SINGLE MATCH / STORY** across Beat 1 AND Beat 2, ending Beat 2 with a 1-line bridge into tonight's travel escape!
-   - Populate `visual_stats` on BOTH beats with a 4-row scorecard (`["MATCH: ...", "SCORE: ...", "KEY STARS: ...", "RESULT: ..."]`).
+2. **Segment #2 — Indian & International Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
+   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `KOEL`):** Start Segment #2 right after Segment #1 with: *"Wait—if you're half-asleep right now, save this reel! We still have sports, night kitchen cravings, weather, late-night curiosity, bedtime care and 12-Rashi ahead."* (Topics ONLY — zero spoilers!)
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.SPORTS_OTT`:** Keep the same match/storyline across Beat 1 and Beat 2 from `SOURCE BRIEFS`, ending Beat 2 with a bridge into tonight's kitchen cravings. Fill 4-row scorecard `visual_stats`.
 
-3. **Segment #3 — Indian Travel & Escapes (`region: "TRAVEL"`, `category: "INDIAN TRAVEL"`, `source_article_id: "SPECIAL_OWLS_TRAVEL"` | 2 beats, ~185–210 words):**
-   - **STRICT NAMED-PLACE RULE:** Pick **ONE concrete, real named Indian town/village** (e.g., *Ziro Valley, Sittong, Mechuka, Sonamarg, Talsari, Kalpa, Chopta, Mawlynnong*) — put the **EXACT PLACE NAME** in `screen_headline` AND speak its exact name + state aloud in Turn 1 (NEVER say *"this quiet Himalayan village"* without naming it!).
-   - Populate `visual_stats` on BOTH beats with real From-Kolkata commute rows: `["PLACE: <Exact Place, State>", "FROM KOLKATA: ~XXX km", "ROUTE: Train / Flight / Drive", "BUDGET / STAY: ..."]`.
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Mohua pitches the named spot + route; Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Koel, Shreya & `todays_global_guests.travel_guest` debate budget, stay, and local food, ending with a 1-line bridge to tonight's chill & midnight wildcard!
+3. **Segment #3 — Night Kitchen (By Food Genre) (`region: "CULINARY"`, `category: "NIGHT KITCHEN"`, `source_article_id: "SPECIAL_OWLS_KITCHEN"` | 2 beats, ~185–210 words):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.CULINARY`:** Pull a concrete, realistic late-night dish/hack matching today's food genre from `SOURCE BRIEFS` (exact ingredients, quick steps, beating delivery-app prices). If weekend food-trail or escape talk fits naturally, ground it strictly in real travel time from Kolkata (no separate forced travel segment!).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Craving hook + quick steps; Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Banter on flavour tweaks/swaps + bridge into live weather & wildcard. Fill 4 `visual_stats` rows (`["DISH: ...", "GENRE: ...", "PREP TIME: ...", "KEY HACK: ..."]`).
 
-4. **Segment #4 — Live Weather Adda + ROTATING MIDNIGHT WILDCARD (`region: "WEATHER"`, `category: "WEATHER & NIGHT HACK"`, `source_article_id: "SPECIAL_OWLS_WEATHER"` | 2 beats, ~175–200 words):**
-   - **Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `visual_stats: []`):** Crisp live weather check grounded strictly in `live_kolkata_and_india_weather` (Kolkata, South/North Bengal + major Indian metros: Delhi, Mumbai, Bengaluru, Chennai — exact °C chill/max + tomorrow commute cue).
-   - **Beat 2 — ROTATING UNIVERSAL MIDNIGHT WILDCARD (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Build directly around **`todays_owls_blueprint.midnight_wildcard_pick`** — ALWAYS name concrete specifics (exact 90s cartoon titles like *Swat Kats / Shaktimaan / DuckTales*, exact phone menu toggles, exact snack recipe steps — NEVER vague *"those childhood shows"*!). End with a 1-line curiosity bridge into tonight's comeback hero (NO Save ask here!). Populate 4 crisp `visual_stats` rows (`["WILDCARD: ...", "TIME NEEDED: ...", "KEY STEP: ...", "WHY IT WORKS: ..."]`).
+4. **Segment #4 — Live Weather + Tech/Money/Curiosity Wildcard (`region: "WEATHER"`, `category: "WEATHER & NIGHT HACK"`, `source_article_id: "SPECIAL_OWLS_WEATHER"` | 2 beats, ~175–200 words):**
+   - **Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `visual_stats: []`):** Live weather check strictly from `live_kolkata_and_india_weather` (Kolkata, Bengal & Indian metros — exact °C night chill / tomorrow max + commute cue).
+   - **Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Build directly around **`todays_bone_blueprint.bone_categories.WELLNESS`** using concrete specifics from `SOURCE BRIEFS` (exact app settings, money rules, science facts, or pop-culture titles). Fill 4 `visual_stats` rows.
 
-5. **Segment #5 — Inspiring Comeback & Underdog Story (`region: "COMEBACK"`, `category: "COMEBACK STORY"`, `source_article_id: "SPECIAL_OWLS_COMEBACK"` | 2 beats, ~185–210 words):**
-   - **STRICT FULL-NAME MANDATE:** Put the hero's **FULL REAL NAME** (from `SOURCE BRIEFS`) in `screen_headline` AND speak their **FULL REAL NAME, sport/field, exact setback year/event, and exact victory numbers** aloud in Turn 1 (NEVER say *"this athlete's story"* anonymously!).
-   - Beat 1 (`HOOK_CARD`, `EMPATHETIC_SOFT`, `bgm_mood: "DARK_INVESTIGATIVE"`): The darkest setback + 20s twist; Beat 2 (`IMPACT_CARD`, `PROUD_TRIUMPHANT`, `bgm_mood: "TRIUMPH_SPORTS"`): The goosebumps comeback + 1-line bridge into Didi's bedtime remedy & 12-Rashi!
+5. **Segment #5 — Late-Night Curiosity & After-Work Banter (`region: "WELLNESS"`, `category: "MIDNIGHT ADDA"`, `source_article_id: "SPECIAL_OWLS_CURIOSITY"` | 2 beats, ~180–205 words):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.LATE_CURIOSITY_2`:** Keep the four tired friends bantering naturally over today's drawn topic from `SOURCE BRIEFS` (history, cosmos/science, books/podcasts, work/study focus, or Kolkata lore—naming real people/titles/places!).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`): Set up the intriguing hook/debate; Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): Trade quick takes across all 4 friends + bridge into bedtime wind-down.
 
-6. **Segment #6 — BONUS WIND-DOWN: Bedtime Remedy & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "BONUS WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "HOME REMEDY"`, **85–100 words**): Mohua & `DIDI` (`voice_accent: "ELDER_INDIA"`) share **`todays_bedtime_remedy_pick`** step-by-step (exact water/milk/spice amounts, steep time, how to use tonight + wellness disclaimer).
-   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Frame all 12 signs through **`todays_owls_blueprint.rashi_lens_pick`** — give EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word tip (`SHREYA`: Mesh, Brisha, Mithun, Karkat; `KOEL`: Singha, Kanya, Tula, Vrishchik; `MOHUA`: Dhanu, Makar, Kumbha, Meen).
+6. **Segment #6 — Gender-Neutral Bedtime Remedy & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "NIGHT WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "NIGHT RESET"`, **85–100 words**): Build around **`todays_bone_blueprint.bone_categories.REMEDY`** (gender-neutral physical/sleep relief for anyone awake—friends + optional `DIDI` with `ELDER_INDIA` sharing practical step-by-step home comfort + calm doctor note when appropriate).
+   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word tip split cleanly across all 4 friends (`SHREYA`: Mesh, Brisha, Mithun; `KOEL`: Karkat, Singha, Kanya; `MOHUA`: Tula, Vrishchik, Dhanu; `RIYA`: Makar, Kumbha, Meen).
 
-- **OUTRO BEAT (`outro_beat` — 36–48 words across 3 MANDATORY TURNS — ALL 3 VOICES):**
-  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Invites everyone to meet right here, **same place, same time tomorrow** on **Owl's Box**, and spreads warm love.
-  - Turn 2 (`KOEL`, `EMPATHETIC_SOFT`): Wishes everyone a peaceful **good night**, be kind to yourselves, and **spread love**.
-  - Turn 3 (`MOHUA`, `COZY_INTIMATE`): Wishes **good night**, sleep tight, and **keep spreading love** until tomorrow!
+- **OUTRO BEAT (`outro_beat` — 40–54 words across 4 TURNS — ALL 4 FRIENDS):**
+  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Drops a casual late-night either/or banter prompt (`your_voice_debate_cta`) before calling it a day.
+  - Turn 2 (`KOEL`, `PLAYFUL_TEASING`): Invites everyone awake to meet right here, **same place, same time tomorrow** on **Owl's Box**.
+  - Turn 3 (`MOHUA`, `EMPATHETIC_SOFT`): Wishes everyone a peaceful **good night**, put the phone down, and rest well.
+  - Turn 4 (`RIYA`, `COZY_INTIMATE`): Signs off warmly—good night, sleep tight, and **spread love** until tomorrow!
 """
   return instructions, live_data, 6
 
@@ -2642,26 +2640,33 @@ def generate_broadcast_package(edition_override: str = ""):
   edition_date_display = f"{now_ist.day} {now_ist.strftime('%B %Y').upper()}"
 
   if show_mode == "PINK_F2F":
+    pink_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
     call1_role_header = f"""
-You are the Chief Showrunner for **{show_name}** (100% Woman-Centric Afternoon Show, Ages 15–45).
-Select **7 Topic-Matched Source Briefs** from the candidates below to fuel today's 8 segments:
-- Brief #1 & #2: **2 Women's Achievement / Empowerment Stories** (Bengal/India/World — Brief #1 airs today; Brief #2 is saved & teased for tomorrow!).
-- Brief #3: **1 Ongoing Theatrical Film Review** currently running in Indian/Kolkata cinemas (prefer female-lead or women-interest drama/thriller/comedy from `OTT_ANIME` movie-review candidates!).
-- Brief #4: **1 Women-Led OTT/YouTube Series OR Cozy/Smart Anime Pick** (from `OTT_ANIME` candidates).
-- Brief #5: **1 Beauty, Skincare, or Indian Fashion Trend** (from `BEAUTY_FASHION` — prefer `1.5x` Bengali home / `1.3x` Kolkata market!).
-- Brief #6: **1 Ladies Gym, Strength, Posture or Women's Workout Tip** (from `WOMEN_FITNESS` candidates).
-- Brief #7: **1 Women's Healthy Eating Habit / Smart Nutrition Tip** (from `WOMEN_NUTRITION` — prefer `1.5x` Indian/Bengali home food habits!).
-- STRICTLY EXCLUDE dry male partisan politics, routine crime blotters, and war casualties.
+You are the Chief Showrunner for **{show_name}** (Intimate, Compassionate Women-to-Women Afternoon Gathering).
+**BONE -> PRIORITIZE MEAT:** Today's Bone categories are already locked:
+{json.dumps(pink_bone_cats, ensure_ascii=False)}
+Prioritize and select the **7 sharpest, most practical Source Briefs** from the candidates below that directly serve today's locked broad categories:
+- Brief #1: Best match for `BEAUTY_WEATHER` (if intimate/breast/cycle/urinary health, prioritize medically vetted `VettedMed:` or clinical sources ONLY!).
+- Brief #2: Best match for `FASHION` or `BEAUTY_GLOBAL` (favor `1.5x` Bengali home / `1.3x` Kolkata market accessibility).
+- Brief #3: Best match for `LADIES_GYM` (fitness, body care, posture, or mindset).
+- Brief #4: Best match for `EATING_HABITS` (women's nutrition, cycle/hormone food, or Bengali home meals).
+- Brief #5: Best match for `SELFIE` (Filming & Portraits / photography / digital presence).
+- Brief #6: Best match for `OTT` (Film & OTT matching today's drawn genre & language + cozy/smart anime).
+- Brief #7: Best match for `WOMEN_WINS` (career, money, rights, or named woman achiever story).
+- STRICTLY EXCLUDE partisan politics, routine crime blotters, and war casualties.
 """
   elif show_mode == "OWLS_ADDA":
+    owls_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
     call1_role_header = f"""
-You are the Chief Showrunner for **{show_name}** (Gender-Neutral Late-Night Adda for Everyone — ZERO Hard News, ZERO Gender Filters).
-Select **5 Non-Political, Mass-Appeal Source Briefs** matching Owl's Box pillars (for ALL genders, distinct from The Pink Bulletin's women-only curation):
-- Brief #1: **1 Ongoing Theatrical Film Review** currently running in Indian/Kolkata cinemas (Hindi, Bengali, South, or Hollywood — any genre, from `OTT_ANIME` movie-review candidates!).
-- Brief #2: **1 Trending OTT Web Series / Regional / YouTube Show OR Mass-Appeal Anime** (thrillers, action, sci-fi, comedy, shonen/seinen anime — NEVER women-only!).
-- Brief #3: **1 High-Energy Sports Story** (men's or women's cricket, ISL/Mohun Bagan/East Bengal/global football, chess, F1, or athletics).
-- Brief #4: **1 Offbeat / Emerging Indian Travel Destination** (road trips, treks, Northeast, Himalayas, Bengal coastal/eco trails, or solo/group escapes).
-- Brief #5: **1 Inspiring Comeback Story** (hero, athlete, or creator of ANY gender overcoming major hardship to triumph).
+You are the Chief Showrunner for **{show_name}** (4 Tired Friends Hanging Out After Work — For Everyone Awake, ZERO Hard News).
+**BONE -> PRIORITIZE MEAT:** Today's Bone categories are already locked:
+{json.dumps(owls_bone_cats, ensure_ascii=False)}
+Prioritize and select the **5 sharpest, most engaging Source Briefs** from the candidates below that directly fuel today's locked broad categories:
+- Brief #1: Best match for `CINEMA` (language-matched theatrical/film pick with strong review angle).
+- Brief #2: Best match for `ANIME` (anime genre OR LitRPG/progression subgenre pick) & `OTT` (genre/language streaming pick).
+- Brief #3: Best match for `SPORTS_OTT` (Indian or International sports turning point / fan debate).
+- Brief #4: Best match for `CULINARY` (food-genre night kitchen pick; optionally note any close-to-Kolkata escape if relevant).
+- Brief #5: Best match for `WELLNESS`, `LATE_CURIOSITY_2`, or `REMEDY` (tech/money/curiosity or gender-neutral bedtime comfort).
 - STRICTLY EXCLUDE partisan politics, murders, encounters, arrests, scams, and war casualties.
 """
   else:
@@ -3139,13 +3144,7 @@ Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} 
 {special_instructions}
 """
     if edition_slot == "PINK_BULLETIN":
-      bty_key = str(((live_grounding_data.get("todays_pink_blueprint") or {}).get("beauty_segment_pick") or {}).get("key") or "").upper()
-      if "INTIMATE" in bty_key:
-        bty_sub, bty_excl = "INTIMATE_HYGIENE", ()
-      elif any(tok in bty_key for tok in ("KAJAL", "LINER", "BUN", "BRAID", "HAIR", "MEHENDI", "NAIL")):
-        bty_sub, bty_excl = "EYELINER_HAIR", ("INTIMATE_HYGIENE",)
-      else:
-        bty_sub, bty_excl = "SKINCARE", ("INTIMATE_HYGIENE",)
+      bty_sub, bty_excl = resolve_pink_beauty_subtopic(live_grounding_data.get("todays_bone_blueprint") or {})
       show_ex_parts = [
           format_section_examples("step2_pink_bulletin", "INTRO_PINK", seed=f"{edition_id}:INTRO_PINK", state=ex_state),
           format_section_examples("step2_pink_bulletin", "BEAUTY_WEATHER", seed=f"{edition_id}:BEAUTY_WEATHER", state=ex_state, subtopic_filter=bty_sub, exclude_subtopics=bty_excl),
@@ -3266,7 +3265,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
         if name_tokens and not any(nt.lower() in bonus_spoken.lower() for nt in name_tokens[:3]) and length_checks_show[0] < 3:
           length_checks_show[0] += 1
           print(
-              f"[Step 2 | Completeness Check] Bonus woman achiever name ({proper_names[0]}) missing from spoken dialogue; regenerating...",
+              f"[Step 2 | Completeness Check] Bonus woman achiever name ({name_tokens[0]}) missing from spoken dialogue; regenerating...",
               flush=True,
           )
           return False
@@ -3434,9 +3433,9 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
           beat["beat_region"] = "ANIME"
           beat["beat_category"] = "ANIME SPOTLIGHT"
         elif reg == "WEATHER" and b_idx == 1 and edition_slot == "OWLS_BOX":
-          wc_pick = (live_grounding_data.get("todays_owls_blueprint") or {}).get("midnight_wildcard_pick") or {}
-          beat["beat_region"] = wc_pick.get("region", "WELLNESS")
-          beat["beat_category"] = wc_pick.get("title", "MIDNIGHT WILDCARD")
+          wc_cat = ((live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}).get("WELLNESS") or "MIDNIGHT WILDCARD"
+          beat["beat_region"] = "WELLNESS"
+          beat["beat_category"] = str(wc_cat).upper()[:24]
 
   # Deterministically attach ALL live city temperatures (MIN / MAX °C) to every WEATHER beat
   w_src = (
@@ -3610,21 +3609,13 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
               "headline": str(b_sp.get("screen_headline", ""))[:180],
               "summary": str(b_sp.get("narration", ""))[:260],
           })
-  # Log exact rotated Pink blueprint keys so remedies/outfits/gym/nutrition/portraits never repeat within 14-30 days
-  pink_bp = live_grounding_data.get("todays_pink_blueprint") or {}
-  for bp_key in pink_bp.get("logged_keys") or []:
+  # Log locked Bone categories into aired_stories as well as assets/evergreen_history.json
+  bone_bp = live_grounding_data.get("todays_bone_blueprint") or {}
+  for b_slot, b_cat in (bone_bp.get("bone_categories") or {}).items():
     aired_records.append({
-        "category_slug": "PINK_BLUEPRINT",
-        "headline": bp_key,
-        "summary": f"Rotated daily Pink Bulletin topic key: {bp_key}",
-    })
-
-  owls_bp = live_grounding_data.get("todays_owls_blueprint") or {}
-  for ob_key in owls_bp.get("logged_keys") or []:
-    aired_records.append({
-        "category_slug": "OWLS_BLUEPRINT",
-        "headline": ob_key,
-        "summary": f"Rotated nightly Owl's Box topic key: {ob_key}",
+        "category_slug": f"{edition_slot}_BONE",
+        "headline": f"{b_slot}:{b_cat}",
+        "summary": f"Bone category drawn for {edition_slot}: {b_cat}",
     })
 
   ticker_ids = [
@@ -3632,6 +3623,8 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   ]
   mark_edition_usage(edition_id, main_ids, ticker_ids, aired_story_records=aired_records)
   record_evergreen_history(package_data, edition_slot=edition_slot)
+  if show_mode in ("PINK_F2F", "OWLS_ADDA"):
+    record_blueprint_categories(live_grounding_data.get("todays_bone_blueprint") or {})
 
   all_narration = [package_data["intro_beat"]["narration"]]
   for st in ordered_segments:

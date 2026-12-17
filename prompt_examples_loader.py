@@ -282,3 +282,13 @@ def format_news_examples(
   if not body:
     return ""
   return f"\n### STORY-MATCHED EXAMPLES (2 RANDOMIZED PAIRS — ZERO 'STOP' MONOTONY):\n{lens_line}\n{body}\n"
+
+
+def resolve_pink_beauty_subtopic(blueprint: dict) -> tuple[str, tuple[str, ...]]:
+  """Maps today's drawn Pink BEAUTY_WEATHER broad category to the matching example subtopic filter."""
+  cat_txt = str(((blueprint.get("bone_categories") or {}).get("BEAUTY_WEATHER")) or "").lower()
+  if re.search(r"\b(intimate|urinary|burning|nipple|breast|menstrual|period|reproductive|midlife)\b", cat_txt):
+    return "INTIMATE_HYGIENE", ()
+  if re.search(r"\b(kajal|eyeliner|hair|nail|mehendi|alta|eyebrow|lash)\b", cat_txt):
+    return "EYELINER_HAIR", ("INTIMATE_HYGIENE",)
+  return "SKINCARE", ("INTIMATE_HYGIENE",)

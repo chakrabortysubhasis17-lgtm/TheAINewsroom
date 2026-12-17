@@ -170,6 +170,13 @@ def load_font(size: int, bold: bool = True, style: str = "sans"):
         os.path.join(fonts_dir, "DMSans-Bold.ttf" if bold else "DMSans-Medium.ttf"),
         r"C:\Windows\Fonts\segoeui.ttf",
     ]
+  elif style == "typewriter":
+    candidates = [
+        os.path.join(fonts_dir, "CourierPrime-Regular.ttf"),
+        r"C:\Windows\Fonts\courbd.ttf",
+        r"C:\Windows\Fonts\cour.ttf",
+        r"C:\Windows\Fonts\georgiab.ttf",
+    ]
   elif style == "script":
     candidates = [
         os.path.join(fonts_dir, "Caveat-SemiBold.ttf"),
@@ -751,6 +758,23 @@ def render_fullbleed_frame(
   is_news = not (is_pink or is_owls)
 
   bid = str(beat.get("beat_id", ""))
+  if bid == "beat_00_cold_open":
+    img = Image.new("RGB", (CANVAS_W, CANVAS_H), (0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    phrase = str(beat.get("screen_headline") or "").strip()
+    f_sz = 58 if len(phrase) <= 64 else 50
+    f_tw = load_font(f_sz, bold=True, style="typewriter")
+    lines = wrap_text(draw, phrase, f_tw, CANVAS_W - 140)
+    line_step = int(f_sz * 1.42)
+    total_h = len(lines) * line_step
+    y = (CANVAS_H - total_h) // 2
+    for ln in lines:
+      lw = int(draw.textlength(ln, font=f_tw))
+      draw.text(((CANVAS_W - lw) // 2, y), ln, font=f_tw, fill=(248, 248, 248))
+      y += line_step
+    img.save(out_png)
+    return 72, 1480, CANVAS_W - 216, 60
+
   is_intro = (bid == "beat_00_intro") and not force_bbc_opener
   is_outro = (bid == "beat_99_outro") and not force_bbc_opener
   is_opener = force_bbc_opener or is_bbc_news_opener_beat(beat)
@@ -1234,7 +1258,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
 
   for beat in timeline["beats"]:
     rank, reg_key = int(beat.get("story_rank", 0)), str(beat.get("region", "INDIA")).upper()
-    if rank in (0, 99) or reg_key in SPECIAL_REGIONS_CARD:
+    if rank <= 0 or rank == 99 or reg_key in SPECIAL_REGIONS_CARD:
       continue
     if rank not in news_rank_to_id:
       news_rank_to_id[rank] = next_news_id
@@ -1255,7 +1279,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   first_news_id = news_rank_to_id.get(1) or (min(beat_to_art_id.values()) if beat_to_art_id else 1)
   for beat in timeline["beats"]:
     rank = int(beat.get("story_rank", 0))
-    if rank == 0:
+    if rank <= 0:
       beat_to_art_id[beat["beat_id"]] = first_news_id
     elif rank == 99:
       beat_to_art_id[beat["beat_id"]] = 99
@@ -1273,7 +1297,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
 
   for beat in timeline["beats"]:
     rank = int(beat.get("story_rank", 0))
-    if rank == 0:
+    if rank <= 0:
       continue
     aid = beat_to_art_id[beat["beat_id"]]
     reg_key = str(beat.get("region", "INDIA")).upper()
@@ -1353,9 +1377,12 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         v_locks.append("pure outdoor scenic Kolkata Howrah Bridge, yellow taxis, misty winter morning skyline")
       else:
         v_locks.append("pure outdoor scenic misty Indian winter morning skyline and hills, luminous natural atmosphere, no people")
-    elif reg_g == "BEAUTY_WEATHER" and re.search(r"\b(intimate|period|menstrual|innerwear|hygiene|chafing|urinary|cotton\s+towel)\b", blob_l):
+    elif reg_g in ("BEAUTY_WEATHER", "FASHION", "LADIES_GYM", "EATING_HABITS", "BEAUTY_GLOBAL") and re.search(
+        r"\b(intimate|period|menstrual|innerwear|hygiene|chafing|urinary|burning|vaginal|breast|nipple|bra\s+fit|pelvic|cotton\s+towel)\b",
+        blob_l,
+    ):
       v_locks.append(
-          "serene sunlit pastel vanity flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh white chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure editorial wellness still life, no people"
+          "serene sunlit pastel wellness flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure editorial wellness still life, no people"
       )
     elif reg_g == "LADIES_GYM":
       v_locks.append(
@@ -1366,7 +1393,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif reg_g in ("OTT", "ANIME"):
       v_locks.append("cozy South Kolkata living room with warm fairy lights and clean smooth unadorned walls behind the subjects, zero posters or signs")
     elif reg_g == "OWLS_BOX":
-      v_locks.append("three cheerful young Indian women friends relaxing on cushions in a warm lamp-lit Kolkata living room at night")
+      v_locks.append("four tired-but-relaxed young Indian women friends unwinding on floor cushions after work in a warm lamp-lit Kolkata living room at night")
 
     is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|mandhana|harmanpreet|sune\s+luus|wolvaardt)\b", blob_l))
     if reg_g in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM", "EATING_HABITS", "SELFIE", "WOMEN_WINS") or is_women_sport:
@@ -1443,7 +1470,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
           "BEAUTY_GLOBAL": "Global Secret",
           "LADIES_GYM": "Gym & Fitness",
           "EATING_HABITS": "Smart Eating",
-          "SELFIE": "Selfie Guide",
+          "SELFIE": "Filming & Portraits",
           "OTT": "Cinema & OTT",
           "ANIME": "Anime Pick",
           "WOMEN_WINS": "Inspiring Story",
@@ -1487,7 +1514,7 @@ def render_scroll_text_strip(
     out_layers: list[str] | None = None,
 ) -> tuple[int, int, int]:
   """Renders unified-font bullets + 2x2 Bento tiles and returns (total_h, max_scroll, raw_content_h)."""
-  if is_bbc_news_opener_beat(beat) or beat.get("beat_id") == "beat_00_intro":
+  if is_bbc_news_opener_beat(beat) or beat.get("beat_id") in ("beat_00_intro", "beat_00_cold_open"):
     if not measure_only:
       Image.new("RGBA", (vw, vh + 4), (0, 0, 0, 0)).save(out_png)
     return vh, 0, 0

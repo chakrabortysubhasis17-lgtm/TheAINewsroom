@@ -469,5 +469,31 @@
       "UK, UAE & Europe",
       "EXPORTING FRESH PRODUCE GLOBALLY"
     ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "EVENING",
+    "region": "WEATHER",
+    "subjects": [
+      "Kolkata Weather",
+      "Deulti Weekend Escape"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Koraishutir Kochuri & Aloor Dum",
+      "KORAISHUTIR KOCHURI IN"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "EVENING",
+    "region": "WELLNESS",
+    "subjects": [
+      "Tomorrow's Watchlist"
+    ]
   }
 ]
