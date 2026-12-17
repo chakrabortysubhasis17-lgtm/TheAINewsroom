@@ -6,5 +6,7 @@ api_credentials*.json
 broadcast_package*.json
 news_pipeline*.db
 desc.txt
+caption_short.txt
+first_comment.txt
 New folder/
 !sfx/*.mp3
