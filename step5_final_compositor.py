@@ -370,9 +370,9 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     b_dur = float(b.get("duration_sec", 4.0))
     bid = str(b.get("beat_id", ""))
 
-    # 1. Minimal primary cue with 8s spacing guard (exempting intro & outro)
+    # 1. Minimal primary cue with 8s spacing guard (exempting cold_open, intro & outro)
     fname, vol = pick_minimal_sfx(b, is_new_seg, idx)
-    if fname and (bid in ("beat_00_intro", "beat_99_outro") or (b_start - last_sfx_sec) >= 8.0):
+    if fname and (bid in ("beat_00_cold_open", "beat_00_intro", "beat_99_outro") or (b_start - last_sfx_sec) >= 8.0):
       arr = load_sfx(fname)
       if arr is not None and len(arr) > 0:
         pos = max(0, int(b_start * sr))
@@ -404,7 +404,11 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
           break
         cum_w += max(1, len(str(t.get("line", "")).split()))
 
-  # Layer soft tactile paper-flick SFX onto each falling portrait card during the stacked intro
+  # Layer soft tactile paper-flick SFX onto each falling portrait card (offset by beat_00_intro start_sec!)
+  intro_start_offset = next(
+      (float(b.get("start_sec", 0.0)) for b in timeline.get("beats", []) if b.get("beat_id") == "beat_00_intro"),
+      0.0,
+  )
   drop_times_json = os.path.join("build", "intro_drop_times.json")
   if os.path.isfile(drop_times_json):
     try:
@@ -414,7 +418,7 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
         p_file = _pick_existing([f"paper{(d_i % 4) + 1}.mp3", "swish.mp3", "whoosh1.mp3"], fallback="")
         arr = load_sfx(p_file) if p_file else None
         if arr is not None and len(arr) > 0:
-          pos = max(0, int(float(d_sec) * sr))
+          pos = max(0, int((intro_start_offset + float(d_sec)) * sr))
           end = min(total_samples, pos + len(arr))
           if end > pos:
             mix[pos:end] += arr[: end - pos] * 0.14

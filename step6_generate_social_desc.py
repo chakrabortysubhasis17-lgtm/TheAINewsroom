@@ -560,7 +560,7 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
             "bullets": [b for beat in st.get("beats", []) for b in beat.get("screen_bullets", [])][:6],
             "card_takeaways": [t for beat in st.get("beats", []) for t in beat.get("card_takeaways", [])][:6],
             "visual_stats": [v for beat in st.get("beats", []) for v in beat.get("visual_stats", [])][:8],
-            "weather_grid": [w for beat in st.get("beats", []) for w in beat.get("weather_grid", [])][:12],
+            "weather_grid": [w for beat in st.get("beats", []) for w in beat.get("weather_grid", [])][:18],
             "narration": " ".join(beat.get("narration", "") for beat in st.get("beats", [])),
             "deep_research_brief": (dossier_stories.get(str(st.get("story_rank"))) or {}).get("studied_research_brief", {}),
         }
@@ -670,7 +670,32 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
 
   desc_lines = facebook_desc.strip().splitlines()
   short_cap = "\n".join(desc_lines[:2]).strip()
-  pinned_body = "\n".join(desc_lines[2:]).strip()
+
+  # Build a distinct, punchy pinned engagement comment (question + A/B options + helplines + schedule) instead of duplicating desc.txt
+  outro_chips = [
+      _strip_prose_artifacts(c, strip_slug_prefix=False)
+      for c in ((package.get("outro_beat") or {}).get("screen_bullets") or [])
+      if str(c).strip()
+  ][:2]
+  q_line = _strip_prose_artifacts(package.get("your_voice_debate_cta") or "")
+  if not q_line and desc_lines:
+    q_line = desc_lines[-1]
+  helpline_ln = next((ln for ln in desc_lines if ln.startswith("Helplines:")), "")
+  date_lbl = package.get("edition_date_display") or datetime.now(IST).strftime("%d %B %Y").upper()
+  schedule_map = {
+      "MORNING": f"Morning Riser ({date_lbl}) — Catch Pink Bulletin at 2 PM, Quick Evening Bites at 7 PM & Owl's Box tonight.",
+      "PINK_BULLETIN": f"Pink Bulletin ({date_lbl}) — Catch Quick Evening Bites at 7 PM, Owl's Box tonight & Pink Bulletin tomorrow at 2 PM.",
+      "EVENING": f"Quick Evening Bites ({date_lbl}) — Catch Owl's Box tonight, Morning Riser at 8 AM & Pink Bulletin at 2 PM.",
+      "OWLS_BOX": f"Owl's Box ({date_lbl}) — Good night & spread love! Meet us same time tomorrow, plus Morning Riser at 8 AM.",
+  }
+  comment_parts = [p for p in [
+      q_line,
+      (" | ".join(outro_chips) if len(outro_chips) == 2 else ""),
+      helpline_ln,
+      schedule_map.get(slot_code, ""),
+  ] if p]
+  pinned_body = "\n".join(comment_parts).strip()
+
   with open(CAPTION_SHORT_TXT, "w", encoding="utf-8-sig") as out_s:
     out_s.write(short_cap + "\n")
   with open(FIRST_COMMENT_TXT, "w", encoding="utf-8-sig") as out_c:

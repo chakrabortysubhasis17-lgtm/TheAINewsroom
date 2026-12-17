@@ -62,6 +62,7 @@ VOICE_CANDIDATES = [
     "en-IN-AartiNeural",
     "en-IN-AnanyaNeural",
 ]
+
 DEFAULT_RATE = "+1%"
 DEFAULT_PITCH = "+0Hz"
 
@@ -174,9 +175,11 @@ def get_speaker_ass_color(speaker: str) -> str:
 
 
 def sanitize_tts_text(text: str, ensure_terminal_punct: bool = True) -> str:
-  text = re.sub(r"[\u2014\u2013]", ", ", text)
+  # Normalize Unicode ellipsis / multi-dots to '...' and double-hyphen to '—' while preserving expressive marks
+  text = re.sub(r"…|\.{2,}", "...", str(text or ""))
+  text = re.sub(r"\s*--\s*", "—", text)
   text = re.sub(r"\s+", " ", text).strip()
-  if ensure_terminal_punct and text and text[-1] not in ".!?":
+  if ensure_terminal_punct and text and not text.endswith((".", "!", "?", "...")):
     text = text.rstrip(",;:") + "."
   return text
 
@@ -327,7 +330,8 @@ async def resolve_global_guest_voice(accent: str, fallback: tuple[str, int, int]
 
 async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, locked_voice: str) -> bool:
   """Retries with locked_voice, relaxing pitch/rate on retry 2 so dead voices fail over quickly."""
-  safe_txt = re.sub(r"[*_<>]", "", text).replace("&", " and ")
+  safe_txt = re.sub(r"[\u2014\u2013]", ", ", text)
+  safe_txt = re.sub(r"[*_<>]", "", safe_txt).replace("&", " and ")
   safe_txt = re.sub(r"\s+", " ", safe_txt).strip()
   param_plan = [
       (rate, pitch),
@@ -351,6 +355,197 @@ async def _tts_save_clause(text: str, out_path: str, rate: str, pitch: str, lock
   return False
 
 
+_EXPRESSIVE_DELIM_RE = re.compile(
+    r"((?:\.{3}|…)[!?]?|\s*[—–]\s*|[!?]{1,2}(?=\s|$)|"
+    r"(?<!\bMr)(?<!\bMs)(?<!\bDr)(?<!\bSt)(?<!\bMrs)(?<!\d)\.(?!\d)(?=\s|$)|"
+    r"(?<!\d):(?!\d)(?=\s|$)|;(?=\s|$))"
+)
+
+
+def _split_expressive_clauses(text: str) -> list[dict]:
+  """Splits a turn on expressive punctuation while keeping decimals, times, URLs & hyphens intact."""
+  norm = re.sub(r"…|\.{2,}", "...", str(text or "")).strip()
+  if not norm:
+    return []
+  tokens = _EXPRESSIVE_DELIM_RE.split(norm)
+  clauses: list[dict] = []
+  after_dash = False
+  after_ellipsis = False
+  i = 0
+  while i < len(tokens):
+    body = tokens[i].strip()
+    delim = tokens[i + 1] if (i + 1) < len(tokens) else ""
+    i += 2
+    if not body or not re.search(r"[A-Za-z0-9]", body):
+      continue
+    d_clean = delim.strip()
+    if d_clean.startswith("..."):
+      tag = "ELLIPSIS_Q" if d_clean.endswith("?") else ("ELLIPSIS_EX" if d_clean.endswith("!") else "ELLIPSIS")
+      spoken_chunk = body + d_clean
+    elif d_clean in ("—", "–"):
+      tag = "DASH"
+      spoken_chunk = body + ","  # Keeps open mid-thought inflection before the snap pivot
+    elif d_clean in ("?!", "!?"):
+      tag = "SHOCK_Q"
+      spoken_chunk = body + "?!"
+    elif "?" in d_clean:
+      tag = "QUESTION"
+      spoken_chunk = body + "?"
+    elif "!" in d_clean:
+      tag = "EXCLAIM"
+      spoken_chunk = body + "!"
+    elif d_clean == ":":
+      tag = "COLON"
+      spoken_chunk = body + ":"
+    elif d_clean == ";":
+      tag = "SEMICOLON"
+      spoken_chunk = body + ";"
+    elif d_clean == ".":
+      tag = "PERIOD"
+      spoken_chunk = body + "."
+    else:
+      tag = "PLAIN"
+      spoken_chunk = body
+
+    clauses.append({
+        "text": spoken_chunk,
+        "tag": tag,
+        "after_dash": after_dash,
+        "after_ellipsis": after_ellipsis,
+    })
+    after_dash = (tag == "DASH")
+    after_ellipsis = tag.startswith("ELLIPSIS")
+  return clauses or [{"text": norm, "tag": "PLAIN", "after_dash": False, "after_ellipsis": False}]
+
+
+def _compute_clause_expression(
+    clause_info: dict, base_rate_str: str, base_pitch_str: str, is_news: bool = False, is_last: bool = True
+) -> tuple[str, str, float, float]:
+  """Maps each punctuation mark to (rate_str, pitch_str, gain_db, pause_after_sec)."""
+  m_r = re.search(r"([+-]?\d+)", str(base_rate_str or ""))
+  m_p = re.search(r"([+-]?\d+)", str(base_pitch_str or ""))
+  r_base = int(m_r.group(1)) if m_r else 0
+  p_base = int(m_p.group(1)) if m_p else 0
+
+  tag = clause_info["tag"]
+  dr, dp, gdb, pause_s = 0, 0, 0.0, 0.0
+
+  if tag == "ELLIPSIS":
+    dr, dp, gdb, pause_s = -3, -1, -0.2, 0.26
+  elif tag == "ELLIPSIS_Q":
+    dr, dp, gdb, pause_s = -2, +2, 0.0, 0.26
+  elif tag == "ELLIPSIS_EX":
+    dr, dp, gdb, pause_s = -1, +2, +0.4, 0.24
+  elif tag == "DASH":
+    dr, dp, gdb, pause_s = +1, +1, +0.2, 0.14
+  elif tag == "SHOCK_Q":
+    dr, dp, gdb, pause_s = +2, +3, +0.8, 0.16
+  elif tag == "QUESTION":
+    dr, dp, gdb, pause_s = -1, +2, +0.2, 0.135
+  elif tag == "EXCLAIM":
+    dr, dp, gdb, pause_s = +2, +2, +0.5, 0.115
+  elif tag == "COLON":
+    dr, dp, gdb, pause_s = -1, +1, +0.2, 0.125
+  elif tag == "SEMICOLON":
+    dr, dp, gdb, pause_s = 0, 0, 0.0, 0.115
+  elif tag == "PERIOD":
+    dr, dp, gdb, pause_s = 0, 0, 0.0, 0.090
+
+  # Subtle emphasis lift on the payoff/twist right after '—' or '...'
+  if clause_info.get("after_dash") and tag not in ("ELLIPSIS", "SHOCK_Q"):
+    dr += 1
+    dp += 1
+    gdb += 0.35
+  elif clause_info.get("after_ellipsis") and tag not in ("ELLIPSIS", "SHOCK_Q"):
+    dp += 1
+    gdb += 0.30
+
+  if is_news:
+    r_out = max(-5, min(6, r_base + max(-3, min(3, dr))))
+    p_out = max(-4, min(4, p_base + max(-2, min(2, dp))))
+    gdb = max(-0.4, min(0.8, gdb))
+  else:
+    r_out = max(-8, min(8, r_base + dr))
+    p_out = max(-7, min(6, p_base + dp))
+    gdb = max(-0.5, min(1.1, gdb))
+
+  return f"{r_out:+d}%", f"{p_out:+d}Hz", round(gdb, 2), (0.0 if is_last else pause_s)
+
+
+async def _tts_save_expressive_clause(
+    text: str,
+    out_path: str,
+    rate: str,
+    pitch: str,
+    locked_voice: str,
+    is_news: bool = False,
+) -> bool:
+  """Synthesizes a turn clause-by-clause so '...', '—', '?!', '!', '?', ':', and ';' create real acting & pauses."""
+  clauses = _split_expressive_clauses(text)
+  if len(clauses) == 1:
+    c_r, c_p, c_gdb, _ = _compute_clause_expression(clauses[0], rate, pitch, is_news=is_news, is_last=True)
+    if abs(c_gdb) < 0.08:
+      return await _tts_save_clause(clauses[0]["text"], out_path, c_r, c_p, locked_voice)
+    tmp_raw = out_path + ".exp_one.mp3"
+    if not await _tts_save_clause(clauses[0]["text"], tmp_raw, c_r, c_p, locked_voice):
+      return False
+    await asyncio.to_thread(
+        subprocess.run,
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", tmp_raw,
+         "-af", f"volume={c_gdb:.2f}dB", "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", out_path],
+        check=True,
+    )
+    if os.path.exists(tmp_raw):
+      os.remove(tmp_raw)
+    return os.path.isfile(out_path) and os.path.getsize(out_path) > 400
+
+  sub_clips: list[str] = []
+  try:
+    for idx_c, c_info in enumerate(clauses):
+      is_last = (idx_c == len(clauses) - 1)
+      c_r, c_p, c_gdb, pause_s = _compute_clause_expression(c_info, rate, pitch, is_news=is_news, is_last=is_last)
+      c_raw = f"{out_path}.ex_raw_{idx_c}.mp3"
+      c_clean = f"{out_path}.ex_cln_{idx_c}.mp3"
+      if not await _tts_save_clause(c_info["text"], c_raw, c_r, c_p, locked_voice):
+        return False
+
+      vol_f = f",volume={c_gdb:.2f}dB" if abs(c_gdb) >= 0.08 else ""
+      pad_f = f",apad=pad_dur={pause_s:.3f}" if pause_s > 0.01 else ""
+      trim_af = (
+          "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
+          "silenceremove=start_periods=1:start_duration=0.015:start_threshold=-66dB,"
+          "areverse,silenceremove=start_periods=1:start_duration=0.020:start_threshold=-60dB,areverse,"
+          f"afade=t=in:st=0:d=0.005,areverse,afade=t=in:st=0:d=0.010,areverse{vol_f}{pad_f}"
+      )
+      await asyncio.to_thread(
+          subprocess.run,
+          ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", c_raw, "-af", trim_af,
+           "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", c_clean],
+          check=True,
+      )
+      if os.path.exists(c_raw):
+        os.remove(c_raw)
+      sub_clips.append(c_clean)
+
+    c_list = out_path + ".ex_list.txt"
+    with open(c_list, "w", encoding="utf-8") as cf:
+      for p in sub_clips:
+        cf.write(f"file '{os.path.abspath(p).replace(os.sep, '/')}'\n")
+    await asyncio.to_thread(
+        subprocess.run,
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_list,
+         "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", out_path],
+        check=True,
+    )
+    if os.path.exists(c_list):
+      os.remove(c_list)
+    return os.path.isfile(out_path) and os.path.getsize(out_path) > 400
+  finally:
+    for p in sub_clips:
+      if os.path.exists(p):
+        os.remove(p)
+
+
 def enhance_beat_vocal_eq(raw_mp3: str, enhanced_mp3: str, intimate_mode: bool = False):
   """Applies warm, crisp, authoritative Indian broadcast EQ (engaging, never harsh or sleepy)."""
   warm_g = "3.0" if intimate_mode else "2.3"
@@ -358,7 +553,7 @@ def enhance_beat_vocal_eq(raw_mp3: str, enhanced_mp3: str, intimate_mode: bool =
   af = (
       "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
       "silenceremove=start_periods=1:start_duration=0.03:start_threshold=-64dB,"
-      "areverse,silenceremove=start_periods=1:start_duration=0.03:start_threshold=-60dB,areverse,"
+      "areverse,silenceremove=start_periods=1:start_duration=0.06:start_threshold=-54dB,areverse,apad=pad_dur=0.04,"
       "highpass=f=85,"
       f"equalizer=f=190:t=q:w=1.2:g={warm_g},"
       f"equalizer=f=2450:t=q:w=1.4:g={pres_g},"
@@ -459,11 +654,11 @@ class DirectedTurn(BaseModel):
   turn_index: int = Field(description="Exact 0-based turn_index from input beat.")
   tts_spoken_line: str = Field(
       description=(
-          "MINIMAL-TOUCH spoken line for Indian Edge-TTS (`en-IN` neural voices). Copy standard English words, "
-          "numbers, dates, and familiar Indian names/cities (`Asansol`, `Amit`, `Haryana`, `Vinesh`, `Bengal`, "
-          "`Vladimir`, `G20`, `selfie`) VERBATIM without altering a single letter! ONLY respell the few words "
-          "English TTS genuinely mispronounces (soft Bengali food/places/Rashis like `luchi`->`loo-chee`, "
-          "`doi`->`doy`, `Makar`->`Muk-kur`, `Toubro`->`Too-bro`, `EU`->`E U`) and add natural breathing commas."
+          "MINIMAL-TOUCH spoken English line for Indian Edge-TTS (`en-IN` neural voices — strictly Latin script, ZERO Bengali Unicode). "
+          "Copy standard English words, numbers, dates, and familiar Indian names/cities (`Asansol`, `Amit`, `Haryana`, `Vinesh`, `Bengal`, "
+          "`Vladimir`, `G20`, `selfie`) VERBATIM without altering a single letter! ONLY respell the few words English TTS genuinely "
+          "mispronounces (`luchi`->`loo-chee`, `doi`->`doy`, `Makar`->`Muk-kur`, `Toubro`->`Too-bro`, `EU`->`E U`, `anime`->`aa-nee-may`, "
+          "`mecha`->`mek-ka`, `SUVs`->`S-U-Vees`, `Dalal Street`->`Duh-laal Street`) and add natural breathing commas."
       )
   )
   rate_delta: int = Field(
@@ -501,7 +696,7 @@ class DirectedAudioChunk(BaseModel):
 
 
 def apply_critical_tts_guard(text: str) -> str:
-  """Symbol/unit normalizer only — Gemini Step 3A handles all pronunciation dynamically."""
+  """Symbol/unit/acronym normalizer & English phonetic guard for Indian Edge-TTS."""
   norm_chars = []
   for ch in text:
     if ch in ("₹", "°", "’", "‘", "“", "”"):
@@ -523,11 +718,18 @@ def apply_critical_tts_guard(text: str) -> str:
       spoken,
   )
   # Catch raw ALL-CAPS initialisms (case-sensitive so lowercase 'us'/'ed'/'it' are untouched, and 'OTT' stays 'OTT')
-  # Prevent 'India-EU' from slurring into 'India-you' in Edge-TTS
+  # Strip any leaked speaker-name prefixes Gemini 3A might emit inside tts_spoken_line or phrases
+  spoken = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*[:.\-–—]\s*", "", spoken, flags=re.I)
+
+  # Prevent 'India-EU' slurring and 'SUVs'/'S-U-Vs' being read as 'SU versus'
   spoken = re.sub(r"\bIndia[\s\-–—]+EU\b", "India, E U", spoken)
+  spoken = re.sub(r"\b(?:SUVs|S-U-Vs|S\.U\.Vs)\b", "S-U-Vees", spoken)
+  spoken = re.sub(r"\b(?:MLAs|M-L-As|M\.L\.As)\b", "M-L-Ays", spoken)
+  spoken = re.sub(r"\b(?:MPs|M-Ps)\b", "M-Pees", spoken)
   _tight_acronyms = {
       "US": "U-S", "UK": "U-K", "UN": "U-N", "EU": "E U", "AI": "A-I", "ED": "E-D",
       "DC": "D-C", "IT": "I-T", "PM": "P-M", "CM": "C-M", "MP": "M-P", "MLA": "M-L-A",
+      "SUV": "S-U-V", "DMK": "D-M-K", "PMK": "P-M-K", "AIADMK": "A-I-A-D-M-K",
       "BJP": "B-J-P", "TMC": "T-M-C", "CPIM": "C-P-I-M", "CBI": "C-B-I", "RBI": "R-B-I",
       "SEBI": "S-E-B-I", "NSE": "N-S-E", "BSE": "B-S-E", "FIR": "F-I-R", "STF": "S-T-F",
       "UPI": "U-P-I", "APK": "A-P-K", "SPF": "S-P-F", "BBC": "B-B-C", "IMD": "I-M-D",
@@ -540,6 +742,22 @@ def apply_critical_tts_guard(text: str) -> str:
       lambda m: _tight_acronyms[m.group(1)],
       spoken,
   )
+  # Permanent phonetic guard for Indian/Bengali terms & show names Edge-TTS mispronounces
+  _phonetic_fixes = (
+      (r"\bDalal\s+Street\b", "Duh-laal Street"),
+      (r"\bOwl['’]s\s+Box\b", "Owls Box"),
+      (r"\banime\b", "aa-nee-may"),
+      (r"\bmecha\b", "mek-ka"),
+      (r"\bKoraishutir\b", "Kor-ai-shoo-teer"),
+      (r"\bKochuri\b", "Ko-choo-ree"),
+      (r"\bAloor\s+Dum\b", "Aa-loor Dum"),
+      (r"\bMa[\s-]+Thakuma['’]?r\b", "Maa Thaa-koo-maar"),
+      (r"\bKacha\s+holud\b", "kaa-cha ho-lood"),
+      (r"\bTok\s+doi\b", "tok doy"),
+      (r"\bNarkel\s+tael\b", "naar-kel tail"),
+  )
+  for pat_ph, rep_ph in _phonetic_fixes:
+    spoken = re.sub(pat_ph, rep_ph, spoken, flags=re.I)
   # Fix helpline reading slips (never hardcode political titles — trust live scraped articles verbatim)
   # Expand raw NSE ticker codes & fix helpline slips (NEVER rewrite political titles!)
   ticker_spoken = {
@@ -584,10 +802,15 @@ _NUMBER_WORDS = {"zero", "one", "two", "three", "four", "five", "six", "seven", 
 
 
 def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> str:
-  """Rejects Flash-Lite typos/mutations (e.g. '25'->'20Y', 'Vinesh'->'six nesh', 'Vladimir'->'Aladimir')."""
+  """Rejects Flash-Lite typos/mutations & blocks any non-English script so en-IN voices stay 100% clean."""
   orig = str(orig_text or "").strip()
   cand = str(rewritten_text or "").strip()
   if not orig or not cand:
+    return orig
+
+  # 0. Keep en-IN TTS strictly Latin/English
+  if re.search(r"[\u0980-\u09FF]", cand):
+    print(f"     [Step 3A Guard] Blocked non-Latin script in {label}; keeping original.", flush=True)
     return orig
 
   # 1. Catch hallucinated alphanumeric glitches not in the original (e.g. '20Y', 'G20Y', '25Y')
@@ -616,15 +839,14 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
       )
       return orig
 
-  # 3. Token-level protection against dropped first consonants ('Vladimir'->'Aladimir', 'Chinakuri'->'Hinakure')
-  #    or proper nouns turned into number words ('Vinesh'->'six nesh') or wrong English words ('selfie'->'self-it')
+  # 3. Token-level protection against dropped first consonants or corrupted English words
   orig_toks = orig.split()
   cand_toks = cand.split()
   sm = SequenceMatcher(None, [w.lower() for w in orig_toks], [w.lower() for w in cand_toks])
+  _protected_en = {"selfie", "selfies", "asansol", "amit", "haryana", "vinesh", "vladimir", "bengal", "kolkata", "india", "howrah", "sealdah"}
   fixed_toks: list[str] = []
   for tag, i1, i2, j1, j2 in sm.get_opcodes():
     if tag == "delete":
-      # Never let Gemini silently drop proper nouns or numbers (e.g. 'Larsen and' before 'Toubro')
       del_span = orig_toks[i1:i2]
       if any((w[:1].isupper() and len(w) >= 3) or any(ch.isdigit() for ch in w) for w in del_span):
         print(f"     [Step 3A Guard] Restored deleted words '{' '.join(del_span)}' in {label}.", flush=True)
@@ -635,19 +857,18 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
       continue
     o_span = orig_toks[i1:i2]
     c_span = cand_toks[j1:j2]
-    # Prevent multi-word proper names from collapsing to just their last word ('Larsen and Toubro' -> 'Too-bro')
+    o_join = " ".join(o_span)
+    c_join = " ".join(c_span)
+
     if len(o_span) >= 2 and len(c_span) == 1 and o_span[0][:1].isupper() and len(o_span[0]) >= 3:
       if o_span[0][:3].lower() not in c_span[0].lower():
         print(f"     [Step 3A Guard] Preserved leading words '{' '.join(o_span[:-1])}' before '{c_span[0]}' in {label}.", flush=True)
         fixed_toks.extend(o_span[:-1])
         fixed_toks.extend(c_span)
         continue
-    o_join = " ".join(o_span)
-    c_join = " ".join(c_span)
     o_alpha = re.sub(r"[^A-Za-z]", "", o_join)
     c_alpha = re.sub(r"[^A-Za-z]", "", c_join)
 
-    # Guard A: Single non-numeric word replaced by a number-word + garbage (e.g. 'Vinesh' -> 'six nesh')
     if (
         len(o_span) == 1
         and o_alpha.isalpha()
@@ -659,7 +880,6 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
       fixed_toks.extend(o_span)
       continue
 
-    # Guard B: First consonant dropped on a >=5-char word (e.g. 'Vladimir'->'Aladimir', 'Chinakuri'->'Hinakure')
     if (
         len(o_span) == 1
         and len(c_span) == 1
@@ -673,11 +893,10 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
       fixed_toks.extend(o_span)
       continue
 
-    # Guard C: Standard English word mutated into a broken hyphenated form ('selfie'->'self-it', 'Makar'->'Marker')
     if len(o_span) == 1 and len(c_span) == 1:
       o_low = o_alpha.lower()
       c_low = c_alpha.lower()
-      if o_low in {"selfie", "selfies", "asansol", "amit", "haryana", "vinesh", "vladimir", "bengal", "kolkata"} and c_low != o_low:
+      if o_low in _protected_en and c_low != o_low:
         print(f"     [Step 3A Guard] Kept native Indian-TTS word '{o_join}' (blocked '{c_join}') in {label}.", flush=True)
         fixed_toks.extend(o_span)
         continue
@@ -770,17 +989,23 @@ def direct_pronunciation_and_acting_with_gemini(beats: List[dict], edition_slot:
 You are the Executive Kolkata Voice, Pronunciation & Expression Director preparing scripts for neural Edge-TTS synthesis on **{slot_u}**.
 Subtitles keep the original written text—your job is to produce the **audio-only `tts_spoken_line`** + expressive acting parameters (`rate_delta`, `pitch_delta`, `pause_after_ms`) so EVERY Indian speaker sounds naturally like an authentic **Kolkata-based Bengali woman in her 20s, 30s, or 40s** matched to the exact speaker and emotional situation.
 
-### 1. MINIMAL-TOUCH KOLKATA BENGALI-ENGLISH DIRECTION (ZERO UNNECESSARY RESPELLING!):
+### 1. MINIMAL-TOUCH KOLKATA ENGLISH DIRECTION (PURE ENGLISH — ZERO NON-LATIN SCRIPT!):
 Indian neural voices (`en-IN`) ALREADY pronounce everyday English words, numbers, and common Indian cities/names cleanly when left untouched!
+- **STRICTLY LATIN ENGLISH ONLY:** NEVER output Bengali Unicode script and NEVER translate English words into Bengali — spoken audio must match subtitles 1-to-1!
 - **LEAVE UNTOUCHED (COPY VERBATIM):** Do NOT respell standard English words (`selfie`, `summit`, `peace`), digits/dates (`25`, `G20`, `2026`, `2 billion`), or standard Indian/world names (`Asansol`, `Amit`, `Haryana`, `Vinesh`, `Bengal`, `Kolkata`, `Vladimir`, `Brussels`). NEVER drop first letters or alter digits!
 - **SURGICAL RESPELLING ONLY WHERE TTS ACTUALLY FAILS:**
-  - **Bengali/Rashi vowel & consonant traps:** Respell ONLY unfamiliar Bengali towns, foods, or Rashis where English rules fail (e.g. `luchi` -> `loo-chee`, `doi` -> `doy`, `Chinakuri` -> `Cheena-kooree`, `Guskara` -> `Goosh-kora`, `Raichak` -> `Roy-chok`, `Mesh` -> `Maysh`, `Singha` -> `Shing-ho`, `Vrishchik` -> `Vrish-chik`, `Makar` -> `Muk-kur` [NEVER `Marker`!], `Kanya` -> `Kun-yaa`).
+  - **Rashi, food & tricky terms:** `luchi` -> `loo-chee`, `doi` -> `doy`, `koraishutir` -> `Kor-ai-shoo-teer`, `kochuri` -> `Ko-choo-ree`, `aloor dum` -> `Aa-loor Dum`, `narkel tael` -> `naar-kel tail`, `kacha holud` -> `kaa-cha ho-lood`, `Ma-Thakuma'r` -> `Maa Thaa-koo-maar`, `Mesh` -> `Maysh`, `Singha` -> `Shing-ho`, `Vrishchik` -> `Vrish-chik`, `Makar` -> `Muk-kur` (NEVER `Marker`!), `Kanya` -> `Kun-yaa`, `anime` -> `aa-nee-may`, `mecha` -> `mek-ka`, `Dalal Street` -> `Duh-laal Street`, `Owl's Box` -> `Owls Box`.
   - **Clarity spacing & tricky acronyms:** Write `India-EU` as `India, E U` (NEVER `India-EU` or `E-U`, which slurs into "India-you"), `Larsen and Toubro` as `Larsen and Too-bro` (NEVER drop `Larsen and`!), `OTT` strictly as `OTT`, `ZEE5` as `Zee Five`, `anime` as `aa-nee-may`, and insert brief breathing commas around word-boundary slurs (e.g. `connects, two billion people`, `helps, end the war`).
-  - **Letter acronyms, NSE tickers & helplines:** Hyphenate letter acronyms (`U-S`, `U-K`, `A-I`, `B-J-P`, `T-M-C`, `C-B-I`, `R-B-I`, `S-E-B-I`, `N-S-E`, `U-P-I`), expand NSE tickers (`INFY` -> `Infosys`, `SUNPHARMA` -> `Sun Pharma`), speak EVERY digit of 4-digit helplines individually (`1930` -> `one nine three zero`, `1091` -> `one zero nine one` — NEVER `"ten zero nine one"`!), and speak URLs naturally (`cybercrime dot gov dot in`).
+  - **Letter acronyms, NSE tickers & helplines:** Hyphenate letter acronyms (`U-S`, `U-K`, `A-I`, `B-J-P`, `T-M-C`, `D-M-K`, `P-M-K`, `C-B-I`, `R-B-I`, `S-E-B-I`, `N-S-E`, `U-P-I`), write plural acronyms cleanly (`SUVs` -> `S-U-Vees`, `MLAs` -> `M-L-Ays` — NEVER `S-U-Vs` which sounds like `"versus"`!), expand NSE tickers (`INFY` -> `Infosys`, `SUNPHARMA` -> `Sun Pharma`), speak EVERY digit of 4-digit helplines individually (`1930` -> `one nine three zero`, `1091` -> `one zero nine one`), and NEVER include the speaker's name (`Ananya.`, `Meera.`, etc.) inside `tts_spoken_line` or `phrases`!
   - **Controlled Micro-Reactions:** Shape `vocal_react` naturally via prosody/commas (`"Aww..."`, `"Ooh!"`, `"Wait—what?!"`)—NEVER output `"haha"`, `"hehe"`, `"lol"`, or `*stage directions*`.
   - Keep **100% of every fact, figure, number, name, and helpline** intact!
 
 {show_acting_guide}
+
+### 1B. EXPRESSIVE PUNCTUATION PRESERVATION & TIGHTENING (CRITICAL!):
+Our audio synthesizer actively performs every punctuation mark (`...` = 260ms suspense pause + warmer tone, `—` = 140ms sharp pivot + twist lift, `?!` = disbelief punch, `?` = rising curiosity, `!` = energy lift, `:` = reveal pause, `;` = contrast pause, `,` = crisp micro-breath):
+- **PRESERVE 100%** of every `...`, `—`, `?!`, `!`, `?`, `:`, and `;` from `line` inside `tts_spoken_line`—NEVER flatten them into plain periods or strip `...`!
+- If a long English clause (>11 words) lacks punctuation, add tight breathing commas or one natural `...` / `—` before a big reveal or punchline without altering a single word!
 
 ### 2. OPTIONAL PHRASE-LEVEL ACTING (`phrases` — 2 TO 3 SPANS ON KEY TURNS ONLY):
 - On hook lines, warnings, shocking figures, helplines, contrasts, or emotional shifts, split `tts_spoken_line` into **2 to 3 clean `phrases`** (joining them MUST reproduce `tts_spoken_line` word-for-word with zero dropped digits/names!).
@@ -898,71 +1123,10 @@ async def synthesize_beat_with_acting(
   )
   safe_rate, safe_pitch = clamp_prosody(voice_rate, voice_pitch, beat_id=beat_id)
 
-  # Split multi-sentence beats so questions (?) and exclamations (!) get natural inflection
-  clauses = [
-      s.strip()
-      for s in re.split(r"(?<=[.!?])(?![.!?])\s+", tts_spoken_text)
-      if s and re.search(r"[\w]", s)
-  ]
-  if not clauses:
-    clauses = [tts_spoken_text]
-
   raw_combined = out_mp3 + ".raw.mp3"
-  if len(clauses) == 1:
-    c_rate, c_pitch, _ = shape_sentence_prosody(clauses[0], safe_rate, safe_pitch)
-    ok = await _tts_save_clause(clauses[0], raw_combined, c_rate, c_pitch, voice)
-    if not ok:
-      raise RuntimeError(f"Failed to synthesize beat: {clean_text[:60]}...")
-  else:
-    sub_files = []
-    for c_idx, clause in enumerate(clauses):
-      c_rate, c_pitch, gap_after = shape_sentence_prosody(clause, safe_rate, safe_pitch)
-      sub_raw = f"{out_mp3}.c_raw_{c_idx}.mp3"
-      sub_clean = f"{out_mp3}.c_{c_idx}.mp3"
-      ok = await _tts_save_clause(clause, sub_raw, c_rate, c_pitch, voice)
-      if not ok:
-        raise RuntimeError(f"Failed to synthesize clause: {clause[:50]}...")
-
-      pad_clause = f",apad=pad_dur={gap_after:.3f}" if (c_idx < len(clauses) - 1 and gap_after > 0.02) else ""
-      trim_af = (
-          "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
-          "areverse,silenceremove=start_periods=1:start_duration=0.025:start_threshold=-55dB,areverse,"
-          "afade=t=in:st=0:d=0.008,areverse,afade=t=in:st=0:d=0.015,areverse"
-          f"{pad_clause}"
-      )
-      await asyncio.to_thread(
-          subprocess.run,
-          [
-              "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-              "-i", sub_raw, "-af", trim_af,
-              "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k",
-              sub_clean,
-          ],
-          check=True,
-      )
-      if os.path.exists(sub_raw):
-        os.remove(sub_raw)
-      sub_files.append(sub_clean)
-
-    c_list = out_mp3 + ".clist.txt"
-    with open(c_list, "w", encoding="utf-8") as cf:
-      for sf in sub_files:
-        cf.write(f"file '{os.path.abspath(sf).replace(os.sep, '/')}'\n")
-    await asyncio.to_thread(
-        subprocess.run,
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-f", "concat", "-safe", "0", "-i", c_list,
-            "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "24000", "-ac", "1",
-            raw_combined,
-        ],
-        check=True,
-    )
-    for sf in sub_files:
-      if os.path.exists(sf):
-        os.remove(sf)
-    if os.path.exists(c_list):
-      os.remove(c_list)
+  ok = await _tts_save_expressive_clause(tts_spoken_text, raw_combined, safe_rate, safe_pitch, voice, is_news=True)
+  if not ok:
+    raise RuntimeError(f"Failed to synthesize beat: {clean_text[:60]}...")
 
   await asyncio.to_thread(enhance_beat_vocal_eq, raw_combined, out_mp3)
   if os.path.exists(raw_combined):
@@ -1014,23 +1178,23 @@ async def synthesize_dialogue_beat(
     else:
       er, ep, epause = EMOTION_PROSODY.get(emo, (0, 0, 0.08))
 
-    tail_p = line_raw.rstrip("\"'”’)] ")
-    raw_q = +2 if tail_p.endswith("?") else (+1 if tail_p.endswith("!") else 0)
-    q_pitch = min(1, raw_q) if base_p >= 4 else raw_q
+    # Per-clause '?', '!', '?!', and '...' expression is applied inside _tts_save_expressive_clause (no double-boost!)
     if is_global_guest:
       r_int = max(-6, min(5, base_r + er))
-      p_int = max(-4, min(4, base_p + ep + q_pitch))
+      p_int = max(-4, min(4, base_p + ep))
     elif is_news:
       r_int = max(-5, min(6, base_r + er))
-      p_int = max(-5, min(5, base_p + ep + q_pitch))
+      p_int = max(-5, min(5, base_p + ep))
     else:
       r_int = max(-9, min(9, base_r + er))
-      p_int = max(-8, min(7, base_p + ep + q_pitch))
+      p_int = max(-8, min(7, base_p + ep))
     rate_str = f"{r_int:+d}%"
     pitch_str = f"{p_int:+d}Hz"
 
-    clean_line = sanitize_tts_text(line_raw)
-    gemini_spoken = str(turn.get("tts_spoken_line") or "").strip()
+    _spk_strip_re = re.compile(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*[:.\-–—]\s*", re.I)
+    _own_spk_re = re.compile(rf"^{re.escape(spk)}\s*[,:.\-–—]\s*", re.I)
+    clean_line = sanitize_tts_text(_own_spk_re.sub("", _spk_strip_re.sub("", line_raw).strip()).strip())
+    gemini_spoken = _own_spk_re.sub("", _spk_strip_re.sub("", str(turn.get("tts_spoken_line") or "").strip()).strip()).strip()
     spoken_line = (
         apply_critical_tts_guard(sanitize_tts_text(gemini_spoken))
         if gemini_spoken
@@ -1041,7 +1205,7 @@ async def synthesize_dialogue_beat(
 
     async def _save_with_fallback(txt_in: str, dst_mp3: str, r_s: str, p_s: str, v_id: str) -> bool:
       cur_v = _VOICE_FALLBACK_CACHE.get(v_id, v_id)
-      if await _tts_save_clause(txt_in, dst_mp3, r_s, p_s, cur_v):
+      if await _tts_save_expressive_clause(txt_in, dst_mp3, r_s, p_s, cur_v, is_news=is_news):
         return True
       fallback_voices: list[str] = []
       if accent in GLOBAL_FEMALE_VOICES:
@@ -1051,7 +1215,7 @@ async def synthesize_dialogue_beat(
         fallback_voices.append(anchor_v)
       for fb_v in fallback_voices:
         print(f"     [TTS Fallback] Switching {spk} turn from {cur_v} -> {fb_v} (locked for run)...", flush=True)
-        if await _tts_save_clause(txt_in, dst_mp3, "+0%", "+0Hz", fb_v):
+        if await _tts_save_expressive_clause(txt_in, dst_mp3, "+0%", "+0Hz", fb_v, is_news=is_news):
           _VOICE_FALLBACK_CACHE[cur_v] = fb_v
           if accent in _GLOBAL_VOICE_CACHE:
             _GLOBAL_VOICE_CACHE[accent] = (fb_v, base_r, base_p)
@@ -1067,19 +1231,18 @@ async def synthesize_dialogue_beat(
       for p_idx, ph in enumerate(tts_phrases):
         is_last_ph = (p_idx == len(tts_phrases) - 1)
         ph_raw_txt = str(ph.get("text") or "").strip()
-        ph_spoken = apply_critical_tts_guard(sanitize_tts_text(ph_raw_txt, ensure_terminal_punct=is_last_ph))
-        ph_tail = ph_raw_txt.rstrip("\"'”’)] ")
-        raw_ph_q = +2 if ph_tail.endswith("?") else (+1 if ph_tail.endswith("!") else 0)
-        ph_q = min(1, raw_ph_q) if base_p >= 4 else raw_ph_q
+        ph_spoken = apply_critical_tts_guard(
+            sanitize_tts_text(_own_spk_re.sub("", _spk_strip_re.sub("", ph_raw_txt).strip()).strip(), ensure_terminal_punct=is_last_ph)
+        )
         if is_global_guest:
           p_r = max(-6, min(5, base_r + int(ph.get("rate_delta", 0))))
-          p_p = max(-4, min(4, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+          p_p = max(-4, min(4, base_p + int(ph.get("pitch_delta", 0))))
         elif is_news:
           p_r = max(-5, min(6, base_r + int(ph.get("rate_delta", 0))))
-          p_p = max(-5, min(5, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+          p_p = max(-5, min(5, base_p + int(ph.get("pitch_delta", 0))))
         else:
           p_r = max(-9, min(9, base_r + int(ph.get("rate_delta", 0))))
-          p_p = max(-8, min(7, base_p + int(ph.get("pitch_delta", 0)) + ph_q))
+          p_p = max(-8, min(7, base_p + int(ph.get("pitch_delta", 0))))
         g_db = max(-1.0, min(1.8, float(ph.get("gain_db", 0.0))))
         p_gap = max(0.05, min(0.22, float(ph.get("pause_after_ms", 100)) / 1000.0)) if not is_last_ph else 0.0
         p_pad = f",apad=pad_dur={p_gap:.3f}" if p_gap > 0.01 else ""
@@ -1138,6 +1301,12 @@ async def synthesize_dialogue_beat(
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 
     gap_after = max(0.045, min(0.26, epause)) if t_idx < len(turns) - 1 else 0.0
+    if t_idx < len(turns) - 1:
+      end_chk = clean_line.rstrip("\"'”’)] ")
+      if end_chk.endswith("..."):
+        gap_after = max(0.29, gap_after)
+      elif end_chk.endswith(("?!", "!?")):
+        gap_after = max(0.18, gap_after)
     pad_str = f",apad=pad_dur={gap_after:.3f}" if gap_after > 0.01 else ""
     # Distinct tonal EQ color so elder/younger sisters & anchors sound unmistakably different
     spk_eq = ""

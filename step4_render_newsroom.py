@@ -1454,15 +1454,15 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   ordered_intro_bgs: list[str] = []
   ordered_intro_labels: list[str] = []
-  seen_intro_aids: set[int] = set()
+  seen_intro_ranks: set[int] = set()
   for beat in timeline["beats"]:
     rk_b = int(beat.get("story_rank", 0))
-    if rk_b in (0, 99):
+    if rk_b <= 0 or rk_b == 99:
       continue
     aid_b = beat_to_art_id.get(beat["beat_id"])
     bg_p = story_bg_map.get(aid_b, "") if aid_b is not None else ""
-    if aid_b not in seen_intro_aids and bg_p and os.path.isfile(bg_p):
-      seen_intro_aids.add(aid_b)
+    if rk_b not in seen_intro_ranks and bg_p and os.path.isfile(bg_p):
+      seen_intro_ranks.add(rk_b)
       ordered_intro_bgs.append(bg_p)
       _stamp_labels = {
           "BEAUTY_WEATHER": "Glow & Self-Care",
@@ -1612,8 +1612,10 @@ def render_scroll_text_strip(
   if has_widget:
     if w_grid:
       widget_kind = "WEATHER_GRID"
-      w_rows_cnt = (len(w_grid) + 1) // 2
-      widget_h = 54 + w_rows_cnt * (62 if w_rows_cnt <= 3 else 52) + 16
+      w_cnt = min(18, len(w_grid))
+      w_rows_cnt = (w_cnt + 1) // 2
+      row_h_calc = 62 if w_rows_cnt <= 3 else (52 if w_rows_cnt <= 5 else 48)
+      widget_h = 54 + w_rows_cnt * row_h_calc + 16
     elif ott_score_str:
       widget_kind = "OTT_RATING"
       widget_h = 274
@@ -1715,23 +1717,26 @@ def render_scroll_text_strip(
         s_draw.text((rx1 + 20, ry1 + 40), v_clean, font=f_rval, fill=(255, 252, 255, 255))
 
     elif widget_kind == "WEATHER_GRID":
+      w_items = w_grid[:18]
+      w_rows_cnt = (len(w_items) + 1) // 2
+      compact_w = len(w_items) > 8
       f_whdr = load_font(21, bold=True, style=kicker_style)
-      f_wlbl, f_wval = load_font(23, bold=True, style=body_style), load_font(25, bold=True, style=body_style)
+      f_wlbl = load_font(20 if compact_w else 23, bold=True, style=body_style)
+      f_wval = load_font(22 if compact_w else 25, bold=True, style=body_style)
       s_draw.rounded_rectangle([wx1, wy1, wx2, wy1 + 42], radius=16, fill=hdr_pill_bg)
       s_draw.text((wx1 + 18, wy1 + 9), "LIVE TEMPERATURES  •  MIN (NIGHT) / MAX (DAY)", font=f_whdr, fill=(255, 244, 178, 255))
-      w_rows_cnt = (len(w_grid) + 1) // 2
-      row_h_w = 62 if w_rows_cnt <= 3 else 52
+      row_h_w = 62 if w_rows_cnt <= 3 else (52 if w_rows_cnt <= 5 else 48)
       col_w_w = (wx2 - wx1 - 14) // 2
-      for wi, w_item in enumerate(w_grid[:8]):
+      for wi, w_item in enumerate(w_items):
         r_i, c_i = divmod(wi, 2)
         cx1 = wx1 + c_i * (col_w_w + 14)
         cy1 = wy1 + 52 + r_i * row_h_w
-        s_draw.rounded_rectangle([cx1, cy1, cx1 + col_w_w, cy1 + row_h_w - 8], radius=14, fill=tile_bg, outline=tile_border, width=1)
+        s_draw.rounded_rectangle([cx1, cy1, cx1 + col_w_w, cy1 + row_h_w - 6], radius=12, fill=tile_bg, outline=tile_border, width=1)
         city_txt = str(w_item.get("city", "")).upper()
         t_right = f"{w_item.get('min_c', '--')} / {w_item.get('max_c', '--')}"
-        ty_c = cy1 + max(6, (row_h_w - 36) // 2)
-        s_draw.text((cx1 + 16, ty_c), city_txt, font=f_wlbl, fill=(252, 250, 255, 255))
-        s_draw.text((cx1 + col_w_w - int(s_draw.textlength(t_right, font=f_wval)) - 16, ty_c - 1), t_right, font=f_wval, fill=lbl_col)
+        ty_c = cy1 + max(5, (row_h_w - (30 if compact_w else 36)) // 2)
+        s_draw.text((cx1 + 14, ty_c), city_txt, font=f_wlbl, fill=(252, 250, 255, 255))
+        s_draw.text((cx1 + col_w_w - int(s_draw.textlength(t_right, font=f_wval)) - 14, ty_c - 1), t_right, font=f_wval, fill=lbl_col)
 
   if poll_boxes:
     box_y1 = max(pad_top + 16, y - 104)
@@ -2063,10 +2068,10 @@ def run_newsroom_render():
       from pathlib import Path
       from intro_stack_animator import render_stacked_intro_clip
 
-      # Target Story #1's exact opening frame so the final 0.65s expansion flows straight into Story #1
+      # Target Story #1's exact opening frame (idx + 1, NOT hardcoded [1] which breaks when beat_00_cold_open is [0]!)
       s1_preview = ""
-      if len(beats_list) > 1:
-        b1_id = beats_list[1]["beat_id"]
+      if idx + 1 < len(beats_list):
+        b1_id = beats_list[idx + 1]["beat_id"]
         b1_op = os.path.join(CARDS_DIR, f"{b1_id}_opener.png")
         s1_preview = b1_op if os.path.isfile(b1_op) else frame_map.get(b1_id, "")
 

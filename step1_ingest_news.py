@@ -1696,9 +1696,12 @@ def fetch_youtube_anime_channels() -> list[dict]:
     )[:5]
 
   with ThreadPoolExecutor(max_workers=14) as yt_pool:
-    futs = [yt_pool.submit(_fetch_one, lbl, cid, reg) for lbl, cid, reg in resolved_list]
+    futs = {yt_pool.submit(_fetch_one, lbl, cid, reg): lbl for lbl, cid, reg in resolved_list}
     for fut in as_completed(futs):
-      out.extend(fut.result())
+      try:
+        out.extend(fut.result() or [])
+      except Exception as exc:
+        print(f"[Step 1 | YT Anime Skip] {futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
 
   return out
 
@@ -1855,9 +1858,12 @@ def fetch_social_media_pulse(mode: str) -> list[dict]:
         for lbl, url, reg, bkt, max_h in feeds
     }
     for fut in as_completed(futs):
-      res = fut.result()
-      if res:
-        out.extend(res[:8])
+      try:
+        res = fut.result() or []
+        if res:
+          out.extend(res[:8])
+      except Exception as exc:
+        print(f"[Step 1 | Social Pulse Skip] {futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
   print(f"[Step 1 | Social Pulse ({mode})] Captured {len(out)} posts across X (FxTwitter), Bluesky & Mastodon.", flush=True)
   return out
 
@@ -2106,23 +2112,25 @@ def fetch_gdelt_news(mode: str) -> list[dict]:
     ]
   elif mode == "PINK_BULLETIN":
     specs = [
-        ("GDELT Women Health", ["wellness", "skincare", "nutrition"], "IN", "WOMEN_HEALTH_MIND", "7d", 8),
-        ("GDELT Women Leaders", ["women", "entrepreneur"], "IN", "WOMEN_WINS", "7d", 8),
+        ("GDELT Women Health", ["wellness", "skincare", "nutrition"], "IN", "INDIA", "WOMEN_HEALTH_MIND", "7d", 8),
+        ("GDELT Women Leaders", ["women", "entrepreneur"], "IN", "INDIA", "WOMEN_WINS", "7d", 8),
     ]
   else:
     specs = [
-        ("GDELT Science Tech", ["cybersecurity", "ISRO", "space"], None, "NIGHT_TECH", "7d", 8),
-        ("GDELT Global Sports", ["cricket", "football"], "IN", "SPORTS", "48h", 8),
+        ("GDELT Science Tech", ["cybersecurity", "ISRO", "space"], None, "WORLD", "NIGHT_TECH", "7d", 8),
+        ("GDELT Global Sports", ["cricket", "football"], "IN", "WORLD", "SPORTS", "48h", 8),
     ]
 
   gd = GdeltDoc()
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
   seen: set[str] = set()
-  for idx_g, (lbl, kw, ctry, reg, bkt, tspan, lim) in enumerate(specs):
-    if idx_g > 0:
-      time.sleep(5.5)
+  for idx_g, spec in enumerate(specs):
+    lbl = str(spec[0]) if spec else f"GDELT #{idx_g + 1}"
     try:
+      lbl, kw, ctry, reg, bkt, tspan, lim = spec
+      if idx_g > 0:
+        time.sleep(5.5)
       f_kwargs = {"keyword": kw, "timespan": tspan, "num_records": lim, "language": "English"}
       if ctry:
         f_kwargs["country"] = ctry
@@ -2725,10 +2733,23 @@ def fetch_blueprint_category_feeds(mode: str, blueprint: dict) -> list[dict]:
         for name, url, reg, bkt in queries
     }
     for fut in as_completed(futs):
-      res = fut.result()
-      out.extend(res[:8])
-      print(f"[Step 1 | Bone Meat] {futs[fut]}: {len(res[:8])} items", flush=True)
+      try:
+        res = fut.result() or []
+        out.extend(res[:8])
+        print(f"[Step 1 | Bone Meat] {futs[fut]}: {len(res[:8])} items", flush=True)
+      except Exception as exc:
+        print(f"[Step 1 | Bone Meat Skip] {futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
   return out
+
+
+def _safe_fetch(label: str, fn, *args, default=None, **kwargs):
+  """Runs any Step 1 source fetcher safely—logs and skips on any error so ingestion never crashes."""
+  try:
+    res = fn(*args, **kwargs)
+    return res if res is not None else ([] if default is None else default)
+  except Exception as exc:
+    print(f"[Step 1 | Skip] {label} failed ({type(exc).__name__}: {str(exc)[:110]}); continuing...", flush=True)
+    return [] if default is None else default
 
 
 def run_ingestion(edition_slot: str = ""):
@@ -2763,7 +2784,11 @@ def run_ingestion(edition_slot: str = ""):
       for fut in as_completed(futures):
         done_cnt += 1
         src_name = futures[fut]
-        res = fut.result()
+        try:
+          res = fut.result() or []
+        except Exception as exc:
+          res = []
+          print(f"[Step 1 | RSS Skip] {src_name} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
         all_fetched.extend(res)
         if not res:
           zero_feeds.append(src_name)
@@ -2772,14 +2797,14 @@ def run_ingestion(edition_slot: str = ""):
         print(f"[Step 1 | 0-Item Feeds ({len(zero_feeds)})] {', '.join(sorted(zero_feeds))}", flush=True)
 
     print(f"[Step 1 | {mode}] Scraping {len(HTML_SCRAPE_SOURCES)} regional newspaper portals...", flush=True)
-    all_fetched.extend(scrape_all_html_sources())
-    all_fetched.extend(fetch_social_media_pulse("NEWS"))
-    all_fetched.extend(fetch_ddgs_x_pulse("NEWS"))
-    all_fetched.extend(fetch_google_trends_india("NEWS"))
-    all_fetched.extend(fetch_gdelt_news("NEWS"))
-    all_fetched.extend(fetch_europe_pmc_studies("NEWS"))
-    all_fetched.extend(fetch_arxiv_science("NEWS"))
-    all_fetched.extend(fetch_local_searxng_pulse("NEWS"))
+    all_fetched.extend(_safe_fetch("HTML Scrape", scrape_all_html_sources))
+    all_fetched.extend(_safe_fetch("Social Pulse", fetch_social_media_pulse, "NEWS"))
+    all_fetched.extend(_safe_fetch("DDGS Funnel", fetch_ddgs_x_pulse, "NEWS"))
+    all_fetched.extend(_safe_fetch("Google Trends", fetch_google_trends_india, "NEWS"))
+    all_fetched.extend(_safe_fetch("GDELT", fetch_gdelt_news, "NEWS"))
+    all_fetched.extend(_safe_fetch("Europe PMC", fetch_europe_pmc_studies, "NEWS"))
+    all_fetched.extend(_safe_fetch("arXiv", fetch_arxiv_science, "NEWS"))
+    all_fetched.extend(_safe_fetch("SearXNG", fetch_local_searxng_pulse, "NEWS"))
 
     # Fetch Official Gov & Central Bank Metrics (smart 6-hour DB cache so Evening reuses Morning's fresh stats!)
     last_off_row = conn.execute(
@@ -2796,10 +2821,13 @@ def run_ingestion(edition_slot: str = ""):
             for name, (url, region, lang) in OFFICIAL_METRICS_FEEDS.items()
         }
         for fut in as_completed(o_futs):
-          res = fut.result()
-          if res:
-            all_fetched.extend(res[:8])
-            off_cnt += len(res[:8])
+          try:
+            res = fut.result() or []
+            if res:
+              all_fetched.extend(res[:8])
+              off_cnt += len(res[:8])
+          except Exception as exc:
+            print(f"[Step 1 | Official Metrics Skip] {o_futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
       print(f"[Step 1 | OFFICIAL METRICS] Captured {off_cnt} official statistical & central-bank releases.", flush=True)
     else:
       print("[Step 1 | OFFICIAL METRICS] Fresh (<6h) official gov/central-bank metrics already cached in DB.", flush=True)
@@ -2890,7 +2918,11 @@ def run_ingestion(edition_slot: str = ""):
       }
       for fut in as_completed(t_futs):
         src_name = t_futs[fut]
-        res = fut.result()
+        try:
+          res = fut.result() or []
+        except Exception as exc:
+          res = []
+          print(f"[Step 1 | Topic RSS Skip] {src_name} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
         all_fetched.extend(res)
         if not res:
           zero_topics.append(src_name)
@@ -2908,11 +2940,14 @@ def run_ingestion(edition_slot: str = ""):
           for name, (url, region, lang) in local_rss.items()
       }
       for fut in as_completed(l_futs):
-        all_fetched.extend(fut.result())
+        try:
+          all_fetched.extend(fut.result() or [])
+        except Exception as exc:
+          print(f"[Step 1 | Local RSS Skip] {l_futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
 
-    jikan_items = fetch_jikan_airing_anime()
-    yt_anime_items = fetch_youtube_anime_channels()
-    reddit_items = fetch_reddit_community_feeds(wanted_buckets=wanted_buckets)
+    jikan_items = _safe_fetch("Anime API", fetch_jikan_airing_anime)
+    yt_anime_items = _safe_fetch("YT Anime", fetch_youtube_anime_channels)
+    reddit_items = _safe_fetch("Community Pulse", fetch_reddit_community_feeds, wanted_buckets=wanted_buckets)
     print(
         f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Official YT Anime ({len(YOUTUBE_ANIME_CHANNELS)} ch): {len(yt_anime_items)} | "
         f"Community Pulse: {len(reddit_items)}",
@@ -2921,20 +2956,20 @@ def run_ingestion(edition_slot: str = ""):
     all_fetched.extend(jikan_items)
     all_fetched.extend(yt_anime_items)
     all_fetched.extend(reddit_items)
-    all_fetched.extend(fetch_social_media_pulse(mode))
+    all_fetched.extend(_safe_fetch("Social Pulse", fetch_social_media_pulse, mode))
 
     from evergreen_rotation import ensure_episode_blueprint
-    ep_blueprint = ensure_episode_blueprint(mode)
-    bone_items = fetch_blueprint_category_feeds(mode, ep_blueprint)
+    ep_blueprint = _safe_fetch("Episode Blueprint", ensure_episode_blueprint, mode, default={})
+    bone_items = _safe_fetch("Bone Meat", fetch_blueprint_category_feeds, mode, ep_blueprint)
     all_fetched.extend(bone_items)
-    all_fetched.extend(fetch_ddgs_x_pulse(mode, blueprint=ep_blueprint))
-    all_fetched.extend(fetch_google_trends_india(mode))
-    all_fetched.extend(fetch_gdelt_news(mode))
-    all_fetched.extend(fetch_wikipedia_trending(mode))
-    all_fetched.extend(fetch_europe_pmc_studies(mode, blueprint=ep_blueprint))
-    all_fetched.extend(fetch_arxiv_science(mode))
-    all_fetched.extend(fetch_local_searxng_pulse(mode, blueprint=ep_blueprint))
-    enrich_youtube_items_with_transcripts(all_fetched, max_videos=10)
+    all_fetched.extend(_safe_fetch("DDGS Funnel", fetch_ddgs_x_pulse, mode, blueprint=ep_blueprint))
+    all_fetched.extend(_safe_fetch("Google Trends", fetch_google_trends_india, mode))
+    all_fetched.extend(_safe_fetch("GDELT", fetch_gdelt_news, mode))
+    all_fetched.extend(_safe_fetch("Wikipedia", fetch_wikipedia_trending, mode))
+    all_fetched.extend(_safe_fetch("Europe PMC", fetch_europe_pmc_studies, mode, blueprint=ep_blueprint))
+    all_fetched.extend(_safe_fetch("arXiv", fetch_arxiv_science, mode))
+    all_fetched.extend(_safe_fetch("SearXNG", fetch_local_searxng_pulse, mode, blueprint=ep_blueprint))
+    _safe_fetch("YouTube Transcripts", enrich_youtube_items_with_transcripts, all_fetched, max_videos=10, default=0)
 
   print(f"[Step 1] Saving {len(all_fetched)} fetched articles into {DB_PATH}...", flush=True)
   new_items = save_articles(conn, all_fetched)

@@ -751,6 +751,14 @@ def ensure_episode_blueprint(edition_slot: str, blueprint_path: str = BLUEPRINT_
       and str(existing.get("edition_slot", "")).upper() == slot_u
       and str(existing.get("date", "")) == today_iso
   ):
+    opener = existing.get("opener_cold_open") or {}
+    if not str(opener.get("catchphrase") or "").strip():
+      existing["opener_cold_open"] = pick_opener_catchphrase(slot_u, target_date=today_iso)
+      try:
+        with open(blueprint_path, "w", encoding="utf-8") as f:
+          json.dump(existing, f, indent=2, ensure_ascii=False)
+      except OSError:
+        pass
     return existing
   return lock_episode_blueprint(slot_u, target_date=today_iso, blueprint_path=blueprint_path)
 

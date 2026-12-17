@@ -495,5 +495,140 @@
     "subjects": [
       "Tomorrow's Watchlist"
     ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Oldboy",
+      "Parasite",
+      "OLDBOY KOREAN THRILLER REVIEW",
+      "The Night Manager",
+      "THE NIGHT MANAGER HOTSTAR THRILLER"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Jujutsu Kaisen",
+      "Demon Slayer",
+      "JUJUTSU KAISEN SUB VS DUB"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Spinach Ginger Side",
+      "Fresh Ginger",
+      "SPINACH GINGER WINTER SIDE DISH",
+      "SPINACH SIDE FLAVOUR TWEAKS"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "WEATHER",
+    "subjects": [
+      "Kolkata Weather"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Phone Privacy",
+      "90s Pop Culture"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Sleep Rhythm"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Avengers Doomsday",
+      "AVENGERS DOOMSDAY SPARKS DEBATE",
+      "Psychological OTT Suspense",
+      "PSYCHOLOGICAL SUSPENSE ON OTT"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Dungeon Crawler Carl",
+      "DUNGEON CRAWLER CARL UNSTOPPABLE"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Winter Spinach Quick Fix",
+      "Warm Ginger Spinach",
+      "Toasted Almond Garnish",
+      "FAST WINTER SPINACH KITCHEN HACK",
+      "Midnight Culinary Flavor Tweaks",
+      "MASTERING QUICK KITCHEN FLAVOURS"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "WEATHER",
+    "subjects": [
+      "Kolkata & Bengal Live Weather"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Digital Privacy & Tech Check",
+      "Bengal & Indian History Snippets",
+      "Bengal History",
+      "Books, Essays & Midnight Podcasts"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Soothing Winter Bedtime Milk Remedy",
+      "Turmeric Milk",
+      "Haldu & Pepper"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Hollywood & English-Language Cinema",
+      "Psychological, Suspense & Mystery Series",
+      "Free YouTube Anime Drops",
+      "Indian Football & ISL",
+      "Cooking Mistakes & Quick Fixes",
+      "Overthinking & Racing-Mind Wind-Downs",
+      "Origins of Iconic Foods & Cultural Habits",
+      "Bengal, Indian & World History Snippets"
+    ]
   }
 ]
