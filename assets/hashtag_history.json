@@ -58,5 +58,21 @@
         "#KheloIndiaYouthGames"
       ]
     }
+  ],
+  "PINK": [
+    {
+      "date": "2026-12-18",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#Golmaal5",
+        "#KingMovie",
+        "#WinterSkincare",
+        "#WomenOfIndia",
+        "#GirlsTalkIndia",
+        "#IndianWomen",
+        "#PinkBulletin",
+        "#KanthaShawl"
+      ]
+    }
   ]
 }

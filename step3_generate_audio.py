@@ -751,7 +751,10 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bMa[\s-]+Thakuma['’]?r\b", "Maa Thaa-koo-maar"),
       (r"\bKacha\s+holud\b", "kaa-cha ho-lood"),
       (r"\bTok\s+doi\b", "tok doy"),
-      (r"\bNarkel\s+tael\b", "naar-kel tail"),
+      (r"\bNarkel\s+tael\b", "naar-kel tayl"),
+      (r"\bBoroline\b", "Boro-leen"),
+      (r"\bFrieren\b", "Free-ren"),
+      (r"\bSohini\b", "So-hee-nee"),
   )
   for pat_ph, rep_ph in _phonetic_fixes:
     spoken = re.sub(pat_ph, rep_ph, spoken, flags=re.I)

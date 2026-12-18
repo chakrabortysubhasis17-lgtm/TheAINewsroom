@@ -660,9 +660,100 @@
   {
     "date": "2026-12-18",
     "edition_slot": "PINK_BULLETIN",
-    "region": "OPENER_CATCHPHRASE",
+    "region": "BEAUTY_WEATHER",
     "subjects": [
-      "Half the day is gone... take ten minutes that belong to you."
+      "Nipple & Breast Skin Comfort",
+      "Barrier Repair & Medical Caution"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Winter Layering & Shawls",
+      "Color Pairings & Smart Fabrics"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Seasonal Weather Skin & Hair Shifts",
+      "Local Kitchen Swap & Camellia Care"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Dance Fitness & Movement"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Comfort Dinners"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Travel & Event Filming",
+      "Poses & Event Capture"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Golmaal 5 & King OTT Watch",
+      "Golmaal 5 & King",
+      "GOLMAAL 5 AND KING THEATRE RELEASES"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Cozy Fantasy Anime Pick",
+      "Frieren Beyond Journeys End",
+      "FRIEREN CAPTIVATES FANS ON STREAMING"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Festival & Wedding Budgeting",
+      "SMART FESTIVAL & WEDDING BUDGETING STRATEGIES",
+      "Financial Freedom & Tomorrow's Teaser",
+      "Dr. Shivali Dhiman",
+      "FINANCIAL FREEDOM AND TOMORROW'S INSPIRATION"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Nipple & Breast Skin Comfort",
+      "Winter Layering & Shawls",
+      "Seasonal Weather Skin & Hair Shifts",
+      "Dance Fitness & Movement",
+      "20-Minute Comfort Dinners",
+      "Travel & Event Filming",
+      "Hindi Cinema & OTT (Genre & Language)",
+      "Festival & Wedding Budgeting"
     ]
   }
 ]

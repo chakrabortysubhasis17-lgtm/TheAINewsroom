@@ -2432,7 +2432,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     if b.get("screen_bullets"):
       b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
     meta_bullet_re = re.compile(
-        r"(^\s*next\s+up\s*[:.\-–—]|transition\s+(?:smoothly|to)|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
+        r"(^\s*next\s+up\s*[:.\-–—]|(?:transition|bridge)\s+(?:smoothly|into|to)|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
         r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|okay\s+skin\s+is\s+sorted|"
         r"notice\s+our\s+global\s+friend|saved\s+for\s+tomorrow'?s\s+bulletin|today'?s\s+blueprint)",
         re.I,
