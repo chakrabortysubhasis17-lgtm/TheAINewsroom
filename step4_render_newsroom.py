@@ -20,6 +20,7 @@ CREDENTIALS_PATH = r"D:\Projects\AINewsroom\api_credentials.json"
 PACKAGE_JSON = "broadcast_package.json"
 DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
 BG_ART_DIR = os.path.join("build", "cf_backgrounds")
+OPENERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "openers")
 
 TIMELINE_JSON = os.path.join("build", "timeline.json")
 CARDS_DIR = os.path.join("build", "led_cards")
@@ -743,6 +744,106 @@ def _draw_modern_headline_lines(
     y += line_step
   return max(y, max_bottom)
 
+def _find_custom_opener_asset(slot_u: str) -> str:
+  """Finds your Google Flow branded opener image in assets/openers/ (or assets/) for the active show."""
+  assets_root = os.path.dirname(OPENERS_DIR)
+  stem_map = {
+      "MORNING": ("opener_morning", "morning_opener", "morning_riser_opener", "morning_sun"),
+      "PINK_BULLETIN": ("opener_pink", "pink_opener", "pink_bulletin_opener", "pink_girls"),
+      "EVENING": ("opener_evening", "evening_opener", "evening_bites_opener", "evening_moon"),
+      "OWLS_BOX": ("opener_owls", "owls_opener", "owls_box_opener", "owls_girls"),
+  }
+  stems = stem_map.get(slot_u, ("opener_morning",))
+  for folder in (OPENERS_DIR, assets_root):
+    if not os.path.isdir(folder):
+      continue
+    for stem in stems:
+      for ext in (".png", ".jpg", ".jpeg", ".webp"):
+        cand = os.path.join(folder, stem + ext)
+        if os.path.isfile(cand) and os.path.getsize(cand) > 5000:
+          return cand
+  return ""
+
+
+def _render_branded_opener_screen(slot_u: str, out_png: str):
+  """Uses your saved Google Flow 9:16 opener directly; falls back to clean branded Pillow card if not saved yet."""
+  custom_path = _find_custom_opener_asset(slot_u)
+  if custom_path:
+    raw_im = Image.open(custom_path).convert("RGB")
+    fitted = _fit_cover(raw_im, CANVAS_W, CANVAS_H, v_bias=0.5)
+    fitted.save(out_png)
+    print(f"[Step 4 | Branded Opener] Loaded custom asset -> {os.path.basename(custom_path)}", flush=True)
+    return
+
+  # Built-in fallback if the Google Flow image hasn't been dropped into assets/openers/ yet
+  is_pink = slot_u == "PINK_BULLETIN"
+  is_owls = slot_u == "OWLS_BOX"
+  is_evening = slot_u == "EVENING"
+
+  img = Image.new("RGB", (CANVAS_W, CANVAS_H), (7, 10, 18))
+  draw = ImageDraw.Draw(img)
+  if is_pink:
+    base_top, base_bot = (252, 224, 236), (232, 176, 202)
+    face_rgb, rule_rgb, sub_rgb, sh_rgb = (88, 18, 52), (204, 58, 118), (112, 30, 68), (255, 244, 248)
+    show_sub = "Pink Bulletin"
+  elif is_owls:
+    base_top, base_bot = (14, 11, 34), (7, 6, 18)
+    face_rgb, rule_rgb, sub_rgb, sh_rgb = (248, 244, 255), (252, 198, 38), (214, 198, 246), (4, 3, 12)
+    show_sub = "OWL'S BOX"
+  elif is_evening:
+    base_top, base_bot = (10, 16, 28), (6, 9, 16)
+    face_rgb, rule_rgb, sub_rgb, sh_rgb = (244, 248, 255), (234, 96, 52), (196, 212, 234), (4, 6, 12)
+    show_sub = "QUICK EVENING BITES"
+  else:
+    base_top, base_bot = (28, 108, 176), (16, 32, 58)
+    face_rgb, rule_rgb, sub_rgb, sh_rgb = (255, 252, 246), (255, 214, 88), (224, 238, 252), (10, 20, 38)
+    show_sub = "MORNING RISER"
+
+  for ry in range(CANVAS_H):
+    t = ry / max(1, CANVAS_H - 1)
+    draw.line(
+        [(0, ry), (CANVAS_W, ry)],
+        fill=(
+            int(base_top[0] + (base_bot[0] - base_top[0]) * t),
+            int(base_top[1] + (base_bot[1] - base_top[1]) * t),
+            int(base_top[2] + (base_bot[2] - base_top[2]) * t),
+        ),
+    )
+
+  if is_pink:
+    _draw_pink_botanical_accents(img)
+  elif is_owls:
+    _draw_owls_geometric_accents(img)
+  draw = ImageDraw.Draw(img)
+
+  disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
+  f_top = load_font(54, bold=True, style="casual_body" if (is_pink or is_owls) else "pro_mono")
+  f_main = load_font(126, bold=True, style=disp_style)
+  f_sub = load_font(30, bold=True, style="casual_hand" if (is_pink or is_owls) else "pro_mono")
+
+  t1, t2 = "THE AI", "NEWSROOM"
+  w1 = _tracked_text_width(draw, t1, f_top, tracking=16.0)
+  bb2 = draw.textbbox((0, 0), t2, font=f_main)
+  w2, h2 = bb2[2] - bb2[0], bb2[3] - bb2[1]
+
+  mid_y = 880
+  y1 = mid_y - 126
+  y2 = mid_y - 36 - bb2[1]
+  x1 = (CANVAS_W - w1) // 2
+  x2 = (CANVAS_W - w2) // 2 - bb2[0]
+
+  draw.rounded_rectangle([CANVAS_W // 2 - 220, y1 - 36, CANVAS_W // 2 + 220, y1 - 31], radius=3, fill=rule_rgb)
+  _draw_tracked_text(draw, (x1 + 3, y1 + 4), t1, f_top, sh_rgb, tracking=16.0)
+  _draw_tracked_text(draw, (x1, y1), t1, f_top, rule_rgb, tracking=16.0)
+  draw.text((x2 + 4, y2 + 6), t2, font=f_main, fill=sh_rgb)
+  draw.text((x2, y2), t2, font=f_main, fill=face_rgb)
+  draw.rounded_rectangle([CANVAS_W // 2 - 220, mid_y + h2 + 24, CANVAS_W // 2 + 220, mid_y + h2 + 29], radius=3, fill=rule_rgb)
+
+  ws = _tracked_text_width(draw, show_sub, f_sub, tracking=7.0)
+  _draw_tracked_text(draw, ((CANVAS_W - ws) // 2, mid_y + h2 + 54), show_sub, f_sub, sub_rgb, tracking=7.0)
+  img.save(out_png)
+
+
 def render_fullbleed_frame(
     beat: dict,
     out_png: str,
@@ -758,26 +859,14 @@ def render_fullbleed_frame(
   is_news = not (is_pink or is_owls)
 
   bid = str(beat.get("beat_id", ""))
-  if bid == "beat_00_cold_open":
-    img = Image.new("RGB", (CANVAS_W, CANVAS_H), (0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    phrase = str(beat.get("screen_headline") or "").strip()
-    f_sz = 58 if len(phrase) <= 64 else 50
-    f_tw = load_font(f_sz, bold=True, style="typewriter")
-    lines = wrap_text(draw, phrase, f_tw, CANVAS_W - 140)
-    line_step = int(f_sz * 1.42)
-    total_h = len(lines) * line_step
-    y = (CANVAS_H - total_h) // 2
-    for ln in lines:
-      lw = int(draw.textlength(ln, font=f_tw))
-      draw.text(((CANVAS_W - lw) // 2, y), ln, font=f_tw, fill=(248, 248, 248))
-      y += line_step
-    img.save(out_png)
-    return 72, 1480, CANVAS_W - 216, 60
-
-  is_intro = (bid == "beat_00_intro") and not force_bbc_opener
+  is_intro = (bid in ("beat_00_cold_open", "beat_00_intro")) and not force_bbc_opener
   is_outro = (bid == "beat_99_outro") and not force_bbc_opener
   is_opener = force_bbc_opener or is_bbc_news_opener_beat(beat)
+
+  # --- 1. BRANDED SHOW OPENER (beat_00_cold_open & beat_00_intro hold seamlessly on THE AI NEWSROOM) ---
+  if is_intro:
+    _render_branded_opener_screen(slot_u, out_png)
+    return 72, 1480, CANVAS_W - 216, 60
 
   raw_reg = str(beat.get("region", "")).upper()
   region_key = raw_reg if raw_reg in THEMES else ("WEST_BENGAL" if "BENGAL" in raw_reg else ("WORLD" if "WORLD" in raw_reg else "INDIA"))
@@ -790,90 +879,6 @@ def render_fullbleed_frame(
   margin_x = 44
   content_w = CANVAS_W - margin_x * 2
   top_safe_y = 86 if (is_pink or is_owls) else 238
-
-  # --- 1. SHOW OPENER (beat_00_intro) — Full-Bleed 2050 Obsidian Stage (Zero Boxes, Zero Halftones) ---
-  if is_intro:
-    img = Image.new("RGB", (CANVAS_W, CANVAS_H), (7, 10, 18))
-    draw = ImageDraw.Draw(img)
-
-    if is_pink:
-      base_top, base_bot = (64, 20, 46), (26, 9, 24)
-      aurora_rgb = (248, 104, 164)
-      face_rgb = (255, 244, 248)
-      rule_rgb = (255, 194, 218)
-      show_sub = "Pink Bulletin"
-    elif is_owls:
-      base_top, base_bot = (12, 10, 30), (6, 5, 16)
-      aurora_rgb = (148, 88, 252)
-      face_rgb = (248, 244, 255)
-      rule_rgb = (252, 198, 38)
-      show_sub = "OWL'S BOX"
-    elif is_evening:
-      base_top, base_bot = (10, 16, 26), (6, 9, 16)
-      aurora_rgb = (234, 88, 42)
-      face_rgb = (246, 250, 255)
-      rule_rgb = (234, 96, 52)
-      show_sub = "QUICK EVENING BITES"
-    else:
-      base_top, base_bot = (9, 15, 28), (5, 8, 16)
-      aurora_rgb = (218, 34, 58)
-      face_rgb = (246, 250, 255)
-      rule_rgb = (250, 198, 34)
-      show_sub = "MORNING RISER"
-
-    for ry in range(CANVAS_H):
-      t = ry / CANVAS_H
-      draw.line(
-          [(0, ry), (CANVAS_W, ry)],
-          fill=(
-              int(base_top[0] + (base_bot[0] - base_top[0]) * t),
-              int(base_top[1] + (base_bot[1] - base_top[1]) * t),
-              int(base_top[2] + (base_bot[2] - base_top[2]) * t),
-          ),
-      )
-
-    # Volumetric 2050 studio aurora bloom (edge-to-edge, zero borders)
-    aurora = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(aurora)
-    ad.ellipse([-140, 340, CANVAS_W + 140, 1340], fill=(*aurora_rgb, 68))
-    ad.ellipse([180, 560, CANVAS_W - 180, 1140], fill=(255, 255, 255, 24))
-    aurora = aurora.filter(ImageFilter.GaussianBlur(130))
-    img = Image.alpha_composite(img.convert("RGBA"), aurora).convert("RGB")
-    if is_pink:
-      _draw_pink_botanical_accents(img)
-    elif is_owls:
-      _draw_owls_geometric_accents(img)
-    draw = ImageDraw.Draw(img)
-
-    # Monumental edge-to-edge 2050 studio typography
-    disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
-    f_top = load_font(54, bold=True, style="casual_body" if (is_pink or is_owls) else "pro_mono")
-    f_main = load_font(126, bold=True, style=disp_style)
-    f_sub = load_font(28, bold=True, style="casual_hand" if (is_pink or is_owls) else "pro_mono")
-
-    t1, t2 = "THE AI", "NEWSROOM"
-    w1 = _tracked_text_width(draw, t1, f_top, tracking=16.0)
-    bb2 = draw.textbbox((0, 0), t2, font=f_main)
-    w2, h2 = bb2[2] - bb2[0], bb2[3] - bb2[1]
-
-    mid_y = 850
-    y1 = mid_y - 126
-    y2 = mid_y - 36 - bb2[1]
-    x1 = (CANVAS_W - w1) // 2
-    x2 = (CANVAS_W - w2) // 2 - bb2[0]
-
-    draw.rounded_rectangle([CANVAS_W // 2 - 220, y1 - 36, CANVAS_W // 2 + 220, y1 - 31], radius=3, fill=rule_rgb)
-    _draw_tracked_text(draw, (x1 + 3, y1 + 4), t1, f_top, (4, 6, 12), tracking=16.0)
-    _draw_tracked_text(draw, (x1, y1), t1, f_top, rule_rgb, tracking=16.0)
-    draw.text((x2 + 4, y2 + 6), t2, font=f_main, fill=(4, 6, 12))
-    draw.text((x2, y2), t2, font=f_main, fill=face_rgb)
-    draw.rounded_rectangle([CANVAS_W // 2 - 220, mid_y + h2 + 24, CANVAS_W // 2 + 220, mid_y + h2 + 29], radius=3, fill=rule_rgb)
-
-    ws = _tracked_text_width(draw, show_sub, f_sub, tracking=7.0)
-    _draw_tracked_text(draw, ((CANVAS_W - ws) // 2, mid_y + h2 + 54), show_sub, f_sub, (215, 226, 244), tracking=7.0)
-
-    img.save(out_png)
-    return 72, 1480, CANVAS_W - 216, 60
 
   # --- 2. FULL-BLEED STORY / SEGMENT OPENER ---
   if is_opener:
@@ -1934,7 +1939,7 @@ def animate_beat_clip_ffmpeg(
     )
 
   hold_dur = max(0.4, dur - flip_dur - opener_dur - mid_flip_dur)
-  m_mode = motion_idx % 4
+  m_mode = 1 if beat.get("beat_id") == "beat_00_cold_open" else (motion_idx % 4)
   if m_mode == 0:
     post_fx = (
         f"scale=w='trunc({CANVAS_W}*(1+0.014*t/{hold_dur:.3f})/2)*2':"

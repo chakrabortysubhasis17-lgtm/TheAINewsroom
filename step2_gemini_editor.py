@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from email.utils import parsedate_to_datetime
+import hashlib
 import json
 import os
 import re
@@ -182,37 +183,62 @@ def fetch_live_india_weather() -> dict:
   }
   print(f"[Step 2 | Weather] Fetching live 2-day Open-Meteo forecast for {len(cities)} stations (4 Kolkata zones + 13 cities)...", flush=True)
 
-  def _fetch_one(city: str, lat: float, lon: float) -> tuple[str, dict | None]:
-    try:
-      url = (
-          f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-          f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m"
-          f"&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-          f"&timezone=Asia%2FKolkata&forecast_days=2"
-      )
-      r = requests.get(url, timeout=7).json()
-      cur = r.get("current", {})
-      daily = r.get("daily", {})
-      return city, {
-          "humidity_pct": cur.get("relative_humidity_2m"),
-          "wind_kmh": cur.get("wind_speed_10m"),
-          "last_night_or_tonight_chill_min_c": (daily.get("temperature_2m_min") or [None])[0],
-          "today_afternoon_warm_max_c": (daily.get("temperature_2m_max") or [None])[0],
-          "today_rain_prob_pct": (daily.get("precipitation_probability_max") or [None])[0],
-          "tomorrow_morning_chill_min_c": (daily.get("temperature_2m_min") or [None, None])[1],
-          "tomorrow_afternoon_warm_max_c": (daily.get("temperature_2m_max") or [None, None])[1],
-          "tomorrow_rain_prob_pct": (daily.get("precipitation_probability_max") or [None, None])[1],
-      }
-    except Exception:
-      return city, None
+  def _parse_om(r: dict) -> dict:
+    cur = r.get("current", {})
+    daily = r.get("daily", {})
+    return {
+        "humidity_pct": cur.get("relative_humidity_2m"),
+        "wind_kmh": cur.get("wind_speed_10m"),
+        "last_night_or_tonight_chill_min_c": (daily.get("temperature_2m_min") or [None])[0],
+        "today_afternoon_warm_max_c": (daily.get("temperature_2m_max") or [None])[0],
+        "today_rain_prob_pct": (daily.get("precipitation_probability_max") or [None])[0],
+        "tomorrow_morning_chill_min_c": (daily.get("temperature_2m_min") or [None, None])[1],
+        "tomorrow_afternoon_warm_max_c": (daily.get("temperature_2m_max") or [None, None])[1],
+        "tomorrow_rain_prob_pct": (daily.get("precipitation_probability_max") or [None, None])[1],
+    }
 
   raw_map: dict[str, dict] = {}
-  with ThreadPoolExecutor(max_workers=9) as w_pool:
-    futs = [w_pool.submit(_fetch_one, city, lat, lon) for city, (lat, lon) in cities.items()]
-    for fut in as_completed(futs):
-      c_name, payload = fut.result()
-      if payload:
-        raw_map[c_name] = payload
+  city_items = list(cities.items())
+  # 1. Single batched Open-Meteo call fetches all 17 stations at once (avoids free-API 429 concurrency limits)
+  try:
+    lats = ",".join(str(lat) for _, (lat, _) in city_items)
+    lons = ",".join(str(lon) for _, (_, lon) in city_items)
+    batch_url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lats}&longitude={lons}"
+        f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m"
+        f"&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+        f"&timezone=Asia%2FKolkata&forecast_days=2"
+    )
+    resp_b = requests.get(batch_url, timeout=12)
+    if resp_b.status_code == 200:
+      data_b = resp_b.json()
+      if isinstance(data_b, list) and len(data_b) == len(city_items):
+        for (c_name, _), item_b in zip(city_items, data_b):
+          if isinstance(item_b, dict) and item_b.get("daily"):
+            raw_map[c_name] = _parse_om(item_b)
+  except Exception:
+    pass
+
+  # 2. Gentle sequential retry fallback ONLY for any station still missing
+  missing_cities = [(c, coords) for c, coords in city_items if c not in raw_map]
+  for city, (lat, lon) in missing_cities:
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+        f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m"
+        f"&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+        f"&timezone=Asia%2FKolkata&forecast_days=2"
+    )
+    for attempt in range(2):
+      try:
+        r = requests.get(url, timeout=8)
+        if r.status_code == 200:
+          j = r.json()
+          if isinstance(j, dict) and j.get("daily"):
+            raw_map[city] = _parse_om(j)
+            break
+      except Exception:
+        pass
+      time.sleep(0.5 * (attempt + 1))
 
   # Preserve clean Kolkata-first order
   results = {city: raw_map[city] for city in cities if city in raw_map}
@@ -322,23 +348,243 @@ def fetch_live_nse_movers() -> dict:
   }
 
 
+def _parse_inr_int(raw: str) -> int:
+  s = re.sub(r"\.\d+", "", str(raw or ""))
+  digits = re.sub(r"[^\d]", "", s)
+  return int(digits) if digits else 0
+
+
+def _scrape_kolkata_bullion_live() -> dict:
+  """Fetches exact live Kolkata 24K/22K Gold (10g) & Silver (1kg) from neutral financial benchmarks (Groww -> Goodreturns -> IBJA)."""
+  hdrs = {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "Accept-Language": "en-IN,en;q=0.9",
+  }
+  found: dict = {}
+
+  # Tier 1: Groww Kolkata Gold & Silver (neutral financial rate benchmark)
+  try:
+    r_gg = requests.get("https://groww.in/gold-rates/gold-rate-today-in-kolkata", headers=hdrs, timeout=7)
+    if r_gg.status_code == 200:
+      soup = BeautifulSoup(r_gg.text, "html.parser")
+      for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) >= 3 and re.match(r"^\s*10\s*gram", cells[0], re.I):
+          m24 = re.search(r"₹?\s*([\d,]{5,8}(?:\.\d+)?)", cells[1])
+          m22 = re.search(r"₹?\s*([\d,]{5,8}(?:\.\d+)?)", cells[2])
+          v24 = _parse_inr_int(m24.group(1)) if m24 else 0
+          v22 = _parse_inr_int(m22.group(1)) if m22 else 0
+          if 50000 <= v24 <= 350000:
+            found["gold_24k_10g_inr_est"] = v24
+            found["rate_source"] = "GROWW_KOLKATA"
+          if 45000 <= v22 <= 330000:
+            found["gold_22k_10g_inr_est"] = v22
+          if found.get("gold_24k_10g_inr_est"):
+            break
+  except Exception:
+    pass
+
+  try:
+    r_gs = requests.get("https://groww.in/silver-rates/silver-rates-in-kolkata", headers=hdrs, timeout=7)
+    if r_gs.status_code == 200:
+      soup = BeautifulSoup(r_gs.text, "html.parser")
+      for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) >= 2 and re.match(r"^\s*(?:1\s*kg|1000\s*gram)", cells[0], re.I):
+          m_px = re.search(r"₹?\s*([\d,]{5,8}(?:\.\d+)?)", cells[1])
+          val = _parse_inr_int(m_px.group(1)) if m_px else 0
+          if 50000 <= val <= 450000:
+            found["silver_1kg_inr_est"] = val
+            break
+  except Exception:
+    pass
+
+  # Tier 2: Goodreturns Kolkata (fills any missing 24K / 22K / Silver)
+  if not found.get("gold_24k_10g_inr_est"):
+    try:
+      r_g = requests.get("https://www.goodreturns.in/gold-rates/kolkata.html", headers=hdrs, timeout=7)
+      if r_g.status_code == 200:
+        soup = BeautifulSoup(r_g.text, "html.parser")
+        for tbl in soup.find_all("table"):
+          t_txt = tbl.get_text(" ", strip=True)
+          is_24 = bool(re.search(r"24\s*(?:Carat|Karat|K)\b", t_txt, re.I))
+          is_22 = bool(re.search(r"22\s*(?:Carat|Karat|K)\b", t_txt, re.I))
+          if not (is_24 ^ is_22):
+            prev_h = tbl.find_previous(["h1", "h2", "h3", "h4", "div", "p"])
+            h_txt = prev_h.get_text(" ", strip=True) if prev_h else ""
+            is_24 = bool(re.search(r"24\s*(?:Carat|Karat|K)\b", h_txt, re.I))
+            is_22 = bool(re.search(r"22\s*(?:Carat|Karat|K)\b", h_txt, re.I))
+          if not (is_24 ^ is_22):
+            continue
+          for tr in tbl.find_all("tr"):
+            cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+            if len(cells) >= 2 and re.match(r"^\s*10\s*gram", cells[0], re.I):
+              m_px = re.search(r"₹?\s*([\d,]{5,8})", cells[1])
+              val = _parse_inr_int(m_px.group(1)) if m_px else 0
+              if 50000 <= val <= 350000:
+                found["gold_24k_10g_inr_est" if is_24 else "gold_22k_10g_inr_est"] = val
+                found.setdefault("rate_source", "GOODRETURNS_KOLKATA")
+                break
+    except Exception:
+      pass
+
+  if not found.get("silver_1kg_inr_est"):
+    try:
+      r_s = requests.get("https://www.goodreturns.in/silver-rates/kolkata.html", headers=hdrs, timeout=7)
+      if r_s.status_code == 200:
+        soup = BeautifulSoup(r_s.text, "html.parser")
+        for tr in soup.find_all("tr"):
+          cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+          if len(cells) >= 2 and re.match(r"^\s*(?:1\s*kg|1000\s*gram)", cells[0], re.I):
+            m_px = re.search(r"₹?\s*([\d,]{5,8})", cells[1])
+            val = _parse_inr_int(m_px.group(1)) if m_px else 0
+            if 50000 <= val <= 450000:
+              found["silver_1kg_inr_est"] = val
+              break
+    except Exception:
+      pass
+
+  # Tier 3: IBJA official India bullion association benchmark
+  if not (found.get("gold_24k_10g_inr_est") and found.get("silver_1kg_inr_est")):
+    try:
+      r_ib = requests.get("https://ibjarates.com/", headers=hdrs, timeout=7)
+      if r_ib.status_code == 200:
+        plain = re.sub(r"\s+", " ", BeautifulSoup(r_ib.text, "html.parser").get_text(" ", strip=True))
+        m999 = re.search(r"Fine\s*Gold\s*\(?999\)?[^\d]{1,25}([\d,]{5,7})", plain, re.I)
+        m916 = re.search(r"22K\s*\(?916\)?[^\d]{1,25}([\d,]{5,7})", plain, re.I)
+        msil = re.search(r"Silver\s*\(?999\)?[^\d]{1,25}([\d,]{5,7})", plain, re.I)
+        if m999 and not found.get("gold_24k_10g_inr_est"):
+          v = _parse_inr_int(m999.group(1))
+          if 50000 <= v <= 350000:
+            found["gold_24k_10g_inr_est"] = v
+            found["rate_source"] = "IBJA_INDIA"
+        if m916 and not found.get("gold_22k_10g_inr_est"):
+          v = _parse_inr_int(m916.group(1))
+          if 45000 <= v <= 330000:
+            found["gold_22k_10g_inr_est"] = v
+        if msil and not found.get("silver_1kg_inr_est"):
+          v = _parse_inr_int(msil.group(1))
+          if 50000 <= v <= 450000:
+            found["silver_1kg_inr_est"] = v
+    except Exception:
+      pass
+
+  # Platinum (Kolkata): Goodreturns Kolkata -> BankBazaar Kolkata
+  try:
+    r_pt = requests.get("https://www.goodreturns.in/platinum-rate-in-kolkata.html", headers=hdrs, timeout=7)
+    if r_pt.status_code == 200:
+      soup = BeautifulSoup(r_pt.text, "html.parser")
+      for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) >= 2 and re.match(r"^\s*10(?:\s*gram(?:s)?)?\s*$", cells[0], re.I):
+          m_px = re.search(r"₹?\s*([\d,]{4,7})", cells[1])
+          val = _parse_inr_int(m_px.group(1)) if m_px else 0
+          if 20000 <= val <= 150000:
+            found["platinum_10g_inr_est"] = val
+            found["platinum_1g_inr_est"] = round(val / 10)
+            found["platinum_source"] = "GOODRETURNS_KOLKATA"
+            break
+  except Exception:
+    pass
+
+  if not found.get("platinum_10g_inr_est"):
+    try:
+      r_pb = requests.get("https://www.bankbazaar.com/platinum-price-kolkata.html", headers=hdrs, timeout=7)
+      if r_pb.status_code == 200:
+        plain = re.sub(r"\s+", " ", BeautifulSoup(r_pb.text, "html.parser").get_text(" ", strip=True))
+        m_pt10 = re.search(r"10\s*Grams?\)?\s*[:\-]?\s*₹\s*([\d,]{4,7})", plain, re.I)
+        val = _parse_inr_int(m_pt10.group(1)) if m_pt10 else 0
+        if 20000 <= val <= 150000:
+          found["platinum_10g_inr_est"] = val
+          found["platinum_1g_inr_est"] = round(val / 10)
+          found["platinum_source"] = "BANKBAZAAR_KOLKATA"
+    except Exception:
+      pass
+
+  # Diamond (Kolkata): Daily 1-carat studded/melee benchmark + verified 4Cs solitaire ranges
+  try:
+    r_dm = requests.get("https://www.gold-rate.co.in/diamond-rates/kolkata-diamond-rate-today/", headers=hdrs, timeout=7)
+    if r_dm.status_code == 200:
+      soup = BeautifulSoup(r_dm.text, "html.parser")
+      for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) >= 2 and re.match(r"^\s*1\s*Carat\s*$", cells[0], re.I):
+          m_px = re.search(r"(?:Rs\.?|₹)\s*([\d,]{5,8}(?:\.\d+)?)", cells[1], re.I)
+          val = _parse_inr_int(m_px.group(1)) if m_px else 0
+          if 25000 <= val <= 250000:
+            found["diamond_1ct_base_inr"] = val
+            found["diamond_source"] = "KOLKATA_DIAMOND_BENCHMARK"
+            break
+  except Exception:
+    pass
+
+  # Sanity check 22K vs 24K ratio (must be ~91.6%)
+  if found.get("gold_24k_10g_inr_est"):
+    g24 = found["gold_24k_10g_inr_est"]
+    g22 = found.get("gold_22k_10g_inr_est", 0)
+    if not (0.89 * g24 <= g22 <= 0.94 * g24):
+      found["gold_22k_10g_inr_est"] = round(g24 * 0.916)
+  return found
+
+
 def fetch_live_bullion_inr() -> dict:
-  print("[Step 2 | Bullion] Fetching live Gold, Silver & USD/INR quotes...", flush=True)
+  print("[Step 2 | Bullion] Fetching live Kolkata Gold, Silver, Platinum & Diamond + USD/INR cues...", flush=True)
+  live_kol = _scrape_kolkata_bullion_live()
   gold_usd = fetch_yahoo_quote("GC=F")
   silver_usd = fetch_yahoo_quote("SI=F")
+  plat_usd = fetch_yahoo_quote("PL=F")
   usdinr = fetch_yahoo_quote("INR=X")
   fx = usdinr.get("price", 84.5)
-  out = {"usd_inr": fx}
-  if gold_usd.get("price"):
-    inr_per_10g_24k = round((gold_usd["price"] * fx / 31.1035) * 10 * 1.092)
-    inr_per_10g_22k = round(inr_per_10g_24k * 0.916)
+  out = {
+      "usd_inr": fx,
+      "rate_source": live_kol.get("rate_source", "COMEX_KOLKATA_CALIBRATED"),
+  }
+
+  if live_kol.get("gold_24k_10g_inr_est"):
+    out["gold_24k_10g_inr_est"] = live_kol["gold_24k_10g_inr_est"]
+    out["gold_22k_10g_inr_est"] = live_kol["gold_22k_10g_inr_est"]
+  elif gold_usd.get("price"):
+    inr_per_10g_24k = round((gold_usd["price"] * fx / 31.1035) * 10 * 1.168)
     out["gold_24k_10g_inr_est"] = inr_per_10g_24k
-    out["gold_22k_10g_inr_est"] = inr_per_10g_22k
+    out["gold_22k_10g_inr_est"] = round(inr_per_10g_24k * 0.916)
+  if gold_usd.get("price"):
     out["gold_global_change_pct"] = gold_usd.get("change_pct")
+
+  if live_kol.get("silver_1kg_inr_est"):
+    out["silver_1kg_inr_est"] = live_kol["silver_1kg_inr_est"]
+  elif silver_usd.get("price"):
+    out["silver_1kg_inr_est"] = round((silver_usd["price"] * fx / 31.1035) * 1000 * 1.245)
   if silver_usd.get("price"):
-    inr_per_kg = round((silver_usd["price"] * fx / 31.1035) * 1000 * 1.092)
-    out["silver_1kg_inr_est"] = inr_per_kg
     out["silver_global_change_pct"] = silver_usd.get("change_pct")
+
+  if live_kol.get("platinum_10g_inr_est"):
+    out["platinum_10g_inr_est"] = live_kol["platinum_10g_inr_est"]
+    out["platinum_1g_inr_est"] = live_kol["platinum_1g_inr_est"]
+  elif plat_usd.get("price"):
+    pt_10g = round((plat_usd["price"] * fx / 31.1035) * 10 * 1.005)
+    out["platinum_10g_inr_est"] = pt_10g
+    out["platinum_1g_inr_est"] = round(pt_10g / 10)
+  if plat_usd.get("price"):
+    out["platinum_global_change_pct"] = plat_usd.get("change_pct")
+
+  # Diamond (1 Carat): Kolkata studded/melee base + transparent 4Cs Natural & Lab-Grown solitaire ranges
+  out["diamond_1ct_base_inr"] = live_kol.get("diamond_1ct_base_inr", 65000)
+  out["diamond_1ct_natural_solitaire_inr"] = "₹2.6L - ₹3.8L (G-I, SI-VS)"
+  out["diamond_1ct_lab_grown_inr"] = "₹35,000 - ₹55,000 (IGI)"
+  out["diamond_pricing_note"] = "Diamond rates vary by 4Cs (Cut, Color, Clarity, Carat); 3% GST & making charges extra."
+
+  def _fmt_px(v):
+    return f"{v:,}" if isinstance(v, (int, float)) else "--"
+
+  print(
+      f"[Step 2 | Bullion] Source={out['rate_source']} | "
+      f"24K=₹{_fmt_px(out.get('gold_24k_10g_inr_est'))} | "
+      f"22K=₹{_fmt_px(out.get('gold_22k_10g_inr_est'))} | "
+      f"Silver=₹{_fmt_px(out.get('silver_1kg_inr_est'))}/kg | "
+      f"Platinum=₹{_fmt_px(out.get('platinum_10g_inr_est'))}/10g | "
+      f"Diamond 1ct Base=₹{_fmt_px(out.get('diamond_1ct_base_inr'))}",
+      flush=True,
+  )
   return out
 
 
@@ -424,10 +670,10 @@ def _build_story_search_query(st: dict, primary_title: str) -> str:
 
 
 def _discover_external_story_sources(
-    st: dict, primary_title: str, seen_domains: set[str], max_extra: int = 4
+    st: dict, primary_title: str, seen_domains: set[str], max_extra: int = 4, custom_query: str = ""
 ) -> List[dict]:
-  """Fans out across Google News RSS (IN English + Bengali for WB) & Bing News RSS for multi-outlet depth."""
-  query = _build_story_search_query(st, primary_title)
+  """Fans out across Google News RSS (IN English + Bengali for WB) & Bing News RSS for outlet-neutral depth."""
+  query = custom_query.strip() if custom_query.strip() else _build_story_search_query(st, primary_title)
   if len(query) < 6 or max_extra <= 0:
     return []
 
@@ -440,7 +686,11 @@ def _discover_external_story_sources(
     feed_urls.insert(1, ("Google News BN", f"https://news.google.com/rss/search?q={q_enc}+when:2d&hl=bn&gl=IN&ceid=IN:bn"))
 
   hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"}
-  ref_txt = f"{primary_title} {st.get('flashpoint_summary', '')} {st.get('category_slug', '')}"
+  ref_txt = (
+      custom_query
+      if custom_query.strip()
+      else f"{primary_title} {st.get('flashpoint_summary', '')} {st.get('category_slug', '')}"
+  )
   ref_low = ref_txt.lower()
   ref_tok = normalize_tokens(ref_txt)
 
@@ -540,17 +790,24 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
           "url": str(rec.get("url") or "").strip(),
       })
 
-    # Internal DB cross-match for any extra outlets covering the same story
-    ref_t = primary_title or str(st.get("flashpoint_summary") or "")
-    ref_low, ref_tok = ref_t.lower(), normalize_tokens(ref_t)
-    if ref_tok:
+    sub_angles = [str(x).strip() for x in (st.get("bundled_sub_angles") or []) if str(x).strip()][:3]
+    target_cap = 8 if sub_angles else 6
+
+    # 1. Internal DB cross-match for primary story AND every bundled micro-news sub-angle
+    ref_queries = [primary_title or str(st.get("flashpoint_summary") or "")] + sub_angles
+    for q_idx, rq in enumerate(ref_queries):
+      r_low, r_tok = rq.lower(), normalize_tokens(rq)
+      if not r_tok:
+        continue
+      added_for_angle = 0
+      angle_limit = 3 if q_idx == 0 else 2
       for cand, c_low, c_tok in recent_indexed:
-        if len(items) >= 5:
+        if len(items) >= target_cap or added_for_angle >= angle_limit:
           break
         dom = urlparse(str(cand.get("url") or "")).netloc.replace("www.", "").lower()
         if not dom or dom in seen_domains:
           continue
-        if _fast_headlines_match(c_low, c_tok, ref_low, ref_tok, threshold=0.45):
+        if _fast_headlines_match(c_low, c_tok, r_low, r_tok, threshold=0.42):
           seen_domains.add(dom)
           items.append({
               "source": cand.get("source", ""),
@@ -558,13 +815,24 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
               "summary": cand.get("summary", ""),
               "url": str(cand.get("url") or "").strip(),
           })
+          added_for_angle += 1
 
-    # External multi-source RSS fan-out (Google News IN/BN + Bing News)
-    if expand_external and len(items) < 5:
-      ext_items = _discover_external_story_sources(st, primary_title, seen_domains, max_extra=5 - len(items))
-      items.extend(ext_items)
+    # 2. External outlet-neutral RSS fan-out for primary story + each bundled micro-angle (e.g. both EB & MB games)
+    if expand_external:
+      if len(items) < 5:
+        ext_main = _discover_external_story_sources(st, primary_title, seen_domains, max_extra=5 - len(items))
+        items.extend(ext_main)
+      for sub_q in sub_angles:
+        if len(items) >= target_cap:
+          break
+        clean_sub_q = " ".join(w for w in re.findall(r"[A-Za-z0-9]{2,}", sub_q) if w.lower() not in STOPWORDS)[:8]
+        if len(clean_sub_q) >= 6:
+          ext_sub = _discover_external_story_sources(
+              st, primary_title, seen_domains, max_extra=2, custom_query=clean_sub_q
+          )
+          items.extend(ext_sub)
 
-    story_sources[rk] = items[:6]
+    story_sources[rk] = items[:target_cap]
     for it in story_sources[rk]:
       u = it["url"]
       if u.startswith("http") and "#" not in u and u not in urls_to_fetch:
@@ -787,6 +1055,15 @@ class PrioritizedStoryBrief(BaseModel):
           "Leave '' for brand-new stories."
       ),
   )
+  bundled_sub_angles: List[str] = Field(
+      default_factory=list,
+      description=(
+          "2 to 3 crisp micro-story sub-angles/parallel events clubbed into this ONE compact slot so the pre-articulation "
+          "fetcher gathers full details on every angle (e.g. ['East Bengal vs Bengaluru FC match result & goals', "
+          "'Mohun Bagan vs Mumbai City match result & ISL standings'], or ['Bengal monthly power billing rollout', "
+          "'Milk price hike alert']). Leave [] only if strictly single-angle."
+      ),
+  )
   key_metrics_or_facts: List[str]
 
 
@@ -832,9 +1109,9 @@ class DialogueTurn(BaseModel):
   line: str = Field(
       description=(
           "Tightly punctuated, expressive Kolkata Indian English using natural contractions ('let's', 'that's', 'it's', 'don't', 'you'll'). "
-          "Actively use our full punctuation toolkit for real voice acting: '...' for suspense/thinking space ('Wait... here's the catch.'), "
-          "'—' for sharp pivots ('Sounds cheap—until you check the fine print.'), '?!' for disbelief ('Twenty-eight crore?!'), '?' for hooks, "
-          "'!' for punch, ':' before reveals, ';' for sharp contrasts, and tight ',' beats every 4-8 words so ZERO long run-on sentences exist! "
+          "Actively use our full punctuation toolkit for real voice acting: '...' for suspense/thinking space, '—' for sharp pivots, "
+          "'?!' for disbelief, '?' for hooks, '!' for punch, ':' before reveals, ';' for sharp contrasts, and tight ',' beats every 4-8 words. "
+          "NEVER spam 'Wait...' or 'Hold on—' across turns—vary naturally using today's randomized pivot cues or clean direct speech! "
           "Write numbers/ratings/temps as CRISP DIGITS (e.g. '8.5/10', '25.1°C', '68%'). NEVER start a turn with the speaker's own name."
       )
   )
@@ -1174,22 +1451,116 @@ Rank and prioritize EVERY practical suggestion using this strict accessibility m
 - **STRICT SILENT WEIGHTING & SISTER HIERARCHY:** NEVER speak internal ranking labels (`1.5x`, `1.3x`, `1.1x`, `BENGALI_HOME`) aloud in dialogue! On Pink Bulletin, **NANDINI is strictly the elder sister (`Didi`)** and **SOHINI is strictly the younger sister**—Nandini NEVER calls Sohini *"Didi"*!
 """
 
+CONVERSATIONAL_PIVOT_POOL = [
+    # Skeptical pushback & reality checks
+    "Pause for a second...",
+    "Look closer—",
+    "Not so fast—",
+    "Seriously though—",
+    "Here's the catch—",
+    "Let's be real...",
+    "Ask yourself—",
+    "Think about that...",
+    "Quick reality check—",
+    "Fair question—",
+    "Sounds neat—until...",
+    "Read the fine print—",
+    # Twist & deeper layer reveals
+    "And here's the twist...",
+    "Turns out...",
+    "Dig a little deeper...",
+    "What nobody noticed...",
+    "Now comes the kicker...",
+    "Behind the scenes...",
+    "Here's where it flips—",
+    "On the ground, though—",
+    "Compare the two numbers...",
+    "Look at the timing...",
+    "One detail stood out—",
+    "What changed overnight?",
+    "That's not even the biggest part—",
+    "Notice the pattern?",
+    # Conversational co-host hooks & transitions
+    "Picture this...",
+    "Listen to this part...",
+    "Makes you wonder...",
+    "Big question now—",
+    "Here's the real test...",
+    "Fair point, yet—",
+    "Right on cue...",
+    "Before you jump in—",
+    "Now switch angles...",
+    "That raises one sharp question—",
+    "Step back for a second...",
+    "Look at who pays—",
+    "Funny thing is...",
+    "Bottom line—",
+]
+
+SAVE_CHECKPOINT_POOL = {
+    "NEWS": [
+        "Running short on time? Bookmark this reel—we still have {topics} ahead.",
+        "Mid-rush right now? Save this reel for your commute—{topics} are coming up.",
+        "Need these numbers later? Tap save right here—we still have {topics} next.",
+        "Before your day gets noisy, save this reel—{topics} are still ahead.",
+        "Catch the rest anytime—bookmark this reel now for {topics} coming up.",
+        "Busy morning ahead? Save this reel first—we still have {topics} lined up.",
+        "Keep today's numbers handy—save this reel before we jump into {topics}.",
+        "Don't lose this update—hit save now, with {topics} still to come.",
+        "Short on minutes right now? Save this reel—{topics} are right around the corner.",
+        "Stepping out the door? Bookmark this reel so you don't miss {topics} ahead.",
+        "Want to revisit today's rates later? Save this reel—{topics} are next.",
+        "Pause and bookmark this reel—we still have {topics} packed right behind this.",
+    ],
+    "PINK_BULLETIN": [
+        "Juggling work or chores? Bookmark this reel—we still have {topics} coming up.",
+        "Want these recipes and styling tricks later? Hit save now—{topics} are ahead.",
+        "Short on time this afternoon? Save this reel—we still have {topics} lined up.",
+        "Keep these hacks handy for the weekend—save this reel before {topics} kick in.",
+        "Stepping into a call? Bookmark this reel so you don't miss {topics} next.",
+        "Need these steps for tonight's routine? Tap save—{topics} are right ahead.",
+    ],
+    "OWLS_BOX": [
+        "Eyes getting heavy already? Bookmark this reel—we still have {topics} ahead.",
+        "Half-asleep on the couch? Save this reel for tomorrow—{topics} are coming up.",
+        "Need this watchlist later? Tap save right here—{topics} are lined up next.",
+        "Fading out tonight? Bookmark this reel now so you catch {topics} anytime.",
+        "Keep tonight's picks handy—save this reel before we jump into {topics}.",
+        "Too tired to take notes? Hit save now—{topics} are right around the corner.",
+    ],
+}
+
+
+def pick_randomized_pivots(seed_key: str, count: int = 3, exclude: Optional[set[str]] = None) -> List[str]:
+  import random as _rnd
+  pool = [p for p in CONVERSATIONAL_PIVOT_POOL if not exclude or p not in exclude]
+  if len(pool) < count:
+    pool = list(CONVERSATIONAL_PIVOT_POOL)
+  seed_int = int(hashlib.md5(seed_key.encode("utf-8")).hexdigest()[:8], 16)
+  rng = _rnd.Random(seed_int)
+  return rng.sample(pool, min(count, len(pool)))
+
+
+def pick_save_checkpoint_line(slot: str, edition_id: str, topics_text: str) -> str:
+  key = slot if slot in SAVE_CHECKPOINT_POOL else "NEWS"
+  opts = SAVE_CHECKPOINT_POOL[key]
+  idx = int(hashlib.md5(f"{edition_id}:save:{key}".encode("utf-8")).hexdigest()[:8], 16) % len(opts)
+  return opts[idx].format(topics=topics_text)
+
+
 EXPRESSIVE_PUNCTUATION_RULE = """
 ### TIGHT EXPRESSIVE PUNCTUATION PALETTE (VOICE-ACTING ENGINE — MANDATORY IN `dialogue_turns[].line` & `narration`):
 Our audio engine reads every punctuation mark to drive real voice acting (pauses, pitch lifts, speed shifts, and vocal emphasis). **NEVER write flat 18-word run-on sentences**—break thoughts into tight **4–9 word punctuated beats** using this exact 8-mark palette:
-1. **`...` (Ellipsis — Dramatic Space / Thinking Pause):** Use **1 to 3 times per beat** to carve genuine breathing space before a twist, big number, emotional landing, or quiet punchline (*"Wait... it gets even crazier."*, *"Fifty-seven workers... trapped in total darkness."*, *"And the real catch... nobody noticed it till midnight."*). Never spam `...` on every 2 words.
-2. **`—` (Em-Dash — Sharp Pivot / Interruption):** Use for sudden mid-sentence turns, reality checks, or breaking into a thought (*"Looks like a bargain—until you check the hidden fee."*, *"Hold on—why did police wait 36 hours?"*).
-3. **`?!` (Interrobang — Shock, Disbelief & Playful Pushback):** Use whenever a host is genuinely surprised, skeptical, or teasing (*"Twenty-eight crore for one bowler?!"*, *"Wait, seriously?!"*).
+1. **`...` (Ellipsis — Dramatic Space / Thinking Pause):** Use **1 to 3 times per beat** to carve genuine breathing space before a twist, big number, emotional landing, or quiet punchline (*"Fifty-seven workers... trapped in total darkness."*, *"Turns out... nobody checked the roster till midnight."*). Never spam `...` on every 2 words.
+2. **`—` (Em-Dash — Sharp Pivot / Interruption):** Use for sudden mid-sentence turns, reality checks, or breaking into a thought (*"Looks like a bargain—until you check the hidden fee."*, *"Look closer—why did police wait 36 hours?"*).
+3. **`?!` (Interrobang — Shock, Disbelief & Playful Pushback):** Use whenever a host is genuinely surprised, skeptical, or teasing (*"Twenty-eight crore for one bowler?!"*, *"Minus twenty degrees?!"*).
 4. **`?` (Question Mark — Rising Curiosity):** Use on hooks, audience dilemmas, and conversational banter.
 5. **`!` (Exclamation — Energy & Punch):** Use on breakthroughs, verdicts, and warm laughs (keep somber/tragic news restrained—favor `...` and `—` over `!` on deaths/disasters).
 6. **`:` (Colon — Setup Before Reveal):** Use right before a rule, takeaway, or number (*"Simple rule: never skip this step."*, *"Here's the catch: ..."*).
 7. **`;` (Semicolon — Sharp Contrast):** Use to place two opposing facts back-to-back (*"Official numbers look calm; ground reports tell a very different story."*).
 8. **`,` (Comma — Tight Breathing Rhythm):** Place intentional commas around names, side-remarks, and transitions so speech never rushes or slurs.
+- **STRICT ANTI-MONOTONY RULE:** NEVER start multiple turns with `"Wait..."` or `"Hold on..."`! Most turns should dive straight into the fact, question, or name, reserving at most 1–2 varied conversational pivots per story.
 - **CARD HYGIENE:** Keep `...`, `?!`, and `—` strictly inside **spoken `dialogue_turns[].line` and `narration`**—keep `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` crisp and clean!
-"""
-
-RETENTION_3S_20S_60S_RULE = """
-   - **NEVER use Hindi words** (`nariyal tel`, `dahi`, `haldi`, `shaadi`, `yaar`, `accha`) when Kolkata Bengali applies.
 """
 
 RETENTION_3S_20S_60S_RULE = """
@@ -1198,7 +1569,7 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
 
 1. **THE OPEN-LOOP LADDER (PLANT AN END-OF-REEL PAYOFF AT 0:00 AND ESCALATE MID-REEL):**
    - **`intro_beat` (0:00–0:04 — Sensory Scene + End-of-Reel Payoff Hook):** Never read a boring table of contents (*"Today on..."*). Drop viewers straight into a lived human scene AND plant ONE concrete payoff waiting near the end (*"...plus wait till the end for the one Dalal Street stock to avoid tomorrow and tonight's 20-minute dinner!"* or *"...plus stay till the bonus story that will give you goosebumps!"*).
-   - **Mid-Reel Re-Hook (Segments #2 & #4):** Briefly remind viewers the big payoff is still ahead (*"Hold on—before we get to that stock warning / bonus hero, wait till you see what just broke..."*).
+   - **Mid-Reel Re-Hook (Segments #2 & #4):** Briefly remind viewers the big payoff is still ahead using fresh varied phrasing (*"Before we get to that stock warning / bonus hero, look at what just broke..."*).
 
 2. **ZERO EXIT RAMPS ("BUT / THEREFORE" HANDOFF — BAN FINISHED-SOUNDING ENDINGS!):**
    - Viewers swipe during the 1-second exhale when a story sounds wrapped up (*"We'll keep watching this closely"*, *"He's such a role model"*, *"It feels like a dream"*).
@@ -1206,11 +1577,11 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
 
 3. **THE MATTRESS RULE (SENSORY FEELING FIRST -> HIDDEN TWIST -> WALLET/LIFE PAYOFF):**
    - **0–3s (Beat 1, Turn 1):** Put the viewer inside the physical moment BEFORE dry names or institutions (waking up on a chilly Kolkata Sunday, staring at a cancelled holiday PNR, fighting winter lip cracks in harsh AC).
-   - **~20s (Beat 2):** Flip expectations with a *"Wait, seriously?"* catch, hidden backstory, official-vs-ground contrast, or concrete number (`₹17 lakh`, `340 metres`, `8.5/10`).
+   - **~20s (Beat 2):** Flip expectations with a sharp catch, hidden backstory, official-vs-ground contrast, or concrete number (`₹17 lakh`, `340 metres`, `8.5/10`).
    - **~45–60s (Beat 3):** Deliver the actionable payoff and immediately fire the Zero-Exit-Ramp bridge into the next segment.
 
 4. **PING-PONG FRICTION (NO MONOLOGUES — MICRO-DISAGREEMENT EVERY 2 TURNS):**
-   - Humans rarely swipe mid-debate. Keep two voices pushing and pulling naturally: one host states the headline or hack, the co-host challenges it with a skeptical Kolkata reality check (*"Wait, does that actually work in Kolkata humidity?"*, *"Hold on—why did police wait 36 hours?"*, *"Excuse me, 8.5 out of 10? You're way too generous!"*), forcing the listener to stay for the answer.
+   - Humans rarely swipe mid-debate. Keep two voices pushing and pulling naturally: one host states the headline or hack, the co-host challenges it with a skeptical Kolkata reality check (*"Does that actually survive Kolkata humidity?"*, *"Look closer—why did police wait 36 hours?"*, *"Excuse me, 8.5 out of 10? You're way too generous!"*), forcing the listener to stay for the answer.
 
 5. **CHRONOLOGICAL CARD-SYNC FOR PROGRESSIVE REVEALS:**
    - Write `card_takeaways` (2–3 bullets) in the **EXACT order those points are spoken in `dialogue_turns`**, and place any `visual_stats` figures in the second half of the beat's dialogue—Step 4 reveals each bullet and stat tile progressively as the hosts speak so viewers never finish reading ahead of the audio!
@@ -1908,10 +2279,16 @@ def get_day_and_holiday_context(now_ist: datetime, edition_slot: str) -> dict:
     )
     market_open_today = True
     is_pre_open = (now_ist.hour < 9) or (now_ist.hour == 9 and now_ist.minute < 15)
-    if slot_u == "MORNING" or is_pre_open:
+    is_live_session = (not is_pre_open) and (now_ist.hour < 15 or (now_ist.hour == 15 and now_ist.minute < 30))
+    if is_pre_open:
       market_instruction = (
           "NSE/BSE markets OPEN AT 9:15 AM IST (PRE-OPEN RIGHT NOW)! Say 'Ahead of the 9:15 AM opening bell, "
           "Nifty starts from its previous close of...' — NEVER say 'Nifty opens active' before 9:15 AM!"
+      )
+    elif slot_u == "MORNING" and is_live_session:
+      market_instruction = (
+          "NSE/BSE markets are LIVE right now (past 9:15 AM IST)! Say 'In morning Dalal Street trade, "
+          "Nifty sits near...' — NEVER say 'Ahead of the 9:15 AM opening bell' after 9:15 AM!"
       )
     elif slot_u == "EVENING":
       market_instruction = (
@@ -2055,7 +2432,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     if b.get("screen_bullets"):
       b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
     meta_bullet_re = re.compile(
-        r"(transition\s+(?:smoothly|to)|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
+        r"(^\s*next\s+up\s*[:.\-–—]|transition\s+(?:smoothly|to)|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
         r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|okay\s+skin\s+is\s+sorted|"
         r"notice\s+our\s+global\s+friend|saved\s+for\s+tomorrow'?s\s+bulletin|today'?s\s+blueprint)",
         re.I,
@@ -2183,12 +2560,29 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           # Replace stale hallucinated Nifty / stock prices & raw tickers in spoken lines (respecting weekends!)
           b_sym_spoken = ticker_names.get(buys[0]["symbol"], buys[0]["symbol"]) if buys else ""
           a_sym_spoken = ticker_names.get(avoids[0]["symbol"], avoids[0]["symbol"]) if avoids else ""
+          def _fmt_inr(val) -> str:
+            s = str(int(round(float(val))))
+            if len(s) <= 3:
+              return s
+            last3, rest, parts = s[-3:], s[:-3], []
+            while len(rest) > 2:
+              parts.append(rest[-2:])
+              rest = rest[:-2]
+            if rest:
+              parts.append(rest)
+            return ",".join(reversed(parts)) + "," + last3
+
           day_ctx_m = live_grounding_data.get("day_and_holiday_context") or {}
           is_mkt_open = day_ctx_m.get("nse_market_open_today", True)
+          now_mkt = datetime.now(IST)
+          is_pre_915 = (now_mkt.hour < 9) or (now_mkt.hour == 9 and now_mkt.minute < 15)
           if not is_mkt_open:
             open_lbl = "Markets are closed for the weekend, with Nifty resting at"
-          elif str(edition_slot).upper() == "MORNING":
+          elif is_pre_915:
             open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from"
+          elif str(edition_slot).upper() == "MORNING" and (now_mkt.hour < 15 or (now_mkt.hour == 15 and now_mkt.minute < 30)):
+            open_lbl = "In morning Dalal Street trade, Nifty sits near"
+            b["screen_headline"] = "DALAL STREET LIVE SETUP"
           else:
             open_lbl = "Dalal Street closed with Nifty at"
           t0_line = f"{open_lbl} {nifty_str} points."
@@ -2204,16 +2598,66 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
                 {"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t1_line},
             ]
             b["narration"] = f"{t0_line} {t1_line}"
-      elif eff_reg == "BULLION" and bull_data and not b.get("visual_stats"):
+      elif eff_reg == "BULLION" and bull_data:
+        def _fmt_inr_b(val) -> str:
+          s = str(int(round(float(val))))
+          if len(s) <= 3:
+            return s
+          last3, rest, parts = s[-3:], s[:-3], []
+          while len(rest) > 2:
+            parts.append(rest[-2:])
+            rest = rest[:-2]
+          if rest:
+            parts.append(rest)
+          return ",".join(reversed(parts)) + "," + last3
+
         b_rows = []
-        if bull_data.get("gold_24k_10g_inr_est"):
-          b_rows.append(f"GOLD 24K (10G): ₹{bull_data['gold_24k_10g_inr_est']:,}")
-        if bull_data.get("gold_22k_10g_inr_est"):
-          b_rows.append(f"GOLD 22K (10G): ₹{bull_data['gold_22k_10g_inr_est']:,}")
-        if bull_data.get("silver_1kg_inr_est"):
-          b_rows.append(f"SILVER (1 KG): ₹{bull_data['silver_1kg_inr_est']:,}")
+        g24 = bull_data.get("gold_24k_10g_inr_est")
+        g22 = bull_data.get("gold_22k_10g_inr_est")
+        sil = bull_data.get("silver_1kg_inr_est")
+        pt10 = bull_data.get("platinum_10g_inr_est")
+        pt1 = bull_data.get("platinum_1g_inr_est") or (round(pt10 / 10) if pt10 else None)
+        dm_base = bull_data.get("diamond_1ct_base_inr")
+
+        if g24 and g22:
+          b_rows.append(f"GOLD (10G): 24K ₹{_fmt_inr_b(g24)} | 22K ₹{_fmt_inr_b(g22)}")
+        elif g24:
+          b_rows.append(f"GOLD 24K (10G): ₹{_fmt_inr_b(g24)}")
+        if sil:
+          b_rows.append(f"SILVER (1 KG): ₹{_fmt_inr_b(sil)}")
+        if pt10:
+          b_rows.append(f"PLATINUM (10G): ₹{_fmt_inr_b(pt10)} (₹{_fmt_inr_b(pt1)}/g)")
+        if dm_base:
+          b_rows.append(f"DIAMOND (1 CT): ₹{round(dm_base / 1000):,}K Base | Lab ₹35-55K")
         if b_rows:
           b["visual_stats"] = b_rows[:4]
+        b["screen_headline"] = "KOLKATA GOLD, PLATINUM & GEMS"
+        if g24:
+          b["hero_stat"] = f"24K GOLD ₹{_fmt_inr_b(g24)}"
+        if g24 and pt10:
+          b["screen_bullets"] = [f"24K ₹{_fmt_inr_b(g24)}", f"PLATINUM ₹{_fmt_inr_b(pt10)}"]
+
+        # Guarantee audio speaks ALL 4 (Gold 24K/22K, Silver, Platinum & Diamond) matching the widget 100%
+        cur_narr_low = str(b.get("narration") or "").lower()
+        if g24 and sil and pt10 and dm_base and not all(k in cur_narr_low for k in ("silver", "platinum", "diamond")):
+          t0_b = (
+              f"Shopping for winter wedding jewellery in Kolkata? 24K gold sits at ₹{_fmt_inr_b(g24)} "
+              f"and 22K at ₹{_fmt_inr_b(g22)} per 10 grams—with silver at ₹{_fmt_inr_b(sil)} a kilo."
+          )
+          t1_b = (
+              f"Platinum stands at ₹{_fmt_inr_b(pt10)} per 10 grams... while 1-carat diamonds start near ₹{_fmt_inr_b(dm_base)} "
+              f"base, with lab-grown near ₹35,000 to ₹55,000 depending on the 4Cs—plus 3% GST and making charges!"
+          )
+          b["dialogue_turns"] = [
+              {"speaker": "ANANYA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t0_b},
+              {"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "COZY_INTIMATE", "line": t1_b},
+          ]
+          b["narration"] = f"{t0_b} {t1_b}"
+          b["card_takeaways"] = [
+              f"24K Gold ₹{_fmt_inr_b(g24)} | Silver ₹{_fmt_inr_b(sil)}/kg",
+              f"Platinum ₹{_fmt_inr_b(pt10)}/10g | 1ct Diamond ₹{round(dm_base / 1000):,}K base",
+              "Check HUID hallmark; 3% GST & making extra",
+          ]
 
 
 def save_held_achievement(teaser_text: str, edition_id: str):
@@ -2444,7 +2888,7 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
 ### ADDITIONAL MORNING SEGMENTS (+3.2 MINUTES AFTER TOP 8 NEWS — PRACTICAL MIDDLE-CLASS UTILITY):
 9. **Segment #9 — Panchang & Exciting Daily Rashifal for All 12 Signs (~1.8 mins / ~225–250 words | `region: "ASTROLOGY"`, `category: "DAILY RASHIFAL"`, `source_article_id: "SPECIAL_ASTROLOGY"`):**
    - Persona: **Sharp, Relatable Life Coach & Astrologer** (`emotion: "COZY_INTIMATE"`, `voice_rate: "+0%"`, `voice_pitch: "+0Hz"`, `bgm_mood: "CULINARY_LIFESTYLE"`).
-   - **ZERO robotic transitions** (NEVER say *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"*).
+   - **ZERO greetings or robotic transitions** (NEVER say *"Good morning everyone"*, *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"* — this plays 9 minutes into the show!).
    - Make every sign exciting and practical—give **1 smart win to grab** or **1 trap to dodge** today (money, boss/office, family, or travel).
    - **MANDATORY 12-SIGN COVERAGE (NEVER SKIP A SINGLE SIGN!):** Leave `visual_stats: []` on ALL 4 Rashifal beats and spell **MESH** (NEVER `MASH`!). Every beat MUST cover its exact 3 signs:
      - Beat 1 (`HOOK_CARD`): State today's `rahu_kaal_ist` window AND give a **concrete 1-sentence prediction (win/trap) for EACH of Mesh (Aries), Brisha (Taurus), and Mithun (Gemini)** right inside Beat 1 (NEVER just introduce their names without giving their predictions!).
@@ -2454,7 +2898,7 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
 10. **Segment #10 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Kolkata 4 Zones, Hills & 1-Hr Escape** — Say **"this morning"** (NEVER say *"wakes up to a chill tonight"* on a morning show!). Use ONLY `last_night_or_tonight_chill_min_c` for the morning chill and `today_afternoon_warm_max_c` for afternoon warmth. Highlight Kolkata across Alipore, Dum Dum, Salt Lake & Behala, plus Bengal/getaways (Shantiniketan, Durgapur, Malda, Siliguri, Darjeeling, Puri, Shimla) and key Indian metros (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Varanasi), explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
-     - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold & Silver Utility** — Cite 24K/22K Gold per 10g & Silver per kg, driven through `upcoming_gold_occasion` in warm local talk (*"Buying a wedding gift this week? Wait till you see gold prices..."* + jeweller GST/making-charges note).
+     - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold, Silver, Platinum & Diamond Utility** — Cite exact Kolkata 24K/22K Gold per 10g, Silver per kg, Platinum per 10g, and 1-carat Diamond (studded base rate + brief note that certified natural solitaires run ₹2.6–3.8 lakh while IGI lab-grown starts near ₹35–55K depending on the 4Cs), driven through `upcoming_gold_occasion` in warm local talk + jeweller 3% GST & making-charges reminder.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
 """
     return instructions, live_data, 7
@@ -2481,7 +2925,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 6. **Segment #6 — Dalal Street & Occasion Gold (~1.2 mins / ~140–160 words | `region: "BULLION"`, `category: "STOCKS & GOLD"`, `source_article_id: "SPECIAL_BULLION"`):**
    - Emit **2 crisp conversational beats** (`ANANYA` + `MEERA`, **68–78 words per beat**, `bgm_mood: "BREAKING_TENSION"`):
      - Beat 1 (`HOOK_CARD`, `emotion: "TENSE_URGENT"`): **OBEY `day_and_holiday_context.market_calendar_rule`!** On Sat/Sun, NEVER say *"tomorrow's open"*—say *"Markets are closed this weekend; here's Friday's close and Monday's watchlist"*! Cite Nifty/Sensex levels, then Meera **MUST speak the exact #1 stock from `buy_recommendations` (with exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put `BUY:` / `AVOID:` chips in `screen_bullets`!
-     - Beat 2 (`STAT_CALLOUT`, `emotion: "COZY_INTIMATE"`): Bridge naturally to family gifting (*"Buying a wedding gift soon? Look at gold rates..."*)—cite 24K/22K Gold & Silver tied to `upcoming_gold_occasion` + GST/making charges note.
+     - Beat 2 (`STAT_CALLOUT`, `emotion: "COZY_INTIMATE"`): Bridge naturally to family gifting (*"Buying a wedding gift soon? Check Kolkata jewellery rates..."*)—cite exact 24K/22K Gold (10g), Silver (1kg), Platinum (10g), and 1-carat Diamond (studded base + Natural/Lab-grown 4Cs note) tied to `upcoming_gold_occasion` + 3% GST & making-charges caveat.
 7. **Segment #7 — Tonight's Chill, Comfort Dinner & Tomorrow's Watchlist (~1.8 mins / ~215–240 words | `region: "WEATHER"`, `category: "WEATHER & TONIGHT"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 vivid connected beats** (**70–80 words per beat**):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`, `bgm_mood: "AMBIENT_NIGHT"`): Use ONLY `last_night_or_tonight_chill_min_c` for tonight's chill and `tomorrow_afternoon_warm_max_c` for tomorrow's afternoon warmth (NEVER call 27°C a "chill"!). Cover Kolkata's 4 areas (Alipore, Dum Dum, Salt Lake, Behala) + Bengal/getaways (Shantiniketan, Durgapur, Malda, Siliguri, Darjeeling, Puri, Shimla) + metros (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Varanasi), explain how chill/fog affects locals, and pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (leave after mist clears around 8:30 AM).
@@ -2499,6 +2943,11 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
     live_data = {
         "day_and_holiday_context": day_ctx,
         "todays_story_situation": pink_story,
+        "todays_save_checkpoint_line": pick_save_checkpoint_line(
+            "PINK_BULLETIN",
+            now_ist.strftime("%Y-%m-%d"),
+            "fashion, global rituals, body care, smart nutrition, filming tips, cinema and our growth story",
+        ),
         "todays_bone_blueprint": pink_bone,
         "todays_global_guest": pink_guest_info["global_beauty_guest"],
         "live_kolkata_and_india_weather": weather,
@@ -2529,7 +2978,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
    - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, and bridge smoothly into Segment #2.
 
 2. **Segment #2 — Fashion, Fit & Styling (`region: "FASHION"`, `category: "FASHION & STYLING"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~175–200 words total):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `SOHINI`):** Open Segment #2 right after Segment #1 finishes with: *"Wait—if you're busy right now, save this reel! We still have fashion, global rituals, body care, smart nutrition, filming tips, cinema and our growth story coming up."* (Topics ONLY — zero spoilers!)
+   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `SOHINI`):** Open Segment #2 right after Segment #1 finishes with today's randomized save cue from `todays_save_checkpoint_line` (Topics ONLY — zero spoilers!).
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.FASHION`:** Pull real ideas from `SOURCE BRIEFS` (whether saree/kurta drapes, upcycling/tailoring, bra fitting & breast support myths, or local bazaar finds).
    - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "FIT • CUT • STYLE"`, **85–100 words across 6 turns**): Detail practical cuts, drapes, tailoring tweaks, or fit checks that actually work in Kolkata weather and daily routines.
    - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "SMART PAIRING"`, **85–95 words across 6 turns**): Share 2 specific color or fabric pairings (put 2 clean `COLOR + COLOR` or fit chips in `screen_bullets`) and bridge naturally into Segment #3.
@@ -2579,6 +3028,11 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
   live_data = {
       "day_and_holiday_context": day_ctx,
       "todays_story_situation": owls_story,
+      "todays_save_checkpoint_line": pick_save_checkpoint_line(
+          "OWLS_BOX",
+          now_ist.strftime("%Y-%m-%d"),
+          "sports, night kitchen cravings, weather, late-night curiosity, bedtime care and 12-Rashi",
+      ),
       "todays_bone_blueprint": owls_bone,
       "todays_global_guests": owls_guests,
       "live_kolkata_and_india_weather": weather,
@@ -2614,7 +3068,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
    - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict) and bridge into Segment #2 sports. STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
 
 2. **Segment #2 — Indian & International Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `KOEL`):** Start Segment #2 right after Segment #1 with: *"Wait—if you're half-asleep right now, save this reel! We still have sports, night kitchen cravings, weather, late-night curiosity, bedtime care and 12-Rashi ahead."* (Topics ONLY — zero spoilers!)
+   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `KOEL`):** Start Segment #2 right after Segment #1 with today's randomized save cue from `todays_save_checkpoint_line` (Topics ONLY — zero spoilers!).
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.SPORTS_OTT`:** Keep the same match/storyline across Beat 1 and Beat 2 from `SOURCE BRIEFS`, ending Beat 2 with a bridge into tonight's kitchen cravings. Fill 4-row scorecard `visual_stats`.
 
 3. **Segment #3 — Night Kitchen (By Food Genre) (`region: "CULINARY"`, `category: "NIGHT KITCHEN"`, `source_article_id: "SPECIAL_OWLS_KITCHEN"` | 2 beats, ~185–210 words):**
@@ -2725,25 +3179,39 @@ Perform **Stage 1: Heavy Analytical Prioritization, Emotional Human-Stake & Deba
 """
 
   target_news_cnt = int(cfg["news_count"]) if show_mode == "NEWS" else (7 if show_mode == "PINK_F2F" else 5)
-  wb_quota_txt = "2 stories MUST be `WEST_BENGAL`, 4 `INDIA`, and 2 `WORLD`" if target_news_cnt == 8 else "1 to 2 stories MUST be `WEST_BENGAL`"
 
   if show_mode == "NEWS":
     call1_rules_block = f"""
 Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `ml`, `ta`, `te`, `mr`, `ja`, `ko`, `zh`, `fr`, `es`, `de`, `it`, `pt`) and select the **Top {target_news_cnt} Highest-TRP Front-Page Breaking News Stories** + **15 English Ticker Items**.
 
-### 1. FRONT-PAGE NEWSROOM COMPOSITE TRP & VIRALITY RANKING RULES (MATCH MAJOR INDIAN PORTALS):
-- **Base Virality & Front-Page Shock (`base_virality_score`: 0–50 pts):** Give top scores (40–50) to genuinely FRESH breaking Bengal, Indian, and global events with high citizen impact: major policy shifts, disasters/accidents, high-impact crimes, Supreme/High Court orders, major diplomatic or economic shocks, and top sports drama. Prioritize candidates with `buzz_count >= 2` that have NOT already aired!
-- **CRITICAL REGION ASSIGNMENT RULE:**
-  - **PM Modi, Indian Ministers abroad (e.g. G20 Miami / Trump meet / UN), Indian bilateral deals, and India cricket/sports matches MUST be tagged `region: "INDIA"` (`region_weight: +25`) — NEVER demote them to `WORLD` (`+10`)!**
-  - `WEST_BENGAL` = `+40`, `INDIA` = `+25`, `WORLD` (Major Disaster / War / US-China-Europe Shock) = `+10`, `WORLD` (Other) = `+5`.
-- **Archetype Weightage (`archetype_weight`: +6 to +10 pts):** `POLITICAL_FLASHPOINT` (`+10`), `HOUSEHOLD_HEALTH_CLIMATE` (`+9` — includes disasters, earthquakes, mass flight outages & highway rescues), `SCANDAL_CRIME_FRAUD` (`+8`), `BORDER_GEOPOLITICS_CYBER` (`+7`), `CULTURE_SPORTS_VIRAL` (`+6`).
-- **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional newspaper covering the same event.
-- **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — NEVER tag an airline/IT outage or mine blast as `HEALTH`!
-- **Regional Quota:** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ({wb_quota_txt} whenever candidates exist).
-- **STRICT EVENT & LEADER DIVERSITY CAP (NO DUPLICATE SUB-ANGLES!):**
-  - **MAX 1 STORY PER EVENT / TRIP / SUMMIT:** If multiple headlines cover the same trip or crisis (e.g. PM Modi's Miami G20 arrival + Apple/Google CEO talks + Trump bilateral meet), combine their `article_id`s into **ONE single powerhouse story** (`related_article_ids`)—NEVER output 2 or 3 separate Modi/G20 stories in the same slate!
-  - **MAX 1 STORY PER POLITICAL LEADER** across the top slate unless two completely unrelated crises break simultaneously (hard cap: max 2).
-- **Freshness, No-Obituary & Story #1 Lead Rule:** Reject stale/archival items (>24h), quiet obituaries of retired foreign politicians (e.g. 88yo former foreign PMs) when live disasters/summits exist, minor police blotters, dry portal/app launches, and routine PR ceremonies. Story #1 MUST have an active shock verb and a named person, city, or institution.
+### 1. FRONT-PAGE NEWSROOM COMPOSITE TRP & VIRALITY RANKING RULES (OUTLET-NEUTRAL & COMPACT):
+- **STRICT MEDIA-HOUSE NEUTRALITY (ZERO OUTLET BIAS):** Treat EVERY local, Indian, and global publisher equally—**NEVER favor or prioritize any specific newspaper, TV channel, or wire agency!** Score strictly on citizen impact, freshness, and multi-outlet convergence (`buzz_count`).
+- **Base Virality, Freshness & Follow-Up Decay (`base_virality_score`: 0–50 pts):**
+  - Give **42–50 pts** to genuinely **FRESH** breaking shocks: disasters/blasts, **high-eyeball fresh political flashpoints**, **everyday household/wallet shocks** (monthly electricity billing changes, milk/food/fuel hikes, Metro/rail disruptions, public-safety reports), **high-drama sports results** (Kolkata football — East Bengal / Mohun Bagan / ISL — India cricket, chess, major tournaments), **major consumer/aviation/business exclusives**, Supreme/High Court orders, and **global macro/tech shocks** (central-bank rate moves, Big Tech fines, AI cyber surges).
+  - **DRAGGING BATTLE & NEXT-DAY FOLLOW-UP DECAY (-10 to -15 pts):** Fresh political clashes catch eyeballs and earn top weight—**HOWEVER**, long-running political battles, multi-day court wrangles, or next-day routine follow-ups without a decisive new arrest, resignation, or final verdict MUST lose 10–15 pts so fresh stories beat stale drama!
+- **CRITICAL REGION PRIORITY HIERARCHY (`KOLKATA > WEST_BENGAL > INDIA > WORLD`):**
+  - **`KOLKATA` (Kolkata city & Greater Kolkata Metro — Alipore, Behala, Salt Lake, New Town, Dum Dum, Howrah, Park Street, Strand Road, Dakshineswar, Sealdah, Kolkata Metro, CESC, KMC, Kolkata Police, East Bengal / Mohun Bagan) = `region_weight: +45`** *(still set `region: "WEST_BENGAL"` for studio badge consistency, with the higher `+45` Kolkata weight!)*.
+  - **`WEST_BENGAL` (Rest of West Bengal districts — Asansol, Durgapur, Siliguri, Darjeeling, Malda, Purulia, Nadia, district news) = `region_weight: +35`** (`region: "WEST_BENGAL"`).
+  - **`INDIA` (National India, PM Modi/Ministers abroad, Indian bilateral deals, Indian Railways/Vande Bharat, Indian startups/defense AI, Indian sports) = `region_weight: +25`** (`region: "INDIA"` — NEVER demote to `WORLD`!).
+  - **`WORLD` (Major Global Crisis / Hormuz Oil / Central-Bank Rate Shock / Big Tech Fine / War) = `region_weight: +10`** (`region: "WORLD"` — US Congress/White House/UK Parliament stories are strictly `WORLD`, NEVER `INDIA`!).
+  - **`WORLD` (Other Foreign Domestic Politics) = `region_weight: +5`** (`region: "WORLD"`).
+- **Archetype Weightage (`archetype_weight`: +8 to +10 pts):**
+  - `HOUSEHOLD_HEALTH_CLIMATE` (`+10` — disasters/blasts, electricity/milk/fuel wallet shocks, Metro/aviation disruptions & major consumer/airline deals)
+  - `POLITICAL_FLASHPOINT` (`+10` — FRESH eye-catching political flashpoints & decisive court orders ONLY; apply the Follow-Up Decay penalty to dragging battles and routine session-opening wrappers!)
+  - `CULTURE_SPORTS_VIRAL` (`+9` — high audience appetite! Boost major Kolkata football, India cricket, chess & marquee sports drama)
+  - `SCANDAL_CRIME_FRAUD` (`+8`)
+  - `BORDER_GEOPOLITICS_CYBER` (`+8` — central-bank rate hikes, trade deals, AI cyber threats & Big Tech fines)
+- **COMPACT-SLOT MICRO-NEWS CLUBBING RULE (CRITICAL — MAXIMIZE INFORMATION PER SLOT!):**
+  - Ours is a compact slot newsroom: actively **club 2 to 3 closely related micro-stories into ONE powerhouse slot** by linking all their `article_id`s in `related_article_ids` AND listing each sub-angle explicitly in `bundled_sub_angles` so the pre-articulation fetcher pulls full details for EVERY bundled event!
+  - **Examples of Smart Clubbing:**
+    - *Sports Double-Headers:* When East Bengal AND Mohun Bagan play two separate ISL matches on the same night (or India plays cricket + a chess/football highlight breaks), club BOTH matches into **ONE** `KOLKATA FOOTBALL / ISL ROUNDUP` slot!
+    - *Household Wallet Cluster:* Club linked civic utility shocks (e.g., Bengal monthly electricity billing + milk/fare hikes) into **ONE** `HOUSEHOLD BILLS` slot!
+    - *Event / Summit Cluster:* Combine all angles of the same PM trip, disaster (toll + AI rescue + top-level review + arrests), or global tech crackdown into **ONE** slot—never split one event across 2 slots!
+- **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional outlet covering the same event.
+- **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — tag rail/Vande Bharat as `ECONOMY`, airline deals/outages as `AVIATION`, and NEVER tag a mine blast or airline outage as `HEALTH`!
+- **PURE WEIGHT-BASED MERIT (STRICTLY NO FORCED REGIONAL QUOTA!):** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ranked strictly by composite TRP score (`base_virality_score + region_weight + archetype_weight + buzz_weight`). The higher region weights (`Kolkata +45 > West Bengal +35 > India +25 > World +10/+5`) give local news a natural advantage—**NEVER force a weak Kolkata or West Bengal story into the slate just to hit a quota!** On days when Kolkata or West Bengal has no strong breaking news, it is 100% acceptable to have **0 Kolkata/WB stories** and fill all `{target_news_cnt}` slots with the strongest India & World stories.
+- **COHERENT CLUBBING ONLY:** Only club micro-stories that share a real unifying theme (e.g., two Kolkata football matches, or two household utility hikes, or all updates on one disaster/summit) — NEVER mash unrelated Supreme Court rulings onto a GST Parliament bill!
+- **STRICT LEADER DIVERSITY & ANTI-FILLER RULE:** Max 1 story per political leader unless two completely unrelated crises break simultaneously (hard cap: 2). Reject stale items (>24h old launches/events), quiet foreign obituaries, **routine "Parliament session opens / bills listed" wrappers** (unless a specific bill actually passed/notified today), and dry PR ceremonies whenever breaking Kolkata Metro/civic shocks, oil/central-bank moves, or major sports results exist in the pool. Story #1 MUST have an active shock verb and a named person, city, or institution.
 
 ### 2. MANDATORY DEBATE, HUMAN STAKE & HISTORICAL DEPTH EXTRACTION (FOR EACH OF THE TOP {target_news_cnt}):
 - **HEALTH:** Contrast ignored past failures vs urgent action now, centered on ordinary families.
@@ -2870,8 +3338,39 @@ CANDIDATE STORIES:
       stage_label="Gemini Call 1 - Prioritization",
       temperature=0.35,
   )
-  # Recompute exact TRP composite score in Python (never trust LLM arithmetic) & lock Story #1 BEFORE Call 2
+  # Deterministically enforce KOLKATA (+45) > WEST_BENGAL (+35) > INDIA (+25) > WORLD (+10/+5) & recompute exact TRP
+  _kol_city_re = re.compile(
+      r"\b(kolkata|calcutta|howrah|salt\s+lake|new\s+town|behala|dum\s+dum|alipore|strand\s+road|park\s+street|"
+      r"dakshineswar|sealdah|esplanade|tollygunge|jadavpur|gariahat|ballygunge|cesc|kmc|kolkata\s+metro|"
+      r"kolkata\s+police|mohun\s+bagan|east\s+bengal|eden\s+gardens)\b",
+      re.I,
+  )
+  _wb_dist_re = re.compile(
+      r"\b(west\s+bengal|bengal|asansol|chinakuri|durgapur|siliguri|darjeeling|malda|purulia|kulti|"
+      r"bardhaman|nadia|hooghly|midnapore|murshidabad|mamata|suvendu|abhishek\s+banerjee|wbsedcl)\b",
+      re.I,
+  )
+  _in_strict_re = re.compile(
+      r"\b(india|indian|modi|murmu|delhi|mumbai|chennai|bengaluru|hyderabad|tamil\s+nadu|kerala|maharashtra|"
+      r"gujarat|bihar|karnataka|odisha|kashmir|jammu|srinagar|vande\s+bharat|indian\s+railways|rbi|sebi|isro|"
+      r"gst|bjp|tmc|dmk|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|(?<!us\s)(?<!u\.s\.\s)(?<!american\s)\bcongress\b",
+      re.I,
+  )
   for brief in slate_data["top_5_stories"]:
+    if show_mode == "NEWS":
+      b_blob = f"{brief.get('category_slug', '')} {brief.get('flashpoint_summary', '')}"
+      if _kol_city_re.search(b_blob):
+        brief["region"] = "WEST_BENGAL"
+        brief["region_weight"] = 45
+      elif _wb_dist_re.search(b_blob):
+        brief["region"] = "WEST_BENGAL"
+        brief["region_weight"] = 35
+      elif _in_strict_re.search(b_blob):
+        brief["region"] = "INDIA"
+        brief["region_weight"] = 25
+      else:
+        brief["region"] = "WORLD"
+        brief["region_weight"] = 10 if int(brief.get("region_weight", 10)) >= 8 else 5
     brief["trp_score"] = (
         int(brief.get("base_virality_score", 0))
         + int(brief.get("region_weight", 0))
@@ -2902,7 +3401,12 @@ CANDIDATE STORIES:
 
     # --- STAGE 2A: PER-STORY DEEP-DIVE STUDIED ARTICULATION (1 FOCUSED CALL PER WINNING STORY) ---
     deep_news_list: List[dict] = []
+    used_episode_pivots: set[str] = set()
+    episode_cliche_uses = {"wait": 0, "hold_on": 0}
+    has_wb_in_slate = any(str(b.get("region", "")).upper() == "WEST_BENGAL" for b in slate_data["top_5_stories"])
     for s_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
+      story_pivots = pick_randomized_pivots(f"{edition_id}:st{s_idx}", count=3, exclude=used_episode_pivots)
+      used_episode_pivots.update(story_pivots)
       rk = int(brief.get("rank", s_idx))
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
       if s_idx < len(slate_data["top_5_stories"]):
@@ -2912,9 +3416,9 @@ CANDIDATE STORIES:
         ).strip(" —")
       else:
         next_story_topic = (
-            "your 12-Rashi luck traps, wedding gold rates and tomorrow's Dalal Street buy/avoid stocks"
+            "your 12-Rashi daily luck check, Kolkata weather, wedding gold-platinum rates and today's Dalal Street setup"
             if edition_slot == "MORNING"
-            else "the exact Dalal Street buy/avoid stocks, Kolkata gold rate and tonight's 20-minute dinner"
+            else "today's Dalal Street closing setup, Kolkata gold-platinum rates and tonight's 20-minute dinner"
         )
       end_payoff_reminder = (
           "In Slide 3's final turn, casually keep the end-of-reel loop alive while pivoting straight into the next story "
@@ -2929,14 +3433,16 @@ CANDIDATE STORIES:
           if brief.get("is_major_update_to_aired") and brief.get("major_update_delta")
           else ""
       )
+      reg_prefix = "Bengal, India, and world updates" if has_wb_in_slate else "India and world updates"
       rem_topics = (
-          "Bengal, India, world updates, 12-Rashi, weather, gold and Dalal Street"
+          f"{reg_prefix}, 12-Rashi, weather, gold, platinum and Dalal Street"
           if edition_slot == "MORNING"
-          else "India, world news, stocks, gold, weather, dinner and tomorrow's watchlist"
+          else f"{reg_prefix}, stocks, gold, weather, dinner and tomorrow's watchlist"
       )
+      save_line_today = pick_save_checkpoint_line("NEWS", edition_id, rem_topics)
       save_after_story1_rule = (
           f'- **POST-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #2, SLIDE 1 TURN 1 BY `ANANYA`):** Open Turn 1 with: '
-          f'"Wait—if you\'re busy right now, save this reel! We still have {rem_topics} coming up." '
+          f'"{save_line_today}" '
           f'(Topics ONLY — zero spoilers!) Then immediately launch Story #2\'s 3-second hook in Turn 2!'
           if rk == 2
           else "- Do NOT include any 'Save this reel' line on this story."
@@ -2967,9 +3473,14 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, official vs. independent claims, geopolitics, exact quotes, and real human stakes. Unpack complex legal, financial, or policy moves naturally in conversation without watering down facts, talking down to viewers, or using a childish or teacher-like tone!
   - Use **plain, clean everyday Indian English** whose *words* are simple enough for a Class 6 student to follow effortlessly, delivered with **sharp, credible, prime-time adult authority**.
   - Swap stiff jargon for direct plain words (`allegations` -> `claims`, `detonations` -> `loud blasts`, `evacuated` -> `moved to safety`, `bilateral` -> `two-country`, `escalation` -> `rising tension`, `retaliation` -> `hitting back`, `infrastructure` -> `roads and buildings`, `accountability` -> `responsibility`). Keep real names, sections, and global terms intact, clarifying any technical word inline in 4–6 plain words.
-- **EVERY-3-SECONDS INTEREST ITERATION RULE ("EXPECTING MORE"):**
-  - Every turn in `dialogue_turns` MUST be **7 to 12 words (~3 seconds)**!
-  - **ZERO filler turns:** Every single 3-second turn MUST deliver a **brand-new concrete detail, twist, quote, number, or forward-pull hook** (*"But wait—the real trigger goes deeper..."*, *"And here is the catch nobody noticed..."*, *"Police just revealed..."*) so momentum escalates every 3 seconds and viewers stay hooked expecting more!
+- **MICRO-REEL INFORMATION DENSITY (KEEP EXACT SAME 3-SLIDE DELIVERY FORMAT!):**
+  - Treat this single 3-slide story slot as a **self-contained, high-density micro-reel**: pack in every concrete related detail fetched in `full_articles_dossier` and `bundled_sub_angles` without changing the 3-slide format or stretching runtime!
+  - Whenever `bundled_sub_angles` clubs 2–3 micro-events (e.g., East Bengal's match + Mohun Bagan's match + league table standings, OR mine toll + AI rescue + top-level review + arrests, OR monthly power bills + milk hike), weave **ALL bundled micro-updates cleanly across Slides 1, 2, and 3** with exact scores, rupee numbers, goalscorers/names, and takeaways—so the viewer gets a complete compact briefing in 45–50 seconds!
+- **REAL TWO-ANCHOR CONVERSATION RULE (SOUND LIKE TWO COLLEAGUES TALKING, NEVER FLASHCARDS!):**
+  - Keep total story length inside **95 to 120 words across all 3 slides** (3 turns on Slide 1, 3–4 turns on Slides 2 and 3, **10–16 natural flowing words per turn**).
+  - **TRUE BACK-AND-FORTH LISTENING:** On Slides 2 and 3, Meera and Ananya MUST directly respond to what the other *just said*—reacting, building on each other's point, asking a natural follow-up, or pushing back warmly—NEVER read disconnected bullet points one after another!
+  - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."` and NEVER force a pivot onto every turn!
+  - **STRICTLY ACCURATE BRIDGE TO NEXT STORY (`{next_story_topic}`):** Slide 3's final line MUST tease ONLY `{next_story_topic}` (NEVER invent a different topic like Kolkata Metro when the next story is a building fire, NEVER end mid-sentence like `"and."`, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 - **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
@@ -2983,12 +3494,14 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   {major_update_rule}
   - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~34–42 words):** 3-second shock trigger + exact place/scale + sharp curiosity cliffhanger pulling into Slide 2!
   - **Slide 2 (`STAT_CALLOUT`, 20s ESCALATION — 4 crisp turns between `MEERA` & `ANANYA`, ~44–52 words):** Flip expectations around the 20-second mark with the hidden catch, backstory, direct quotes, or competing official vs. ground claims!
-  - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + SHORT TEASE BRIDGE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Deliver the concrete action/next flashpoint and optional Indian helpline (ONLY if relevant), then close with ONE short **5–8 word thematic tease** pointing forward (e.g., *"Next up, a sudden political storm erupts."* — NEVER spoil the next story's leader names, vehicle counts, or headline details before the card switches, and NEVER end a turn mid-sentence!). {end_payoff_reminder}
+  - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + SHORT CUSTOM TEASE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Deliver the concrete action/next flashpoint and optional Indian helpline (ONLY if relevant), then close with ONE original **5–8 word thematic tease** matched specifically to **`{next_story_topic}`** (NEVER reuse stock filler like *"a sudden political storm erupts"*, NEVER spoil the next story's leader names or numbers before the card switches, and NEVER end mid-sentence!). {end_payoff_reminder}
+  - **TONE & BGM LOCK ON DISASTERS/DEATHS:** If this story involves deaths, casualties, fires, blasts, or tragedies, NEVER set `emotion` to `PROUD_TRIUMPHANT` or `PLAYFUL_TEASING` and NEVER set `bgm_mood` to `TRIUMPH_SPORTS` — use `EMPATHETIC_SOFT` or `TENSE_URGENT` with `DARK_INVESTIGATIVE` or `BREAKING_TENSION`!
+  - **MANDATORY `dialogue_turns` ON ALL 3 SLIDES:** Populate `dialogue_turns` on **EVERY** slide (Slide 1: 3 turns by `ANANYA`; Slides 2–3: 3–4 turns alternating `MEERA` & `ANANYA`). NEVER leave `dialogue_turns` empty!
   - **STRICT CARD & NUMBER ISOLATION (ZERO NEXT-STORY OR HALLUCINATED STATS!):** Keep Slide 3's `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` **100% about Story #{rk} ONLY** — NEVER add a `NEXT:` row in `visual_stats`, and NEVER put any number or fact in `hero_stat` or `visual_stats` unless that EXACT number appears in `verified_key_numbers` AND is spoken aloud in `dialogue_turns`!
   - **NEVER write speaker names (`Ananya`, `Meera`) inside `dialogue_turns[].line`!**
 - **MATTRESS RULE + PING-PONG FRICTION + CHRONOLOGICAL CARD-SYNC:**
   - Start Slide 1 Turn 1 inside the **lived human moment or personal wallet/safety shock** (NEVER a dry institutional lead!).
-  - On Slides 2 & 3, let `MEERA` push back with sharp Kolkata-style skepticism (*"Wait, how did officials miss that?"*, *"Hold on, what does that actually cost a family?"*) so dialogue crackles with live friction every 3 seconds.
+  - On Slides 2 & 3, let `MEERA` push back with sharp Kolkata-style skepticism (using one of today's story pivots like `{story_pivots[0]}` or a direct question—never generic `"Wait..."` / `"Hold on..."`) so dialogue crackles with live friction every 3 seconds.
   - Order `card_takeaways` strictly in the **exact chronological order** those points are spoken in `dialogue_turns` (Step 4 reveals each bullet & Bento tile progressively as they speak!).
 - **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; populate 2–3 ultra-plain `card_takeaways` (5–9 words each), exact `highlight_words` from `screen_headline`, optional `visual_stats` (3 crisp `LABEL: VALUE` rows on data-heavy stories), and a situational `sfx_cue`.
 - **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
@@ -3000,7 +3513,10 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       print(f"[{edition_id}] GEMINI CALL 2A ({rk}/{target_news_cnt}): Deep-Dive Studied Articulation -> {slug_lbl}...", flush=True)
       _ph_re = re.compile(r"\[(?:Full Name|Exact |Use verified)[^\]]*\]|[\u0980-\u09FF]", re.I)
       _dangling_end_re = re.compile(r"\b(?:of|the|a|an|to|in|for|with|and|or|but|by|on|at|from|as|that|which|who|into)\s*[.!?]?$", re.I)
+      _dry_open_re = re.compile(r"^(?:in\s+a\s+major\s+diplomatic\s+move|parliament\s+opens\s+its\s+doors|a\s+massive\s+political\s+earthquake|death\s+toll\s+in\s+the)\b", re.I)
       _2a_retries = [0]
+
+      _cliche_open_re = re.compile(r"^(?:wait|hold\s+on)\b", re.I)
 
       def _validate_2a(d: dict) -> bool:
         pkg_2a = d.get("story_package") or {}
@@ -3009,13 +3525,29 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           return False
         if _ph_re.search(json.dumps(pkg_2a, ensure_ascii=False)):
           return False
-        for b_chk in bts_2a:
-          for t_chk in (b_chk.get("dialogue_turns") or []):
+        story_cliche_cnt = 0
+        for b_idx_chk, b_chk in enumerate(bts_2a):
+          turns_chk = b_chk.get("dialogue_turns") or []
+          if len(turns_chk) < 2 and _2a_retries[0] < 3:
+            _2a_retries[0] += 1
+            print(f"[Step 2 | Dialogue Guard 2A] Story #{rk} Slide {b_idx_chk + 1} missing dialogue_turns; retrying...", flush=True)
+            return False
+          if b_idx_chk == 0 and turns_chk and _dry_open_re.match(str(turns_chk[0].get("line") or "").strip()) and _2a_retries[0] < 2:
+            _2a_retries[0] += 1
+            print(f"[Step 2 | Hook Guard 2A] Dry wire opener on Story #{rk}; retrying for Mattress-Rule hook...", flush=True)
+            return False
+          for t_chk in turns_chk:
             ln_chk = str(t_chk.get("line") or "").strip()
-            if ln_chk and _dangling_end_re.search(ln_chk) and _2a_retries[0] < 2:
+            if _cliche_open_re.match(ln_chk):
+              story_cliche_cnt += 1
+            if ln_chk and _dangling_end_re.search(ln_chk) and _2a_retries[0] < 3:
               _2a_retries[0] += 1
               print(f"[Step 2 | Truncation Guard 2A] Incomplete line '{ln_chk[-40:]}'; retrying...", flush=True)
               return False
+        if story_cliche_cnt > 0 and (episode_cliche_uses["wait"] + episode_cliche_uses["hold_on"] >= 1 or story_cliche_cnt > 1) and _2a_retries[0] < 2:
+          _2a_retries[0] += 1
+          print(f"[Step 2 | Variety Guard 2A] Blocked repeated 'Wait/Hold on' opener on Story #{rk}; retrying with fresh pivots...", flush=True)
+          return False
         return True
 
       story_out = call_gemini_structured(
@@ -3027,26 +3559,54 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           temperature=0.42,
       )
       st_pkg = story_out["story_package"]
+      for _b_cnt in (st_pkg.get("beats") or []):
+        for _t_cnt in (_b_cnt.get("dialogue_turns") or []):
+          _ln_l = str(_t_cnt.get("line") or "").strip().lower()
+          if _ln_l.startswith("wait"):
+            episode_cliche_uses["wait"] += 1
+          elif _ln_l.startswith("hold on"):
+            episode_cliche_uses["hold_on"] += 1
       st_pkg["story_rank"] = rk
       st_pkg["source_article_id"] = brief.get("source_article_id", st_pkg.get("source_article_id", ""))
       st_pkg["related_article_ids"] = brief.get("related_article_ids", st_pkg.get("related_article_ids", []))
       st_pkg["trp_score"] = brief.get("trp_score", st_pkg.get("trp_score", 70))
 
-      # Deterministic region verification (prevents pure EU/US/global stories being tagged INDIA)
-      _st_blob = " ".join([
+      # Deterministic region check using ONLY core story facts (ignores Beat 3 bridge / 'for us in Kolkata' commentary)
+      _core_blob = " ".join([
           str(brief.get("category_slug") or ""),
           str(brief.get("flashpoint_summary") or ""),
-          " ".join(str(b.get("narration") or "") for b in (st_pkg.get("beats") or [])),
+          str((st_pkg.get("beats") or [{}])[0].get("screen_headline") or ""),
       ])
-      _in_ent_re = re.compile(r"\b(india|indian|modi|delhi|mumbai|kolkata|bengal|chennai|tamil\s+nadu|kerala|maharashtra|gujarat|bihar|rbi|sebi|isro|bjp|congress|dmk|tmc|supreme\s+court\s+of\s+india|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b", re.I)
-      _wb_ent_re = re.compile(r"\b(kolkata|west\s+bengal|bengal|howrah|siliguri|darjeeling|asansol|durgapur|malda|mamata|suvendu|strand\s+road)\b", re.I)
-      raw_reg_2a = str(brief.get("region", st_pkg.get("region", "INDIA"))).upper()
-      if _wb_ent_re.search(_st_blob):
+      _in_ent_re = re.compile(
+          r"\b(india|indian|modi|murmu|delhi|mumbai|kolkata|bengal|chennai|tamil\s+nadu|kerala|maharashtra|gujarat|bihar|"
+          r"karnataka|odisha|kashmir|jammu|srinagar|katra|vande\s+bharat|indian\s+railways|rbi|sebi|isro|gst|"
+          r"bjp|dmk|tmc|supreme\s+court\s+of\s+india|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|"
+          r"(?<!us\s)(?<!u\.s\.\s)(?<!american\s)\bcongress\b|(?<!uk\s)(?<!british\s)\bparliament\b",
+          re.I,
+      )
+      _wb_ent_re = re.compile(
+          r"\b(kolkata|calcutta|west\s+bengal|bengal|howrah|salt\s+lake|new\s+town|behala|dum\s+dum|alipore|dakshineswar|"
+          r"siliguri|darjeeling|asansol|chinakuri|durgapur|malda|mamata|abhishek\s+banerjee|suvendu|strand\s+road|"
+          r"mohun\s+bagan|east\s+bengal|calcutta\s+high\s+court)\b",
+          re.I,
+      )
+      if _wb_ent_re.search(_core_blob):
         st_pkg["region"] = "WEST_BENGAL"
-      elif raw_reg_2a == "INDIA" and not _in_ent_re.search(_st_blob):
-        st_pkg["region"] = "WORLD"
+      elif _in_ent_re.search(_core_blob):
+        st_pkg["region"] = "INDIA"
       else:
-        st_pkg["region"] = raw_reg_2a
+        st_pkg["region"] = "WORLD"
+
+      # Deterministic disaster-tone safety clamp (never play triumphant music or teasing emotion on deaths/tragedies)
+      if str(st_pkg.get("category", "")).upper() == "DISASTER" or re.search(r"\b(death\s+toll|dead|killed|tragedy|trapped)\b", _core_blob, re.I):
+        for b_tr in (st_pkg.get("beats") or []):
+          if str(b_tr.get("bgm_mood", "")).upper() == "TRIUMPH_SPORTS":
+            b_tr["bgm_mood"] = "DARK_INVESTIGATIVE"
+          if str(b_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
+            b_tr["emotion"] = "EMPATHETIC_SOFT"
+          for t_tr in (b_tr.get("dialogue_turns") or []):
+            if str(t_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
+              t_tr["emotion"] = "EMPATHETIC_SOFT"
       deep_news_list.append(st_pkg)
       deep_research_dossier["stories"][str(rk)] = {
           "category_slug": st_pkg.get("category_slug", slug_lbl),
@@ -3105,7 +3665,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 - Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP {target_news_cnt} & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
 - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal, India, world shocks, markets & more"]`).
-- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–20 WORDS):** Put the viewer straight inside today's lived stakes AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
+- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–20 WORDS):** Put the viewer straight inside today's lived stakes, cite the exact story count (**`{target_news_cnt}`** — NEVER say `"three"`!), AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
@@ -3114,7 +3674,8 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 - Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
 - **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
 
-### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS — ZERO META ENGAGEMENT BAIT!):
+### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS — STRICTLY ABOUT TODAY'S STORY #1, ZERO COPIED EXAMPLES!):
+- `your_voice_debate_cta` MUST be strictly about **TODAY'S Story #1 (`{deep_news_list[0].get('category_slug', '')}`)** — NEVER copy example questions like *"urban congestion fees / metro lines / public buses"* from the examples below!
 - `MEERA` asks `your_voice_debate_cta` in plain local English; `ANANYA` promotes our other shows naturally: *"{next_promo}"*
 - **STRICTLY BANNED:** NEVER say `"vote in comments"`, `"cast your vote in our comments"`, or `"drop a comment"`—and NEVER put `VOTE IN COMMENTS` in `hero_stat`!
 - Put **2 concrete A/B stances** in `outro_beat.screen_bullets` (e.g. `["A: BAN ROAD RALLIES", "B: STRICT POLICE ESCORT"]` — NEVER lazy `A: YES IT DOES` / `B: NO IT DOES NOT`!).
@@ -3157,14 +3718,14 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
         print("[Step 2 | Placeholder Guard 2B] Literal bracket placeholder detected; retrying...", flush=True)
         return False
 
-      # Guarantee every required sub-beat exists (prevents skipped Gold beat on Evening or missing Weather/Dinner/Watchlist)
+      # Hard-enforce required sub-beat counts (never accept 1-beat Rashifal with 9 missing signs!)
       req_beats = (4, 3) if edition_slot == "MORNING" else (2, 3)
       got_beats = (len(u_segs[0].get("beats") or []), len(u_segs[1].get("beats") or []))
-      if (got_beats[0] < req_beats[0] or got_beats[1] < req_beats[1]) and beat_cnt_checks_2b[0] < 3:
+      if (got_beats[0] < req_beats[0] or got_beats[1] < req_beats[1]) and beat_cnt_checks_2b[0] < 7:
         beat_cnt_checks_2b[0] += 1
         print(
-            f"[Step 2 | Utility Beat Count 2B] Got {got_beats} beats (need {req_beats} so Markets/Gold/Weather/Dinner are all included); "
-            f"retrying ({beat_cnt_checks_2b[0]}/3)...",
+            f"[Step 2 | Utility Beat Count 2B] Got {got_beats} beats (need {req_beats} so ALL 12 Rashis/Weather/Bullion/Markets are included); "
+            f"retrying ({beat_cnt_checks_2b[0]}/7)...",
             flush=True,
         )
         return False
@@ -3177,11 +3738,11 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       )
       overlap_cta = normalize_tokens(cta_txt) & today_news_tokens
       overlap_outro = normalize_tokens(outro_txt) & today_news_tokens
-      if (len(overlap_cta) < 1 or len(overlap_outro) < 2) and outro_checks_2b[0] < 3:
+      if (len(overlap_cta) < 1 or len(overlap_outro) < 2) and outro_checks_2b[0] < 7:
         outro_checks_2b[0] += 1
         print(
             f"[Step 2 | Outro Grounding Guard 2B] CTA '{cta_txt[:70]}' does not match today's news stories; "
-            f"retrying ({outro_checks_2b[0]}/3)...",
+            f"retrying ({outro_checks_2b[0]}/7)...",
             flush=True,
         )
         return False
@@ -3198,9 +3759,9 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
           b1 = astro_seg["beats"][0]
           b1_txt = " ".join(str(t.get("line", "")) for t in (b1.get("dialogue_turns") or [])) or str(b1.get("narration", ""))
           b1_words = len(b1_txt.split())
-        if (missing or b1_words < 36) and rashi_checks_2b[0] < 3:
+        if (missing or b1_words < 30) and rashi_checks_2b[0] < 7:
           rashi_checks_2b[0] += 1
-          print(f"[Step 2 | Rashifal Check] missing={missing}, beat1_words={b1_words} (<36); retrying ({rashi_checks_2b[0]}/3)...", flush=True)
+          print(f"[Step 2 | Rashifal Check] missing={missing}, beat1_words={b1_words}; retrying ({rashi_checks_2b[0]}/7)...", flush=True)
           return False
       return True
 
@@ -3298,6 +3859,10 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 {BENGALI_MOULD_AND_WEIGHTING_RULE}
 
 {EXPRESSIVE_PUNCTUATION_RULE}
+
+### RANDOMIZED CONVERSATIONAL PIVOTS FOR TODAY'S EPISODE (NO "WAIT..." / "HOLD ON..." SPAM!):
+- Spread these fresh pivots organically across your segments (never reuse any pivot twice, and use `"Wait"` or `"Hold on"` AT MOST ONCE across the entire show):
+  {json.dumps(pick_randomized_pivots(f"{edition_id}:show", count=14), ensure_ascii=False)}
 
 ### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH & DAILY-CONTINUITY RULES:
 - **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
@@ -3454,8 +4019,15 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     if not str(package_data["intro_beat"].get("screen_headline") or "").strip():
       package_data["intro_beat"]["screen_headline"] = (
           "GLOW, STYLE & WINS" if edition_slot == "PINK_BULLETIN"
-          else ("MIDNIGHT ADDA & MORE" if edition_slot == "OWLS_BOX" else "TOP 5 & MORE")
+          else ("MIDNIGHT ADDA & MORE" if edition_slot == "OWLS_BOX" else f"TOP {target_news_cnt} & MORE")
       )
+    if show_mode == "NEWS" and not package_data["intro_beat"].get("dialogue_turns") and package_data["intro_beat"].get("narration"):
+      package_data["intro_beat"]["dialogue_turns"] = [{
+          "speaker": "ANANYA",
+          "voice_accent": "INDIA",
+          "emotion": str(package_data["intro_beat"].get("emotion") or "TENSE_URGENT"),
+          "line": str(package_data["intro_beat"]["narration"]).strip(),
+      }]
 
   special_regions = {
       "ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS",
@@ -3534,7 +4106,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
         if reg == "WEATHER" and edition_slot == "MORNING":
           if b_idx == 1:
             beat["beat_region"] = "BULLION"
-            beat["beat_category"] = "GOLD & SILVER"
+            beat["beat_category"] = "GOLD, PLATINUM & GEMS"
           elif b_idx == 2:
             beat["beat_region"] = "MARKETS"
             beat["beat_category"] = "MARKET OPEN"
@@ -3544,7 +4116,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
             beat["beat_category"] = "CLOSING BELL"
           else:
             beat["beat_region"] = "BULLION"
-            beat["beat_category"] = "GOLD & SILVER"
+            beat["beat_category"] = "GOLD, PLATINUM & GEMS"
         elif reg == "WEATHER" and edition_slot == "EVENING":
           if b_idx == 1:
             beat["beat_region"] = "CULINARY"
@@ -3636,12 +4208,26 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
       main_ids.extend(brief.get("related_article_ids", []))
 
   main_id_set = set(main_ids)
+  main_story_refs = [
+      (
+          f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')}".lower(),
+          normalize_tokens(f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')}"),
+      )
+      for st in ordered_segments
+      if st.get("beats") and str(st.get("region", "")).upper() not in special_regions
+  ]
+
+  def _ticker_overlaps_main(hl: str) -> bool:
+    h_low, h_tok = hl.lower(), normalize_tokens(hl)
+    return any(_fast_headlines_match(h_low, h_tok, m_low, m_tok, threshold=0.45) for m_low, m_tok in main_story_refs)
+
   merged_tickers = package_data.get("ticker_items") or slate_data.get("ticker_items", [])
   clean_tickers = [
       t for t in merged_tickers
       if t.get("article_id") not in main_id_set
       and t.get("headline", "").strip()
-      and not re.search(r"\b(FELICITATES|INSTITUTION|LAUNCHES|INAUGURATES)\b", t.get("headline", ""), re.I)
+      and not _ticker_overlaps_main(t.get("headline", ""))
+      and not re.search(r"\b(FELICITATES|INSTITUTION|LAUNCHES|INAUGURATES|DAILY\s+HOROSCOPE|ZODIAC\s+SIGNS)\b", t.get("headline", ""), re.I)
   ]
   used_t_ids = {t.get("article_id") for t in clean_tickers} | main_id_set
   if show_mode != "NEWS":

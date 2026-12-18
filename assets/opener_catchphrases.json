@@ -1,0 +1,86 @@
+{
+  "MORNING": {
+    "rj_greeting": "Good morning, Kolkata! This is Morning Riser.",
+    "sting_file": "assets/stings/morning_rj.mp3",
+    "catchphrases": [
+      "What's so good about morning... when the alarm wins again?",
+      "What's so good about morning... if your brain is still snoozing?",
+      "Fresh morning, same traffic... let's get you ahead of both.",
+      "Still negotiating with your blanket? Let's wake up smart.",
+      "Before the city noise hits... here is what actually matters.",
+      "Another morning, another rush... take six minutes just for clarity.",
+      "What's so good about morning? Starting the day knowing the truth.",
+      "Mist on the window, chaos on the timeline... let's filter it.",
+      "Half-awake at eight? We read the headlines so you don't have to.",
+      "First step out the door... make sure you aren't walking in blind.",
+      "The world didn't sleep last night... let's catch you up fast.",
+      "Too early for noise... just right for what moves your day.",
+      "Alarm off, mind sharp... let's see what shifted overnight.",
+      "What's so good about morning? Fresh start, zero fluff.",
+      "Before the office emails pile up... let's check the real score."
+    ]
+  },
+  "PINK_BULLETIN": {
+    "rj_greeting": "Hey sisters, welcome into Pink Bulletin!",
+    "sting_file": "assets/stings/pink_rj.mp3",
+    "catchphrases": [
+      "Half the day is gone... take ten minutes that belong to you.",
+      "Everyone wants your time today... pause, breathe, sit with us.",
+      "Who said self-care needs a salon bill? Pull up a chair.",
+      "Post-lunch slump hitting hard? Let's turn it into a glow-up.",
+      "Zero judgment, real talk... just two sisters figuring it out.",
+      "Busy taking care of everyone else? Your turn starts right now.",
+      "Almirah full, still nothing to wear? We've got you covered.",
+      "Because real tips should work in Kolkata weather... not just ads.",
+      "Take a breather from the chaos... let's talk skin, style, and wins.",
+      "Some afternoons need a good friend... and an honest shortcut.",
+      "Skip the pricey hype... let's talk what actually works at home.",
+      "Between classes, calls, and chores... steal a little calm right here.",
+      "Smart habits, warm banter, zero preachiness... let's dive in.",
+      "Tired of ten-step routines? Let's keep it simple and real.",
+      "A quiet afternoon corner... where every everyday question is welcome."
+    ]
+  },
+  "EVENING": {
+    "rj_greeting": "Good evening, Kolkata! This is Quick Evening Bites.",
+    "sting_file": "assets/stings/evening_rj.mp3",
+    "catchphrases": [
+      "Survived the day... now let's unpack what moved while you worked.",
+      "Seven PM already? Time to drop the stress and keep the facts.",
+      "Long commute, loud city... let's make sense of today in minutes.",
+      "Laptop shut, mind still racing? Let's close the day clean.",
+      "What a day... let's check your wallet, your city, and tonight's dinner.",
+      "Before the evening slips away... five shocks worth knowing.",
+      "Traffic crawled, markets moved... here is the short, honest version.",
+      "Exhausted from the weekday grind? Let's unwind with clarity.",
+      "Today moved fast... let's catch the five turns that actually matter.",
+      "City lights are on... let's check gold, stocks, and tonight's chill.",
+      "Half the rumors aren't true... let's keep only what counts tonight.",
+      "From Bengal streets to Dalal Street... your evening wrap starts now.",
+      "Unbutton the workday... five sharp updates and one easy dinner ahead.",
+      "Before tomorrow sneaks up... let's check what just changed today.",
+      "Evening breeze is in... let's settle the day's biggest stories."
+    ]
+  },
+  "OWLS_BOX": {
+    "rj_greeting": "Still awake, night owls? Welcome to Owl's Box.",
+    "sting_file": "assets/stings/owls_rj.mp3",
+    "catchphrases": [
+      "Still scrolling past eleven? Put the noise away and hang with us.",
+      "Sleep can wait ten minutes... the real adda starts after dark.",
+      "Everyone else is asleep... good, the living room is ours.",
+      "Tired eyes, wide-awake brain? Pull up a cushion right here.",
+      "Before you waste an hour picking a show... listen to this first.",
+      "Midnight chill, warm lamps... zero hard news, pure late-night vibes.",
+      "The city finally went quiet... time for honest scores and night snacks.",
+      "Promised you'd sleep early tonight? Yeah, us too... let's chat.",
+      "Late shift, study break, or just insomnia... you're in good company.",
+      "No politics, no panic... just four tired friends unwinding together.",
+      "Phones down soon, promise... right after tonight's watchlist and remedy.",
+      "Best conversations always happen when you should be asleep.",
+      "Too tired to cook, too awake to sleep? Let's fix both tonight.",
+      "Lights low, cushions ready... let's end the day on a warm note.",
+      "Still wide awake? Good... we saved the coziest corner for you."
+    ]
+  }
+}

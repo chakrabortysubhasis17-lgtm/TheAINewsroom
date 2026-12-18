@@ -67,7 +67,7 @@ STOPWORDS = {
 
 SECTION_HASHTAG_MAP = {
     "MARKETS": ["#Nifty50", "#Sensex", "#ShareMarket"],
-    "BULLION": ["#GoldRate", "#KolkataGold", "#SilverRate"],
+    "BULLION": ["#GoldRate", "#KolkataGold", "#SilverRate", "#PlatinumRate", "#DiamondPrice"],
     "ASTROLOGY": ["#DailyRashifal", "#Rashifal", "#HoroscopeToday"],
     "WEATHER": ["#KolkataWeather", "#WeatherUpdate"],
     "CULINARY": ["#BengaliFood", "#KolkataFood"],
@@ -532,7 +532,7 @@ STRICT EDITORIAL & META 2026 ALGORITHM RULES:
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
    - For `PINK_BULLETIN` (targeting all girls & women), emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Grooming & Body Care -> Fashion & Styling -> Global Beauty Rituals -> Fitness & Movement -> Smart Nutrition -> Filming & Portraits -> Genre/Language Film, OTT & Anime -> Growth & Achiever). Keep any breast/cycle/intimate wellness phrasing dignified and Reels-safe. Base `lead_teaser` strictly on spoken narration. Leave `helpful_resources` as `[]`.
    - For `OWLS_BOX` (targeting everyone awake — 4 tired friends unwinding after work, ZERO international guests, NEVER use `"chai"`!), emit **6 ordered natural-prose items (`story_rank: 1..6`)** matching the exact video order: language Cinema + genre/language OTT + Anime/LitRPG picks (`/10`), Indian/International sports, food-genre Night Kitchen (plus any Kolkata-radius escape if discussed), weather + tech/money/curiosity wildcard, late-night curiosity/debate, AND gender-neutral bedtime remedy + 12-Rashi Sneak Peek. Leave `helpful_resources` as `[]`.
-   - For `MORNING`/`EVENING` News ONLY: include occasion gold utility (with brief jeweller GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
+   - For `MORNING`/`EVENING` News ONLY: include Kolkata Gold (24K/22K), Silver, Platinum, and 1-carat Diamond rates (with brief 4Cs & 3% GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**
    - NEVER include `**`, `##`, timestamps, file names, `"vote in comments"`, or `"like, share, tag a friend"`.
    - Proofread every word, proper noun, show title, Indian city, and hashtag letter-by-letter—ZERO typos, ZERO stray letters, and ZERO doubled words.

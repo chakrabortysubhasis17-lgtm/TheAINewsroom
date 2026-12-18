@@ -481,9 +481,19 @@ RSS_FEEDS = {
         "WORLD",
         "en",
     ),
-    # --- Priority 1C: Fast Bengal TV & Vernacular Breaking ---
+    # --- Priority 1C: Fast Bengal TV, Vernacular Dailies & Civic Utility ---
+    "GNews Bartaman Patrika": (
+        "https://news.google.com/rss/search?q=site:bartamanpatrika.com+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "GNews Kolkata Civic & Utility": (
+        "https://news.google.com/rss/search?q=(Kolkata+OR+\"West+Bengal\")+(CESC+OR+WBSEDCL+OR+\"power+bill\"+OR+electricity+OR+Metro+OR+milk+OR+fare+OR+fire+OR+blast)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "WEST_BENGAL",
+        "en",
+    ),
     "GNews Bengal TV & Dailies": (
-        "https://news.google.com/rss/search?q=site:tv9bangla.com+OR+site:zeenews.india.com/bengali+OR+site:bengali.news18.com+OR+site:bartamanpatrika.com+OR+site:aajkaal.in+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "https://news.google.com/rss/search?q=site:tv9bangla.com+OR+site:zeenews.india.com/bengali+OR+site:bengali.news18.com+OR+site:aajkaal.in+when:1d&hl=bn&gl=IN&ceid=IN:bn",
         "WEST_BENGAL",
         "bn",
     ),
@@ -562,6 +572,11 @@ RSS_FEEDS = {
     "GNews AP & Reuters Wires": (
         "https://news.google.com/rss/search?q=site:apnews.com+OR+site:reuters.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
         "WORLD",
+        "en",
+    ),
+    "GNews Reuters India & Global Macro": (
+        "https://news.google.com/rss/search?q=site:reuters.com+(India+OR+Adani+OR+IndiGo+OR+\"Bank+of+Japan\"+OR+Fed+OR+tariff+OR+cyber+OR+AI)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
         "en",
     ),
     "The Verge Breaking": (

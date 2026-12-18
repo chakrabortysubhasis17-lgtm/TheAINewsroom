@@ -13,6 +13,20 @@
         "#Kolkata",
         "#ModiZelenskyy"
       ]
+    },
+    {
+      "date": "2026-12-18",
+      "slot": "MORNING",
+      "tags": [
+        "#ChinakuriMineBlast",
+        "#StrandRoadFire",
+        "#AbhishekBanerjee",
+        "#IndiaNewsToday",
+        "#BreakingNewsIndia",
+        "#KolkataUpdates",
+        "#Kolkata",
+        "#WinterSession"
+      ]
     }
   ],
   "OWLS": [
@@ -28,6 +42,20 @@
         "#LateNightAdda",
         "#OwlsBox",
         "#DiljitDosanjh"
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#Athimanoharam",
+        "#Frieren",
+        "#TheCorrections",
+        "#StillAwake",
+        "#AfterWorkUnwind",
+        "#MidnightAdda",
+        "#OwlsBox",
+        "#KheloIndiaYouthGames"
       ]
     }
   ]

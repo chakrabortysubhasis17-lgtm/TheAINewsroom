@@ -555,68 +555,6 @@
     ]
   },
   {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "OTT",
-    "subjects": [
-      "Avengers Doomsday",
-      "AVENGERS DOOMSDAY SPARKS DEBATE",
-      "Psychological OTT Suspense",
-      "PSYCHOLOGICAL SUSPENSE ON OTT"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "ANIME",
-    "subjects": [
-      "Dungeon Crawler Carl",
-      "DUNGEON CRAWLER CARL UNSTOPPABLE"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "CULINARY",
-    "subjects": [
-      "Winter Spinach Quick Fix",
-      "Warm Ginger Spinach",
-      "Toasted Almond Garnish",
-      "FAST WINTER SPINACH KITCHEN HACK",
-      "Midnight Culinary Flavor Tweaks",
-      "MASTERING QUICK KITCHEN FLAVOURS"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "Kolkata & Bengal Live Weather"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "WELLNESS",
-    "subjects": [
-      "Digital Privacy & Tech Check",
-      "Bengal & Indian History Snippets",
-      "Bengal History",
-      "Books, Essays & Midnight Podcasts"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "Soothing Winter Bedtime Milk Remedy",
-      "Turmeric Milk",
-      "Haldu & Pepper"
-    ]
-  },
-  {
     "date": "2026-12-17",
     "edition_slot": "OWLS_BOX",
     "region": "BONE_CATEGORY",
@@ -629,6 +567,102 @@
       "Overthinking & Racing-Mind Wind-Downs",
       "Origins of Iconic Foods & Cultural Habits",
       "Bengal, Indian & World History Snippets"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Athimanoharam",
+      "Mohanlal",
+      "Tharun Moorthy",
+      "MOHANLAL SHINES IN ATHIMANOHARAM",
+      "The Corrections",
+      "Netflix",
+      "THE CORRECTIONS HEADS TO NETFLIX"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Frieren: Beyond Journey's End",
+      "Frieren",
+      "FRIEREN CAPTIVATES ANIME FANS"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Quick Chicken Broth",
+      "Quick Ginger Chicken Broth",
+      "WINTER WARMTH IN FLAT",
+      "Midnight Culinary Flavor Tweaks",
+      "FLAVOR TWEAKS FOR WINTER SOUPS"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "WEATHER",
+    "subjects": [
+      "Kolkata and Bengal Winter Chill"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Apple Self Service Repair Programme",
+      "Work, Study, Focus & Career Habits",
+      "Late-Night Focus",
+      "Quiet Hours",
+      "Career Growth & Mindset"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Screen Cutoff & Phone-Out-of-Bed Habit"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Zero Awkward Scenes Watch Check",
+      "Budget & Free-to-Watch Streaming Picks",
+      "Dark Fantasy & Seinen Anime",
+      "Match Turning Points & Key Moments",
+      "Quick Egg, Paneer, Tofu & Lentil Dishes",
+      "Screen Cutoff & Phone-Out-of-Bed Habits",
+      "Audio, Headphones, Displays & Gadgets",
+      "Work, Study, Focus & Career Habits"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "MORNING",
+    "region": "WEATHER",
+    "subjects": [
+      "Kolkata Weather",
+      "Getaways"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Half the day is gone... take ten minutes that belong to you."
     ]
   }
 ]
