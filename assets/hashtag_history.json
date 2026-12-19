@@ -55,6 +55,33 @@
         "#Kolkata",
         "#NagalandDGP"
       ]
+    },
+    {
+      "date": "2026-12-19",
+      "slot": "EVENING",
+      "tags": [
+        "#DiljitKolkata",
+        "#ChinakuriMineBlast",
+        "#SoniaGandhiFIR",
+        "#WestBengalNews",
+        "#EveningNewsIndia",
+        "#CityOfJoy",
+        "#Kolkata",
+        "#ChildSafetyRules"
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#KolkataNews",
+        "#ShareMarket",
+        "#GoldRate",
+        "#Nifty50",
+        "#KolkataWeather"
+      ]
     }
   ],
   "OWLS": [
@@ -114,6 +141,20 @@
         "#IndianWomen",
         "#PinkBulletin",
         "#KanthaShawl"
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#KozhikodeGoldRate",
+        "#CallMeBae2",
+        "#SkipAndLoafer",
+        "#KolkataGirls",
+        "#WomensWellness",
+        "#SelfCareForWomen",
+        "#PinkBulletin",
+        "#DalLakeWeeds"
       ]
     }
   ]

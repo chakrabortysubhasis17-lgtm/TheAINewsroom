@@ -16,30 +16,35 @@ FIRST_COMMENT_TXT = os.path.join(BASE_DIR, "first_comment.txt")
 
 IST = timezone(timedelta(hours=5, minutes=30))
 MAX_FB_CHARS = 2190
+DESC_STRICT_400_ONLY = False  # Set True if you want desc.txt itself to contain ONLY the <=400-char block
 
+CORE_BENGALI_PREFIX_TAGS = ["#kolkata", "#bengali", "#westbengal", "#india", "#bong"]
 TOP_WIDENET_TAGS = ["#Kolkata", "#WestBengal", "#IndiaNews", "#WorldNews"]
 UNIVERSAL_REELS_TAGS = ["#FacebookReels", "#ReelsIndia"]
 
-# Dynamic Rotating Audience Pools (Layer 1 — rotated daily via assets/hashtag_history.json)
+# High-Volume Wide-Net Facebook Fallback Pools (used after Gemini's episode-matched wide-net FB tags)
+# News: 25+ men & women (skewing male — politics, economy, markets, gold, civic, world, sports)
 NEWS_ALL_ROTATING_POOL = [
-    "#KolkataNews", "#WestBengalNews", "#IndiaNewsToday", "#BreakingNewsIndia",
-    "#KolkataUpdates", "#BengalUpdates", "#DailyBriefingIndia", "#WorldNewsToday",
-    "#IndianEconomy", "#KolkataLive", "#MorningBriefing", "#EveningNewsIndia",
-    "#CityOfJoy", "#BharatNews", "#NewsReelsIndia", "#HeadlinesToday",
+    "#BreakingNews", "#IndiaNews", "#KolkataNews", "#WestBengalNews",
+    "#ShareMarket", "#GoldRate", "#IndianEconomy", "#WorldNews",
+    "#CurrentAffairs", "#Nifty50", "#BengalNews", "#Cricket",
+    "#KolkataDiaries", "#KolkataBuzz", "#StockMarketIndia", "#Politics",
 ]
 
+# Pink Bulletin: Women of ALL ages across Bengal & India (beauty, fashion, saree, health, lifestyle)
 PINK_GIRLS_ROTATING_POOL = [
-    "#WomenOfIndia", "#GirlsTalkIndia", "#IndianWomen", "#KolkataGirls",
-    "#WomensWellness", "#SelfCareForWomen", "#SisterhoodIndia", "#BeautyTipsIndia",
-    "#DesiFashion", "#WomenLifestyleIndia", "#SkincareIndia", "#PeriodCareIndia",
-    "#GirlsLifestyle", "#SmartWomenIndia", "#BengaliWomen", "#EverydaySelfCare",
+    "#IndianWomen", "#BeautyTips", "#Skincare", "#Saree",
+    "#IndianFashion", "#WomensHealth", "#Lifestyle", "#BengaliWomen",
+    "#KolkataFashion", "#SelfCare", "#Fitness", "#Makeup",
+    "#KolkataDiaries", "#WomenEmpowerment", "#HealthyEating", "#Fashion",
 ]
 
+# Owl's Box: 15–50 men & women who love OTTs, movies, web series, anime & late-night bingeing
 OWLS_AWAKE_ROTATING_POOL = [
-    "#NightOwlsIndia", "#LateNightAdda", "#StillAwake", "#AfterWorkUnwind",
-    "#MidnightAdda", "#LateNightVibesIndia", "#KolkataNights", "#NightShiftIndia",
-    "#BingeTonight", "#InsomniaClubIndia", "#MidnightThoughts", "#LateNightTalks",
-    "#WeekendBingeIndia", "#AnimeIndia", "#LitRPG", "#OTTIndia",
+    "#NetflixIndia", "#WebSeries", "#OTT", "#MovieReview",
+    "#BengaliCinema", "#Bollywood", "#Anime", "#PrimeVideo",
+    "#Hoichoi", "#Cinema", "#Cricket", "#Foodie",
+    "#KolkataFoodie", "#WhatToWatch", "#BingeWatch", "#KolkataDiaries",
 ]
 
 PINK_HASHTAG_CLUSTERS = {
@@ -109,39 +114,27 @@ class HeadlineItem(BaseModel):
 class Option2FacebookPost(BaseModel):
   fb_high_search_keywords: List[str] = Field(
       description=(
-          "STEP 1A (COMPLETE FIRST): 8 to 14 highest-searched natural-language phrases Indian, Kolkata/Bengal & global "
-          "users actively type into the Facebook Search bar today for these exact stories (e.g. 'PM Modi G20 Miami', "
-          "'Asansol coal mine blast', 'IndiGo flight cancelled today', 'Kolkata gold rate today', 'Nifty 50 levels', "
-          "'Daily Rashifal today', exact OTT/anime titles or fashion/skincare queries). Keep every phrase grounded in today's stories."
+          "STEP 1A (COMPLETE FIRST): 10 to 15 highest-searched natural-language terms Kolkata, West Bengal & Indian "
+          "users actively type into Facebook Search today for these exact segments (real names, cities, stock/gold terms, "
+          "exact movie/OTT/anime titles, fashion/skincare/diet queries). Strictly grounded in today's spoken video."
       )
   )
   fb_high_search_hashtags: List[str] = Field(
       description=(
-          "STEP 1B (COMPLETE FIRST): 6 to 8 highest-searched Facebook discovery hashtags (PascalCase starting with '#') "
-          "directly tied to today's breaking names, places, shows & utilities (mix high-demand entity tags + mid-volume "
-          "niche tags; exclude #Kolkata, #WestBengal, #IndiaNews, #WorldNews)."
-      )
-  )
-  lead_boom_catchphrase: str = Field(
-      description=(
-          "Mattress-Rule Visceral Hook (10-15 words, Title Case, ZERO emojis, ZERO hashtags, use CRISP DIGITS): "
-          "For News, put the reader inside real human/wallet stakes (e.g. '57 Miners Trapped in Pitch Darkness & Holiday Flights Cancelled Till Dec 31 — Who Pays?'). "
-          "For Pink/Owl's Box, paint a lived sensory moment + fix (e.g. 'Dry Winter Lips & Back Pain? Picture This 2-Minute Besan-Curd & Core Reset!')."
-      )
-  )
-  lead_teaser: str = Field(
-      description=(
-          "1 ultra-tight wide-net keyword sentence (12-18 words, ZERO emojis, ZERO hashtags) naming the remaining high-search "
-          "topics in today's episode."
+          "STEP 1B (COMPLETE FIRST): 6 to 8 MOST POPULAR, REAL, WIDE-NET applicable Facebook hashtags (short PascalCase "
+          "tags starting with '#', max 18 chars each) with massive active Facebook audiences that directly match today's "
+          "topics & target demographic (e.g. #BreakingNews, #IndiaNews, #KolkataNews, #ShareMarket, #GoldRate, #Cricket, "
+          "#BeautyTips, #Skincare, #Saree, #IndianWomen, #WomensHealth, #NetflixIndia, #WebSeries, #OTT, #BengaliCinema, "
+          "#MovieReview, #Anime, #KolkataFoodie). NEVER invent dead micro-tags like #ChildSafetyRules or #SoniaGandhiFIR, "
+          "NEVER use spam tags (#Viral, #Trending, #FYP), and EXCLUDE #kolkata #bengali #westbengal #india #bong."
       )
   )
   short_all_keywords_line: str = Field(
       description=(
-          "STRICTLY 180 to 235 characters total (ZERO emojis, ZERO hashtags, crisp digits like 12.9°C, 45°, 8.8/10, ₹500): "
-          "One punchy, complete keyword-packed line naming EVERY SINGLE segment's core topic/entity/title ONCE with zero repetition "
-          "(e.g. 'Emerald wing kajal, raw Tussar drape & 12.9°C thermal cream — plus gym calf raises, methi-almond mix, 45° saree "
-          "portraits, Freida Pinto's Netflix hit (8.8/10), Crunchyroll anime & 500 Dhenkanal women farmers turning directors!'). "
-          "Used as Line 2 of BOTH caption_short.txt and desc.txt so Line 1 hashtags + Line 2 ALWAYS fit strictly inside 400 characters."
+          "PRIMARY DELIVERABLE — STRICTLY 210 to 250 characters total (ZERO emojis, ZERO hashtags, crisp digits like "
+          "13.9°C, 25,728, ₹1.27L, 8.8/10): The single sharpest, most keyword-dense Facebook SEO description covering "
+          "EVERY segment's core searchable hook, name, place, number, OTT/film title, or fix in natural, tight, zero-fluff "
+          "English so Line 1 hashtags + Line 2 pack 350–400 chars of pure search & discovery value."
       )
   )
   top_headlines: List[HeadlineItem] = Field(
@@ -175,7 +168,7 @@ def _normalize_hashtag(raw: str) -> str:
   import unicodedata
   nfkc = unicodedata.normalize("NFKC", str(raw or ""))
   cleaned = re.sub(r"[^A-Za-z0-9]", "", nfkc.lstrip("#")).strip()
-  if len(cleaned) < 3 or len(cleaned) > 26 or not cleaned[0].isalpha():
+  if len(cleaned) < 3 or len(cleaned) > 20 or not cleaned[0].isalpha():
     return ""
   return f"#{cleaned[0].upper()}{cleaned[1:]}"
 
@@ -325,30 +318,27 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
       re.I,
   )
 
-  boom = _strip_prose_artifacts(payload.lead_boom_catchphrase)
-  teaser = _strip_prose_artifacts(chai_clean_re.sub("settle in for the night", payload.lead_teaser))
   short_all = _strip_prose_artifacts(chai_clean_re.sub("settle in for the night", getattr(payload, "short_all_keywords_line", "") or ""))
   voice_q = _strip_prose_artifacts(payload.your_voice_question)
 
   if slot_up == "PINK_BULLETIN":
-    teaser = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "Today's afternoon adda", teaser, flags=re.I)
-    teaser = re.sub(r"\bthis\s+morning\b", "today", teaser, flags=re.I)
     short_all = re.sub(r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+morning\b", "today's afternoon", short_all, flags=re.I)
+    short_all = re.sub(r"\bthis\s+morning\b", "today", short_all, flags=re.I)
 
-  # Line 2: All-segment keyword summary (target 180-240 chars, hard fallback cap 250) leaving >=149 chars for Line 1 hashtags inside 400 chars
-  line2 = short_all if len(short_all) >= 80 else f"{boom} {teaser}".strip()
-  if len(line2) > 250:
-    cut = line2[:250]
+  # Line 2: Ultra-keyword-dense SEO summary (target 210-250 chars, hard cap 255) leaving >=144 chars for Line 1 inside 400 chars
+  line2 = short_all
+  if len(line2) > 255:
+    cut = line2[:255]
     last_end = max(cut.rfind("! "), cut.rfind("? "), cut.rfind(". "), cut.rfind("; "), cut.rfind(" — "), cut.rfind(", "))
-    if last_end >= 145:
+    if last_end >= 170:
       line2 = cut[: last_end + 1].rstrip(",; —")
       if line2 and line2[-1] not in ".!?":
-        line2 += "!"
+        line2 += "."
     else:
       sp = cut.rfind(" ")
-      line2 = (cut[:sp].rstrip(",; —") + "!") if sp >= 130 else cut
+      line2 = (cut[:sp].rstrip(",; —") + ".") if sp >= 160 else cut
 
-  # 3-Layer Dynamic Rotating Hashtags (varies daily for max traffic: News=All, Pink=All Girls, Owls=Everyone Awake)
+  # Line 1: Fixed Bengali/Kolkata/India Core FIRST -> Gemini's Popular Wide-Net Applicable FB Tags -> Demographic Fallback
   from evergreen_rotation import get_recent_hashtags
   recent_tags = get_recent_hashtags(slot_up, last_n_runs=3)
   day_idx = now_ist.timetuple().tm_yday
@@ -360,24 +350,26 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     return ordered[:count]
 
   if slot_up == "PINK_BULLETIN":
-    anchor_tag = ["#PinkBulletin"]
-    rotating_audience = _pick_rotating(PINK_GIRLS_ROTATING_POOL, 3)
+    fallback_pool = _pick_rotating(PINK_GIRLS_ROTATING_POOL, 6)
   elif slot_up == "OWLS_BOX":
-    anchor_tag = ["#OwlsBox"]
-    rotating_audience = _pick_rotating(OWLS_AWAKE_ROTATING_POOL, 3)
+    fallback_pool = _pick_rotating(OWLS_AWAKE_ROTATING_POOL, 6)
   else:
-    anchor_tag = ["#Kolkata"]
-    rotating_audience = _pick_rotating(NEWS_ALL_ROTATING_POOL, 3)
+    fallback_pool = _pick_rotating(NEWS_ALL_ROTATING_POOL, 6)
 
-  filler_tags = {"#viralreels", "#trendingreels", "#explorepage", "#fbreels", "#trending", "#viral"}
-  merged_entity_tags = list(payload.fb_high_search_hashtags or []) + list(payload.bottom_entity_hashtags or [])
-  # Strongest 2-3 episode Meat tags + 2-3 rotating Audience tags + 1 Show anchor (top 3-5 sit first for IG/YT/FB)
-  candidate_pool = merged_entity_tags[:3] + rotating_audience + anchor_tag + merged_entity_tags[3:]
+  filler_tags = {
+      "#viralreels", "#trendingreels", "#explorepage", "#fbreels", "#trending", "#viral",
+      "#fyp", "#foryou", "#foryoupage", "#instagood", "#likeforlikes", "#followforfollowback",
+  }
+  gemini_wide_tags = list(payload.fb_high_search_hashtags or [])
+  gemini_entity_backup = list(payload.bottom_entity_hashtags or [])
+  # Prioritize Gemini's wide-net applicable Facebook tags FIRST, then demographic wide-net pool, then entity backup
+  candidate_pool = gemini_wide_tags + fallback_pool + gemini_entity_backup
 
-  max_line1_chars = max(125, 400 - len(line2) - 1)
-  chosen_tags: List[str] = []
-  seen_low: set[str] = set()
-  cur_len = 0
+  max_line1_chars = max(144, 400 - len(line2) - 1)
+  chosen_tags: List[str] = list(CORE_BENGALI_PREFIX_TAGS)
+  seen_low: set[str] = {t.lower() for t in chosen_tags}
+  cur_len = len(" ".join(chosen_tags))
+
   for raw_t in candidate_pool:
     norm = _normalize_hashtag(raw_t)
     if not norm:
@@ -385,15 +377,15 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     low = norm.lower()
     if low in seen_low or low in filler_tags:
       continue
-    if slot_up in ("PINK_BULLETIN", "OWLS_BOX") and low in {"#indianews", "#worldnews", "#breakingnews"}:
+    if slot_up in ("PINK_BULLETIN", "OWLS_BOX") and low in {"#indianews", "#worldnews", "#breakingnews", "#politics"}:
       continue
-    add_len = len(norm) if not chosen_tags else len(norm) + 1
+    add_len = len(norm) + 1
     if cur_len + add_len > max_line1_chars:
       continue
     chosen_tags.append(norm)
     seen_low.add(low)
     cur_len += add_len
-    if len(chosen_tags) >= 8:
+    if len(chosen_tags) >= 12:
       break
   line1_tags = " ".join(chosen_tags)
 
@@ -429,6 +421,9 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
     follow_text = f"Follow Morning Riser on The AI Newsroom ({date_banner}) for daily Kolkata, Bengal, India and world briefings."
 
   closing_line = f"{voice_q} {follow_text}".strip() if voice_q else follow_text
+
+  if DESC_STRICT_400_ONLY:
+    return f"{line1_tags}\n{line2}".strip()
 
   def _compose(b_lines: List[str]) -> str:
     # Single line breaks ONLY (zero blank-line separate paragraphs, zero bottom hashtag dump)
@@ -509,28 +504,35 @@ def generate_descriptions():
 You are the Senior Social Media Editor & Facebook Search SEO Specialist for a high-trust Indian digital news desk (Kolkata, West Bengal, India & World).
 Execute this strictly in **TWO SEQUENTIAL PHASES** inside the JSON output (targeting **1,750 to 2,060 total characters** in the final Option 2 description; hard cap 2,190 chars):
 
-### PHASE 1 — IDENTIFY HIGHEST-SEARCHED FACEBOOK KEYWORDS & HASHTAGS FIRST (`fb_high_search_keywords`, `fb_high_search_hashtags`):
-- Scan ALL stories, `deep_research_brief` facts, named leaders/celebrities/athletes, exact cities/districts, OTT/anime titles, market/gold terms, and weather/rashifal topics below.
-- Populate `fb_high_search_keywords` with **8 to 14 exact search queries** people in Kolkata, West Bengal, and India type into the Facebook Search bar today (e.g., exact person + event, city + incident, show title + platform, `"Kolkata gold rate today"`, `"IndiGo flight delay"`).
-- Populate `fb_high_search_hashtags` with **6 to 8 highest-searched, clickable Facebook hashtags** (balancing high-volume breaking entity tags with targeted niche tags—zero generic filler like `#Viral` or `#Trending`, and zero overlap with `#Kolkata #WestBengal #IndiaNews #WorldNews`).
+### TARGET AUDIENCE & TRAFFIC PROFILE (CALIBRATE KEYWORDS & HASHTAGS TO THIS EXACT CROWD):
+- **Core Base (ALL Editions):** Bengali, Kolkata, West Bengal & pan-India viewers (`#kolkata #bengali #westbengal #india #bong` are auto-placed first on Line 1 — DO NOT repeat them in `fb_high_search_hashtags`).
+- **MORNING / EVENING NEWS:** Target **25+ working men & women (skewing male)** across Kolkata, West Bengal & India — emphasize searchable terms around politics, geopolitics, stock market/Nifty, gold rates, civic safety, courts, and sports.
+- **PINK_BULLETIN:** Target **Bengali & Indian women of ALL ages** (students, working women, homemakers, mothers) — emphasize searchable terms around skincare, Bengali sarees/drapes, women's health/wellness, smart Indian eating, portraits, and women's growth.
+- **OWLS_BOX:** Target **15–50 men & women who love OTTs, movies, web series & anime** across Kolkata, Bengal & India — emphasize exact movie/web-series/anime titles, streaming platforms (`Netflix`, `Prime Video`, `Hoichoi`, `JioHotstar`, `SonyLIV`, `Crunchyroll`), sports, and night-owl picks.
 
-### PHASE 2 — WRITE THE EXACT OPTION 2 DESCRIPTION USING THOSE KEYWORDS & HASHTAGS:
-- **NATURAL FACEBOOK SEO WEAVING (ZERO KEYWORD STUFFING):** Naturally integrate the top keywords from `fb_high_search_keywords` into `lead_boom_catchphrase`, `lead_teaser`, `top_headlines`, and `your_voice_question` so every sentence reads smoothly for human readers while matching real Facebook Search intent.
-- Copy your highest-performing tags from `fb_high_search_hashtags` into `bottom_entity_hashtags` cleanly.
+### PHASE 1 — EXTRACT HIGHEST-SEARCHED FACEBOOK KEYWORDS & WIDE-NET POPULAR HASHTAGS FIRST:
+- **`fb_high_search_keywords` (10–15 phrases):** Exact high-demand queries this edition's crowd actually types into Facebook Search today (e.g., `"Kolkata gold rate today"`, `"Nifty 50"`, exact leader/celebrity/city names, exact film/OTT/anime names + platform, `"Bengal winter skincare"`, `"Bengal saree drape"`).
+- **`fb_high_search_hashtags` (6–8 MOST POPULAR WIDE-NET APPLICABLE FACEBOOK HASHTAGS — NO INVENTED MICRO-TAGS!):**
+  - Pick **REAL, HIGH-VOLUME, WIDE-NET Facebook hashtags** (short, max 18 chars) that millions of Indian/Bengali users actively follow AND that directly apply to today's actual segments:
+    - *News examples:* `#BreakingNews`, `#IndiaNews`, `#KolkataNews`, `#WestBengalNews`, `#ShareMarket`, `#GoldRate`, `#IndianEconomy`, `#WorldNews`, `#Cricket`, `#Nifty50`, `#KolkataWeather`, `#BengalPolitics` (plus at most 1–2 mega-trending public names if huge today, like `#DiljitDosanjh` or `#IPL`).
+    - *Pink Bulletin examples:* `#IndianWomen`, `#BeautyTips`, `#Skincare`, `#Saree`, `#IndianFashion`, `#WomensHealth`, `#BengaliWomen`, `#KolkataFashion`, `#SelfCare`, `#Fitness`, `#HealthyEating`, `#WomenEmpowerment`.
+    - *Owl's Box examples:* `#NetflixIndia`, `#WebSeries`, `#OTT`, `#MovieReview`, `#BengaliCinema`, `#Bollywood`, `#Anime`, `#PrimeVideo`, `#Hoichoi`, `#Cricket`, `#KolkataFoodie`, `#BingeWatch`.
+  - **STRICTLY BANNED:** NEVER invent dead niche tags nobody searches on Facebook (`#ChildSafetyRules`, `#SoniaGandhiFIR`, `#HospitalViolence`), NEVER use spam tags (`#Viral`, `#Trending`, `#FYP`, `#ExplorePage`), and NEVER repeat `#kolkata`, `#bengali`, `#westbengal`, `#india`, `#bong`.
 
-STRICT EDITORIAL & META 2026 ALGORITHM RULES:
+### PHASE 2 — PACK MAXIMUM SEARCHABLE KEYWORDS INTO THE 400-CHAR TOP BLOCK & SUPPORTING DETAILS:
 1. **STRICT VIDEO-TO-DESCRIPTION TRUTH LOCK (ZERO MISMATCHES ALLOWED!):**
    - Treat `stories[].narration`, `headline`, `bullets`, and `visual_stats` (what viewers actually hear and see in the final video) as the **STRICT SINGLE SOURCE OF TRUTH**.
    - Use `deep_research_brief` ONLY to confirm exact spellings of names/towns and official legal caveats—**NEVER introduce any country, trade partner, leader, or number in `desc.txt` that differs from or contradicts the spoken video narration!**
-2. **All-Segment First-400-Char Top Block (`short_all_keywords_line`, `fb_high_search_hashtags` — ZERO EMOJIS, CRISP DIGITS):**
-   - Write `short_all_keywords_line` as **ONE tight, punchy, complete line strictly between 180 and 235 characters** (ZERO emojis, ZERO hashtags, use `°C`, `°`, `/10`, `₹` — NEVER spell out `"degree Celsius"` or `"out of 10"`) that names **EVERY SINGLE segment's core keyword/entity/title ONCE** with zero repetition, so Line 1 hashtags + `short_all_keywords_line` fit strictly inside the **first 400 characters** of BOTH `desc.txt` and `caption_short.txt` without cutting off a single segment!
-   - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as natural editorial prose (NO emojis, NO timestamps, NO `ALL-CAPS SLUG:` prefixes, NO `#` hashtags, crisp `°C`, `°`, `/10`, `₹` digits).
-   - **STRICT HASHTAG-TO-PROSE TRUTH LOCK:** Put 6–8 highest-search ASCII PascalCase episode tags (`#ChinakuriMineBlast`, `#TussarSilk`, `#UnaccustomedEarth`, `#SkipAndLoafer`) inside `fb_high_search_hashtags`. Every entity hashtag MUST match a title, fabric, place, or person actually spoken in `stories[].narration` AND named in `top_headlines` — NEVER emit orphan hashtags (e.g. never tag a movie title that wasn't covered in `top_headlines`) and NEVER use filler tags like `#ViralReels` or `#TrendingReels`!
+2. **THE 400-CHAR KEYWORD POWERHOUSE (`short_all_keywords_line` — HIGHEST PRIORITY!):**
+   - Write `short_all_keywords_line` strictly between **210 and 250 characters** (ZERO emojis, ZERO hashtags, crisp digits `13.9°C`, `25,728`, `₹1.27L`, `8.8/10` — NEVER spell out `"degree Celsius"` or `"out of 10"`).
+   - Pack **EVERY SINGLE segment's highest-search Facebook keywords** from `fb_high_search_keywords` (real people, Kolkata/Bengal/India places, exact market/gold numbers, exact OTT/film/anime titles, dishes, remedies) into tight, punchy, human-readable English with **ZERO filler words** — so **Line 1 (5 Bengali anchors + wide-net FB hashtags) + Line 2 (`short_all_keywords_line`) fills ~355–400 characters of pure search & discovery density!**
+   - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as clean natural editorial prose (ZERO emojis, ZERO timestamps, ZERO `ALL-CAPS SLUG:` prefixes, ZERO `#` hashtags, crisp digits).
+   - Copy 5–7 supporting wide-net/entity tags into `bottom_entity_hashtags` cleanly.
 3. **`top_headlines` (Mattress-Rule Human-Impact Prose + Crisp Digits — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefixes; keep STRICTLY {per_item_words} per item!):**
    - Lead each micro-paragraph with **human impact or lived stakes** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
-   - For `PINK_BULLETIN` (targeting all girls & women), emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Grooming & Body Care -> Fashion & Styling -> Global Beauty Rituals -> Fitness & Movement -> Smart Nutrition -> Filming & Portraits -> Genre/Language Film, OTT & Anime -> Growth & Achiever). Keep any breast/cycle/intimate wellness phrasing dignified and Reels-safe. Base `lead_teaser` strictly on spoken narration. Leave `helpful_resources` as `[]`.
+   - For `PINK_BULLETIN` (targeting all girls & women), emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Grooming & Body Care -> Fashion & Styling -> Global Beauty Rituals -> Fitness & Movement -> Smart Nutrition -> Filming & Portraits -> Genre/Language Film, OTT & Anime -> Growth & Achiever). Keep any breast/cycle/intimate wellness phrasing dignified and Reels-safe. Leave `helpful_resources` as `[]`.
    - For `OWLS_BOX` (targeting everyone awake — 4 tired friends unwinding after work, ZERO international guests, NEVER use `"chai"`!), emit **6 ordered natural-prose items (`story_rank: 1..6`)** matching the exact video order: language Cinema + genre/language OTT + Anime/LitRPG picks (`/10`), Indian/International sports, food-genre Night Kitchen (plus any Kolkata-radius escape if discussed), weather + tech/money/curiosity wildcard, late-night curiosity/debate, AND gender-neutral bedtime remedy + 12-Rashi Sneak Peek. Leave `helpful_resources` as `[]`.
    - For `MORNING`/`EVENING` News ONLY: include Kolkata Gold (24K/22K), Silver, Platinum, and 1-carat Diamond rates (with brief 4Cs & 3% GST/making-charges caveat), explicit Dalal Street Buy/Avoid names matching `visual_stats`, ultra-compact 12-sign Rashifal if present, and populate `helpful_resources` with 2–3 verified Indian/Bengal helplines/portals (`1930 / cybercrime.gov.in`, `Kolkata Police 100`, `mausam.imd.gov.in`, `wbtdcl.com`, `1915`).
 4. **Zero Engagement Bait, Zero Markdown & Strict Spelling Proofread:**
@@ -622,12 +624,13 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
           first_two = "\n".join(cand_lines[:2])
           short_raw_len = len(_strip_prose_artifacts(getattr(payload_obj, "short_all_keywords_line", "") or ""))
           line1_tag_cnt = len(cand_lines[0].split()) if cand_lines else 0
+          min_total_ok = (len(cand_txt) >= 280) if DESC_STRICT_400_ONLY else (len(cand_txt) >= 950)
           if (
-              len(cand_txt) >= 950
+              min_total_ok
               and has_all_show_chapters
-              and len(first_two) <= 400
-              and 110 <= short_raw_len <= 255
-              and line1_tag_cnt >= 4
+              and 290 <= len(first_two) <= 400
+              and 165 <= short_raw_len <= 260
+              and line1_tag_cnt >= 8
           ):
             print(
                 f"[Gemini Call 3 - Facebook Desc] OK via Key {idx} ({model_name}) in {time.perf_counter() - t_req:.1f}s "
@@ -703,7 +706,11 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
 
   from evergreen_rotation import record_hashtag_history
   if desc_lines:
-    record_hashtag_history(slot_code, [t for t in desc_lines[0].split() if t.startswith("#")])
+    core_set_low = {t.lower() for t in CORE_BENGALI_PREFIX_TAGS}
+    record_hashtag_history(
+        slot_code,
+        [t for t in desc_lines[0].split() if t.startswith("#") and t.lower() not in core_set_low],
+    )
 
   print(
       f"[OK] Saved full desc ({len(facebook_desc)} chars) -> {DESC_TXT} | "

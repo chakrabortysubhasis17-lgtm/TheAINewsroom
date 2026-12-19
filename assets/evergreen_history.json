@@ -674,5 +674,125 @@
     "subjects": [
       "Half-awake at eight? We read the headlines so you don't have to."
     ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Parenting & Motherhood",
+      "Winter Skincare",
+      "Barrier Protection",
+      "Tok Doi (Plain Curd)"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Jewelry & Accessories",
+      "Antique Silver",
+      "Smart Color Pairing",
+      "Winter Wardrobe",
+      "Charcoal Grey + Temple Silver",
+      "Forest Green + Antique Copper"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Gentle Grooming & Chafing Prevention",
+      "Shea Butter",
+      "Unrefined Shea Butter",
+      "Gentle Grooming",
+      "African Black Soap"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Menstrual Cramp & Period Movement",
+      "Gentle Stretches"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Gut Health & Digestion",
+      "Creamy Lentil Skillet"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Social Media Boundaries",
+      "Child Digital Privacy",
+      "Safe Framing"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Call Me Bae Season 2",
+      "CALL ME BAE 2: BINGE OR SKIP?"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Cozy Healing",
+      "Skip and Loafer",
+      "STILL SLEEPING ON SKIP AND LOAFER?"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Career Switches & Restarts",
+      "Simran Irshad",
+      "Simran Irshad (Age 35)",
+      "DAL LAKE WEEDS TURNED INTO GOLD",
+      "Economic Independence",
+      "50 WOMEN TRAINED TO BUILD INDEPENDENCE"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Parenting & Motherhood",
+      "Jewelry & Accessories",
+      "Gentle Grooming & Chafing Prevention",
+      "Menstrual Cramp & Period Movement",
+      "Gut Health & Digestion",
+      "Social Media Boundaries",
+      "Bengali Cinema & OTT (Genre & Language)",
+      "Career Switches & Restarts"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Paneer Bhurji & Jeera Paratha",
+      "PANEER BHURJI READY IN"
+    ]
   }
 ]

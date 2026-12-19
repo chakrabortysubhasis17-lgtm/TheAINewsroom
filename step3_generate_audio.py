@@ -969,6 +969,7 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bI-T-T\b", "I-I-T"),
       (r"\bDalal\s+Street\b", "Duh-laal Street"),
       (r"\bOwl['’]s\s+Box\b", "Owls Box"),
+      (r"\bBengal\b", "Beng-gaul"),
       (r"\bDuterte\b", "Doo-ter-tay"),
       (r"\bwork\s+lead\b", "work leed"),
       (r"\banime\b", "aa-nee-may"),
