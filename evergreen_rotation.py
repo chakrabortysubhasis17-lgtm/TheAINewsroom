@@ -555,6 +555,8 @@ def _extract_subjects_from_beat(beat: dict) -> list[str]:
   reg = str(beat.get("region") or "").upper()
   if reg not in EVERGREEN_REGIONS:
     return []
+  if reg == "WELLNESS" and "WATCH" in f"{beat.get('beat_category', '')} {beat.get('screen_headline', '')}".upper():
+    return []
 
   raw_candidates: list[str] = []
   ps = str(beat.get("primary_subject") or "").strip()
@@ -573,22 +575,21 @@ def _extract_subjects_from_beat(beat: dict) -> list[str]:
   if hl and (not raw_candidates or reg in ("OTT", "ANIME", "CULINARY", "WOMEN_WINS", "COMEBACK", "TRAVEL")):
     raw_candidates.append(hl)
 
-  # On WEATHER beats, specifically pull the weekend getaway name so Morning/Evening don't repeat Banabithi/Raichak
+  # On WEATHER beats, ONLY track the named weekend getaway (never ban generic 'Kolkata Weather' headlines!)
   if reg == "WEATHER":
     narr = " ".join(str(t.get("line", "")) for t in (beat.get("dialogue_turns") or [])) or str(beat.get("narration", ""))
     m_esc = re.search(
-        r"\b(?:bookmark|trip\s+to|escape\s+to|drive\s+to|visit|getaway\s+to)\s+([A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){0,2})",
+        r"\b(?:bookmark|trip\s+to|escape\s+to|drive\s+to|visit|getaway\s+to|toward(?:s)?)\s+([A-Z][A-Za-z'\u2019-]+(?:\s+[A-Z][A-Za-z'\u2019-]+){0,2})",
         narr,
     )
-    if m_esc:
-      raw_candidates = [m_esc.group(1)]
+    raw_candidates = [m_esc.group(1)] if m_esc else []
 
   cleaned: list[str] = []
   seen_norm: set[str] = set()
   for rc in raw_candidates:
     c = _clean_subject(rc)
     cn = _normalize_text(c)
-    if len(cn) < 4 or not _core_tokens(c):
+    if len(cn) < 4 or not _core_tokens(c) or cn in {"netflix", "prime video", "crunchyroll", "hoichoi", "zee5", "sonyliv", "jiohotstar", "rating", "binge it"}:
       continue
     if cn not in seen_norm:
       seen_norm.add(cn)

@@ -24,14 +24,6 @@
     ]
   },
   {
-    "date": "2026-12-11",
-    "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "KOLKATA WEATHER AND CHILLY BENGAL NIGHTS"
-    ]
-  },
-  {
     "date": "2026-12-12",
     "edition_slot": "OWLS_BOX",
     "region": "ANIME",
@@ -40,7 +32,6 @@
       "GACHIAKUTA DELIVERS GRITTY ANIME ACTION",
       "INDIE COMEDIES BRING LATE NIGHT LAUGHS",
       "8.8M VIEWS",
-      "PRIME VIDEO HIT",
       "ANI-ONE ASIA"
     ]
   },
@@ -51,15 +42,6 @@
     "subjects": [
       "ARJUN KANUNGO RECALLS TOUGH INJURY BATTLE",
       "TRIUMPHANT MUSICAL RETURN INSPIRING FANS"
-    ]
-  },
-  {
-    "date": "2026-12-12",
-    "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "SOOTHING WINTER BEDTIME WELLNESS REMEDIES",
-      "TWELVE RASHI SNEAK PEEK FOR TOMORROW"
     ]
   },
   {
@@ -77,15 +59,6 @@
   },
   {
     "date": "2026-12-12",
-    "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "CHILLY BENGAL NIGHTS WITH CRISP TEMPERATURES",
-      "NATIONAL WEATHER CHECK FOR WEEKEND TRAVELERS"
-    ]
-  },
-  {
-    "date": "2026-12-12",
     "edition_slot": "PINK_BULLETIN",
     "region": "ANIME",
     "subjects": [
@@ -93,8 +66,7 @@
       "THE APOTHECARY DIARIES ON CRUNCHYROLL",
       "NETFLIX JAN 1 PREMIERE",
       "YOUTUBE TVF FINALE",
-      "MAOMAO HERBAL MYSTERIES",
-      "NETFLIX ANIME STREAMING"
+      "MAOMAO HERBAL MYSTERIES"
     ]
   },
   {
@@ -171,15 +143,6 @@
   {
     "date": "2026-12-13",
     "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "SOOTHING WINTER BEDTIME WELLNESS",
-      "TOMORROW'S 12 RASHI SNEAK PEEK"
-    ]
-  },
-  {
-    "date": "2026-12-13",
-    "edition_slot": "OWLS_BOX",
     "region": "TRAVEL",
     "subjects": [
       "50 UNEXPLORED RURAL VILLAGES FEATURED",
@@ -192,15 +155,6 @@
   },
   {
     "date": "2026-12-13",
-    "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "BENGAL WEATHER AND WINTER CHILL",
-      "NATIONAL WEATHER AND CITY CHECK"
-    ]
-  },
-  {
-    "date": "2026-12-13",
     "edition_slot": "PINK_BULLETIN",
     "region": "ANIME",
     "subjects": [
@@ -208,8 +162,7 @@
       "THE APOTHECARY DIARIES ON CRUNCHYROLL",
       "NETFLIX JAN 1 PREMIERE",
       "YOUTUBE TVF FINALE",
-      "MAOMAO HERBAL MYSTERIES",
-      "NETFLIX ANIME STREAMING"
+      "MAOMAO HERBAL MYSTERIES"
     ]
   },
   {
@@ -217,12 +170,7 @@
     "edition_slot": "OWLS_BOX",
     "region": "ANIME",
     "subjects": [
-      "RAY GUNN IN THEATRES NOW",
-      "ANIME HIT ON CRUNCHYROLL",
-      "BINGE IT",
-      "RATING",
-      "CRUNCHYROLL STREAMING",
-      "HOICHOI EXCLUSIVE"
+      "RAY GUNN IN THEATRES NOW"
     ]
   },
   {
@@ -232,15 +180,6 @@
     "subjects": [
       "TOUGH INJURY BATTLE SURVIVED",
       "TRIUMPHANT MUSICAL RETURN"
-    ]
-  },
-  {
-    "date": "2026-12-14",
-    "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "SOOTHING WINTER BEDTIME REMEDY",
-      "12 RASHI PREVIEW FOR TOMORROW"
     ]
   },
   {
@@ -273,7 +212,6 @@
       "THE APOTHECARY DIARIES ON CRUNCHYROLL",
       "NETFLIX • DEC 24",
       "ZEE5 • DEC 18",
-      "CRUNCHYROLL STREAMING",
       "MAOMAO HERBAL MYSTERIES"
     ]
   },
@@ -314,8 +252,6 @@
     "subjects": [
       "DUNE PART THREE IN THEATRES NOW",
       "THE APOTHECARY DIARIES ON CRUNCHYROLL",
-      "RATING",
-      "ZEE5 STREAMING",
       "MAOMAO HERBAL MYSTERIES"
     ]
   },
@@ -343,8 +279,7 @@
     "edition_slot": "OWLS_BOX",
     "region": "REMEDY",
     "subjects": [
-      "BEDTIME JEERA WATER REMEDY",
-      "12 RASHI SNEAK PEEK"
+      "BEDTIME JEERA WATER REMEDY"
     ]
   },
   {
@@ -354,7 +289,6 @@
     "subjects": [
       "DUNE: PART THREE IN THEATRES NOW",
       "THE APOTHECARY DIARIES ON CRUNCHYROLL",
-      "RATING",
       "MAOMAO MYSTERIES"
     ]
   },
@@ -453,7 +387,6 @@
     "region": "ANIME",
     "subjects": [
       "Skip and Loafer",
-      "Crunchyroll Anime",
       "SKIP AND LOAFER ON CRUNCHYROLL"
     ]
   },
@@ -475,7 +408,6 @@
     "edition_slot": "EVENING",
     "region": "WEATHER",
     "subjects": [
-      "Kolkata Weather",
       "Deulti Weekend Escape"
     ]
   },
@@ -486,14 +418,6 @@
     "subjects": [
       "Koraishutir Kochuri & Aloor Dum",
       "KORAISHUTIR KOCHURI IN"
-    ]
-  },
-  {
-    "date": "2026-12-17",
-    "edition_slot": "EVENING",
-    "region": "WELLNESS",
-    "subjects": [
-      "Tomorrow's Watchlist"
     ]
   },
   {
@@ -532,14 +456,6 @@
   {
     "date": "2026-12-17",
     "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "Kolkata Weather"
-    ]
-  },
-  {
-    "date": "2026-12-17",
-    "edition_slot": "OWLS_BOX",
     "region": "WELLNESS",
     "subjects": [
       "Phone Privacy",
@@ -567,94 +483,6 @@
       "Overthinking & Racing-Mind Wind-Downs",
       "Origins of Iconic Foods & Cultural Habits",
       "Bengal, Indian & World History Snippets"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "OTT",
-    "subjects": [
-      "Athimanoharam",
-      "Mohanlal",
-      "Tharun Moorthy",
-      "MOHANLAL SHINES IN ATHIMANOHARAM",
-      "The Corrections",
-      "Netflix",
-      "THE CORRECTIONS HEADS TO NETFLIX"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "ANIME",
-    "subjects": [
-      "Frieren: Beyond Journey's End",
-      "Frieren",
-      "FRIEREN CAPTIVATES ANIME FANS"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "CULINARY",
-    "subjects": [
-      "Quick Chicken Broth",
-      "Quick Ginger Chicken Broth",
-      "WINTER WARMTH IN FLAT",
-      "Midnight Culinary Flavor Tweaks",
-      "FLAVOR TWEAKS FOR WINTER SOUPS"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "WEATHER",
-    "subjects": [
-      "Kolkata and Bengal Winter Chill"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "WELLNESS",
-    "subjects": [
-      "Apple Self Service Repair Programme",
-      "Work, Study, Focus & Career Habits",
-      "Late-Night Focus",
-      "Quiet Hours",
-      "Career Growth & Mindset"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "Screen Cutoff & Phone-Out-of-Bed Habit"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "OWLS_BOX",
-    "region": "BONE_CATEGORY",
-    "subjects": [
-      "Zero Awkward Scenes Watch Check",
-      "Budget & Free-to-Watch Streaming Picks",
-      "Dark Fantasy & Seinen Anime",
-      "Match Turning Points & Key Moments",
-      "Quick Egg, Paneer, Tofu & Lentil Dishes",
-      "Screen Cutoff & Phone-Out-of-Bed Habits",
-      "Audio, Headphones, Displays & Gadgets",
-      "Work, Study, Focus & Career Habits"
-    ]
-  },
-  {
-    "date": "2026-12-18",
-    "edition_slot": "MORNING",
-    "region": "WEATHER",
-    "subjects": [
-      "Kolkata Weather",
-      "Getaways"
     ]
   },
   {
@@ -724,7 +552,6 @@
     "edition_slot": "PINK_BULLETIN",
     "region": "ANIME",
     "subjects": [
-      "Cozy Fantasy Anime Pick",
       "Frieren Beyond Journeys End",
       "FRIEREN CAPTIVATES FANS ON STREAMING"
     ]
@@ -754,6 +581,98 @@
       "Travel & Event Filming",
       "Hindi Cinema & OTT (Genre & Language)",
       "Festival & Wedding Budgeting"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Bengali Chicken Stew",
+      "I SMELL HOT CHICKEN STEW!"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Kishkindha Kaandam",
+      "KISHKINDHA KAANDAM: WORTH THE HYPE?",
+      "Family Kirana Store",
+      "FAMILY KIRANA STORE: FREE HIT!"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Tougen Anki",
+      "TOUGEN ANKI: DARK FANTASY GEM"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Paneer Bhurji",
+      "Tempering",
+      "PANEER BHURJI: FIX!",
+      "Flavor Tweaks",
+      "Lemon Zest",
+      "TWEAK YOUR BHURJI FLAVOR!"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Phone Privacy",
+      "90s Nostalgia",
+      "Late Night Focus",
+      "Focus"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Fennel Water"
+    ]
+  },
+  {
+    "date": "2026-12-18",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Zero Awkward Scenes Watch Check",
+      "Budget & Free-to-Watch Streaming Picks",
+      "Dark Fantasy & Seinen Anime",
+      "Match Turning Points & Key Moments",
+      "Quick Egg, Paneer, Tofu & Lentil Dishes",
+      "Screen Cutoff & Phone-Out-of-Bed Habits",
+      "Audio, Headphones, Displays & Gadgets",
+      "Splitting Bills, Commutes & Life Admin"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Mist on the window, chaos on the timeline... let's filter it."
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Half-awake at eight? We read the headlines so you don't have to."
     ]
   }
 ]

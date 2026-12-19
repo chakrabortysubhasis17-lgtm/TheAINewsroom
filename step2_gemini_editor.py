@@ -75,8 +75,8 @@ EDITION_CONFIG = {
         "mode": "NEWS",
         "max_seconds": 660,
         "news_count": 8,
-        "word_min": 1240,
-        "word_max": 1400,
+        "word_min": 1360,
+        "word_max": 1540,
         "bonus_label": "7.5m Deep Top 8 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
     },
     "PINK_BULLETIN": {
@@ -93,8 +93,8 @@ EDITION_CONFIG = {
         "mode": "NEWS",
         "max_seconds": 515,
         "news_count": 5,
-        "word_min": 860,
-        "word_max": 940,
+        "word_min": 960,
+        "word_max": 1120,
         "bonus_label": "5m Deep Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m Bengal & India Weather + 0.8m Comfort Dinner & Tomorrow Watchlist",
     },
     "OWLS_BOX": {
@@ -733,7 +733,9 @@ def _discover_external_story_sources(
 
 
 def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PATH, expand_external: bool = True):
-  """Harvests 4-6 distinct multi-outlet sources per winning story and scrapes 100% UNSHORTENED bodies."""
+  """Deep-dives BOTH the main news AND every attached related news item across DB + multi-outlet RSS, scraping full bodies."""
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+
   if not os.path.isfile(db_path):
     return
   all_ids: List[str] = []
@@ -741,6 +743,9 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
     if st.get("source_article_id"):
       all_ids.append(st["source_article_id"])
     all_ids.extend(st.get("related_article_ids") or [])
+    for rel in (st.get("related_news_items") or []):
+      if isinstance(rel, dict) and rel.get("article_id"):
+        all_ids.append(str(rel["article_id"]).strip())
   unique_ids = list(dict.fromkeys(aid for aid in all_ids if aid and not aid.startswith("SPECIAL_")))
 
   conn = sqlite3.connect(db_path)
@@ -758,7 +763,7 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
   recent_db_rows = [
       dict(r)
       for r in conn.execute(
-          "SELECT article_id, source, title, summary, url FROM articles WHERE fetched_at >= ? ORDER BY fetched_at DESC LIMIT 350",
+          "SELECT article_id, source, title, summary, url FROM articles WHERE fetched_at >= ? ORDER BY fetched_at DESC LIMIT 450",
           (cutoff_db,),
       ).fetchall()
   ]
@@ -768,99 +773,168 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
 
   story_sources: dict[int, List[dict]] = {}
   urls_to_fetch: dict[str, str] = {}
+  url_owner_key: dict[str, tuple[int, str]] = {}
 
   for s_idx, st in enumerate(stories):
     rk = int(st.get("rank", s_idx + 1))
-    st_ids = [st.get("source_article_id")] + list(st.get("related_article_ids") or [])
     items: List[dict] = []
-    seen_domains: set[str] = set()
-    primary_title = ""
+    seen_urls: set[str] = set()
+    main_domains: set[str] = set()
 
-    for aid in dict.fromkeys(x for x in st_ids if x in by_id):
-      rec = by_id[aid]
-      if not primary_title:
-        primary_title = str(rec.get("title") or "")
-      dom = urlparse(str(rec.get("url") or "")).netloc.replace("www.", "").lower()
-      if dom:
-        seen_domains.add(dom)
+    def _append_source(rec_or_ext: dict, angle_tag: str, angle_domains: set[str]) -> bool:
+      u_clean = str(rec_or_ext.get("url") or "").strip()
+      if u_clean and u_clean in seen_urls:
+        return False
+      dom = urlparse(u_clean).netloc.replace("www.", "").lower() if u_clean else ""
+      if dom and "google.com" not in dom and "bing.com" not in dom:
+        if dom in angle_domains:
+          return False
+        angle_domains.add(dom)
+      if u_clean:
+        seen_urls.add(u_clean)
       items.append({
-          "source": rec.get("source", ""),
-          "title": rec.get("title", ""),
-          "summary": rec.get("summary", ""),
-          "url": str(rec.get("url") or "").strip(),
+          "angle": angle_tag,
+          "source": rec_or_ext.get("source", ""),
+          "title": rec_or_ext.get("title", ""),
+          "summary": rec_or_ext.get("summary", ""),
+          "url": u_clean,
       })
+      return True
 
-    sub_angles = [str(x).strip() for x in (st.get("bundled_sub_angles") or []) if str(x).strip()][:3]
-    target_cap = 8 if sub_angles else 6
+    # Build explicit list of related news items (prefer structured related_news_items; fallback to bundled_sub_angles)
+    rel_items: List[dict] = [
+        r for r in (st.get("related_news_items") or [])
+        if isinstance(r, dict) and str(r.get("headline") or "").strip()
+    ][:3]
+    if not rel_items:
+      for sub_a in (st.get("bundled_sub_angles") or [])[:3]:
+        s_txt = str(sub_a).strip()
+        if s_txt:
+          rel_items.append({"article_id": "", "headline": s_txt, "relationship": "RELATED_ANGLE", "search_query": s_txt})
 
-    # 1. Internal DB cross-match for primary story AND every bundled micro-news sub-angle
-    ref_queries = [primary_title or str(st.get("flashpoint_summary") or "")] + sub_angles
-    for q_idx, rq in enumerate(ref_queries):
-      r_low, r_tok = rq.lower(), normalize_tokens(rq)
-      if not r_tok:
-        continue
-      added_for_angle = 0
-      angle_limit = 3 if q_idx == 0 else 2
+    rel_aid_set = {str(r.get("article_id") or "").strip() for r in rel_items if str(r.get("article_id") or "").strip()}
+    src_aid = str(st.get("source_article_id") or "").strip()
+    primary_title = str((by_id.get(src_aid) or {}).get("title") or "")
+
+    # 1. MAIN NEWS SOURCES (primary article + same-story related_article_ids + DB cross-matches + external RSS)
+    main_aids = [src_aid] + [
+        aid for aid in (st.get("related_article_ids") or [])
+        if aid and aid != src_aid and aid not in rel_aid_set
+    ]
+    main_added = 0
+    for aid in dict.fromkeys(x for x in main_aids if x in by_id):
+      if _append_source(by_id[aid], "MAIN_NEWS", main_domains):
+        main_added += 1
+
+    main_ref = primary_title or str(st.get("flashpoint_summary") or "")
+    m_low, m_tok = main_ref.lower(), normalize_tokens(main_ref)
+    if m_tok:
       for cand, c_low, c_tok in recent_indexed:
-        if len(items) >= target_cap or added_for_angle >= angle_limit:
+        if main_added >= 5:
           break
-        dom = urlparse(str(cand.get("url") or "")).netloc.replace("www.", "").lower()
-        if not dom or dom in seen_domains:
-          continue
-        if _fast_headlines_match(c_low, c_tok, r_low, r_tok, threshold=0.42):
-          seen_domains.add(dom)
-          items.append({
-              "source": cand.get("source", ""),
-              "title": cand.get("title", ""),
-              "summary": cand.get("summary", ""),
-              "url": str(cand.get("url") or "").strip(),
-          })
-          added_for_angle += 1
+        if _fast_headlines_match(c_low, c_tok, m_low, m_tok, threshold=0.45):
+          if _append_source(cand, "MAIN_NEWS", main_domains):
+            main_added += 1
 
-    # 2. External outlet-neutral RSS fan-out for primary story + each bundled micro-angle (e.g. both EB & MB games)
-    if expand_external:
-      if len(items) < 5:
-        ext_main = _discover_external_story_sources(st, primary_title, seen_domains, max_extra=5 - len(items))
-        items.extend(ext_main)
-      for sub_q in sub_angles:
-        if len(items) >= target_cap:
-          break
-        clean_sub_q = " ".join(w for w in re.findall(r"[A-Za-z0-9]{2,}", sub_q) if w.lower() not in STOPWORDS)[:8]
-        if len(clean_sub_q) >= 6:
-          ext_sub = _discover_external_story_sources(
-              st, primary_title, seen_domains, max_extra=2, custom_query=clean_sub_q
-          )
-          items.extend(ext_sub)
+    if expand_external and main_added < 4:
+      for ext_it in _discover_external_story_sources(st, primary_title, set(main_domains), max_extra=4 - main_added):
+        if _append_source(ext_it, "MAIN_NEWS", main_domains):
+          main_added += 1
 
+    # 2. RELATED NEWS DEEP DIVE (each related item gets its OWN domain tracker so e.g. TOI can cover both MB & EB!)
+    rel_summary_map: List[dict] = []
+    for r_i, rel in enumerate(rel_items, start=1):
+      r_hl = str(rel.get("headline") or "").strip()
+      r_type = str(rel.get("relationship") or "RELATED").strip().upper()
+      r_aid = str(rel.get("article_id") or "").strip()
+      r_query_raw = str(rel.get("search_query") or r_hl).strip()
+      angle_tag = f"RELATED_NEWS_{r_i} ({r_type}): {r_hl}"
+      rel_domains: set[str] = set()
+      rel_added = 0
+
+      if r_aid and r_aid in by_id:
+        if _append_source(by_id[r_aid], angle_tag, rel_domains):
+          rel_added += 1
+
+      # Internal DB cross-match specifically for this related news item
+      rl_low, rl_tok = r_hl.lower(), normalize_tokens(r_hl)
+      if rl_tok:
+        for cand, c_low, c_tok in recent_indexed:
+          if rel_added >= 3:
+            break
+          if _fast_headlines_match(c_low, c_tok, rl_low, rl_tok, threshold=0.42):
+            if _append_source(cand, angle_tag, rel_domains):
+              rel_added += 1
+
+      # External multi-outlet RSS deep dive specifically for this related news item
+      if expand_external and rel_added < 3:
+        clean_rq = " ".join([w for w in re.findall(r"[A-Za-z0-9]{2,}", r_query_raw) if w.lower() not in STOPWORDS][:8])
+        if len(clean_rq) >= 6:
+          for ext_r in _discover_external_story_sources(
+              st, r_hl, set(rel_domains), max_extra=3 - rel_added, custom_query=clean_rq
+          ):
+            if _append_source(ext_r, angle_tag, rel_domains):
+              rel_added += 1
+
+      rel_summary_map.append({"related_index": r_i, "relationship": r_type, "headline": r_hl, "sources_found": rel_added})
+
+    st["total_news_map"] = {
+        "main_headline": primary_title or str(st.get("flashpoint_summary") or ""),
+        "main_sources_found": main_added,
+        "related_news_dig": rel_summary_map,
+    }
+
+    target_cap = min(14, 5 + 3 * len(rel_items))
     story_sources[rk] = items[:target_cap]
     for it in story_sources[rk]:
       u = it["url"]
       if u.startswith("http") and "#" not in u and u not in urls_to_fetch:
         urls_to_fetch[u] = it.get("summary", "")
+        url_owner_key[u] = (rk, it["angle"])
 
-  print(f"[Step 2 | Multi-Source Deep Fetch] Scraping {len(urls_to_fetch)} distinct URL(s) across {len(stories)} winning stories...", flush=True)
+  print(
+      f"[Step 2 | Total News Deep Fetch] Scraping {len(urls_to_fetch)} distinct URL(s) in parallel across "
+      f"{len(stories)} winning stories (main + related news)...",
+      flush=True,
+  )
   fetched_body: dict[str, str] = {}
-  playwright_needed: List[str] = []
   hdrs = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"}
 
-  for url, fb_sum in urls_to_fetch.items():
-    body = ""
-    if "news.google.com/" not in url:
-      try:
-        resp = requests.get(url, headers=hdrs, timeout=10, allow_redirects=True)
-        if resp.status_code == 200:
-          body = _extract_full_paragraphs(resp.text)
-      except Exception:
-        body = ""
-    if len(body) >= 450:
-      fetched_body[url] = body
-    elif len(playwright_needed) < 10:
-      playwright_needed.append(url)
-    else:
-      fetched_body[url] = body or fb_sum
+  def _fetch_one_body(url: str) -> tuple[str, str]:
+    if "news.google.com/" in url:
+      return url, ""
+    try:
+      resp = requests.get(url, headers=hdrs, timeout=9, allow_redirects=True)
+      if resp.status_code == 200:
+        return url, _extract_full_paragraphs(resp.text)
+    except Exception:
+      pass
+    return url, ""
+
+  thin_urls: List[str] = []
+  with ThreadPoolExecutor(max_workers=10) as body_pool:
+    futs = {body_pool.submit(_fetch_one_body, u): u for u in urls_to_fetch}
+    for fut in as_completed(futs):
+      u, body = fut.result()
+      if len(body) >= 420:
+        fetched_body[u] = body
+      else:
+        fetched_body[u] = body or urls_to_fetch.get(u, "")
+        thin_urls.append(u)
+
+  # Fair Playwright fallback budget (max 18 URLs total, ensuring 1 per angle gets priority before any angle gets a 2nd)
+  playwright_needed: List[str] = []
+  pw_per_angle: dict[tuple[int, str], int] = {}
+  for u in thin_urls:
+    if len(playwright_needed) >= 18:
+      break
+    akey = url_owner_key.get(u, (0, "MAIN_NEWS"))
+    if pw_per_angle.get(akey, 0) < 1:
+      playwright_needed.append(u)
+      pw_per_angle[akey] = 1
 
   if playwright_needed:
-    print(f"[Step 2 | Deep Fetch] Headless browser fallback for {len(playwright_needed)} JS/redirect URL(s)...", flush=True)
+    print(f"[Step 2 | Total News Deep Fetch] Headless browser fallback for {len(playwright_needed)} JS/redirect URL(s)...", flush=True)
     try:
       from playwright.sync_api import sync_playwright
       with sync_playwright() as p:
@@ -868,16 +942,16 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
         page = browser.new_page(user_agent=hdrs["User-Agent"])
         for url in playwright_needed:
           try:
-            page.goto(url, wait_until="domcontentloaded", timeout=15000)
-            page.wait_for_timeout(1200)
+            page.goto(url, wait_until="domcontentloaded", timeout=14000)
+            page.wait_for_timeout(1100)
             body = _extract_full_paragraphs(page.content())
-            fetched_body[url] = body if len(body) > 140 else urls_to_fetch.get(url, "")
+            if len(body) > len(fetched_body.get(url, "")):
+              fetched_body[url] = body
           except Exception:
-            fetched_body[url] = urls_to_fetch.get(url, "")
+            pass
         browser.close()
     except Exception:
-      for url in playwright_needed:
-        fetched_body[url] = urls_to_fetch.get(url, "")
+      pass
 
   for s_idx, st in enumerate(stories):
     rk = int(st.get("rank", s_idx + 1))
@@ -893,13 +967,19 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
         continue
       seen_leads.append((lead_snip, lead_tok))
       dossier.append({
+          "angle": it.get("angle", "MAIN_NEWS"),
           "source": it.get("source", ""),
           "headline": it.get("title", ""),
           "full_article_text": full_txt,
       })
     st["full_articles_dossier"] = dossier
     total_chars = sum(len(d["full_article_text"]) for d in dossier)
-    print(f"[Step 2 | Deep Fetch] Rank #{rk} ({st.get('category_slug', '')}): {len(dossier)} distinct source(s), {total_chars} chars loaded.", flush=True)
+    rel_cnt = len((st.get("total_news_map") or {}).get("related_news_dig") or [])
+    print(
+        f"[Step 2 | Total News Deep Fetch] Rank #{rk} ({st.get('category_slug', '')}): "
+        f"{len(dossier)} source(s) across Main + {rel_cnt} related item(s), {total_chars} chars loaded.",
+        flush=True,
+    )
 
 
 def attach_official_metrics_to_stories(stories: List[dict], db_path: str = DB_PATH) -> List[dict]:
@@ -931,10 +1011,16 @@ def attach_official_metrics_to_stories(stories: List[dict], db_path: str = DB_PA
       for r in off_rows
   ]
   for st in stories:
+    rel_hls = [
+        str(r.get("headline") or "")
+        for r in (st.get("related_news_items") or [])
+        if isinstance(r, dict)
+    ]
     ref_blob = " ".join([
         str(st.get("category_slug", "")),
         str(st.get("category", "")),
         str(st.get("flashpoint_summary", "")),
+        " ".join(rel_hls),
         " ".join(st.get("key_metrics_or_facts") or []),
     ])
     st_tok = normalize_tokens(ref_blob)
@@ -985,6 +1071,25 @@ def clean_and_parse_json(raw_text: str) -> Any:
 
 
 # --- STAGE 1 SCHEMA: Gemini Call 1 (Prioritization & Deep Analytical Reasoning) ---
+class RelatedNewsItem(BaseModel):
+  article_id: str = Field(
+      default="",
+      description="Exact article_id from CANDIDATE STORIES if this related news appears in the candidate feed, else ''.",
+  )
+  headline: str = Field(
+      description=(
+          "Crisp factual headline of the related news item (e.g. 'PM Modi signed a trade deal with UK', "
+          "'Farmers will get more benefit from the UK deal', or 'East Bengal made a draw against Bengaluru FC')."
+      )
+  )
+  relationship: str = Field(
+      description="Strictly one of: PARALLEL_EVENT, IMPACT_DETAIL, FOLLOW_ON, or COUNTER_REACTION."
+  )
+  search_query: str = Field(
+      description="5 to 8 focused English keywords to deep-dive this specific related news item across outlets."
+  )
+
+
 class PrioritizedStoryBrief(BaseModel):
   rank: int
   source_article_id: str
@@ -1055,13 +1160,19 @@ class PrioritizedStoryBrief(BaseModel):
           "Leave '' for brand-new stories."
       ),
   )
+  related_news_items: List[RelatedNewsItem] = Field(
+      default_factory=list,
+      description=(
+          "0 to 3 genuinely related news items found in CANDIDATE STORIES (or directly linked follow-on/sibling angles) "
+          "that belong inside this story's Total News deep dive — e.g. parallel deals ('PM Modi signed UK trade deal'), "
+          "impact stories ('Farmers will get more benefit from the UK deal'), or sibling matches ('East Bengal drew against BFC' "
+          "paired with 'Mohun Bagan drew against MCFC'). Leave [] if strictly standalone; NEVER attach unrelated news."
+      ),
+  )
   bundled_sub_angles: List[str] = Field(
       default_factory=list,
       description=(
-          "2 to 3 crisp micro-story sub-angles/parallel events clubbed into this ONE compact slot so the pre-articulation "
-          "fetcher gathers full details on every angle (e.g. ['East Bengal vs Bengaluru FC match result & goals', "
-          "'Mohun Bagan vs Mumbai City match result & ISL standings'], or ['Bengal monthly power billing rollout', "
-          "'Milk price hike alert']). Leave [] only if strictly single-angle."
+          "Short list mirroring the headlines in related_news_items (kept for compatibility). Leave [] if standalone."
       ),
   )
   key_metrics_or_facts: List[str]
@@ -1177,7 +1288,15 @@ class VisualBeat(BaseModel):
       description="Short English pill badge, e.g. 'WEST BENGAL • 1 OF 5', 'MORNING BRIEFING', 'ASTROLOGY', 'WEATHER'"
   )
   screen_headline: str = Field(
-      description="Bold 4-7 word TV-chyron headline using digits/symbols where needed (NOT a newspaper sentence)"
+      description=(
+          "Multi-layered 2 to 6 word (max 44 chars) REEL TITLE that compresses catchiness, curiosity/mystery, "
+          "dry satire/mockery, a reverse/implied truth, and the viewer's own lived proof into ONE single punch "
+          "(e.g. 'WILL POWER BILLS DROP?', 'JUSTICE SERVED AT 35?', 'WAR AGAIN?', "
+          "'30 NEW FAMILIES DECLARED FATHERLESS', 'CONGRESS TO FALL DOWN NOW', "
+          "'EVERYTHING'S BROKEN... TSUNAMI COMING?', 'GOLD... DON'T MISS THE CHANCE', "
+          "'IT'S FREEEE...ZING!', 'I SMELL HOT CHICKEN BROTH'). "
+          "NEVER write dry wire labels or glue a full news summary onto a question."
+      )
   )
   screen_bullets: List[str] = Field(
       description=(
@@ -1301,11 +1420,23 @@ class StudiedResearchBrief(BaseModel):
   micro_timeline_and_trigger: str = Field(
       description="Exact sequence of events: what triggered it first -> what happened next -> official/police response."
   )
+  side_a_official_or_proponent_view: str = Field(
+      default="",
+      description="Strongest argument, promise, or official justification from the government, company, prosecution, or supporters.",
+  )
+  side_b_critic_or_counter_view: str = Field(
+      default="",
+      description="Sharpest counter-perspective from critics, opposition, defense, independent analysts, or affected locals (hidden catch, cost, risk, or contradiction).",
+  )
+  historical_precedent_and_pattern: str = Field(
+      default="",
+      description="Concrete past history, earlier similar deals/tragedies/verdicts/alliances, or multi-year track record that puts today's event into real perspective.",
+  )
   hidden_friction_and_backstory: str = Field(
-      description="Crucial 'wait, really?' backstory, history, or sticking point missed by shallow headlines."
+      description="Crucial overlooked catch, money trail, legal loophole, or contradiction missed by shallow headlines."
   )
   ground_human_impact: str = Field(
-      description="Concrete impact on ordinary families, commuters, patients, or eyewitnesses."
+      description="Exact cause-and-effect mechanism on ordinary families, monthly bills, commuters, patients, or taxpayers."
   )
   official_status_and_caveats: str = Field(
       description="Named officials/agencies, competing claims/quotes, and exact legal/investigation caveats."
@@ -1560,7 +1691,48 @@ Our audio engine reads every punctuation mark to drive real voice acting (pauses
 7. **`;` (Semicolon — Sharp Contrast):** Use to place two opposing facts back-to-back (*"Official numbers look calm; ground reports tell a very different story."*).
 8. **`,` (Comma — Tight Breathing Rhythm):** Place intentional commas around names, side-remarks, and transitions so speech never rushes or slurs.
 - **STRICT ANTI-MONOTONY RULE:** NEVER start multiple turns with `"Wait..."` or `"Hold on..."`! Most turns should dive straight into the fact, question, or name, reserving at most 1–2 varied conversational pivots per story.
-- **CARD HYGIENE:** Keep `...`, `?!`, and `—` strictly inside **spoken `dialogue_turns[].line` and `narration`**—keep `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` crisp and clean!
+- **CARD HYGIENE:** Keep `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` crisp and clean—while **`screen_headline`** is ENCOURAGED to use `?`, `...`, `!`, or `—` when it sharpens an emotional or curiosity reel hook!
+"""
+
+SCROLL_STOP_TITLE_RULE = """
+### THE 7-LAYER COMPRESSED REEL TITLE ENGINE (MANDATORY ACROSS ALL 4 EDITIONS — EVERY `screen_headline` ON NEWS, UTILITIES, PINK BULLETIN, OWL'S BOX & OUTRO!):
+
+#### THE CORE PRINCIPLE — STACK ALL 7 LAYERS INTO *ONE* 2–6 WORD LINE (NEVER JUST PICK ONE!):
+The spoken dialogue, `hero_stat`, and bullets ALREADY deliver the dry facts (`₹50,000 crore`, `35 years`, `7.2 magnitude`).
+A dead title summarizes facts (`"ADANI GREEN ENERGY DEAL SIGNED"`). A bloated mashup glues facts onto a question (`"BENGAL SIGNS ₹50,000 CRORE GREEN PACT... WILL POWER BILLS DROP?"`).
+A **Master Title** strips away every wire-service fact and compresses **ALL 7 LAYERS** into ONE razor-sharp 2–6 word line so the viewer's own lived memory does the heavy lifting:
+
+1. **HOW `"WILL POWER BILLS DROP?"` FIRES ALL 7 LAYERS AT ONCE** *(for a ₹50,000 Cr green power deal)*:
+   - **Catchy:** 4 tight words.
+   - **Question:** Directly asks what every household actually cares about.
+   - **Satire & Mocking:** Dryly mocks grand corporate/government promises.
+   - **Mystery:** Probably won't drop... yet maybe this time?
+   - **Reverse Statement:** Silently tells the viewer in reverse: *"we both know they won't."*
+   - **Unspoken Proof:** Years of rising monthly bills in the viewer's own head ARE the proof!
+2. **HOW `"JUSTICE SERVED AT 35?"` FIRES THE SAME 7 LAYERS** *(for a 35-year prison sentence in a sensational trial)*:
+   - Catchy 4 words + sharp question + mocks calling 35 years neat closure + mystery (*too light or too harsh?*) + reverse statement (*"not really"*) + shared public frustration as unspoken proof.
+3. **HOW `"WAR AGAIN?"` FIRES THE SAME LAYERS IN 2 WORDS** *(for a major strike/escalation)*:
+   - Exhausted mockery of global leaders + primal dread/mystery + reverse statement (*"here we go again"*) + years of broken truces as unspoken proof.
+4. **HOW `"30 NEW FAMILIES DECLARED FATHERLESS"` WORKS** *(for a recurring fatal disaster — ALWAYS use exact verified count from dossier!)*:
+   - The cold official verb *"DECLARED"* mocks bureaucratic apathy while proving the raw human truth behind sterile toll numbers.
+5. **HOW `"CONGRESS TO FALL DOWN NOW"` WORKS** *(for a political realignment/meeting)*:
+   - Bold mocking statement + mystery (*who flips next?*) + past defections as built-in proof.
+
+#### MORE BENCHMARKS ACROSS ALL 4 EDITIONS (NEVER COPY VERBATIM — CARVE FRESH ONES FOR TODAY'S EXACT STORY!):
+- **Crisis / Quake:** `"EVERYTHING'S BROKEN... TSUNAMI COMING?"` *(visceral scene + dread + reverse warning: the worst isn't over)*
+- **Gold / Markets / Rashifal:** `"GOLD... DON'T MISS THE CHANCE"`, `"1 BUY, 1 MONDAY TRAP"`, `"DON'T SIGN AT 10:30 AM!"` *(FOMO + warning + unspoken proof of regret)*
+- **Weather / Dinner / Night Kitchen:** `"IT'S FREEEE...ZING!"`, `"I SMELL HOT CHICKEN BROTH"`, `"DELETE THE FOOD APP FOR THIS!"` *(sensory pull + playful exaggeration)*
+- **Pink Bulletin / Owl's Box:** `"STOP LOOKING LIKE A BLANKET!"`, `"HATE THE GYM? DANCE!"`, `"YOUR SCREEN LEAKS OTPS"`, `"EYES BURNING TONIGHT?"` *(playful mockery of everyday habits + instant relatability + unspoken proof)*
+
+#### HARD RULES & ZERO-BREAKAGE GUARDRAILS:
+1. **LENGTH & ZERO MASHUPS:** Strictly **2 to 6 words (max 44 chars)**, clean 1–2 lines. NEVER glue a news headline onto a question with `...` or `—`!
+2. **NO DRY WIRE LABELS:** BANNED: `"X MEETS Y"`, `"DEAL SIGNED"`, `"DEATH TOLL RISES"`, `"EARTHQUAKE HITS X"`, `"KOLKATA GOLD & SILVER"`, `"DALAL STREET WATCH"`, `"TONIGHT'S COMFORT BOWL"`, `"WINTER SKINCARE TIPS"`, `"TONIGHT'S DEBATE"`.
+3. **SLIDE PROGRESSION:** Make Slides 1, 2, and 3 escalate distinctly—never repeat the same wording across slides of one story.
+4. **DATA & VALIDATOR SAFETY:**
+   - Keep `category_slug` factual/entity-named (for DB anti-repeat & ticker matching) while `screen_headline` carries the 7-layer hook.
+   - On **Cinema / OTT / Anime** beats (Pink & Owl's Box), ALWAYS include the **EXACT REAL TITLE** inside the hook (*"FRIEREN: WORTH LOSING SLEEP?"*, *"GOLMAAL 5: TICKET OR SKIP?"*, *"OLDBOY STILL BREAKS BRAINS"*).
+   - On **Dinner / Kitchen** beats, keep the dish clear inside the sensory hook (*"I SMELL HOT CHICKEN STEW!"*).
+   - Keep satire/mockery grounded in verified dossier facts—frame unconfirmed or sub-judice claims as sharp `?` questions.
 """
 
 RETENTION_3S_20S_60S_RULE = """
@@ -2447,7 +2619,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       b["visual_stats"] = [
           _clean_screen_text(x)
           for x in b["visual_stats"]
-          if str(x).strip() and not re.match(r"^\s*NEXT\b\s*:", str(x), flags=re.I)
+          if str(x).strip() and not re.match(r"^\s*NEXT(?:\s+\w+)?\s*:", str(x), flags=re.I)
       ]
 
     banned_speech_re = re.compile(
@@ -2492,9 +2664,17 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
         s = s[0].upper() + s[1:]
       return s
 
+    _spk_typo_map = {
+        "ANANYO": "ANANYA", "ANANYAA": "ANANYA", "MEERAH": "MEERA", "MIRA": "MEERA",
+        "NANDINEE": "NANDINI", "SOHINEE": "SOHINI", "SHREYAA": "SHREYA",
+        "KOYEL": "KOEL", "MAHUA": "MOHUA", "RIYAA": "RIYA",
+    }
     if b.get("narration"):
       b["narration"] = _clean_speech(b["narration"])
     for t in b.get("dialogue_turns") or []:
+      raw_spk = str(t.get("speaker") or "").strip().upper()
+      if raw_spk in _spk_typo_map:
+        t["speaker"] = _spk_typo_map[raw_spk]
       if t.get("line"):
         t["line"] = _clean_speech(t["line"], speaker=str(t.get("speaker") or ""))
 
@@ -2582,7 +2762,6 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from"
           elif str(edition_slot).upper() == "MORNING" and (now_mkt.hour < 15 or (now_mkt.hour == 15 and now_mkt.minute < 30)):
             open_lbl = "In morning Dalal Street trade, Nifty sits near"
-            b["screen_headline"] = "DALAL STREET LIVE SETUP"
           else:
             open_lbl = "Dalal Street closed with Nifty at"
           t0_line = f"{open_lbl} {nifty_str} points."
@@ -2631,7 +2810,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           b_rows.append(f"DIAMOND (1 CT): ₹{round(dm_base / 1000):,}K Base | Lab ₹35-55K")
         if b_rows:
           b["visual_stats"] = b_rows[:4]
-        b["screen_headline"] = "KOLKATA GOLD, PLATINUM & GEMS"
+        if not str(b.get("screen_headline") or "").strip() or re.match(r"^KOLKATA\s+GOLD\s*&\s*SILVER$", str(b.get("screen_headline") or "").strip(), re.I):
+          b["screen_headline"] = "WEDDING GOLD... CHECK THIS FIRST!"
         if g24:
           b["hero_stat"] = f"24K GOLD ₹{_fmt_inr_b(g24)}"
         if g24 and pt10:
@@ -3112,8 +3292,8 @@ def generate_broadcast_package(edition_override: str = ""):
     print(f"Only {len(candidates)} fresh unseen stories found. Run step1_ingest_news.py first.")
     return None
 
-  history_hrs = 336 if show_mode != "NEWS" else 48
-  history_lim = 80 if show_mode != "NEWS" else 25
+  history_hrs = 336 if show_mode != "NEWS" else 96
+  history_lim = 80 if show_mode != "NEWS" else 45
   recently_aired_history = fetch_recently_aired_stories(
       hours=history_hrs, limit=history_lim, show_mode=show_mode
   )
@@ -3201,12 +3381,12 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
   - `CULTURE_SPORTS_VIRAL` (`+9` — high audience appetite! Boost major Kolkata football, India cricket, chess & marquee sports drama)
   - `SCANDAL_CRIME_FRAUD` (`+8`)
   - `BORDER_GEOPOLITICS_CYBER` (`+8` — central-bank rate hikes, trade deals, AI cyber threats & Big Tech fines)
-- **COMPACT-SLOT MICRO-NEWS CLUBBING RULE (CRITICAL — MAXIMIZE INFORMATION PER SLOT!):**
-  - Ours is a compact slot newsroom: actively **club 2 to 3 closely related micro-stories into ONE powerhouse slot** by linking all their `article_id`s in `related_article_ids` AND listing each sub-angle explicitly in `bundled_sub_angles` so the pre-articulation fetcher pulls full details for EVERY bundled event!
-  - **Examples of Smart Clubbing:**
-    - *Sports Double-Headers:* When East Bengal AND Mohun Bagan play two separate ISL matches on the same night (or India plays cricket + a chess/football highlight breaks), club BOTH matches into **ONE** `KOLKATA FOOTBALL / ISL ROUNDUP` slot!
-    - *Household Wallet Cluster:* Club linked civic utility shocks (e.g., Bengal monthly electricity billing + milk/fare hikes) into **ONE** `HOUSEHOLD BILLS` slot!
-    - *Event / Summit Cluster:* Combine all angles of the same PM trip, disaster (toll + AI rescue + top-level review + arrests), or global tech crackdown into **ONE** slot—never split one event across 2 slots!
+- **RELATED NEWS DISCOVERY RULE (`related_news_items` — BUILD "THE TOTAL NEWS" FOR DEEP DIVE!):**
+  - First pick the winning stories purely by priority/TRP as above. Then, for EACH winning story, scan ALL remaining items in `CANDIDATE STORIES` and attach **up to 3 genuinely related news items** in `related_news_items` (linking their exact `article_id` both in `related_news_items[].article_id` and `related_article_ids`, plus focused `search_query` keywords so Stage 2 digs up full reports on EVERY item!):
+    - **Pattern 1 — Multi-Angle & Impact Thread:** Main news: *"PM Modi signed a trade deal with US"* -> attach related items: (1) *"PM Modi signed a trade deal with UK"* (`PARALLEL_EVENT`), (2) *"Farmers will get more benefit from the UK deal"* (`IMPACT_DETAIL`).
+    - **Pattern 2 — Parallel Sibling Events:** Main news: *"Mohun Bagan drew against Mumbai City FC"* -> attach related item: (1) *"East Bengal drew against Bengaluru FC"* (`PARALLEL_EVENT`).
+    - **Pattern 3 — Same-Crisis / Household Cluster:** Attach arrests, official safety audits, or linked household utility hikes belonging to the same theme.
+  - Once an article is pulled into a story's `related_news_items`, **DO NOT** give it a separate Top-{target_news_cnt} slot or repeat it in `ticker_items`. If a story has no genuinely related news in the feed, leave `related_news_items: []`—NEVER force unrelated stories together!
 - **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional outlet covering the same event.
 - **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — tag rail/Vande Bharat as `ECONOMY`, airline deals/outages as `AVIATION`, and NEVER tag a mine blast or airline outage as `HEALTH`!
 - **PURE WEIGHT-BASED MERIT (STRICTLY NO FORCED REGIONAL QUOTA!):** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ranked strictly by composite TRP score (`base_virality_score + region_weight + archetype_weight + buzz_weight`). The higher region weights (`Kolkata +45 > West Bengal +35 > India +25 > World +10/+5`) give local news a natural advantage—**NEVER force a weak Kolkata or West Bengal story into the slate just to hit a quota!** On days when Kolkata or West Bengal has no strong breaking news, it is 100% acceptable to have **0 Kolkata/WB stories** and fill all `{target_news_cnt}` slots with the strongest India & World stories.
@@ -3250,11 +3430,11 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
 {evergreen_block if show_mode != "NEWS" else ""}
 {call1_examples}
 
-### STRICT ANTI-REPEAT & MAJOR-UPDATE-ONLY RULE (APPLIES ACROSS ALL LANGUAGES — BENGALI, HINDI, ENGLISH & REGIONAL):
-- Default rule: **DO NOT select** any candidate (even if written in Bengali, Hindi, or another language!) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
-- **ONLY EXCEPTION (TREAT MAJOR UPDATES AS NEW NEWS):** You may include a story tied to an already-aired event **ONLY IF** there is a concrete, major brand-new development that occurred *after* the earlier broadcast (e.g., new arrests/remand, tribunal/court ruling, signed agreement, rescue breakthrough, casualty jump, or official order) that is **NOT already mentioned** in that item's `summary` below!
-- Whenever you use this exception, you **MUST** set `is_major_update_to_aired: true`, fill `major_update_delta` with the exact new action/ruling, and frame `category_slug` and `flashpoint_summary` strictly around the **NEW update** (NOT a recap of the earlier broadcast).
-- If there is NO major new development since the earlier edition, skip it completely and pick fresh breaking news instead. Cap major updates at **maximum 1** in a 5-story Evening slate (or **2** in an 8-story Morning slate) so the edition stays fresh!
+### STRICT ANTI-REPEAT, MULTI-DAY FATIGUE & MAJOR-UPDATE-ONLY RULE (ALL LANGUAGES):
+- Default rule: **DO NOT select** any candidate (in Bengali, Hindi, English, or any language) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
+- **MULTI-DAY FATIGUE BAN (NO 3RD/4TH-DAY DRAGGING STORIES!):** If an event (e.g., a coal mine disaster, protest, or trial) has **already aired 2 or more times** in `RECENTLY_AIRED_DO_NOT_REPEAT`, **DO NOT pick it again** unless there is a decisive final closure (final court conviction/verdict, top minister/owner resignation, or rescue formally ended).
+- **WHAT IS *NOT* A MAJOR UPDATE:** Incremental death-toll ticks (`"death toll rises from 36 to 42"`, `"6 more bodies recovered"`), continuing search/rescue ops, fan/ventilation delays, or forming another probe/inquiry panel are **ROUTINE FOLLOW-UPS — SKIP THEM!**
+- **ONLY VALID EXCEPTION (MAX 1 PER EDITION, NEVER RANK #1):** Only if an event aired ONCE before and has a truly decisive new milestone (major arrest/remand, binding court verdict, or signed treaty NOT in the earlier summary), set `is_major_update_to_aired: true` and fill `major_update_delta`. Ongoing follow-ups must NEVER take Rank #1 over genuinely fresh breaking news!
 
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
@@ -3282,7 +3462,17 @@ CANDIDATE STORIES:
       return True
 
     major_updates_used = 0
-    max_allowed_updates = 2 if target_news_cnt >= 8 else 1
+    max_allowed_updates = 1
+    _weak_delta_re = re.compile(
+        r"\b(death\s+toll|toll\s+(?:hits|reaches|rises|climbs)|bodies\s+recovered|more\s+bodies|additional\s+bodies|"
+        r"probe\s+panel|high[- ]level\s+panel|inquiry\s+panel|committee\s+formed|search\s+continues|rescue\s+continues|"
+        r"fan\s+fail|exhaust\s+fan|ventilation)\b",
+        re.I,
+    )
+    _decisive_closure_re = re.compile(
+        r"\b(convicted|sentenced|acquitted|supreme\s+court\s+(?:orders|verdict|quashes)|resigns?|resigned|rescue\s+(?:ends|called\s+off)|owner\s+arrested|director\s+arrested)\b",
+        re.I,
+    )
     for st in stories_c1[:target_news_cnt]:
       b_slug = str(st.get("category_slug") or "")
       b_sum = str(st.get("flashpoint_summary") or "")
@@ -3290,7 +3480,7 @@ CANDIDATE STORIES:
       b_all_low = f"{b_slug} {b_sum}".lower()
       b_all_tok = normalize_tokens(b_all_low)
 
-      matched_rec = None
+      matched_recs = []
       matched_all_tok: set[str] = set()
       for rec, a_head_low, a_head_tok, a_all_tok in aired_news_index:
         if (
@@ -3298,26 +3488,36 @@ CANDIDATE STORIES:
             or len(b_all_tok & a_head_tok) >= 3
             or _fast_headlines_match(b_all_low, b_all_tok, a_head_low, a_head_tok, threshold=0.45)
         ):
-          matched_rec = rec
-          matched_all_tok = a_all_tok
-          break
+          matched_recs.append(rec)
+          matched_all_tok |= a_all_tok
 
-      if matched_rec is not None:
+      if matched_recs:
+        prior_editions = {str(r.get("edition_id") or "") for r in matched_recs}
+        prior_cnt = len(prior_editions)
         is_maj = bool(st.get("is_major_update_to_aired"))
         delta = str(st.get("major_update_delta") or "").strip()
         novel_delta_toks = normalize_tokens(delta) - matched_all_tok
-        if not is_maj or len(delta) < 22 or len(novel_delta_toks) < 2:
-          if call1_repeat_retries[0] < 3:
+        is_weak_followup = bool(_weak_delta_re.search(f"{delta} {b_sum}")) and not _decisive_closure_re.search(f"{delta} {b_sum}")
+
+        # Hard-retire stories already aired in 2+ prior editions (Day 3-4 fatigue!) or incremental toll/panel updates
+        if (
+            (prior_cnt >= 2 and not _decisive_closure_re.search(delta))
+            or is_weak_followup
+            or not is_maj
+            or len(delta) < 22
+            or len(novel_delta_toks) < 2
+        ):
+          if call1_repeat_retries[0] < 4:
             call1_repeat_retries[0] += 1
+            reason = f"already aired {prior_cnt}x (fatigue limit)" if prior_cnt >= 2 else "routine toll/panel follow-up"
             print(
-                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/3] '{b_slug}' repeats aired story "
-                f"'{matched_rec.get('headline', '')}' without a verified major new update; regenerating...",
+                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/4] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
                 flush=True,
             )
             return False
         else:
           major_updates_used += 1
-          print(f"[Step 2 | Major Update Accepted] '{b_slug}' -> NEW: {delta}", flush=True)
+          print(f"[Step 2 | Major Update Accepted] '{b_slug}' (prior={prior_cnt}x) -> NEW: {delta}", flush=True)
 
     if major_updates_used > max_allowed_updates and call1_repeat_retries[0] < 3:
       call1_repeat_retries[0] += 1
@@ -3351,38 +3551,106 @@ CANDIDATE STORIES:
       re.I,
   )
   _in_strict_re = re.compile(
-      r"\b(india|indian|modi|murmu|delhi|mumbai|chennai|bengaluru|hyderabad|tamil\s+nadu|kerala|maharashtra|"
-      r"gujarat|bihar|karnataka|odisha|kashmir|jammu|srinagar|vande\s+bharat|indian\s+railways|rbi|sebi|isro|"
-      r"gst|bjp|tmc|dmk|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|(?<!us\s)(?<!u\.s\.\s)(?<!american\s)\bcongress\b",
+      r"\b(india|indian|modi|murmu|delhi|mumbai|chennai|bengaluru|hyderabad|lucknow|punjab|amritsar|sambhal|varanasi|ayodhya|"
+      r"noida|gurugram|pune|ahmedabad|jaipur|uttar\s+pradesh|tamil\s+nadu|kerala|maharashtra|gujarat|bihar|karnataka|odisha|"
+      r"kashmir|jammu|srinagar|vande\s+bharat|indian\s+railways|rbi|sebi|isro|pmla|cbi|dgca|aai|nse|bse|nifty|sensex|centre|"
+      r"adani|ambani|tata|reliance|indigo|air\s+india|gangwal|choksi|pnb|oyo|zomato|swiggy|paytm|infosys|wipro|hdfc|icici|sbi|"
+      r"gst|bjp|tmc|dmk|aap|allahabad\s+high\s+court|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|"
+      r"(?<!us\s)(?<!u\.s\.\s)(?<!american\s)\bcongress\b",
+      re.I,
+  )
+  _world_only_re = re.compile(
+      r"\b(white\s+house|pentagon|u\.?s\.?\s+(?:senate|congress|commerce|president|federal)|manhattan|new\s+york|unitedhealthcare|"
+      r"mangione|california|texas|trump|biden|britain|british|uk\s+parliament|downing\s+street|buckingham\s+palace|king\s+charles|"
+      r"andy\s+burnham|house\s+of\s+lords|starmer|russia|putin|ukraine|zelensky|kerch|china|beijing|xi\s+jinping|israel|netanyahu|"
+      r"iran|gaza|hormuz|japan|tokyo|europe|eu\s+fines|nato|venezuela|icc\s+seeks|serbia|australia|france|french|chile|congo)\b",
       re.I,
   )
   for brief in slate_data["top_5_stories"]:
+    fatigue_pen = 0
     if show_mode == "NEWS":
-      b_blob = f"{brief.get('category_slug', '')} {brief.get('flashpoint_summary', '')}"
+      b_blob = " ".join([
+          str(brief.get("category_slug") or ""),
+          str(brief.get("flashpoint_summary") or ""),
+          " ".join(brief.get("key_metrics_or_facts") or []),
+      ])
+      orig_reg = str(brief.get("region") or "INDIA").upper()
       if _kol_city_re.search(b_blob):
         brief["region"] = "WEST_BENGAL"
         brief["region_weight"] = 45
       elif _wb_dist_re.search(b_blob):
         brief["region"] = "WEST_BENGAL"
         brief["region_weight"] = 35
-      elif _in_strict_re.search(b_blob):
+      elif _world_only_re.search(b_blob) and not _in_strict_re.search(b_blob):
+        brief["region"] = "WORLD"
+        brief["region_weight"] = 10 if int(brief.get("region_weight", 10)) >= 8 else 5
+      elif _in_strict_re.search(b_blob) or orig_reg == "INDIA":
         brief["region"] = "INDIA"
         brief["region_weight"] = 25
       else:
         brief["region"] = "WORLD"
         brief["region_weight"] = 10 if int(brief.get("region_weight", 10)) >= 8 else 5
-    brief["trp_score"] = (
+
+      # Deterministic multi-day fatigue penalty so ongoing stories never steal Rank #1 from fresh breaking news
+      b_slug_t = normalize_tokens(str(brief.get("category_slug") or ""))
+      b_all_t = normalize_tokens(b_blob)
+      prior_eds = {
+          str(rec.get("edition_id") or "")
+          for rec, a_hl, a_ht, _ in aired_news_index
+          if len(b_slug_t & a_ht) >= 2 or _fast_headlines_match(b_blob.lower(), b_all_t, a_hl, a_ht, threshold=0.45)
+      }
+      if len(prior_eds) >= 2:
+        fatigue_pen = 32
+        brief["is_major_update_to_aired"] = True
+      elif len(prior_eds) == 1 or brief.get("is_major_update_to_aired"):
+        fatigue_pen = 18
+        brief["is_major_update_to_aired"] = True
+    brief["trp_score"] = max(
+        10,
         int(brief.get("base_virality_score", 0))
         + int(brief.get("region_weight", 0))
         + int(brief.get("archetype_weight", 0))
         + int(brief.get("buzz_weight", 0))
+        - fatigue_pen,
     )
   slate_data["top_5_stories"].sort(key=lambda s: s["trp_score"], reverse=True)
+  # Guarantee Rank #1 is ALWAYS a genuinely fresh story (never a multi-day ongoing update)
+  if show_mode == "NEWS" and len(slate_data["top_5_stories"]) >= 2 and slate_data["top_5_stories"][0].get("is_major_update_to_aired"):
+    fresh_idx = next((i for i, s in enumerate(slate_data["top_5_stories"]) if not s.get("is_major_update_to_aired")), -1)
+    if fresh_idx > 0:
+      fresh_lead = slate_data["top_5_stories"].pop(fresh_idx)
+      slate_data["top_5_stories"].insert(0, fresh_lead)
+      print(f"[Step 2 | Fresh Lead Guard] Promoted fresh breaking story '{fresh_lead.get('category_slug')}' to Rank #1.", flush=True)
   slate_data["top_5_stories"] = slate_data["top_5_stories"][:target_news_cnt]
+  winner_primary_ids = {str(b.get("source_article_id") or "").strip() for b in slate_data["top_5_stories"]}
+  claimed_rel_ids: set[str] = set()
   for r_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
     brief["rank"] = r_idx
+    own_id = str(brief.get("source_article_id") or "").strip()
+    clean_rels: List[dict] = []
+    seen_rel_hls: set[str] = set()
+    rel_ids = list(brief.get("related_article_ids") or [])
+    for rel in (brief.get("related_news_items") or [])[:3]:
+      if not isinstance(rel, dict):
+        continue
+      r_hl = str(rel.get("headline") or "").strip()
+      r_aid = str(rel.get("article_id") or "").strip()
+      if not r_hl or r_hl.lower() in seen_rel_hls:
+        continue
+      if r_aid and (r_aid == own_id or r_aid in winner_primary_ids or r_aid in claimed_rel_ids):
+        continue
+      seen_rel_hls.add(r_hl.lower())
+      clean_rels.append(rel)
+      if r_aid:
+        claimed_rel_ids.add(r_aid)
+        if r_aid not in rel_ids:
+          rel_ids.append(r_aid)
+    brief["related_news_items"] = clean_rels
+    brief["related_article_ids"] = list(dict.fromkeys(rel_ids))
+    if clean_rels and not brief.get("bundled_sub_angles"):
+      brief["bundled_sub_angles"] = [r["headline"] for r in clean_rels]
 
-  # Fetch 100% UNSHORTENED full article text for winning briefs + match official gov/central-bank metrics before Call 2!
+  # Fetch 100% UNSHORTENED full article text for winning briefs + every related news item before Call 2!
   enrich_winners_with_full_articles(slate_data["top_5_stories"])
   if show_mode == "NEWS":
     macro_metrics = attach_official_metrics_to_stories(slate_data["top_5_stories"])
@@ -3409,11 +3677,13 @@ CANDIDATE STORIES:
       used_episode_pivots.update(story_pivots)
       rk = int(brief.get("rank", s_idx))
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
+      nxt_slug_only = ""
       if s_idx < len(slate_data["top_5_stories"]):
         nxt_st = slate_data["top_5_stories"][s_idx]
-        next_story_topic = (
-            f"{nxt_st.get('category_slug', '')} — {str(nxt_st.get('flashpoint_summary', ''))[:95]}"
-        ).strip(" —")
+        nxt_slug_only = str(nxt_st.get("category_slug") or "").strip()
+        nxt_cat = str(nxt_st.get("category") or "UPDATE").lower()
+        nxt_reg = str(nxt_st.get("region") or "").replace("_", " ").title()
+        next_story_topic = f"a major {nxt_reg} {nxt_cat} twist ({nxt_slug_only} — tease in 5-7 words ONLY in Turn 3's closing clause; NEVER put it in Slide 3's headline, hero_stat, bullets, takeaways, or visual_stats!)"
       else:
         next_story_topic = (
             "your 12-Rashi daily luck check, Kolkata weather, wedding gold-platinum rates and today's Dalal Street setup"
@@ -3456,14 +3726,16 @@ CANDIDATE STORIES:
 You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Deep-dive into **Story #{rk} of {target_news_cnt} ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
 
-### STEP 1 — FILL `studied_research_brief` FIRST (BBC 5-LAYER DEPTH CHECKLIST):
-Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
-1. **Exact Geography, Time & Scale** (exact town/locality, hour, radius, exact verified count—reconcile conflicting counts across outlets!).
-2. **Micro-Timeline & Root Trigger** (what actually set it off first -> what happened next -> official/police response).
-3. **Hidden Friction & Backstory** (the crucial *"wait, really?"* detail, history, rival claims, or sticking point missed by shallow headlines).
-4. **Ground Human Impact** (concrete effect on families, commuters, patients, taxpayers, or eyewitnesses).
-5. **Official Status, Caveats & Verified Numbers** (every number on a card MUST appear in `verified_key_numbers`!).
-6. **Visual Facts for Artwork** (exact location, daylight vs night, attire, subject gender—never substitute men for women!).
+### STEP 1 — FILL `studied_research_brief` FIRST (COMPLETE 360-DEGREE MULTI-PERSPECTIVE & HISTORICAL ANALYSIS):
+Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles_dossier` plus `untold_backstory_and_debate` and extract the **COMPLETE NEWS** before writing dialogue:
+1. **Exact Geography, Time & Scale** (exact town/locality, hour, radius, verified figures reconciled across outlets).
+2. **Micro-Timeline & Root Trigger** (what triggered it first -> what unfolded -> official/court/market reaction).
+3. **Side A — Official / Proponent Perspective (`side_a_official_or_proponent_view`)**: The strongest case, promise, or data put forward by the government, company, prosecution, or supporters.
+4. **Side B — Critic / Counter-Perspective (`side_b_critic_or_counter_view`)**: What critics, opposition, defense, independent experts, or affected locals push back with—the hidden cost, risk, loophole, or contradiction! NEVER produce a one-sided press release!
+5. **History & Track Record (`historical_precedent_and_pattern`)**: Dig into real past history! What happened the last time this promise was made, this rival clashed, this alliance shifted, or this safety lapse occurred? (Use verified history from the dossier/established record—NEVER invent fake dates or stats!)
+6. **Hidden Friction & Unspoken Catch (`hidden_friction_and_backstory`)**: The exact money trail, legal loophole, or contradiction behind the headline.
+7. **Exact Citizen Mechanism (`ground_human_impact`)**: Concrete cause-and-effect on an ordinary household's monthly bill, commute, job, safety, or rights.
+8. **Official Status, Verified Numbers & Visual Facts** (every card number MUST appear in `verified_key_numbers`!).
 
 ### STEP 2 — WRITE `story_package` (FULL ADULT DEPTH + SIMPLE VOCABULARY + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
 - **ALL-FEMALE KOLKATA ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):** Both anchors are sharp, grounded **Kolkata women**—put an authentic, natural **Bengali/Kolkata mould** into how you unpack national, Bengal, and global stories (explaining real-world stakes through familiar Kolkata commuter, family-budget, and middle-class perspectives while staying 100% authoritative and credible!).
@@ -3473,15 +3745,16 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
   - Cover **EVERY serious adult angle in full detail**—politics, crime, courts, money, official vs. independent claims, geopolitics, exact quotes, and real human stakes. Unpack complex legal, financial, or policy moves naturally in conversation without watering down facts, talking down to viewers, or using a childish or teacher-like tone!
   - Use **plain, clean everyday Indian English** whose *words* are simple enough for a Class 6 student to follow effortlessly, delivered with **sharp, credible, prime-time adult authority**.
   - Swap stiff jargon for direct plain words (`allegations` -> `claims`, `detonations` -> `loud blasts`, `evacuated` -> `moved to safety`, `bilateral` -> `two-country`, `escalation` -> `rising tension`, `retaliation` -> `hitting back`, `infrastructure` -> `roads and buildings`, `accountability` -> `responsibility`). Keep real names, sections, and global terms intact, clarifying any technical word inline in 4–6 plain words.
-- **MICRO-REEL INFORMATION DENSITY (KEEP EXACT SAME 3-SLIDE DELIVERY FORMAT!):**
-  - Treat this single 3-slide story slot as a **self-contained, high-density micro-reel**: pack in every concrete related detail fetched in `full_articles_dossier` and `bundled_sub_angles` without changing the 3-slide format or stretching runtime!
-  - Whenever `bundled_sub_angles` clubs 2–3 micro-events (e.g., East Bengal's match + Mohun Bagan's match + league table standings, OR mine toll + AI rescue + top-level review + arrests, OR monthly power bills + milk hike), weave **ALL bundled micro-updates cleanly across Slides 1, 2, and 3** with exact scores, rupee numbers, goalscorers/names, and takeaways—so the viewer gets a complete compact briefing in 45–50 seconds!
-- **REAL TWO-ANCHOR CONVERSATION RULE (SOUND LIKE TWO COLLEAGUES TALKING, NEVER FLASHCARDS!):**
-  - Keep total story length inside **95 to 120 words across all 3 slides** (3 turns on Slide 1, 3–4 turns on Slides 2 and 3, **10–16 natural flowing words per turn**).
+- **THE TOTAL NEWS (MAIN NEWS + DEEP-DIVED RELATED NEWS — YOU PICK THE BEST OPENER & INFORMATION!):**
+  - `full_articles_dossier` below contains full deep-dived reports labeled by `angle`: **`MAIN_NEWS`** plus every **`RELATED_NEWS_*`** item found for this story (summarized in `total_news_map`).
+  - Read the **ENTIRE** combined dossier first, extract key facts from BOTH the main news and all related news into `studied_research_brief`, and then **decide on your own** which single sharpest angle/hook makes the strongest Slide 1 opener and which concrete details from the main + related news (e.g., both US & UK deals plus exact farmer gains, or both Mohun Bagan & East Bengal match results and standings) belong across your 3 slides!
+  - Keep the exact same 3-slide conversational format (**135 to 155 words total** across all 3 slides) — weave the main news, related news, Side A, Side B, and real citizen impact into ONE complete, balanced analysis instead of reciting surface headlines!
+- **REAL TWO-ANCHOR CONVERSATION RULE (DEEP 360-DEGREE DISCUSSION, NEVER PR FLASHCARDS!):**
+  - Target **135 to 155 spoken words across all 3 slides** (3 turns on Slide 1, 4 turns on Slide 2, 3–4 turns on Slide 3; **12–18 natural flowing words per turn**).
   - **TRUE BACK-AND-FORTH LISTENING:** On Slides 2 and 3, Meera and Ananya MUST directly respond to what the other *just said*—reacting, building on each other's point, asking a natural follow-up, or pushing back warmly—NEVER read disconnected bullet points one after another!
   - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."` and NEVER force a pivot onto every turn!
   - **STRICTLY ACCURATE BRIDGE TO NEXT STORY (`{next_story_topic}`):** Slide 3's final line MUST tease ONLY `{next_story_topic}` (NEVER invent a different topic like Kolkata Metro when the next story is a building fire, NEVER end mid-sentence like `"and."`, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
-- **BBC-STYLE SLIDE-1 NEWS OPENER HEADLINE:** Make Slide 1's `screen_headline` a punchy **2 to 5 word ALL-CAPS BBC title** (e.g. `DIAMOND HARBOUR CLASH`, `SERBIA FACTORY BLAST`, `INDIA CANADA DEAL`) so Slide 1 looks bold and clean over the artwork!
+{SCROLL_STOP_TITLE_RULE}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
   - Whenever official numbers differ from ground reports, independent estimates, or analyst projections, present BOTH crisply for maximum credibility and drama: e.g., *"Official [PIB/RBI/ministry] numbers put it at [X], though ground reports / independent analysts warn it could climb/drop to [Y]."*
@@ -3489,12 +3762,20 @@ Read EVERY paragraph across every outlet in `full_articles_dossier` and extract:
 - **ZERO HALLUCINATED NUMBERS OR TITLES:** Every figure in `hero_stat`, `screen_bullets`, or `card_takeaways` MUST match the verified numbers in `full_articles_dossier` / `official_metrics_reference` AND be spoken aloud in `dialogue_turns`! Copy exact political offices/titles strictly verbatim from `full_articles_dossier`—NEVER guess or swap offices!
 - **FULL WEIGHTY INSTITUTION NAMES ON SCREEN (NO CRYPTIC ABBREVIATIONS):** Always write **`HIGH COURT`** (NEVER `HC`), **`SUPREME COURT`** (NEVER `SC`), **`ELECTION COMMISSION`** (NEVER `EC`), and **`BENGAL`** (NEVER `WB`) in `screen_headline`, `hero_stat`, and `screen_bullets` so headlines carry real broadcast weight!
 - **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY single word in `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (e.g. never `SFAVOURITE`, never `KALIACHAH`), ZERO misspelled Indian/world names, towns, or scientific terms (copy exact spellings verbatim from `full_articles_dossier`), and ZERO missing spaces or doubled words!
-- **3s -> 20s -> 1-MINUTE RETENTION STRUCTURE (~115–138 WORDS TOTAL — 3–4 TURNS PER SLIDE):**
+- **ANCHOR DEEP-ANALYSIS & ANGLE-UNCOVERING RULE (MAKE THE DIALOGUE DELIVER EVERYTHING THE TITLE PROMISES!):**
+  - Your anchors (`ANANYA` & `MEERA`) are **investigative analysts, NOT polite wire readers**. Every sharp angle baked into your `screen_headline`—the doubt, the irony, the hidden catch, the competing motives, and the real history—MUST be uncovered aloud in conversation!
+  - **HOW COMPLETE NEWS SOUNDS ACROSS 3 SLIDES (STUDY THESE PATTERNS):**
+    - *Power/Economy Deal (`WILL POWER BILLS DROP?`):* Slide 1 lays out the exact pact + scale; Slide 2 clashes **Side A** (official lower-tariff promise) against **Side B + History** (*why past power deals still left fixed grid/fuel charges pushing bills up*); Slide 3 explains what actually decides a family's monthly bill + timeline.
+    - *Crime/Court Verdict (`JUSTICE SERVED AT 35?`):* Slide 1 lands the verdict & exact sentence; Slide 2 uncovers **both sides + backstory** (prosecution vs. defense AND the years of wider public anger/history that turned one crime into a national flashpoint); Slide 3 explains the pending next trial & real accountability stakes.
+    - *Politics / Geopolitics (`CONGRESS TO FALL DOWN NOW` / `WAR AGAIN?`):* Slide 1 hooks with the flashpoint + any bundled related news; Slide 2 pulls in **real history** (past splits, broken truces, or prior court/policy fights) + both rival claims; Slide 3 pins down what shifts for ordinary voters, fuel, or travel right now.
+  - **SHOW, NEVER ANNOUNCE THE IRONY (ZERO META-COMMENTARY!):** Let the sharp contrast between Side A, Side B, and past history speak for itself—viewers are smart and catch the wink immediately! **STRICTLY BANNED in spoken lines:** NEVER say `"Wait, really?"`, `"Isn't that ironic?"`, `"Isn't this sarcastic?"`, `"How ironic"`, `"Talk about irony"`, `"Quite sarcastic"`, or `"The irony is..."`. Deliver the contradiction straight and crisp!
+  - **FACTUAL HONESTY LOCK:** Only cite real, verified history from `full_articles_dossier`, `untold_backstory_and_debate`, or established public record—NEVER invent fake past years, fake quotes, or unverified numbers!
+- **COMPLETE 3-SLIDE MULTI-PERSPECTIVE ARCHITECTURE (~135–155 WORDS TOTAL — ZERO EMPTY FILLER!):**
   {save_after_story1_rule}
   {major_update_rule}
-  - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~34–42 words):** 3-second shock trigger + exact place/scale + sharp curiosity cliffhanger pulling into Slide 2!
-  - **Slide 2 (`STAT_CALLOUT`, 20s ESCALATION — 4 crisp turns between `MEERA` & `ANANYA`, ~44–52 words):** Flip expectations around the 20-second mark with the hidden catch, backstory, direct quotes, or competing official vs. ground claims!
-  - **Slide 3 (`IMPACT_CARD`, 1-MIN PAYOFF + SHORT CUSTOM TEASE — 3–4 turns between `ANANYA` & `MEERA`, ~36–44 words):** Deliver the concrete action/next flashpoint and optional Indian helpline (ONLY if relevant), then close with ONE original **5–8 word thematic tease** matched specifically to **`{next_story_topic}`** (NEVER reuse stock filler like *"a sudden political storm erupts"*, NEVER spoil the next story's leader names or numbers before the card switches, and NEVER end mid-sentence!). {end_payoff_reminder}
+  - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~42–48 words):** Speak directly into the human stake & central question behind Slide 1's `screen_headline`, lay down the verified core facts + any bundled related news, and open the mystery pulling into Slide 2.
+  - **Slide 2 (`STAT_CALLOUT`, 20s TWO-SIDED CLASH + HISTORY — 4 turns between `MEERA` & `ANANYA`, ~50–60 words):** Unpack **BOTH perspectives AND the historical track record** from `studied_research_brief`! One anchor states **Side A** (official/company/proponent claim & exact numbers); the other immediately pushes back with **Side B** (critics/opposition/defense/expert warning or hidden catch) **plus `historical_precedent_and_pattern`** (*what happened in past years, earlier pacts, or prior incidents that explains why people are skeptical today!*).
+  - **Slide 3 (`IMPACT_CARD`, VERDICT, CITIZEN REALITY & NEXT MILESTONE — 3–4 turns between `ANANYA` & `MEERA`, ~42–48 words):** Connect the whole picture back to everyday citizens (exact wallet/bill/safety/rights mechanism, what to watch next, and exact deadline/court date/helpline if relevant)—**BANNED filler:** NEVER write hollow wrap-ups like *"Let's track how this unfolds"*, *"Only time will tell"*, or *"It shows how traditions are guarded"*! End Turn 3's final clause with ONE tight **5–7 word thematic bridge** to **`{next_story_topic}`**. {end_payoff_reminder}
   - **TONE & BGM LOCK ON DISASTERS/DEATHS:** If this story involves deaths, casualties, fires, blasts, or tragedies, NEVER set `emotion` to `PROUD_TRIUMPHANT` or `PLAYFUL_TEASING` and NEVER set `bgm_mood` to `TRIUMPH_SPORTS` — use `EMPATHETIC_SOFT` or `TENSE_URGENT` with `DARK_INVESTIGATIVE` or `BREAKING_TENSION`!
   - **MANDATORY `dialogue_turns` ON ALL 3 SLIDES:** Populate `dialogue_turns` on **EVERY** slide (Slide 1: 3 turns by `ANANYA`; Slides 2–3: 3–4 turns alternating `MEERA` & `ANANYA`). NEVER leave `dialogue_turns` empty!
   - **STRICT CARD & NUMBER ISOLATION (ZERO NEXT-STORY OR HALLUCINATED STATS!):** Keep Slide 3's `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` **100% about Story #{rk} ONLY** — NEVER add a `NEXT:` row in `visual_stats`, and NEVER put any number or fact in `hero_stat` or `visual_stats` unless that EXACT number appears in `verified_key_numbers` AND is spoken aloud in `dialogue_turns`!
@@ -3517,6 +3798,11 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       _2a_retries = [0]
 
       _cliche_open_re = re.compile(r"^(?:wait|hold\s+on)\b", re.I)
+      _meta_explain_re = re.compile(
+          r"\b(?:wait,?\s*really|isn'?t\s+(?:that|this)\s+(?:ironic|sarcastic)|how\s+(?:ironic|sarcastic)|"
+          r"talk\s+about\s+(?:irony|satire)|the\s+irony\s+is|quite\s+(?:ironic|sarcastic))\b",
+          re.I,
+      )
 
       def _validate_2a(d: dict) -> bool:
         pkg_2a = d.get("story_package") or {}
@@ -3540,6 +3826,10 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
             ln_chk = str(t_chk.get("line") or "").strip()
             if _cliche_open_re.match(ln_chk):
               story_cliche_cnt += 1
+            if _meta_explain_re.search(ln_chk) and _2a_retries[0] < 2:
+              _2a_retries[0] += 1
+              print(f"[Step 2 | Deadpan Guard 2A] Blocked meta-cliché in Story #{rk} ('{ln_chk[:55]}'); retrying...", flush=True)
+              return False
             if ln_chk and _dangling_end_re.search(ln_chk) and _2a_retries[0] < 3:
               _2a_retries[0] += 1
               print(f"[Step 2 | Truncation Guard 2A] Incomplete line '{ln_chk[-40:]}'; retrying...", flush=True)
@@ -3548,6 +3838,33 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           _2a_retries[0] += 1
           print(f"[Step 2 | Variety Guard 2A] Blocked repeated 'Wait/Hold on' opener on Story #{rk}; retrying with fresh pivots...", flush=True)
           return False
+        # Block bloated compound mashups & dry wire labels while allowing punchy 2-6 word multi-layered titles!
+        if _2a_retries[0] < 2:
+          _dry_wire_title_re = re.compile(r"\b(?:DEAL\s+SIGNED|DEATH\s+TOLL\s+RISES|EARTHQUAKE\s+HITS)\b", re.I)
+          for b_idx_t, b_t in enumerate(bts_2a):
+            sh_t = str(b_t.get("screen_headline") or "").strip()
+            sh_words = sh_t.split()
+            is_compound_mashup = ("..." in sh_t or "—" in sh_t) and len(sh_words) >= 6
+            if is_compound_mashup or _dry_wire_title_re.search(sh_t) or len(sh_words) > 7 or len(sh_t) > 46:
+              _2a_retries[0] += 1
+              print(
+                  f"[Step 2 | Title Craft Guard 2A] Story #{rk} Slide {b_idx_t + 1} weak/compound title "
+                  f"({len(sh_words)}w: '{sh_t}'); retrying for layered 2-6 word hook...",
+                  flush=True,
+              )
+              return False
+        # Block Slide 3 card hijack by Story N+1 (e.g. putting Adani headline/stats on Mehul Choksi's Slide 3!)
+        if nxt_slug_only and len(bts_2a) >= 3 and _2a_retries[0] < 3:
+          b3_chk = bts_2a[-1]
+          nxt_toks = normalize_tokens(nxt_slug_only)
+          b3_card_toks = normalize_tokens(
+              f"{b3_chk.get('screen_headline', '')} {b3_chk.get('hero_stat', '')} "
+              f"{' '.join(b3_chk.get('visual_stats') or [])}"
+          )
+          if nxt_toks and len(nxt_toks & b3_card_toks) >= 2:
+            _2a_retries[0] += 1
+            print(f"[Step 2 | Card Isolation Guard 2A] Story #{rk} Slide 3 hijacked by next story '{nxt_slug_only}'; retrying...", flush=True)
+            return False
         return True
 
       story_out = call_gemini_structured(
@@ -3578,9 +3895,11 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           str((st_pkg.get("beats") or [{}])[0].get("screen_headline") or ""),
       ])
       _in_ent_re = re.compile(
-          r"\b(india|indian|modi|murmu|delhi|mumbai|kolkata|bengal|chennai|tamil\s+nadu|kerala|maharashtra|gujarat|bihar|"
-          r"karnataka|odisha|kashmir|jammu|srinagar|katra|vande\s+bharat|indian\s+railways|rbi|sebi|isro|gst|"
-          r"bjp|dmk|tmc|supreme\s+court\s+of\s+india|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|"
+          r"\b(india|indian|modi|murmu|delhi|mumbai|kolkata|bengal|chennai|bengaluru|hyderabad|lucknow|punjab|amritsar|sambhal|varanasi|ayodhya|"
+          r"noida|gurugram|pune|ahmedabad|jaipur|uttar\s+pradesh|tamil\s+nadu|kerala|maharashtra|gujarat|bihar|karnataka|odisha|"
+          r"kashmir|jammu|srinagar|katra|vande\s+bharat|indian\s+railways|rbi|sebi|isro|pmla|cbi|dgca|aai|nse|bse|nifty|sensex|centre|gst|"
+          r"adani|ambani|tata|reliance|indigo|air\s+india|gangwal|choksi|pnb|oyo|zomato|swiggy|paytm|infosys|wipro|hdfc|icici|sbi|"
+          r"bjp|tmc|dmk|aap|allahabad\s+high\s+court|supreme\s+court\s+of\s+india|lok\s+sabha|rajya\s+sabha|rupees?|crore|lakh)\b|"
           r"(?<!us\s)(?<!u\.s\.\s)(?<!american\s)\bcongress\b|(?<!uk\s)(?<!british\s)\bparliament\b",
           re.I,
       )
@@ -3592,7 +3911,9 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       )
       if _wb_ent_re.search(_core_blob):
         st_pkg["region"] = "WEST_BENGAL"
-      elif _in_ent_re.search(_core_blob):
+      elif _world_only_re.search(_core_blob) and not _in_ent_re.search(_core_blob):
+        st_pkg["region"] = "WORLD"
+      elif _in_ent_re.search(_core_blob) or str(brief.get("region") or "").upper() == "INDIA":
         st_pkg["region"] = "INDIA"
       else:
         st_pkg["region"] = "WORLD"
@@ -3611,6 +3932,7 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       deep_research_dossier["stories"][str(rk)] = {
           "category_slug": st_pkg.get("category_slug", slug_lbl),
           "region": st_pkg.get("region", "INDIA"),
+          "related_news_dig": (brief.get("total_news_map") or {}).get("related_news_dig", []),
           "studied_research_brief": story_out["studied_research_brief"],
       }
 
@@ -3659,13 +3981,14 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 - **NEVER say "long time no see"**—you meet listeners every single day!
 
 {EXPRESSIVE_PUNCTUATION_RULE}
+{SCROLL_STOP_TITLE_RULE}
 
 ### 2. 1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):
 - Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1 (used for Facebook description only).
 - Set `intro_beat.screen_headline` to a **2 to 4 word ALL-CAPS SHOW-OVERVIEW TITLE** (e.g. `TOP {target_news_cnt} & MORE`, `TONIGHT'S BIG BITES`, `TODAY'S TOP STORIES`) — **NEVER put Story #1's headline on `intro_beat`!**
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
 - Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal, India, world shocks, markets & more"]`).
-- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–20 WORDS):** Put the viewer straight inside today's lived stakes, cite the exact story count (**`{target_news_cnt}`** — NEVER say `"three"`!), AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
+- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–22 WORDS):** Put the viewer straight inside today's lived stakes (if mentioning Kolkata temperature, copy the EXACT `Kolkata - Alipore` `°C` from `LIVE_GROUNDING_DATA`—NEVER guess a degree number!), cite the exact story count (**`{target_news_cnt}`** — NEVER say `"three"`!), AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
@@ -3859,6 +4182,7 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 {BENGALI_MOULD_AND_WEIGHTING_RULE}
 
 {EXPRESSIVE_PUNCTUATION_RULE}
+{SCROLL_STOP_TITLE_RULE}
 
 ### RANDOMIZED CONVERSATIONAL PIVOTS FOR TODAY'S EPISODE (NO "WAIT..." / "HOLD ON..." SPAM!):
 - Spread these fresh pivots organically across your segments (never reuse any pivot twice, and use `"Wait"` or `"Hold on"` AT MOST ONCE across the entire show):
@@ -4210,25 +4534,38 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   main_id_set = set(main_ids)
   main_story_refs = [
       (
-          f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')}".lower(),
-          normalize_tokens(f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')}"),
+          f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')} {st['beats'][0].get('narration', '')[:160]}".lower(),
+          normalize_tokens(f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')} {st['beats'][0].get('narration', '')[:160]}"),
       )
       for st in ordered_segments
       if st.get("beats") and str(st.get("region", "")).upper() not in special_regions
   ]
+  for brief in slate_data.get("top_5_stories", []):
+    for rel in (brief.get("related_news_items") or []):
+      r_hl = str(rel.get("headline") or "").strip() if isinstance(rel, dict) else ""
+      if r_hl:
+        main_story_refs.append((r_hl.lower(), normalize_tokens(r_hl)))
 
   def _ticker_overlaps_main(hl: str) -> bool:
     h_low, h_tok = hl.lower(), normalize_tokens(hl)
-    return any(_fast_headlines_match(h_low, h_tok, m_low, m_tok, threshold=0.45) for m_low, m_tok in main_story_refs)
+    return any(
+        len(h_tok & m_tok) >= 3 or _fast_headlines_match(h_low, h_tok, m_low, m_tok, threshold=0.42)
+        for m_low, m_tok in main_story_refs
+    )
 
   merged_tickers = package_data.get("ticker_items") or slate_data.get("ticker_items", [])
-  clean_tickers = [
-      t for t in merged_tickers
-      if t.get("article_id") not in main_id_set
-      and t.get("headline", "").strip()
-      and not _ticker_overlaps_main(t.get("headline", ""))
-      and not re.search(r"\b(FELICITATES|INSTITUTION|LAUNCHES|INAUGURATES|DAILY\s+HOROSCOPE|ZODIAC\s+SIGNS)\b", t.get("headline", ""), re.I)
-  ]
+  clean_tickers = []
+  for t in merged_tickers:
+    raw_th = re.sub(r"\s*[-|–—]\s*(?:SCROLL\.IN|THE\s+HINDU|NDTV|TOI|HT|REUTERS|PTI|ANI|BBC|CNN|LIVEMINT)\s*$", "", str(t.get("headline") or ""), flags=re.I).strip()
+    if (
+        t.get("article_id") not in main_id_set
+        and raw_th
+        and not _ticker_overlaps_main(raw_th)
+        and not re.search(r"\b(FELICITATES|INSTITUTION|LAUNCHES|INAUGURATES|DAILY\s+HOROSCOPE|ZODIAC\s+SIGNS|WEST\s+BENGAL\s+WEATHER)\b", raw_th, re.I)
+    ):
+      t_clean = dict(t)
+      t_clean["headline"] = raw_th
+      clean_tickers.append(t_clean)
   used_t_ids = {t.get("article_id") for t in clean_tickers} | main_id_set
   if show_mode != "NEWS":
     # Keep Pink Bulletin / Owl's Box ticker strictly on-theme (zero politics, leaders, geopolitics, bank outages, or crime)

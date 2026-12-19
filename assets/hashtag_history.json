@@ -27,6 +27,34 @@
         "#Kolkata",
         "#WinterSession"
       ]
+    },
+    {
+      "date": "2026-12-18",
+      "slot": "EVENING",
+      "tags": [
+        "#ChinakuriMine",
+        "#AdaniGreen",
+        "#ShahPawar",
+        "#BengalUpdates",
+        "#DailyBriefingIndia",
+        "#WorldNewsToday",
+        "#Kolkata",
+        "#KerchBridge"
+      ]
+    },
+    {
+      "date": "2026-12-19",
+      "slot": "MORNING",
+      "tags": [
+        "#ChinakuriMineBlast",
+        "#KolkataGoldRate",
+        "#BSEOptions",
+        "#IndianEconomy",
+        "#KolkataLive",
+        "#MorningBriefing",
+        "#Kolkata",
+        "#NagalandDGP"
+      ]
     }
   ],
   "OWLS": [
@@ -56,6 +84,20 @@
         "#MidnightAdda",
         "#OwlsBox",
         "#KheloIndiaYouthGames"
+      ]
+    },
+    {
+      "date": "2026-12-18",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#KishkindhaKaandam",
+        "#SonnyBaker",
+        "#PaneerBhurji",
+        "#LateNightVibesIndia",
+        "#KolkataNights",
+        "#NightShiftIndia",
+        "#OwlsBox",
+        "#TougenAnki"
       ]
     }
   ],

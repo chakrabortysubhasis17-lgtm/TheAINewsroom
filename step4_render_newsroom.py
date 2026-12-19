@@ -723,7 +723,7 @@ def _draw_modern_headline_lines(
     bbox = draw.textbbox((x_start, y), line, font=font)
     words = line.split()
     has_hl = any(w.strip(".,!?:;\"'").upper() in hl_tokens for w in words)
-    if use_flat_block and (li == 0 or has_hl) and not block_used and len(lines) >= 2:
+    if use_flat_block and (li == 0 or has_hl) and not block_used:
       draw.rounded_rectangle(
           [x_start - 18, bbox[1] - 10, x_start + lw + 18, bbox[3] + 12],
           radius=10, fill=hl_bg,
@@ -1655,7 +1655,7 @@ def render_scroll_text_strip(
           "SPORTS_OTT": "MATCH SCORECARD",
           "TRAVEL": "HOW TO REACH FROM KOLKATA",
           "MARKETS": "DALAL STREET LEVELS",
-          "BULLION": "KOLKATA GOLD & SILVER",
+          "BULLION": "GOLD, SILVER, PLATINUM & GEMS",
           "LADIES_GYM": "GYM + FREEHAND HOME PLAN",
           "EATING_HABITS": "SMART BENGALI HOME EATING",
           "CULINARY": "MIDNIGHT KITCHEN HACK",
