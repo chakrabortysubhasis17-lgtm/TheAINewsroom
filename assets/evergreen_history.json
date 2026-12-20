@@ -794,5 +794,83 @@
       "Paneer Bhurji & Jeera Paratha",
       "PANEER BHURJI READY IN"
     ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "King",
+      "King (Action Thriller)",
+      "KING ADVANCE CRUSHES RECORDS",
+      "Call Me Bae Season 2",
+      "CALL ME BAE 2: BINGE OR SKIP?"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "My Hero Academia",
+      "My Hero Academia Movie",
+      "MY HERO ACADEMIA MOVIE UNLOCKED"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Gingerbread Coffee Creamer & Winter Spices",
+      "Gingerbread Creamer",
+      "Dark Brown Sugar & Spices",
+      "TRASH CAFE PUFF. MAKE THIS",
+      "Winter Warm Beverages",
+      "JAR OF WINTER COMFORT"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Lock-Screen Privacy and App Permissions",
+      "Adult Nostalgia and Childhood Wishes",
+      "Adult Inner Child Healing",
+      "Late-Night Focus and Deep Work"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Neck, Shoulder & Upper-Back Stiffness",
+      "Mustard Oil & Garlic"
+    ]
+  },
+  {
+    "date": "2026-12-19",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Theatre Ticket vs. Wait-for-OTT Call",
+      "YouTube Series, Sketch & Short Shows",
+      "LitRPG Tropes, Power-Scaling & Audio/Read Picks",
+      "Rising Young Indian Athletes",
+      "High-Protein & Filling Late Bites",
+      "Neck, Shoulder & Upper-Back Stiffness",
+      "Lock-Screen Privacy, App Permissions & Accounts",
+      "Work, Study, Focus & Career Habits"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What's so good about morning... when the alarm wins again?"
+    ]
   }
 ]

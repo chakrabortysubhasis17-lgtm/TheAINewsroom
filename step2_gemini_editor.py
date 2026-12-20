@@ -1725,7 +1725,7 @@ A **Master Title** puts **WHAT STRIKES THE VIEWER'S POCKET, BELLY, OR SAFETY FIR
 
 #### HARD RULES & ZERO-BREAKAGE GUARDRAILS:
 1. **INCH-PERFECT `highlight_words`:** Put ONLY the 1–3 words carrying tension, dilemma, wallet pain, or shock significance in `highlight_words`—NEVER highlight boring actor/topic labels (`"US"`, `"SALE"`, `"OPTIONS"`, `"BENGAL"`).
-2. **LENGTH & ZERO MASHUPS:** Strictly **2 to 6 words (max 44 chars)**, clean 1–2 lines. NEVER glue a full news summary onto a question with `...` or `—`!
+2. **LENGTH, ZERO MASHUPS & ZERO EXAMPLE COPY-PASTE:** Strictly **2 to 6 words (max 44 chars)**, clean 1–2 lines. NEVER glue a full news summary onto a question with `...` or `—`, and **STRICTLY NEVER copy-paste or reuse benchmark phrases above** (like `"JUSTICE SERVED AT 35?"`, `"ROBBED IN A CLICK"`, `"PURSE RELIEF, ACTUALLY?"`, `"TRASH CAFE PUFF"`) onto an unrelated story — carve a fresh hook strictly from TODAY's verified story facts!
 3. **NO DRY WIRE LABELS:** BANNED: `"X MEETS Y"`, `"DEAL SIGNED"`, `"DEATH TOLL RISES"`, `"EARTHQUAKE HITS X"`, `"KOLKATA GOLD & SILVER"`, `"DALAL STREET WATCH"`, `"TONIGHT'S COMFORT BOWL"`, `"WINTER SKINCARE TIPS"`, `"TONIGHT'S DEBATE"`, `"CHECK RATES"`.
 4. **SLIDE PROGRESSION & PER-3-SECOND INTEREST:** Make Slides 1, 2, and 3 escalate distinctly—and ALWAYS populate **2–3 tight `card_takeaways`** + **3–4 crisp `visual_stats`** on Slides 2 and 3 so every ~3 seconds reveals a fresh visual hit with zero blank glass space!
 5. **DATA & VALIDATOR SAFETY:**
@@ -3077,7 +3077,7 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
      - Beat 4 (`IMPACT_CARD`): **Makar (Capricorn)**, **Kumbha (Aquarius)**, **Meen (Pisces)** + 1 fun practical question.
 10. **Segment #10 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
-     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Kolkata 4 Zones, Hills & 1-Hr Escape** — Say **"this morning"** (NEVER say *"wakes up to a chill tonight"* on a morning show!). Use ONLY `last_night_or_tonight_chill_min_c` for the morning chill and `today_afternoon_warm_max_c` for afternoon warmth. Highlight Kolkata across Alipore, Dum Dum, Salt Lake & Behala, plus Bengal/getaways (Shantiniketan, Durgapur, Malda, Siliguri, Darjeeling, Puri, Shimla) and key Indian metros (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Varanasi), explain how mist/chill impacts locals today (matched to `day_and_holiday_context`!), and pitch 1–2 trending 1-hour getaways from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
+     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Kolkata 4 Zones, Hills & 1-Hr Escape** — Say **"this morning"** (NEVER say *"wakes up to a chill tonight"* on a morning show!). Use ONLY `last_night_or_tonight_chill_min_c` for the morning chill and `today_afternoon_warm_max_c` for afternoon warmth. **MANDATORY SPOKEN KOLKATA 4-ZONE READOUT:** Explicitly speak **ALL 4 Kolkata zones** (**Alipore, Dum Dum, Salt Lake, and Behala**) with their exact morning min °C AND today's afternoon max °C (group matching zones crisply so it flows naturally, e.g. *"Alipore and Behala start at X°C, Dum Dum and Salt Lake at Y°C, warming to Z°C this afternoon"*), then highlight 2–3 key Bengal/hill/metro contrasts (like Darjeeling, Shantiniketan, Delhi/Mumbai) + pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold, Silver, Platinum & Diamond Utility** — Cite exact Kolkata 24K/22K Gold per 10g, Silver per kg, Platinum per 10g, and 1-carat Diamond (studded base rate + brief note that certified natural solitaires run ₹2.6–3.8 lakh while IGI lab-grown starts near ₹35–55K depending on the 4Cs), driven through `upcoming_gold_occasion` in warm local talk + jeweller 3% GST & making-charges reminder.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
 """
@@ -3108,7 +3108,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
      - Beat 2 (`STAT_CALLOUT`, `emotion: "COZY_INTIMATE"`): Bridge naturally to family gifting (*"Buying a wedding gift soon? Check Kolkata jewellery rates..."*)—cite exact 24K/22K Gold (10g), Silver (1kg), Platinum (10g), and 1-carat Diamond (studded base + Natural/Lab-grown 4Cs note) tied to `upcoming_gold_occasion` + 3% GST & making-charges caveat.
 7. **Segment #7 — Tonight's Chill, Comfort Dinner & Tomorrow's Watchlist (~1.8 mins / ~215–240 words | `region: "WEATHER"`, `category: "WEATHER & TONIGHT"`, `source_article_id: "SPECIAL_WEATHER"`):**
    - Emit **3 vivid connected beats** (**70–80 words per beat**):
-     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`, `bgm_mood: "AMBIENT_NIGHT"`): Use ONLY `last_night_or_tonight_chill_min_c` for tonight's chill and `tomorrow_afternoon_warm_max_c` for tomorrow's afternoon warmth (NEVER call 27°C a "chill"!). Cover Kolkata's 4 areas (Alipore, Dum Dum, Salt Lake, Behala) + Bengal/getaways (Shantiniketan, Durgapur, Malda, Siliguri, Darjeeling, Puri, Shimla) + metros (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Varanasi), explain how chill/fog affects locals, and pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (leave after mist clears around 8:30 AM).
+     - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`, `bgm_mood: "AMBIENT_NIGHT"`): Use ONLY `last_night_or_tonight_chill_min_c` for tonight's chill and `tomorrow_afternoon_warm_max_c` for tomorrow's afternoon warmth (NEVER call 27°C a "chill"!). **MANDATORY SPOKEN KOLKATA 4-ZONE READOUT:** Explicitly speak **ALL 4 Kolkata zones** (**Alipore, Dum Dum, Salt Lake, and Behala**) with their exact tonight min °C AND tomorrow's afternoon max °C (group matching zones crisply, e.g. *"Alipore and Behala dip to X°C while Dum Dum and Salt Lake drop to Y°C, heading toward Z°C tomorrow afternoon"*), then highlight 2–3 notable Bengal/hill/metro drops (like Darjeeling, Shantiniketan, Delhi) + pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (leave after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "PROUD_TRIUMPHANT"`, `bgm_mood: "CULINARY_LIFESTYLE"`): Bridge right off the crisp chill into **TONIGHT'S EXACT ROTATING DISH (`todays_20min_dinner_pick`)**—NEVER repeat khichdi unless it is today's exact `todays_20min_dinner_pick`! Describe its aroma, crisp texture & fast 20-minute steps.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`, `bgm_mood: "AMBIENT_NIGHT"`): **Tomorrow's 3-Point Watchlist** — Preview 3 key triggers affecting middle-class citizens tomorrow morning, then hand straight into the viewer debate question (NEVER say *"Rest up well"*, *"Good night"*, or *"We'll see you tomorrow morning"* here — the outro beat handles sign-off!).
 """
@@ -3256,7 +3256,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`): Craving hook + quick steps; Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`): Banter on flavour tweaks/swaps + bridge into live weather & wildcard. Fill 4 `visual_stats` rows (`["DISH: ...", "GENRE: ...", "PREP TIME: ...", "KEY HACK: ..."]`).
 
 4. **Segment #4 — Live Weather + Tech/Money/Curiosity Wildcard (`region: "WEATHER"`, `category: "WEATHER & NIGHT HACK"`, `source_article_id: "SPECIAL_OWLS_WEATHER"` | 2 beats, ~175–200 words):**
-   - **Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `visual_stats: []`):** Live weather check strictly from `live_kolkata_and_india_weather` (highlight Kolkata across Alipore, Dum Dum, Salt Lake & Behala, plus Bengal/getaways like Darjeeling, Shantiniketan, Puri, Shimla, Siliguri, Durgapur, Malda & Indian metros — exact °C night chill / tomorrow max + commute cue).
+   - **Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `visual_stats: []`):** Live weather check strictly from `live_kolkata_and_india_weather` — **MUST explicitly speak ALL 4 Kolkata zones (Alipore, Dum Dum, Salt Lake, and Behala)** with exact night min °C and tomorrow's max °C (grouping matching zones cleanly), plus 2–3 standout Bengal/hill/metro contrasts (e.g. Darjeeling, Shantiniketan, Delhi/Mumbai) and a quick tomorrow commute cue.
    - **Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Build directly around **`todays_bone_blueprint.bone_categories.WELLNESS`** using concrete specifics from `SOURCE BRIEFS` (exact app settings, money rules, science facts, or pop-culture titles). Fill 4 `visual_stats` rows.
 
 5. **Segment #5 — Late-Night Curiosity & After-Work Banter (`region: "WELLNESS"`, `category: "MIDNIGHT ADDA"`, `source_article_id: "SPECIAL_OWLS_CURIOSITY"` | 2 beats, ~180–205 words):**
@@ -4026,6 +4026,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 
     outro_checks_2b = [0]
     beat_cnt_checks_2b = [0]
+    weather_checks_2b = [0]
     today_news_tokens = normalize_tokens(
         " ".join(
             f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')} {st['beats'][0].get('narration', '')}"
@@ -4085,6 +4086,23 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
         if (missing or b1_words < 30) and rashi_checks_2b[0] < 7:
           rashi_checks_2b[0] += 1
           print(f"[Step 2 | Rashifal Check] missing={missing}, beat1_words={b1_words}; retrying ({rashi_checks_2b[0]}/7)...", flush=True)
+          return False
+
+      # Ensure spoken Weather beat actually names all 4 Kolkata zones shown on the screen grid
+      w_seg = next((s for s in u_segs if "WEATHER" in str(s.get("region", "")).upper()), None)
+      if w_seg and (w_seg.get("beats") or []) and weather_checks_2b[0] < 4:
+        wb0 = w_seg["beats"][0]
+        w_spoken = " ".join(str(t.get("line", "")) for t in (wb0.get("dialogue_turns") or [])) or str(wb0.get("narration", ""))
+        w_low = w_spoken.lower()
+        missing_kol = [z for z in ("alipore", "dum dum", "salt lake", "behala") if z not in w_low]
+        temp_mentions = re.findall(r"\b\d+(?:\.\d+)?\s*(?:°|degree)", w_low)
+        if missing_kol or len(temp_mentions) < 2:
+          weather_checks_2b[0] += 1
+          print(
+              f"[Step 2 | Kolkata Weather Check] Missing spoken zones={missing_kol} or temps={len(temp_mentions)}; "
+              f"retrying ({weather_checks_2b[0]}/4)...",
+              flush=True,
+          )
           return False
       return True
 

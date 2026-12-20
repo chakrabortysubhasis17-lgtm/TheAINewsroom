@@ -125,18 +125,48 @@ def _ensure_pro_google_fonts(fonts_dir: str):
       continue
 
 
+_RUPEE_FONT_CACHE: dict[int, object] = {}
+
+
+def _get_rupee_font(base_font):
+  sz = max(12, int(getattr(base_font, "size", 28) or 28))
+  if sz not in _RUPEE_FONT_CACHE:
+    chosen = base_font
+    for p in (r"C:\Windows\Fonts\segoeuib.ttf", r"C:\Windows\Fonts\arialbd.ttf", r"C:\Windows\Fonts\NirmalaB.ttf"):
+      if os.path.isfile(p):
+        chosen = ImageFont.truetype(p, sz)
+        break
+    _RUPEE_FONT_CACHE[sz] = chosen
+  return _RUPEE_FONT_CACHE[sz]
+
+
 def _draw_tracked_text(draw: ImageDraw.ImageDraw, pos: tuple[int, int], text: str, font, fill, tracking: float = 2.5):
-  """Draws stylish letter-spaced uppercase typography for editorial headers & eyebrows."""
+  """Draws stylish letter-spaced uppercase typography with crisp ₹ fallback on casual fonts."""
   x, y = float(pos[0]), pos[1]
+  has_rupee = "₹" in text
+  r_font, r_dy = None, 0
+  if has_rupee:
+    r_font = _get_rupee_font(font)
+    bb_ref = draw.textbbox((0, 0), "8", font=font)
+    bb_r = draw.textbbox((0, 0), "₹", font=r_font)
+    r_dy = bb_ref[3] - bb_r[3]
   for ch in text:
-    draw.text((int(round(x)), y), ch, font=font, fill=fill)
-    x += draw.textlength(ch, font=font) + tracking
+    if ch == "₹" and r_font is not None:
+      draw.text((int(round(x)), y + r_dy), ch, font=r_font, fill=fill)
+      x += draw.textlength(ch, font=r_font) + tracking
+    else:
+      draw.text((int(round(x)), y), ch, font=font, fill=fill)
+      x += draw.textlength(ch, font=font) + tracking
 
 
 def _tracked_text_width(draw: ImageDraw.ImageDraw, text: str, font, tracking: float = 2.5) -> int:
   if not text:
     return 0
-  return int(round(sum(draw.textlength(ch, font=font) for ch in text) + tracking * max(0, len(text) - 1)))
+  r_font = _get_rupee_font(font) if "₹" in text else None
+  return int(round(
+      sum(draw.textlength(ch, font=(r_font if (ch == "₹" and r_font) else font)) for ch in text)
+      + tracking * max(0, len(text) - 1)
+  ))
 
 
 def _draw_centered_pill(
@@ -340,7 +370,7 @@ You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
    - **Indian National Sports Teams:** BRIGHT ELECTRIC ROYAL BLUE jersey with saffron-orange shoulder accents (NEVER green). Cricket scenes use ONLY wooden willow bat, leather ball, wooden stumps & pads (NEVER soccer balls).
 2. **FACTUAL GROUND SCENES ONLY:** NEVER draw a smiling TV anchor at a desk—illustrate the actual ground event, airport terminal, rescue workers (plain solid orange-and-navy unmarked Indian rescue coveralls + yellow hard hats), or warm Kolkata home/living-room scene.
 3. **BILATERAL SUMMITS:** Show both countries' national flags side-by-side behind the leaders.
-4. **UPPER-HALF VISUAL SUBSTANCE & CLEAN SURFACES (CRITICAL FOR DETAIL CARDS!):** Compose every scene so the primary subject, faces, landmark architecture, or dramatic focal action sits prominently across the **upper-middle band (18%–55% from the top)** — NEVER leave a blank sky or empty wall void across the top 40%! Keep a slim 12% breathing margin at the very top edge so heads aren't cut off, and fill the upper background with authentic story context (bridge steelwork/cables, colliery headgear & floodlights, courtroom arches, parliament dome, misty trees, or dramatic sky depth) using concrete details from `visual_facts` & `scene_details`. Clean unmarked surfaces, zero posters, zero text, zero signs. For `MARKETS`, render a tall glowing emerald-green and ruby-red 3D candlestick chart rising cleanly into the upper half over a crisp dark grid.
+4. **UPPER-HALF VISUAL SUBSTANCE & CLEAN SURFACES (CRITICAL FOR DETAIL CARDS!):** Compose every scene so the primary subject, faces, landmark architecture, or dramatic focal action sits prominently across the **upper-middle band (18%–55% from the top)** — NEVER leave a blank sky or empty wall void across the top 40%! Keep a slim 12% breathing margin at the very top edge so heads aren't cut off, and fill the upper background with authentic story context (bridge steelwork/cables, colliery headgear & floodlights, courtroom arches, parliament dome, misty trees, or dramatic sky depth) using concrete details from `visual_facts` & `scene_details`. Plain unmarked walls ONLY — strictly ZERO wall posters, ZERO framed pictures, ZERO wall art, ZERO text or signs. ONLY for `MARKETS` render a tall glowing emerald-green and ruby-red 3D candlestick chart rising cleanly into the upper half over a crisp dark grid (NEVER draw charts or graphs for `ASTROLOGY`, `WEATHER`, or `BULLION`!).
 
 {art_examples}
 
@@ -1054,13 +1084,19 @@ def render_fullbleed_frame(
     # Deduplicate overlapping pills (e.g. '₹500 CRORE' vs '₹500 CRORE DEAL')
     hero_stat = (beat.get("hero_stat") or "").upper()
     raw_chips = [str(c).strip().upper() for c in (beat.get("screen_bullets") or []) if str(c).strip()]
+    def _num_keys(s: str) -> set[str]:
+      return {re.sub(r"[^0-9.]", "", m) for m in re.findall(r"(?:[₹$€£]\s*\d[\d,]*(?:\.\d+)?|\b\d{2,}[\d,]*(?:\.\d+)?)", s)}
+
     pills: list[str] = []
+    used_nums: set[str] = set()
     for rc in ([hero_stat] if hero_stat else []) + raw_chips:
       if not rc:
         continue
-      if any(rc in ex or ex in rc for ex in pills):
+      rc_nums = _num_keys(rc)
+      if any(rc in ex or ex in rc for ex in pills) or (rc_nums and (rc_nums & used_nums)):
         continue
       pills.append(rc)
+      used_nums |= rc_nums
       if len(pills) >= 2:
         break
     f_pl = load_font(25, bold=True, style=pill_style)
@@ -1325,11 +1361,17 @@ def enrich_timeline_with_briefings(timeline: dict):
       )
     elif bid == "beat_99_outro":
       b["briefing_kicker"] = "GOOD NIGHT & SPREAD LOVE" if slot_up == "OWLS_BOX" else "YOUR VOICE MATTERS"
-      if b.get("dialogue_turns"):
-        for t in b["dialogue_turns"]:
+      outro_tks = [str(x).strip() for x in (b.get("card_takeaways") or []) if str(x).strip()][:2]
+      if outro_tks:
+        for tk in outro_tks:
+          items.append(("item", tk))
+      elif b.get("dialogue_turns"):
+        turns_out = [t for t in b["dialogue_turns"] if str(t.get("line", "")).strip()]
+        q_turns = [t for t in turns_out if "?" in str(t.get("line", ""))]
+        picked = q_turns[:1] + [t for t in turns_out if t not in q_turns[:1]][-1:]
+        for t in (picked if len(turns_out) > 2 else turns_out):
           spk, ln = str(t.get("speaker", "")).upper(), str(t.get("line", "")).strip()
-          if ln:
-            items.append((f"spk:{spk}", f"{spk.title()}: {ln}"))
+          items.append((f"spk:{spk}", f"{spk.title()}: {ln}"))
       else:
         items.append(("item", b.get("narration", "").strip()))
     elif ("ASTROLOGY" not in reg) and (b.get("card_takeaways") or pkg_takeaways.get(bid)):
@@ -1528,10 +1570,17 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       )
     elif reg_g == "EATING_HABITS":
       v_locks.append("bright sunlit Kolkata home kitchen table with a wholesome freshly prepared Bengali balanced plate and warm home atmosphere")
+    elif reg_g == "ASTROLOGY":
+      v_locks.append("serene celestial midnight indigo sky filled with glowing golden zodiac constellations, luminous crescent moon, and soft cosmic dust, pure atmospheric sky artwork, no charts, no graphs, no people, no text")
+    elif reg_g == "REMEDY":
+      v_locks.append("warm lamp-lit Kolkata home bedtime wellness still life with a small brass bowl of golden mustard oil, fresh herbs, and a folded white cotton towel on a wooden table against a plain smooth wall, strictly no wall posters, no framed art, no text")
     elif reg_g in ("OTT", "ANIME"):
-      v_locks.append("cozy South Kolkata living room with warm fairy lights and clean smooth unadorned walls behind the subjects, zero posters or signs")
+      v_locks.append("cozy South Kolkata living room with warm fairy lights and plain smooth painted walls behind the subjects, strictly zero wall posters, zero framed pictures, zero signs")
     elif reg_g == "OWLS_BOX":
-      v_locks.append("four tired-but-relaxed young Indian women friends unwinding on floor cushions after work in a warm lamp-lit Kolkata living room at night")
+      v_locks.append("four tired-but-relaxed young Indian women friends unwinding on floor cushions after work in a warm lamp-lit Kolkata living room at night with plain smooth painted walls, strictly zero wall posters, zero framed pictures, zero text")
+
+    if re.search(r"\b(tomorrow\s+watch|tomorrow'?s\s+watchlist|3-point\s+watchlist)\b", blob_l) and reg_g not in ("ASTROLOGY", "MARKETS", "BULLION"):
+      v_locks.append("atmospheric misty Kolkata morning dawn skyline with golden sunrise rays over Howrah Bridge and a neat wooden desk with a steaming mug, pure scenic editorial shot, no blank portrait, no text")
 
     is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|mandhana|harmanpreet|sune\s+luus|wolvaardt)\b", blob_l))
     if reg_g in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM", "EATING_HABITS", "SELFIE", "WOMEN_WINS") or is_women_sport:
@@ -1752,8 +1801,8 @@ def render_scroll_text_strip(
       widget_kind = "WEATHER_GRID"
       w_cnt = min(18, len(w_grid))
       w_rows_cnt = (w_cnt + 1) // 2
-      row_h_calc = 62 if w_rows_cnt <= 3 else (52 if w_rows_cnt <= 5 else 48)
-      widget_h = 54 + w_rows_cnt * row_h_calc + 16
+      row_h_calc = 62 if w_rows_cnt <= 3 else (50 if w_rows_cnt <= 5 else 40)
+      widget_h = 48 + w_rows_cnt * row_h_calc + 10
     elif ott_score_str:
       widget_kind = "OTT_RATING"
       widget_h = 274
@@ -1857,32 +1906,37 @@ def render_scroll_text_strip(
         v_clean = val.strip()
         while len(v_clean) > 10 and s_draw.textlength(v_clean, font=f_rval) > (rx2 - rx1 - 40):
           v_clean = v_clean[:-1]
-        s_draw.text((rx1 + 20, ry1 + 40), v_clean, font=f_rval, fill=(255, 252, 255, 255))
+        _draw_tracked_text(s_draw, (rx1 + 20, ry1 + 40), v_clean, f_rval, (255, 252, 255, 255), tracking=0.0)
 
     elif widget_kind == "WEATHER_GRID":
       w_items = w_grid[:18]
       w_rows_cnt = (len(w_items) + 1) // 2
       compact_w = len(w_items) > 8
-      f_whdr = load_font(21, bold=True, style=kicker_style)
-      f_wlbl = load_font(20 if compact_w else 23, bold=True, style=body_style)
-      f_wval = load_font(22 if compact_w else 25, bold=True, style=body_style)
+      ultra_w = w_rows_cnt > 5
+      f_whdr = load_font(20 if ultra_w else 21, bold=True, style=kicker_style)
+      f_wlbl = load_font(18 if ultra_w else (20 if compact_w else 23), bold=True, style=body_style)
+      f_wval = load_font(20 if ultra_w else (22 if compact_w else 25), bold=True, style=body_style)
       _draw_centered_pill(
-          s_draw, (wx1, wy1, wx2, wy1 + 42),
+          s_draw, (wx1, wy1, wx2, wy1 + 40),
           "LIVE TEMPERATURES  •  MIN (NIGHT) / MAX (DAY)", f_whdr,
           hdr_pill_bg, (255, 244, 178, 255), radius=16, tracking=0.0, align_left_pad=18,
       )
-      row_h_w = 62 if w_rows_cnt <= 3 else (52 if w_rows_cnt <= 5 else 48)
+      row_h_w = 62 if w_rows_cnt <= 3 else (50 if w_rows_cnt <= 5 else 40)
+      box_h_w = row_h_w - 5
       col_w_w = (wx2 - wx1 - 14) // 2
+      bb_l = s_draw.textbbox((0, 0), "KOLKATA", font=f_wlbl)
+      bb_v = s_draw.textbbox((0, 0), "13.9° / 21.6°", font=f_wval)
       for wi, w_item in enumerate(w_items):
         r_i, c_i = divmod(wi, 2)
         cx1 = wx1 + c_i * (col_w_w + 14)
-        cy1 = wy1 + 52 + r_i * row_h_w
-        s_draw.rounded_rectangle([cx1, cy1, cx1 + col_w_w, cy1 + row_h_w - 6], radius=12, fill=tile_bg, outline=tile_border, width=1)
+        cy1 = wy1 + 46 + r_i * row_h_w
+        s_draw.rounded_rectangle([cx1, cy1, cx1 + col_w_w, cy1 + box_h_w], radius=10, fill=tile_bg, outline=tile_border, width=1)
         city_txt = str(w_item.get("city", "")).upper()
         t_right = f"{w_item.get('min_c', '--')} / {w_item.get('max_c', '--')}"
-        ty_c = cy1 + max(5, (row_h_w - (30 if compact_w else 36)) // 2)
-        s_draw.text((cx1 + 14, ty_c), city_txt, font=f_wlbl, fill=(252, 250, 255, 255))
-        s_draw.text((cx1 + col_w_w - int(s_draw.textlength(t_right, font=f_wval)) - 14, ty_c - 1), t_right, font=f_wval, fill=lbl_col)
+        ty_l = cy1 + (box_h_w - (bb_l[3] - bb_l[1])) // 2 - bb_l[1]
+        ty_v = cy1 + (box_h_w - (bb_v[3] - bb_v[1])) // 2 - bb_v[1]
+        s_draw.text((cx1 + 14, ty_l), city_txt, font=f_wlbl, fill=(252, 250, 255, 255))
+        s_draw.text((cx1 + col_w_w - int(s_draw.textlength(t_right, font=f_wval)) - 14, ty_v), t_right, font=f_wval, fill=lbl_col)
 
   if poll_boxes:
     box_y1 = max(pad_top + 16, y - 104)
@@ -2019,10 +2073,10 @@ def animate_beat_clip_ffmpeg(
   mask_im = Image.new("L", (vw, vh), 255)
   if max_scroll > 0:
     m_draw = ImageDraw.Draw(mask_im)
-    for my in range(18):
-      m_draw.line([(0, my), (vw, my)], fill=int(255 * (my / 18)))
-    for my in range(24):
-      m_draw.line([(0, vh - 1 - my), (vw, vh - 1 - my)], fill=int(255 * (my / 24)))
+    for my in range(10):
+      m_draw.line([(0, my), (vw, my)], fill=int(255 * (my / 10)))
+    for my in range(16):
+      m_draw.line([(0, vh - 1 - my), (vw, vh - 1 - my)], fill=int(255 * (my / 16)))
   mask_im.save(mask_png)
 
   im_base = Image.open(still_png).convert("RGB")
