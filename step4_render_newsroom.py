@@ -1603,13 +1603,10 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif female_detect_re.search(blob) or re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "FEMALE_ONLY"
     c_spec = chief_visual_specs.get(int(rep_beat_by_art[aid].get("story_rank", 0))) if aid in rep_beat_by_art else None
-    if c_spec and reg_g not in SPECIAL_REGIONS_CARD:
-      # Pass Chief Editor's visual details & bans to Gemini Art Director (NEVER inject raw "no X" text into Flux positive locks!)
+    if c_spec and reg_g not in ("WEATHER", "ASTROLOGY", "MARKETS", "BULLION"):
+      # Pass Chief Editor's visual details to Art Director (skip raw "no X" bans so Flux never draws banned gear)
       if c_spec.get("mandatory_visual_details"):
         g_info["chief_visual_details"] = str(c_spec["mandatory_visual_details"]).strip()[:240]
-      bans_clean = [str(b).strip()[:100] for b in (c_spec.get("hard_negative_bans") or [])[:3] if str(b).strip()]
-      if bans_clean:
-        g_info["chief_avoid_elements"] = bans_clean
     if v_locks:
       g_info["visual_locks"] = v_locks
 

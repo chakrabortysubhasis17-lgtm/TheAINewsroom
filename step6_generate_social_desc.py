@@ -164,13 +164,25 @@ class Option2FacebookPost(BaseModel):
   )
 
 
+_HASHTAG_TYPO_FIXES: dict[str, str] = {}
+_rules_p = os.path.join(BASE_DIR, "assets", "chief_editor", "copy_desk_rules.json")
+if os.path.isfile(_rules_p):
+  try:
+    with open(_rules_p, "r", encoding="utf-8") as _rf:
+      _rm = (json.load(_rf) or {}).get("hashtag_typo_fixes") or {}
+      _HASHTAG_TYPO_FIXES = {str(k).lower(): str(v) for k, v in _rm.items() if k and v}
+  except Exception:
+    _HASHTAG_TYPO_FIXES = {}
+
+
 def _normalize_hashtag(raw: str) -> str:
   import unicodedata
   nfkc = unicodedata.normalize("NFKC", str(raw or ""))
   cleaned = re.sub(r"[^A-Za-z0-9]", "", nfkc.lstrip("#")).strip()
   if len(cleaned) < 3 or len(cleaned) > 24 or not cleaned[0].isalpha():
     return ""
-  return f"#{cleaned}"  # Preserves exact Facebook upper/lower casing (#kolkatanews, #WestBengal, #SaltLakeStadium)
+  tag = f"#{cleaned}"
+  return _HASHTAG_TYPO_FIXES.get(tag.lower(), tag)
 
 
 def load_chapter_timestamps(timeline_path: str = TIMELINE_JSON) -> tuple[dict[int, str], int]:

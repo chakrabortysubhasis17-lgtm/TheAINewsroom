@@ -3651,12 +3651,18 @@ CANDIDATE STORIES:
   winner_primary_ids = {str(b.get("source_article_id") or "").strip() for b in slate_data["top_5_stories"]}
   if len(reserve_bench_briefs) < 2:
     used_r_ids = set(winner_primary_ids) | {str(b.get("source_article_id") or "") for b in reserve_bench_briefs}
+    _casual_crime_re = re.compile(r"\b(rape|gang-raped|murder|arrested|police|fir|court|covid|vaishnaw|parliament)\b", re.I)
     for cand_r in candidates:
       if len(reserve_bench_briefs) >= 2:
         break
       if cand_r["article_id"] in used_r_ids:
         continue
       if show_mode == "NEWS" and int(cand_r.get("buzz_count", 1)) < 2:
+        continue
+      if show_mode != "NEWS" and (
+          str(cand_r.get("bucket") or "NEWS") == "NEWS"
+          or _casual_crime_re.search(str(cand_r.get("title") or ""))
+      ):
         continue
       reserve_bench_briefs.append({
           "source_article_id": cand_r["article_id"],
@@ -4707,7 +4713,12 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   merged_tickers = package_data.get("ticker_items") or slate_data.get("ticker_items", [])
   clean_tickers = []
   for t in merged_tickers:
-    raw_th = re.sub(r"\s*[-|–—]\s*(?:SCROLL\.IN|THE\s+HINDU|NDTV|TOI|HT|REUTERS|PTI|ANI|BBC|CNN|LIVEMINT)\s*$", "", str(t.get("headline") or ""), flags=re.I).strip()
+    raw_th = re.sub(
+        r"\s*[-|–—]\s*(?:SCROLL\.IN|THE\s+HINDU|NDTV|TOI|HT|REUTERS|PTI|ANI|BBC|CNN|LIVEMINT|IDIVA|FEMINA\.IN|HIGHSNOBIETY|NEWS18)\s*$",
+        "",
+        str(t.get("headline") or ""),
+        flags=re.I,
+    ).strip()
     if (
         t.get("article_id") not in main_id_set
         and raw_th

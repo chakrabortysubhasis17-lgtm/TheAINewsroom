@@ -51,7 +51,13 @@ DOSSIER_JSON = os.path.join(BUILD_DIR, "deep_research_dossier.json")
 TTS_CACHE_JSON = os.path.join(BUILD_DIR, "tts_direction_cache.json")
 HANDOFF_PLAN_JSON = os.path.join(BUILD_DIR, "production_handoff_plan.json")
 AUDIT_LOG_JSON = os.path.join(BUILD_DIR, "chief_editor_audit_log.json")
-CUSTOM_DICT_PATH = os.path.join(BASE_DIR, "assets", "newsroom_dictionary.txt")
+CHIEF_EDITOR_DIR = os.path.join(BASE_DIR, "assets", "chief_editor")
+NOTEBOOK_JSON = os.path.join(CHIEF_EDITOR_DIR, "red_pen_notebook.json")
+COPY_DESK_RULES_JSON = os.path.join(CHIEF_EDITOR_DIR, "copy_desk_rules.json")
+LEARNED_PHONETICS_JSON = os.path.join(CHIEF_EDITOR_DIR, "learned_phonetics.json")
+AUDIT_HISTORY_DIR = os.path.join(CHIEF_EDITOR_DIR, "audit_history")
+CUSTOM_DICT_PATH = os.path.join(CHIEF_EDITOR_DIR, "dictionary_whitelist.txt")
+LEGACY_DICT_PATH = os.path.join(BASE_DIR, "assets", "newsroom_dictionary.txt")
 
 MAX_REVIEW_ROUNDS = 3
 
@@ -337,6 +343,8 @@ class ChiefEditorReview(BaseModel):
   verdict: str = Field(description="Strictly 'APPROVED' (ONLY when blockers is empty []) or 'REJECTED' (when blockers has >=1 item).")
   editorial_score_100: int = Field(description="Broadcast readiness score 0-100.")
   veteran_desk_note: str = Field(description="1-2 sentence candid note from the 40-year Kolkata news industry Editor-in-Chief covering factual accuracy, boldness, Kolkata voice & viewer value.")
+  intro_promise_audit: str = Field(description="List every genre/topic teased in beat_00_intro and confirm where it exists in top_stories (or flag mismatch).")
+  named_entities_audit: str = Field(description="Confirm Segment #8 achiever/person exists in dossier, every OTT/cinema beat names a real title, and Outro poll matches today's episode.")
   approved_locked_beat_ids: List[str] = Field(
       description="Every beat_id that passed with ZERO blockers (frozen and off-limits to Huddle edits)."
   )
@@ -350,11 +358,11 @@ class ChiefEditorReview(BaseModel):
   )
   polish_warnings: List[str] = Field(
       default_factory=list,
-      description="Non-blocking craft notes (never reject on their own; piggybacked only if a BLOCKER triggers a Huddle).",
+      description="Non-blocking craft notes (never reject on their own; NEVER fed into the Huddle).",
   )
   phoenix_lessons: List[str] = Field(
       default_factory=list,
-      description="0 to 3 concise recurring pattern catches worth promoting to permanent dictionary/phonetic rules.",
+      description="0 to 3 concise recurring pattern catches worth recording in red_pen_notebook.json.",
   )
   production_handoff_plan: Optional[ProductionHandoffPlan] = Field(
       default=None,
@@ -416,15 +424,16 @@ def _load_copy_desk_spellchecker(dossier: dict, package: dict):
   sp = SpellChecker(distance=1)
   extra_words = set(BASE_NEWSROOM_WORDS)
 
-  if os.path.isfile(CUSTOM_DICT_PATH):
-    try:
-      with open(CUSTOM_DICT_PATH, "r", encoding="utf-8") as f:
-        for ln in f:
-          w = ln.strip().lower()
-          if w and not w.startswith("#"):
-            extra_words.add(w)
-    except Exception:
-      pass
+  for dpath in (LEGACY_DICT_PATH, CUSTOM_DICT_PATH):
+    if os.path.isfile(dpath):
+      try:
+        with open(dpath, "r", encoding="utf-8") as f:
+          for ln in f:
+            w = ln.strip().lower()
+            if w and not w.startswith("#"):
+              extra_words.add(w)
+      except Exception:
+        pass
 
   # Dynamically seed every proper noun / token from dossier & grounding so real names aren't false positives
   seed_blob = json.dumps(dossier or {}, ensure_ascii=False)
@@ -1077,6 +1086,177 @@ def _sync_aired_stories_db(package: dict, edition_id: str):
     print(f"[Step 3B | DB Sync Warning] Could not refresh aired_stories ({str(exc)[:80]}).", flush=True)
 
 
+def _load_json_safe(path: str, default: dict) -> dict:
+  if not os.path.isfile(path):
+    return copy.deepcopy(default)
+  try:
+    with open(path, "r", encoding="utf-8") as f:
+      data = json.load(f)
+      return data if isinstance(data, dict) else copy.deepcopy(default)
+  except Exception:
+    return copy.deepcopy(default)
+
+
+def _atomic_write_json(path: str, payload: dict):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  tmp_p = path + ".tmp"
+  with open(tmp_p, "w", encoding="utf-8") as f:
+    json.dump(payload, f, indent=2, ensure_ascii=False)
+  os.replace(tmp_p, path)
+
+
+def _load_notebook_prompt_slice(edition_slot: str) -> str:
+  nb = _load_json_safe(NOTEBOOK_JSON, {"baseline_protection_locks": [], "curated_editorial_lessons": []})
+  locks = [str(x).strip() for x in (nb.get("baseline_protection_locks") or []) if str(x).strip()]
+  slot_u = (edition_slot or "MORNING").upper()
+  lessons = [
+      l for l in (nb.get("curated_editorial_lessons") or [])
+      if isinstance(l, dict)
+      and str(l.get("status") or "ACTIVE").upper() == "ACTIVE"
+      and str(l.get("scope") or "ALL").upper() in ("ALL", slot_u)
+  ]
+  lessons.sort(key=lambda l: int(l.get("hit_count", 1)), reverse=True)
+  top_lessons = lessons[:18]
+  lines = ["### RED-PEN NOTEBOOK BASELINE LOCKS (SACRED):"]
+  lines.extend(f"- {x}" for x in locks[:6])
+  if top_lessons:
+    lines.append("### CURATED RED-PEN LESSONS (ENFORCE ON THIS EDITION):")
+    for l in top_lessons:
+      lines.append(f"- [{l.get('lesson_id')} | {l.get('pillar')}] {l.get('correction_rule')}")
+  return "\n".join(lines)
+
+
+def _filter_verified_entities_to_spoken_script(entities: List[str], review_beats: List[dict]) -> List[str]:
+  spoken_blob = " ".join(
+      " ".join(str(t.get("line") or "") for t in (b.get("dialogue_turns") or [])) or str(b.get("narration") or "")
+      for b in review_beats
+  ).lower()
+  kept: List[str] = []
+  for ent in (entities or []):
+    e_str = str(ent or "").strip()
+    if not e_str:
+      continue
+    parts = [p.lower() for p in re.findall(r"[A-Za-z]{3,}", e_str)]
+    if parts and all(p in spoken_blob for p in parts):
+      kept.append(e_str)
+  return kept
+
+
+def _update_red_pen_notebook_and_glossary(
+    edition_id: str,
+    edition_slot: str,
+    audit_log: dict,
+    final_handoff: dict,
+    review_beats: List[dict],
+):
+  nb = _load_json_safe(
+      NOTEBOOK_JSON,
+      {"schema_version": 1, "updated_at": "", "baseline_protection_locks": [], "curated_editorial_lessons": []},
+  )
+  lessons = list(nb.get("curated_editorial_lessons") or [])
+  next_num = 1
+  for l in lessons:
+    m = re.match(r"^L(\d+)$", str(l.get("lesson_id") or ""))
+    if m:
+      next_num = max(next_num, int(m.group(1)) + 1)
+
+  # Collect concrete lessons from resolved blockers + veteran phoenix_lessons
+  candidates: List[tuple[str, str, str]] = []
+  for rnd in (audit_log.get("rounds") or []):
+    if rnd.get("huddle_applied_beats"):
+      for tk in (rnd.get("blockers") or []):
+        pil = str(tk.get("pillar") or "FACTUAL_TRUTH").upper()
+        mistake = f"{tk.get('target_id')}: {tk.get('quoted_evidence') or tk.get('rule_violated')}"
+        rule = str(tk.get("surgical_fix_order") or tk.get("rule_violated") or "").strip()
+        if rule:
+          candidates.append((pil, mistake[:220], rule[:240]))
+  for ph_l in (audit_log.get("rounds") or [{}])[-1].get("phoenix_lessons") or []:
+    s_l = str(ph_l or "").strip()
+    if len(s_l) >= 12:
+      candidates.append(("KOLKATA_VOICE", s_l[:200], s_l[:220]))
+
+  slot_u = (edition_slot or "MORNING").upper()
+  for pil, mistake, rule in candidates:
+    matched_existing = None
+    for l in lessons:
+      if str(l.get("pillar") or "").upper() == pil:
+        sim = (
+            rf_fuzz.token_set_ratio(rule.lower(), str(l.get("correction_rule") or "").lower())
+            if RAPIDFUZZ_AVAILABLE
+            else 0
+        )
+        if sim >= 75:
+          matched_existing = l
+          break
+    if matched_existing:
+      matched_existing["hit_count"] = int(matched_existing.get("hit_count", 1)) + 1
+      matched_existing["last_seen"] = edition_id
+    else:
+      lessons.append({
+          "lesson_id": f"L{next_num:03d}",
+          "scope": slot_u if pil in ("VISUAL_READINESS", "PURPOSE") else "ALL",
+          "pillar": pil,
+          "mistake_seen": mistake,
+          "correction_rule": rule,
+          "hit_count": 1,
+          "first_seen": edition_id,
+          "last_seen": edition_id,
+          "status": "ACTIVE",
+      })
+      next_num += 1
+
+  nb["curated_editorial_lessons"] = lessons[-60:]
+  nb["updated_at"] = datetime.now(timezone.utc).isoformat()
+  _atomic_write_json(NOTEBOOK_JSON, nb)
+
+  # Append newly learned phonetics into learned_phonetics.json
+  lp = _load_json_safe(LEARNED_PHONETICS_JSON, {"schema_version": 1, "updated_at": "", "entries": {}})
+  entries = dict(lp.get("entries") or {})
+  for ph in (final_handoff.get("episode_phonetic_overrides") or []):
+    term = str(ph.get("term") or "").strip()
+    sp_ph = str(ph.get("spoken_phonetic") or "").strip()
+    if term and sp_ph and term not in entries:
+      entries[term] = sp_ph
+  lp["entries"] = entries
+  lp["updated_at"] = datetime.now(timezone.utc).isoformat()
+  _atomic_write_json(LEARNED_PHONETICS_JSON, lp)
+
+  # Append newly verified entities to dictionary_whitelist.txt
+  os.makedirs(CHIEF_EDITOR_DIR, exist_ok=True)
+  existing_dict: set[str] = set()
+  if os.path.isfile(CUSTOM_DICT_PATH):
+    with open(CUSTOM_DICT_PATH, "r", encoding="utf-8") as df:
+      existing_dict = {ln.strip().lower() for ln in df if ln.strip() and not ln.startswith("#")}
+  new_dict_words = [
+      w for ent in (final_handoff.get("verified_entities") or [])
+      for w in re.findall(r"[A-Za-z]{4,}", str(ent))
+      if w.lower() not in BASE_NEWSROOM_WORDS and w.lower() not in existing_dict
+  ]
+  if new_dict_words:
+    with open(CUSTOM_DICT_PATH, "a", encoding="utf-8") as df:
+      for w in dict.fromkeys(new_dict_words):
+        df.write(f"{w}\n")
+
+  # Write compact rolling run snapshot into audit_history/ (keep latest 30)
+  if edition_id:
+    hist_path = os.path.join(AUDIT_HISTORY_DIR, f"{edition_id}.json")
+    snap = {
+        "edition_id": edition_id,
+        "edition_slot": slot_u,
+        "final_verdict": audit_log.get("final_verdict"),
+        "rounds": len(audit_log.get("rounds") or []),
+        "elapsed_sec": audit_log.get("elapsed_sec"),
+        "scores": [r.get("score") for r in (audit_log.get("rounds") or [])],
+    }
+    _atomic_write_json(hist_path, snap)
+    hist_files = sorted(f for f in os.listdir(AUDIT_HISTORY_DIR) if f.endswith(".json"))
+    for old_f in hist_files[:-30]:
+      try:
+        os.remove(os.path.join(AUDIT_HISTORY_DIR, old_f))
+      except OSError:
+        pass
+
+
 def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slot: str) -> dict[str, str]:
   """Applies approved BGM locks & pacing overrides to live beats and returns episode phonetic dict for Step 3C."""
   from step3_generate_audio import get_voice_boundary
@@ -1179,7 +1359,9 @@ def run_chief_editor_gate(
   valid_story_targets = {f"story_{int(st.get('story_rank', 0)):02d}" for st in (package.get("top_stories") or [])}
   all_valid_targets = valid_beat_ids | valid_story_targets
 
-  constitution_slice = get_edition_constitution_slice(slot_u)
+  copy_desk_rules = _load_json_safe(COPY_DESK_RULES_JSON, {})
+  notebook_slice = _load_notebook_prompt_slice(slot_u)
+  constitution_slice = f"{get_edition_constitution_slice(slot_u)}\n{notebook_slice}"
   compact_dossier = _build_compact_dossier_for_review(dossier)
   reserve_bench = list(dossier.get("reserve_bench") or [])
   used_reserve_indices: set[int] = set()
@@ -1498,6 +1680,20 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
 
   # --- FINALIZE APPROVED ARTIFACTS & DOWNSTREAM HANDOFF PLAN ---
   episode_phonetics = _apply_handoff_to_beats(review_beats, final_handoff, slot_u)
+  learned_ph_map = (_load_json_safe(LEARNED_PHONETICS_JSON, {"entries": {}})).get("entries") or {}
+  merged_phonetics = {**{k: v for k, v in learned_ph_map.items() if isinstance(k, str) and isinstance(v, str)}, **episode_phonetics}
+
+  raw_entities = list(final_handoff.get("verified_entities") or [])
+  spoken_entities = _filter_verified_entities_to_spoken_script(raw_entities, review_beats)
+
+  # Clean card_takeaways of any Save CTA / poll bait configured in copy_desk_rules.json
+  for b_chk in review_beats:
+    tks = b_chk.get("card_takeaways") or []
+    if tks:
+      b_chk["card_takeaways"] = [
+          tk for tk in tks
+          if not re.search(r"\b(save\s+this\s+reel|vote\s+in\s+(?:our|the)\s+(?:daily\s+)?poll)\b", str(tk), re.I)
+      ] or tks[:2]
 
   handoff_doc = {
       "edition_id": edition_id,
@@ -1505,7 +1701,7 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
       "approved_at": datetime.now(timezone.utc).isoformat(),
       "final_verdict": audit_log["final_verdict"],
       "step3c_audio_directives": {
-          "episode_phonetic_overrides": episode_phonetics,
+          "episode_phonetic_overrides": merged_phonetics,
           "pacing_overrides": final_handoff.get("pacing_overrides") or [],
       },
       "step4_visual_directives": {
@@ -1518,7 +1714,7 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
       },
       "step6_social_pr_directives": {
           "approved_pr_angle": str(final_handoff.get("approved_pr_angle") or ""),
-          "verified_entities": final_handoff.get("verified_entities") or [],
+          "verified_entities": spoken_entities,
           "do_not_say_list": final_handoff.get("do_not_say_list") or [],
       },
   }
@@ -1530,8 +1726,8 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
   audit_log["finished_at"] = datetime.now(timezone.utc).isoformat()
   audit_log["elapsed_sec"] = round(time.perf_counter() - t_gate_start, 2)
   audit_log["modified_package"] = modified_anything
-  with open(AUDIT_LOG_JSON, "w", encoding="utf-8") as af:
-    json.dump(audit_log, af, indent=2, ensure_ascii=False)
+  _atomic_write_json(AUDIT_LOG_JSON, audit_log)
+  _update_red_pen_notebook_and_glossary(edition_id, slot_u, audit_log, final_handoff, review_beats)
 
   if modified_anything:
     tmp_pkg = PACKAGE_JSON + ".tmp"
