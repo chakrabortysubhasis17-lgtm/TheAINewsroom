@@ -912,6 +912,18 @@ class DirectedAudioChunk(BaseModel):
   beats: List[DirectedBeat]
 
 
+_EPISODE_PHONETIC_OVERRIDES: dict[str, str] = {}
+
+
+def set_episode_phonetic_overrides(overrides: dict[str, str] | None):
+  _EPISODE_PHONETIC_OVERRIDES.clear()
+  if isinstance(overrides, dict):
+    for k, v in overrides.items():
+      ks, vs = str(k or "").strip(), str(v or "").strip()
+      if len(ks) >= 3 and len(vs) >= 3:
+        _EPISODE_PHONETIC_OVERRIDES[ks] = vs
+
+
 def apply_critical_tts_guard(text: str) -> str:
   """Symbol/unit/acronym normalizer & English phonetic guard for Indian Edge-TTS."""
   norm_chars = []
@@ -1001,6 +1013,9 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bFrieren\b", "Free-ren"),
       (r"\bSohini\b", "So-hee-nee"),
   )
+  if _EPISODE_PHONETIC_OVERRIDES:
+    for term_ep, rep_ep in _EPISODE_PHONETIC_OVERRIDES.items():
+      spoken = re.sub(rf"\b{re.escape(term_ep)}\b", rep_ep, spoken, flags=re.I)
   for pat_ph, rep_ph in _phonetic_fixes:
     spoken = re.sub(pat_ph, rep_ph, spoken, flags=re.I)
   # Fix helpline reading slips (never hardcode political titles — trust live scraped articles verbatim)
@@ -1871,6 +1886,14 @@ async def run_audio_pipeline():
       voice_cast=voice_cast,
       edition_id=str(package.get("edition_id") or ""),
   )
+  from step3b_chief_editor import run_chief_editor_gate
+  gate_result = run_chief_editor_gate(
+      package=package,
+      beats=beats,
+      voice_cast=voice_cast,
+      edition_slot=slot,
+  )
+  set_episode_phonetic_overrides(gate_result.get("episode_phonetic_overrides"))
   print(f"[Step 3] Synthesizing {len(beats)} expressive beats for {slot}...", flush=True)
   for idx, beat in enumerate(beats, start=1):
     t_beat = time.perf_counter()

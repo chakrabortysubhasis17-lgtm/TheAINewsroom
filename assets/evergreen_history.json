@@ -868,9 +868,115 @@
   {
     "date": "2026-12-20",
     "edition_slot": "MORNING",
+    "region": "WEATHER",
+    "subjects": [
+      "Chandannagar"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "MORNING",
     "region": "OPENER_CATCHPHRASE",
     "subjects": [
       "What's so good about morning... when the alarm wins again?"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Sun Protection & Tan Care"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Footwear & All-Day Comfort",
+      "Silicone Gel Insoles"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Global Beauty Trends",
+      "Pearl Barley & Aloe"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Joint & Knee-Friendly Exercise"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Iron, Calcium & Vitamin Nutrition"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Smart Gadgets & Wearables",
+      "45° Window Light"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Feel-Good Comedy, Rom-Com & Light Watches",
+      "Spy x Family",
+      "Spy x Family Season 4 & Movie",
+      "SPY X FAMILY MOVIE UNLOCKED"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Feel-Good Comedy, Rom-Com & Light Watches",
+      "Spy x Family",
+      "BINGE WORTHY COMEDY"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Public Speaking & Communication",
+      "Ananya Roy (Purulia)",
+      "FROM STAGE FRIGHT TO LEADER",
+      "BUILD YOUR VOICE TODAY"
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Sun Protection & Tan Care",
+      "Footwear & All-Day Comfort",
+      "Global Beauty Trends",
+      "Joint & Knee-Friendly Exercise",
+      "Iron, Calcium & Vitamin Nutrition",
+      "Smart Gadgets & Wearables",
+      "Feel-Good Comedy, Rom-Com & Light Watches",
+      "Public Speaking & Communication"
     ]
   }
 ]

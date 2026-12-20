@@ -1676,10 +1676,7 @@ def pick_randomized_pivots(seed_key: str, count: int = 3, exclude: Optional[set[
 
 
 def pick_save_checkpoint_line(slot: str, edition_id: str, topics_text: str) -> str:
-  key = slot if slot in SAVE_CHECKPOINT_POOL else "NEWS"
-  opts = SAVE_CHECKPOINT_POOL[key]
-  idx = int(hashlib.md5(f"{edition_id}:save:{key}".encode("utf-8")).hexdigest()[:8], 16) % len(opts)
-  return opts[idx].format(topics=topics_text)
+  return "Save this reel, we have more."
 
 
 EXPRESSIVE_PUNCTUATION_RULE = """
@@ -1745,7 +1742,7 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
 
 2. **ZERO EXIT RAMPS ("BUT / THEREFORE" HANDOFF — BAN FINISHED-SOUNDING ENDINGS!):**
    - Viewers swipe during the 1-second exhale when a story sounds wrapped up (*"We'll keep watching this closely"*, *"He's such a role model"*, *"It feels like a dream"*).
-   - **HARD RULE:** The final turn of EVERY segment MUST splice its takeaway straight into an **unresolved question, contrast, or shock trigger about the VERY NEXT segment** (*"Think that's a shock? Wait till you hear what just happened in..."*, *"Speaking of money—don't touch your wallet until you hear this next one..."*). Never leave a flat closing sentence!
+   - **HARD RULE:** The final turn of EVERY segment MUST splice its takeaway straight into an **unresolved question, contrast, or shock trigger about the VERY NEXT segment** (*"Think that's a shock? Look what just broke in..."*, *"Hold onto your wallet—the next update hits even harder..."*). Never leave a flat closing sentence, and **NEVER repeat `"Speaking of..."`** as a transition crutch (max 1 per entire episode)!
 
 3. **THE MATTRESS RULE (SENSORY FEELING FIRST -> HIDDEN TWIST -> WALLET/LIFE PAYOFF):**
    - **0–3s (Beat 1, Turn 1):** Put the viewer inside the physical moment BEFORE dry names or institutions (waking up on a chilly Kolkata Sunday, staring at a cancelled holiday PNR, fighting winter lip cracks in harsh AC).
@@ -1757,7 +1754,7 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
 
 5. **CHRONOLOGICAL CARD-SYNC FOR PROGRESSIVE REVEALS:**
    - Write `card_takeaways` (2–3 bullets) in the **EXACT order those points are spoken in `dialogue_turns`**, and place any `visual_stats` figures in the second half of the beat's dialogue—Step 4 reveals each bullet and stat tile progressively as the hosts speak so viewers never finish reading ahead of the audio!
-   - Place the ONLY `"Save this reel"` checkpoint at Turn 1 of Segment #2 (topics only, zero spoilers).
+   - Place the ONLY Save checkpoint (`"Save this reel, we have more."`) cleanly at the end of Segment #1's final beat — NEVER on Segment #2's opening screen!
 
 6. **CONTROLLED MICRO-REACTIONS & STRICT ZERO-ANONYMOUS-TITLES:**
    - On `PINK_BULLETIN` & `OWLS_BOX` ONLY (never News): max 1 short 1–4 word micro-reaction per beat (`"Wait, seriously?!"`, `"Stop teasing me, Didi!"`, `"Aww, honestly..."`, `"Ooh, tell me how!"`) paired with `vocal_react` (`SOFT_CHUCKLE`, `WARM_SIGH`, or `SURPRISE_GASP`). NEVER write `"haha"`, `"hehe"`, `"lol"`, or `"*laughs*"`.
@@ -1826,7 +1823,7 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
   cutoff_hours = 168 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 72
   cutoff_iso = (now_utc - timedelta(hours=cutoff_hours)).isoformat()
   aired_rows = cur.execute(
-      "SELECT title, used_as FROM articles WHERE processed = 1 AND aired_at >= ?",
+      "SELECT title, used_as FROM articles WHERE processed = 1 AND COALESCE(used_as, '') != 'TICKER' AND aired_at >= ?",
       (cutoff_iso,),
   ).fetchall()
   recently_aired_titles = [r["title"] for r in aired_rows]
@@ -1897,7 +1894,15 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     c_low = cand["title"].lower()
     c_tok = normalize_tokens(cand["title"])
     dup_thresh = 0.62 if edition_slot in ("MORNING", "EVENING") else 0.45
-    if any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
+    is_decisive_news_update = (
+        edition_slot in ("MORNING", "EVENING")
+        and bool(re.search(
+            r"\b(arrested|arrests|remand|custody|convicted|sentenced|acquitted|chargesheet|"
+            r"verdict|quashes|resigns?|resigned|suspended|sacked|bail\s+(?:granted|denied|rejected))\b",
+            c_low,
+        ))
+    )
+    if not is_decisive_news_update and any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
       continue
 
     merged = False
@@ -2551,8 +2556,10 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
   if isinstance(outro, dict):
     outro["screen_tag"] = "OUTRO • THE AI NEWSROOM"
     if str(edition_slot).upper() == "OWLS_BOX":
+      outro["bgm_mood"] = "AMBIENT_NIGHT"
       outro_narr = str(outro.get("narration") or "")
-      if "?" not in outro_narr:
+      has_ab = len(outro.get("screen_bullets") or []) >= 2 and str(outro["screen_bullets"][0]).upper().startswith("A:")
+      if "?" not in outro_narr and not has_ab:
         outro["screen_bullets"] = ["GOOD NIGHT", "SPREAD LOVE"]
 
   if package_data.get("lead_teaser_summary") and chai_re.search(package_data["lead_teaser_summary"]):
@@ -2685,6 +2692,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     s_reg = str(st.get("region", "")).upper()
     for b in st.get("beats") or []:
       eff_reg = str(b.get("beat_region") or s_reg).upper()
+      if str(edition_slot).upper() == "OWLS_BOX" and eff_reg in ("REMEDY", "ASTROLOGY"):
+        b["bgm_mood"] = "AMBIENT_NIGHT"
       if "ASTROLOGY" in eff_reg:
         b["visual_stats"] = []
       elif eff_reg == "MARKETS" and nse_data:
@@ -3155,10 +3164,10 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_WEATHER`:** Adapt warmly to whichever broad category was drawn today (skincare, haircare, grooming, intimate/urinary/nipple care, relationships/breakups, or home living) using the prioritized meat from `SOURCE BRIEFS`!
    - **BODY & INTIMATE CARE SAFETY RULE (WHEN APPLICABLE):** Keep sisterly tone compassionate, shame-free, and Reels-safe. Stick strictly to medically vetted external/practical care and calmly advise consulting a gynaecologist for persistent burning, itching, pain, discharge changes, or lumps.
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Unpack the core problem and practical Kolkata/home-first steps inside `todays_story_situation`, weaving Kolkata's live weather only where natural.
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, and bridge smoothly into Segment #2.
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, drop the crisp cue `"Save this reel, we have more."` on the final turn, and bridge smoothly into Segment #2.
 
 2. **Segment #2 — Fashion, Fit & Styling (`region: "FASHION"`, `category: "FASHION & STYLING"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~175–200 words total):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `SOHINI`):** Open Segment #2 right after Segment #1 finishes with today's randomized save cue from `todays_save_checkpoint_line` (Topics ONLY — zero spoilers!).
+   - Do NOT repeat any `"Save this reel"` line here — launch straight into Segment #2's hook.
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.FASHION`:** Pull real ideas from `SOURCE BRIEFS` (whether saree/kurta drapes, upcycling/tailoring, bra fitting & breast support myths, or local bazaar finds).
    - Beat 1 (`HOOK_CARD`, `PLAYFUL_TEASING`, `hero_stat: "FIT • CUT • STYLE"`, **85–100 words across 6 turns**): Detail practical cuts, drapes, tailoring tweaks, or fit checks that actually work in Kolkata weather and daily routines.
    - Beat 2 (`STAT_CALLOUT`, `COZY_INTIMATE`, `hero_stat: "SMART PAIRING"`, **85–95 words across 6 turns**): Share 2 specific color or fabric pairings (put 2 clean `COLOR + COLOR` or fit chips in `screen_bullets`) and bridge naturally into Segment #3.
@@ -3228,7 +3237,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
 - **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, and **RIYA** (`voice_accent: "INDIA"` ONLY) are **4 tired friends sitting together after work** to catch up, joke, and unwind before calling it a day—chatterly, relaxed, mildly exhausted banter! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
 - **BONE -> MEAT RULE (ZERO HARDCODED SCRIPTS):** Build all 6 segments strictly around today's randomized broad lanes inside **`todays_bone_blueprint.bone_categories`**:
   1. **Segment #1 (`OTT` / `ANIME` — 3 beats):** Beat 1 = Cinema by language (`CINEMA`), Beat 2 = Anime or LitRPG subgenre (`ANIME` — if a LitRPG/progression subgenre is drawn, discuss real LitRPG/progression web-novels/audiobooks/anime!), Beat 3 = OTT by genre & language (`OTT`) — all with honest `/10` verdicts.
-  2. **Segment #2 (`SPORTS_OTT` — 2 beats):** Indian & International Sports Adda (`SPORTS_OTT`) + post-Segment-1 Save checkpoint.
+  2. **Segment #2 (`SPORTS_OTT` — 2 beats):** Indian & International Sports Adda (`SPORTS_OTT`).
   3. **Segment #3 (`CULINARY` — 2 beats):** Night Kitchen by food genre (`CULINARY`) — plus if a weekend/escape daydream fits today's hangout naturally, keep it grounded in real distance/travel time from Kolkata (no separate forced Travel category!).
   4. **Segment #4 (`WEATHER` / `WELLNESS` — 2 beats):** Live Weather check (`live_kolkata_and_india_weather`) + Tech/Money/Work/Curiosity wildcard (`WELLNESS`).
   5. **Segment #5 (`WELLNESS` — 2 beats):** Late-Night Curiosity, History, Science, Pop-Culture or Work/Life Debate (`LATE_CURIOSITY_2`) — no forced Comeback category!
@@ -3238,17 +3247,17 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
 - Keep full cozy runtime: populate `dialogue_turns` with **5 to 7 relaxed after-work turns (10–16 words each)** across **`SHREYA`, `KOEL`, `MOHUA`, and `RIYA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
 - **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
   - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS HOOK TITLE** (e.g. `STILL AWAKE? SIT DOWN.`, `TRASH THE FOOD APPS`) — NEVER mention `"Save"` or `"chai"`, and NEVER spoil Segment #1's exact title!
-  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners straight into four tired friends flopping onto cushions after work, teasing the best watch, food craving, and bedtime reset ahead.
+  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners straight into four tired friends flopping onto cushions after work, teasing ONLY topics that actually appear in today's 6 segments (NEVER tease a train trek, travel escape, or throat remedy if not actually covered in today's `todays_bone_blueprint.bone_categories`!).
   - Put **1 crisp 5–8 word topic sub-line** in `intro_beat.card_takeaways` (e.g. `["Cinema, OTT, anime/LitRPG, sports, kitchen & 12-Rashi"]`).
 
 1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
    - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
    - **Beat 1 — CINEMA (`todays_bone_blueprint.bone_categories.CINEMA`, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Review 1 real film from `SOURCE BRIEFS` matching today's drawn cinema language/category (`/10` rating + Theatre vs. OTT call). Fill 4 `visual_stats` rows.
    - **Beat 2 — ANIME OR LITRPG (`todays_bone_blueprint.bone_categories.ANIME`, `STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME & LITRPG"`):** All 4 friends (`SHREYA`, `KOEL`, `MOHUA`, `RIYA` — NO foreign guest!) debate 1 real anime or LitRPG/progression title matching today's drawn genre/subgenre (`/10` + platform/audio/read note). Fill 4 `visual_stats` rows.
-   - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict) and bridge into Segment #2 sports. STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
+   - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict), drop the crisp cue `"Save this reel, we have more."` on the final turn, and bridge into Segment #2 sports. STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
 
 2. **Segment #2 — Indian & International Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
-   - **POST-SEGMENT-1 SAVE CHECKPOINT (BEAT 1, TURN 1 BY `KOEL`):** Start Segment #2 right after Segment #1 with today's randomized save cue from `todays_save_checkpoint_line` (Topics ONLY — zero spoilers!).
+   - Do NOT repeat any `"Save this reel"` line here — launch straight into Segment #2's sports hook.
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.SPORTS_OTT`:** Keep the same match/storyline across Beat 1 and Beat 2 from `SOURCE BRIEFS`, ending Beat 2 with a bridge into tonight's kitchen cravings. Fill 4-row scorecard `visual_stats`.
 
 3. **Segment #3 — Night Kitchen (By Food Genre) (`region: "CULINARY"`, `category: "NIGHT KITCHEN"`, `source_article_id: "SPECIAL_OWLS_KITCHEN"` | 2 beats, ~185–210 words):**
@@ -3265,13 +3274,14 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
 
 6. **Segment #6 — Gender-Neutral Bedtime Remedy & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "NIGHT WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "NIGHT RESET"`, **85–100 words**): Build around **`todays_bone_blueprint.bone_categories.REMEDY`** (gender-neutral physical/sleep relief for anyone awake—friends + optional `DIDI` with `ELDER_INDIA` sharing practical step-by-step home comfort + calm doctor note when appropriate).
-   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word tip split cleanly across all 4 friends (`SHREYA`: Mesh, Brisha, Mithun; `KOEL`: Karkat, Singha, Kanya; `MOHUA`: Tula, Vrishchik, Dhanu; `RIYA`: Makar, Kumbha, Meen).
+   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word tip split cleanly across all 4 friends (`SHREYA`: Mesh, Brisha, Mithun; `KOEL`: Karkat, Singha, Kanya; `MOHUA`: Tula, Vrishchik, Dhanu; `RIYA`: Makar, Kumbha, Meen).
 
-- **OUTRO BEAT (`outro_beat` — 40–54 words across 4 TURNS — ALL 4 FRIENDS):**
-  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Drops a casual late-night either/or banter prompt (`your_voice_debate_cta`) before calling it a day.
+- **OUTRO BEAT (`outro_beat` — `bgm_mood: "AMBIENT_NIGHT"`, 40–54 words across 4 TURNS — ALL 4 FRIENDS + VISUAL A-vs-B POLL):**
+  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Drops a casual late-night either/or banter prompt ending in `?` (`your_voice_debate_cta`) before calling it a day.
   - Turn 2 (`KOEL`, `PLAYFUL_TEASING`): Invites everyone awake to meet right here, **same place, same time tomorrow** on **Owl's Box**.
   - Turn 3 (`MOHUA`, `EMPATHETIC_SOFT`): Wishes everyone a peaceful **good night**, put the phone down, and rest well.
   - Turn 4 (`RIYA`, `COZY_INTIMATE`): Signs off warmly—good night, sleep tight, and **spread love** until tomorrow!
+  - Put 2 concrete midnight poll choices in `outro_beat.screen_bullets` prefixed with `A:` and `B:` (e.g., `["A: ONE MORE EPISODE", "B: PHONE DOWN & SLEEP"]`).
 """
   return instructions, live_data, 6
 
@@ -3470,22 +3480,35 @@ CANDIDATE STORIES:
         re.I,
     )
     _decisive_closure_re = re.compile(
-        r"\b(convicted|sentenced|acquitted|supreme\s+court\s+(?:orders|verdict|quashes)|resigns?|resigned|rescue\s+(?:ends|called\s+off)|owner\s+arrested|director\s+arrested)\b",
+        r"\b(arrested|arrests|remand|custody|chargesheet|convicted|sentenced|acquitted|"
+        r"bail\s+(?:granted|denied|rejected)|(?:supreme|high)\s+court\s+(?:orders|verdict|quashes|stays)|"
+        r"resigns?|resigned|suspended|sacked|fired|rescue\s+(?:ends|called\s+off))\b",
         re.I,
     )
+    _generic_match_toks = {
+        "india", "indian", "west", "bengal", "kolkata", "delhi", "mumbai", "world", "state",
+        "police", "court", "govt", "government", "minister", "chief", "official", "officials",
+        "news", "report", "reports", "deal", "case", "probe", "order", "orders", "people",
+        "today", "years", "first", "major", "after", "under", "against", "between",
+    }
     for st in stories_c1[:target_news_cnt]:
       b_slug = str(st.get("category_slug") or "")
       b_sum = str(st.get("flashpoint_summary") or "")
       b_slug_tok = normalize_tokens(b_slug)
+      b_slug_spec = b_slug_tok - _generic_match_toks
       b_all_low = f"{b_slug} {b_sum}".lower()
       b_all_tok = normalize_tokens(b_all_low)
+      b_all_spec = b_all_tok - _generic_match_toks
 
       matched_recs = []
       matched_all_tok: set[str] = set()
       for rec, a_head_low, a_head_tok, a_all_tok in aired_news_index:
+        a_all_spec = a_all_tok - _generic_match_toks
         if (
             len(b_slug_tok & a_head_tok) >= 2
             or len(b_all_tok & a_head_tok) >= 3
+            or len(b_slug_spec & a_all_spec) >= 2
+            or len(b_all_spec & a_all_spec) >= 4
             or _fast_headlines_match(b_all_low, b_all_tok, a_head_low, a_head_tok, threshold=0.45)
         ):
           matched_recs.append(rec)
@@ -3497,24 +3520,26 @@ CANDIDATE STORIES:
         is_maj = bool(st.get("is_major_update_to_aired"))
         delta = str(st.get("major_update_delta") or "").strip()
         novel_delta_toks = normalize_tokens(delta) - matched_all_tok
-        is_weak_followup = bool(_weak_delta_re.search(f"{delta} {b_sum}")) and not _decisive_closure_re.search(f"{delta} {b_sum}")
+        has_decisive_action = bool(_decisive_closure_re.search(f"{delta} {b_sum}"))
+        is_weak_followup = bool(_weak_delta_re.search(f"{delta} {b_sum}")) and not has_decisive_action
 
-        # Hard-retire stories already aired in 2+ prior editions (Day 3-4 fatigue!) or incremental toll/panel updates
+        # Block rewritten repeats & incremental toll/panel follow-ups; allow genuine arrests, remands, verdicts & resignations
         if (
-            (prior_cnt >= 2 and not _decisive_closure_re.search(delta))
+            (prior_cnt >= 2 and not has_decisive_action)
             or is_weak_followup
             or not is_maj
-            or len(delta) < 22
+            or len(delta) < 18
             or len(novel_delta_toks) < 2
         ):
-          if call1_repeat_retries[0] < 4:
+          if call1_repeat_retries[0] < 6:
             call1_repeat_retries[0] += 1
-            reason = f"already aired {prior_cnt}x (fatigue limit)" if prior_cnt >= 2 else "routine toll/panel follow-up"
+            reason = f"already aired {prior_cnt}x (no arrest/verdict/closure)" if prior_cnt >= 2 else "rewritten repeat or routine follow-up"
             print(
-                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/4] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
+                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/6] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
                 flush=True,
             )
             return False
+          print(f"[Step 2 | Anti-Repeat Warning] Retry cap reached; allowing '{b_slug}' to avoid stall.", flush=True)
         else:
           major_updates_used += 1
           print(f"[Step 2 | Major Update Accepted] '{b_slug}' (prior={prior_cnt}x) -> NEW: {delta}", flush=True)
@@ -3621,8 +3646,28 @@ CANDIDATE STORIES:
       fresh_lead = slate_data["top_5_stories"].pop(fresh_idx)
       slate_data["top_5_stories"].insert(0, fresh_lead)
       print(f"[Step 2 | Fresh Lead Guard] Promoted fresh breaking story '{fresh_lead.get('category_slug')}' to Rank #1.", flush=True)
+  reserve_bench_briefs = list(slate_data["top_5_stories"][target_news_cnt: target_news_cnt + 2])
   slate_data["top_5_stories"] = slate_data["top_5_stories"][:target_news_cnt]
   winner_primary_ids = {str(b.get("source_article_id") or "").strip() for b in slate_data["top_5_stories"]}
+  if len(reserve_bench_briefs) < 2:
+    used_r_ids = set(winner_primary_ids) | {str(b.get("source_article_id") or "") for b in reserve_bench_briefs}
+    for cand_r in candidates:
+      if len(reserve_bench_briefs) >= 2:
+        break
+      if cand_r["article_id"] in used_r_ids:
+        continue
+      if show_mode == "NEWS" and int(cand_r.get("buzz_count", 1)) < 2:
+        continue
+      reserve_bench_briefs.append({
+          "source_article_id": cand_r["article_id"],
+          "source_name": ", ".join((cand_r.get("all_sources") or [cand_r.get("source", "")])[:3]),
+          "region": cand_r.get("region", "INDIA"),
+          "buzz_count": cand_r.get("buzz_count", 1),
+          "title": cand_r.get("title", ""),
+          "summary": (cand_r.get("summary") or "")[:360],
+          "full_context": (cand_r.get("full_context") or "")[:480],
+      })
+      used_r_ids.add(cand_r["article_id"])
   claimed_rel_ids: set[str] = set()
   for r_idx, brief in enumerate(slate_data["top_5_stories"], start=1):
     brief["rank"] = r_idx
@@ -3657,7 +3702,12 @@ CANDIDATE STORIES:
     if macro_metrics:
       live_grounding_data["official_gov_and_central_bank_metrics"] = macro_metrics
 
-  deep_research_dossier: dict[str, Any] = {"edition_id": edition_id, "stories": {}}
+  deep_research_dossier: dict[str, Any] = {
+      "edition_id": edition_id,
+      "stories": {},
+      "grounding_snapshot": live_grounding_data,
+      "reserve_bench": reserve_bench_briefs,
+  }
 
   if show_mode == "NEWS":
     day_ctx = live_grounding_data.get("day_and_holiday_context") or get_day_and_holiday_context(now_ist, edition_slot)
@@ -3711,10 +3761,10 @@ CANDIDATE STORIES:
       )
       save_line_today = pick_save_checkpoint_line("NEWS", edition_id, rem_topics)
       save_after_story1_rule = (
-          f'- **POST-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #2, SLIDE 1 TURN 1 BY `ANANYA`):** Open Turn 1 with: '
-          f'"{save_line_today}" '
-          f'(Topics ONLY — zero spoilers!) Then immediately launch Story #2\'s 3-second hook in Turn 2!'
-          if rk == 2
+          '- **END-OF-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #1, SLIDE 3 FINAL TURN ONLY):** '
+          'Right after Story #1\'s takeaway and before the bridge to Story #2, say verbatim: '
+          '"Save this reel, we have more." (Short and crisp — NEVER put it on Story #2\'s screen!)'
+          if rk == 1
           else "- Do NOT include any 'Save this reel' line on this story."
       )
       news_ex_block = format_news_examples(
@@ -3929,9 +3979,12 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
             if str(t_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
               t_tr["emotion"] = "EMPATHETIC_SOFT"
       deep_news_list.append(st_pkg)
+      dossier_docs = brief.get("full_articles_dossier") or []
       deep_research_dossier["stories"][str(rk)] = {
           "category_slug": st_pkg.get("category_slug", slug_lbl),
           "region": st_pkg.get("region", "INDIA"),
+          "source_count": len(dossier_docs),
+          "source_names": [str(d.get("source") or "") for d in dossier_docs if d.get("source")][:6],
           "related_news_dig": (brief.get("total_news_map") or {}).get("related_news_dig", []),
           "studied_research_brief": story_out["studied_research_brief"],
       }
@@ -4180,7 +4233,7 @@ Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} 
     else:
       show_ex_parts = [
           format_section_examples("step2_owls_box", ok, seed=f"{edition_id}:{ok}", state=ex_state)
-          for ok in ("INTRO_OWLS", "OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "TRAVEL_OWLS", "WEATHER_WILDCARD_OWLS", "COMEBACK_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
+          for ok in ("INTRO_OWLS", "OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
       ]
     show_examples_block = (
         f"\n### SEGMENT-MATCHED {edition_slot} EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n"

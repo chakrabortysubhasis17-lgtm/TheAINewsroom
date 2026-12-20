@@ -1899,7 +1899,48 @@ def _load_x_vip_batches(mode: str) -> list[dict]:
 
 
 def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
-  """Engine-optimized DDGS funnel: VIP X profile batches + ddgs.news() + all drawn Bone categories."""
+  """Resilient VIP X (via FxTwitter RSS) + clean DDGS open-web/news funnel (zero dead site:x.com queries)."""
+  now_iso = datetime.now(timezone.utc).isoformat()
+  out: list[dict] = []
+  seen_urls: set[str] = set()
+  source_counts: dict[str, int] = {}
+
+  # 1. Fetch VIP X handles directly via FxTwitter RSS (works reliably where DDGS site:x.com returns 0)
+  tlim_hours = {"d": 24.0, "w": 168.0, "m": 720.0}
+  vip_jobs: list[tuple[str, str, str, str, float]] = []
+  seen_vip_handles: set[str] = set()
+  for batch in _load_x_vip_batches(mode):
+    reg = str(batch.get("region") or "INDIA")
+    bkt = str(batch.get("bucket") or "NEWS")
+    max_h = tlim_hours.get(str(batch.get("timelimit") or ("d" if mode == "NEWS" else "w")).lower(), 48.0)
+    for raw_h in (batch.get("handles") or []):
+      handle = str(raw_h).lstrip("@").strip()
+      if handle and handle.lower() not in seen_vip_handles:
+        seen_vip_handles.add(handle.lower())
+        vip_jobs.append((handle, f"https://fxtwitter.com/{handle}/feed.xml?count=8&safe=1", reg, bkt, max_h))
+
+  if vip_jobs:
+    vip_added = 0
+    with ThreadPoolExecutor(max_workers=8) as v_pool:
+      v_futs = {
+          v_pool.submit(parse_single_rss, f"X VIP @{h}", u, reg, "en", bkt, mh, False, 6): h
+          for h, u, reg, bkt, mh in vip_jobs
+      }
+      for fut in as_completed(v_futs):
+        try:
+          rows_v = fut.result() or []
+          for it in rows_v[:3]:
+            u = str(it.get("url") or "").strip()
+            if u and u not in seen_urls:
+              seen_urls.add(u)
+              out.append(it)
+              vip_added += 1
+        except Exception:
+          continue
+    source_counts["X VIP (FxTwitter)"] = vip_added
+    print(f"[Step 1 | X VIP FxTwitter ({mode})] Captured {vip_added} posts across {len(vip_jobs)} VIP handles.", flush=True)
+
+  # 2. Run clean DDGS news/web queries (NO site:x.com or bloated OR chains that trip 'No results found.')
   try:
     from ddgs import DDGS
     from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
@@ -1908,41 +1949,17 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
       from duckduckgo_search import DDGS
       DDGSException = RatelimitException = TimeoutException = Exception
     except ImportError:
-      print("[Step 1 | DDGS Funnel] Skipped (install with: pip install -U ddgs).", flush=True)
-      return []
+      print("[Step 1 | DDGS Funnel] DDGS skipped (install with: pip install -U ddgs).", flush=True)
+      return out
 
-  vetted_sites = globals().get(
-      "VETTED_MEDICAL_SITES",
-      "site:healthshots.com OR site:nhs.uk OR site:mayoclinic.org OR site:clevelandclinic.org OR site:webmd.com",
-  )
-
-  # Task tuple: (kind: "text"|"news", label, query, region, bucket, timelimit, max_res, is_vip)
-  tasks: list[tuple[str, str, str, str, str, str, int, bool]] = []
-
-  # 1. VIP X Profile Batches from assets/x_vip_profiles.json (3-4 handles batched with OR per query)
-  for batch in _load_x_vip_batches(mode):
-    handles = [str(h).lstrip("@").strip() for h in (batch.get("handles") or []) if str(h).strip()]
-    if not handles:
-      continue
-    q_vip = " OR ".join(f"site:x.com/{h}" for h in handles[:5])
-    tasks.append((
-        "text",
-        str(batch.get("label") or "X VIP"),
-        q_vip,
-        str(batch.get("region") or "INDIA"),
-        str(batch.get("bucket") or "NEWS"),
-        str(batch.get("timelimit") or ("d" if mode == "NEWS" else "w")),
-        6,
-        True,
-    ))
-
-  # 2. Mode-Specific Discovery & Every Drawn Bone Category
+  # Task tuple: (kind: "text"|"news", label, query, region, bucket, timelimit, max_res)
+  tasks: list[tuple[str, str, str, str, str, str, int]] = []
   if mode == "NEWS":
     tasks.extend([
-        ("news", "DDGS News Kolkata", "Kolkata OR West Bengal breaking news", "WEST_BENGAL", "NEWS", "d", 8, False),
-        ("news", "DDGS News India", "India breaking news Supreme Court OR RBI OR Parliament", "INDIA", "NEWS", "d", 8, False),
-        ("news", "DDGS News World", "World breaking news geopolitics OR economy", "WORLD", "NEWS", "d", 6, False),
-        ("text", "X Pulse Kolkata", 'site:x.com Kolkata news', "WEST_BENGAL", "NEWS", "w", 5, False),
+        ("news", "DDGS News Kolkata", "Kolkata West Bengal news", "WEST_BENGAL", "NEWS", "d", 8),
+        ("news", "DDGS News India", "India breaking news today", "INDIA", "NEWS", "d", 8),
+        ("news", "DDGS News Markets", "India Nifty Sensex gold rate today", "INDIA", "NEWS", "d", 6),
+        ("news", "DDGS News World", "world breaking news today", "WORLD", "NEWS", "d", 6),
     ])
   else:
     bone_cats = (blueprint or {}).get("bone_categories") or {}
@@ -1975,30 +1992,25 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
         continue
       raw_c = re.sub(r"\([^)]*\)", "", str(cat_label or "")).strip()
       parts_c = [p.strip() for p in re.split(r"\s*(?:&|,|/)\s*", raw_c) if p.strip()]
-      lead_q = " OR ".join(f'"{p}"' if " " in p else p for p in parts_c[:2]) if parts_c else raw_c
-      if not lead_q:
+      short_q = " ".join(parts_c[:2]).strip() or raw_c
+      if not short_q:
         continue
       bkt = bkt_map.get(slot_key, "BEAUTY_FASHION" if mode == "PINK_BULLETIN" else "OTT_ANIME")
       if is_vetted:
-        tasks.append(("text", f"DDGS Vetted:{slot_key}", f"({lead_q}) ({vetted_sites})", "WORLD", "WOMEN_HEALTH_MIND", "m", 4, False))
+        tasks.append(("text", f"DDGS Vetted:{slot_key}", f"{short_q} women health guide nhs mayo", "WORLD", "WOMEN_HEALTH_MIND", "m", 5))
       elif mode == "OWLS_BOX" and re.search(r"\b(litrpg|progression|xianxia|wuxia|isekai|cultivation)\b", cat_label, re.I):
-        tasks.append(("text", f"X Bone:{slot_key}", f"site:x.com ({lead_q} OR #LitRPG)", "WORLD", "LITRPG_SFF", "w", 5, False))
+        tasks.append(("text", f"DDGS Bone:{slot_key}", f"{short_q} LitRPG progression fantasy", "WORLD", "LITRPG_SFF", "m", 5))
       else:
         reg_c = "WEST_BENGAL" if "kolkata" in raw_c.lower() else ("INDIA" if mode == "PINK_BULLETIN" else "WORLD")
-        tasks.append(("text", f"X Bone:{slot_key}", f"site:x.com ({lead_q})", reg_c, bkt, "m", 4, False))
+        tasks.append(("news", f"DDGS Bone:{slot_key}", f"{short_q} India", reg_c, bkt, "w", 5))
 
-  now_iso = datetime.now(timezone.utc).isoformat()
-  out: list[dict] = []
-  seen_urls: set[str] = set()
-  handle_counts: dict[str, int] = {}
-  source_counts: dict[str, int] = {}
   consec_rl = 0
   consec_empty = 0
 
   try:
     with DDGS(timeout=10) as ddgs:
-      for kind, lbl, q, reg, bkt, tlim, max_res, is_vip in tasks:
-        if consec_rl >= 2 or consec_empty >= 3:
+      for kind, lbl, q, reg, bkt, tlim, max_res in tasks:
+        if consec_rl >= 2 or consec_empty >= 4:
           print("[Step 1 | DDGS Funnel] Stopping early after repeated empty/throttled queries.", flush=True)
           break
         added_here = 0
@@ -2015,18 +2027,6 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
             body = clean_text(str(r.get("body") or ""))
             if not url or url in seen_urls:
               continue
-
-            # Deduplicate X accounts (max 2 posts per VIP official handle, max 1 per general X handle)
-            parsed_u = urlparse(url)
-            if "x.com" in parsed_u.netloc.lower() or "twitter.com" in parsed_u.netloc.lower():
-              parts = [p for p in parsed_u.path.split("/") if p]
-              handle = parts[0].lower() if parts else ""
-              cap = 2 if is_vip else 1
-              if handle and handle not in ("i", "search", "hashtag"):
-                if handle_counts.get(handle, 0) >= cap:
-                  continue
-                handle_counts[handle] = handle_counts.get(handle, 0) + 1
-
             if len(title) < 10 and len(body) >= 15:
               title = body[:130]
             if len(title) < 10:
@@ -2061,7 +2061,7 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
 
         source_counts[lbl] = added_here
         consec_empty = 0 if added_here > 0 else (consec_empty + 1)
-        time.sleep(2.4)
+        time.sleep(1.8)
   except Exception as exc:
     print(f"[Step 1 | DDGS Funnel Warning] Session closed early ({str(exc)[:80]})", flush=True)
 

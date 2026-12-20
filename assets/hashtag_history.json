@@ -82,6 +82,23 @@
         "#Nifty50",
         "#KolkataWeather"
       ]
+    },
+    {
+      "date": "2026-12-20",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#BankOfMaharashtra",
+        "#SaltLakeStadium",
+        "#Chinakuri",
+        "#SoniaGandhi"
+      ]
     }
   ],
   "OWLS": [
@@ -172,6 +189,23 @@
         "#SelfCareForWomen",
         "#PinkBulletin",
         "#DalLakeWeeds"
+      ]
+    },
+    {
+      "date": "2026-12-20",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#NetflxIndia",
+        "#webseries",
+        "#ott",
+        "#DiljitDosanjh",
+        "#PhoenixKothari",
+        "#Hasselblad",
+        "#SpyXFamily"
       ]
     }
   ]

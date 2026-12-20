@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-20T14:00:00+05:30",
+  "benchmark_fuzzy_threshold": 72,
+  "hashtag_typo_fixes": {
+    "#NetflxIndia": "#NetflixIndia",
+    "#Netflx": "#Netflix",
+    "#Kolkta": "#Kolkata",
+    "#Bengli": "#Bengali",
+    "#WstBengal": "#WestBengal",
+    "#ShareMrket": "#ShareMarket"
+  },
+  "fake_bengali_red_flags": [
+    "shorshe soup",
+    "barley in our bengali",
+    "nariyal tel",
+    "nariyal tael"
+  ],
+  "card_bait_and_filler_bans": [
+    "vote in our daily",
+    "vote in our poll",
+    "vote in comments",
+    "save this reel, we have more"
+  ],
+  "benchmark_context_traps": [
+    {
+      "phrase": "paris glow",
+      "required_context_regex": "\\b(paris|france|french|lyon|camille)\\b",
+      "reason": "Paris Glow benchmark leaked onto a non-French segment."
+    }
+  ],
+  "ticker_hygiene": {
+    "block_non_ascii_devanagari": true,
+    "strip_publisher_suffixes": [
+      "IDIVA",
+      "FEMINA.IN",
+      "HIGHSNOBIETY",
+      "SCROLL.IN",
+      "THE HINDU",
+      "NDTV",
+      "TOI",
+      "HT",
+      "NEWS18",
+      "ANI",
+      "PTI",
+      "REUTERS",
+      "LIVEMINT"
+    ],
+    "casual_show_banned_keywords": [
+      "VAISHNAW",
+      "COVID",
+      "META OVER WHATSAPP",
+      "GANG-RAPED",
+      "RAPE",
+      "MURDER",
+      "ARRESTED",
+      "PARLIAMENT",
+      "MODI",
+      "TRUMP",
+      "BJP",
+      "TMC"
+    ]
+  }
+}

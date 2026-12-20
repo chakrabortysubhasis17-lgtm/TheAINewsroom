@@ -1463,6 +1463,17 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     except Exception:
       dossier_by_rank = {}
 
+  chief_visual_specs: dict[int, dict] = {}
+  handoff_path = os.path.join("build", "production_handoff_plan.json")
+  if os.path.isfile(handoff_path):
+    try:
+      with open(handoff_path, "r", encoding="utf-8") as hf:
+        for spec in (((json.load(hf) or {}).get("step4_visual_directives") or {}).get("story_visual_specs") or []):
+          if isinstance(spec, dict) and spec.get("story_rank"):
+            chief_visual_specs[int(spec["story_rank"])] = spec
+    except Exception:
+      chief_visual_specs = {}
+
   female_detect_re = re.compile(r"\b(women|woman|female|girl|girls|ind-w|sa-w|sune\s+luus|wolvaardt|mandhana|harmanpreet|actress|sister|brides?|saree|kurti)\b", re.I)
   male_detect_re = re.compile(r"\b(rohit|kohli|virat|bumrah|dhoni|shubman|messi|ronaldo|gukesh|men'?s\s+(?:cricket|hockey|football)|modi|trump|putin|adhikari|suvendu|zelensky|netanyahu|coal\s+miners?|workers?\s+trapped)\b", re.I)
 
@@ -1591,6 +1602,14 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         v_locks.append("male Indian NDRF disaster rescue workers wearing plain solid orange-and-navy unmarked coveralls and yellow hard hats")
     elif female_detect_re.search(blob) or re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "FEMALE_ONLY"
+    c_spec = chief_visual_specs.get(int(rep_beat_by_art[aid].get("story_rank", 0))) if aid in rep_beat_by_art else None
+    if c_spec and reg_g not in SPECIAL_REGIONS_CARD:
+      # Pass Chief Editor's visual details & bans to Gemini Art Director (NEVER inject raw "no X" text into Flux positive locks!)
+      if c_spec.get("mandatory_visual_details"):
+        g_info["chief_visual_details"] = str(c_spec["mandatory_visual_details"]).strip()[:240]
+      bans_clean = [str(b).strip()[:100] for b in (c_spec.get("hard_negative_bans") or [])[:3] if str(b).strip()]
+      if bans_clean:
+        g_info["chief_avoid_elements"] = bans_clean
     if v_locks:
       g_info["visual_locks"] = v_locks
 

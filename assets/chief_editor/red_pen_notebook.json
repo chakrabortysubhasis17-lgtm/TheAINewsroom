@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-20T14:00:00+05:30",
+  "baseline_protection_locks": [
+    "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
+    "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
+    "Preserve APPROVED_LOCKED beats with zero mutations (enforced via DeepDiff).",
+    "Preserve clean unmarked living-room walls (zero posters/frames), crisp ₹ rendering, and progressive card reveals."
+  ],
+  "curated_editorial_lessons": [
+    {
+      "lesson_id": "L001",
+      "scope": "ALL",
+      "pillar": "INTRO_SYNC",
+      "mistake_seen": "beat_00_intro promised 'a thriller waiting on the screen' when Segment #7 only featured wholesome family comedy anime and a rom-com.",
+      "correction_rule": "Verify every genre, topic, or payoff teased in beat_00_intro actually exists in today's top_stories; reject any phantom promise as a BLOCKER.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L002",
+      "scope": "PINK_BULLETIN",
+      "pillar": "PURPOSE",
+      "mistake_seen": "Segment #7 Beat 2 recommended 'a lighthearted family rom-com on Prime Video' without naming an actual title and used a generic 'Binge Worthy Comedy' headline.",
+      "correction_rule": "Every Cinema, OTT, Anime, or LitRPG beat MUST name an exact real title in screen_headline, dialogue_turns, and visual_stats; reject unnamed picks as a BLOCKER.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L003",
+      "scope": "PINK_BULLETIN",
+      "pillar": "FACT_VERACITY",
+      "mistake_seen": "Segment #8 invented a fictional achiever ('Ananya Roy from Purulia' mentoring 500+ women) not present anywhere in deep_research_dossier.json.",
+      "correction_rule": "Cross-check any named real-life achiever in Segment #8 against deep_research_dossier.json; if the person is not in the dossier, reject as a BLOCKER and either use a verified dossier story or switch to a concrete non-fictional playbook.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L004",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Dialogue claimed 'we use barley in our Bengali shorshe soup sometimes' — an unnatural hallucinated Bengali culinary reference.",
+      "correction_rule": "Audit every Kolkata/Bengali cultural, food, and geography reference with 40-year Kolkata newsroom instincts; flag invented or non-authentic Bengali food pairings immediately.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L005",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "Segment #3 used 'PARIS GLOW FROM KITCHEN' (copied from a prompt benchmark) for a Singapore guest's pearl-barley mask, and repeated 'PEARL BARLEY' across both opener pills.",
+      "correction_rule": "Reject benchmark title copies and geographic mismatches (e.g., 'Paris' for a Singapore guest), and ensure opener hero_stat and screen_bullets do not repeat the same core phrase.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L006",
+      "scope": "ALL",
+      "pillar": "PR_LEGAL_SAFETY",
+      "mistake_seen": "beat_99_outro printed 'Vote in our daily style poll' on screen and beat_01_2 printed 'Save this reel, we have more for your routine' as a skincare bullet.",
+      "correction_rule": "Keep 'Vote in ... poll' off all cards (Meta engagement bait) and keep 'Save this reel, we have more.' spoken-only, never inside card_takeaways.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L007",
+      "scope": "ALL",
+      "pillar": "OUTRO_SYNC",
+      "mistake_seen": "beat_99_outro asked about 'traditional handloom sarees vs. Indo-western fusion' when today's Fashion segment was about footwear, cushioned juttis, kurtas, and velvet shawls.",
+      "correction_rule": "Verify that beat_99_outro's debate question and A:/B: poll chips directly match a topic actually discussed in today's spoken episode.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L008",
+      "scope": "ALL",
+      "pillar": "PR_ENTITIES",
+      "mistake_seen": "Unused Call 1 dossier entities ('Diljit Dosanjh', 'Bandhan 25 years') leaked into verified_entities and desc.txt even though they were never spoken in the video.",
+      "correction_rule": "Include ONLY people, brands, places, and titles actually spoken in the approved dialogue inside production_handoff_plan.verified_entities.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L009",
+      "scope": "PINK_BULLETIN",
+      "pillar": "VISUAL_READINESS",
+      "mistake_seen": "Segment #4 bedroom knee exercise rendered cricket helmet/bat/stumps; Segment #3 Singapore guest rendered three identical South Asian faces; Segment #2 visual spec described an industrial park scale model instead of festive footwear comfort.",
+      "correction_rule": "In story_visual_specs, match the actual viewer-facing lifestyle scene (e.g., festive juttis/comfort footwear, Singaporean guest ethnicity, bedroom homewear stretch) with clear positive visual grounding.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_PINK_BULLETIN",
+      "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    }
+  ]
+}

@@ -478,6 +478,15 @@ def generate_descriptions():
     except Exception:
       dossier_stories = {}
 
+  chief_pr_directives: dict = {}
+  handoff_json = os.path.join(BASE_DIR, "build", "production_handoff_plan.json")
+  if os.path.isfile(handoff_json):
+    try:
+      with open(handoff_json, "r", encoding="utf-8") as hf:
+        chief_pr_directives = (json.load(hf) or {}).get("step6_social_pr_directives") or {}
+    except Exception:
+      chief_pr_directives = {}
+
   from google import genai
   from google.genai import types
   from prompt_examples_loader import format_section_examples
@@ -549,6 +558,9 @@ Execute this strictly in **TWO SEQUENTIAL PHASES** inside the JSON output (targe
    - `your_voice_question` must be ONE relatable middle-class either/or question strictly anchored in a topic/fabric/story ACTUALLY featured in today's spoken `stories[].narration` (e.g. raw Tussar silk if Segment #2 is Tussar — NEVER invent Jamdani or another episode's garment/story!).
 
 {desc_examples}
+
+CHIEF EDITOR APPROVED PR & ENTITY GUARD (OBEY STRICTLY IF POPULATED):
+{json.dumps(chief_pr_directives, ensure_ascii=False)}
 
 BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
 {json.dumps({
