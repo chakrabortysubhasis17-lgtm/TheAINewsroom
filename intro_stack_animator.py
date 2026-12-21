@@ -213,12 +213,20 @@ def _build_red_headlines_banner(canvas_w: int, canvas_h: int, edition_slot: str 
   ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
   d = ImageDraw.Draw(ov)
   slot_u = (edition_slot or "MORNING").upper()
-  banner_txt = "HEADLINES"
-  sub_txt = "QUICK BITES" if slot_u == "EVENING" else ("MORNING RISER" if slot_u == "MORNING" else ("PINK BULLETIN" if slot_u == "PINK_BULLETIN" else "OWL'S BOX"))
+  if slot_u == "PINK_BULLETIN":
+    banner_txt, sub_txt = "TODAY'S PICKS", "PINK BULLETIN"
+    glow_rgba, pill_rgba, hi_rgba, rule_rgb = (212, 48, 118, 85), (196, 42, 108, 214), (255, 224, 236, 150), (244, 134, 178)
+  elif slot_u == "OWLS_BOX":
+    banner_txt, sub_txt = "TONIGHT'S LINEUP", "OWL'S BOX"
+    glow_rgba, pill_rgba, hi_rgba, rule_rgb = (132, 76, 248, 85), (112, 56, 224, 214), (226, 206, 255, 150), (252, 198, 38)
+  else:
+    banner_txt = "HEADLINES"
+    sub_txt = "QUICK BITES" if slot_u == "EVENING" else "MORNING RISER"
+    glow_rgba, pill_rgba, hi_rgba, rule_rgb = (215, 20, 48, 85), (208, 22, 46, 212), (255, 190, 200, 140), (235, 52, 76)
 
-  f_ban = _load_intro_font(28, kind="pro_display")
+  f_ban = _load_intro_font(26 if len(banner_txt) > 10 else 28, kind="pro_display")
   f_sub = _load_intro_font(22, kind="pro_mono")
-  tr_ban = 6.0
+  tr_ban = 4.2 if len(banner_txt) > 10 else 6.0
   tr_sub = 3.2
 
   x1 = 64
@@ -229,20 +237,17 @@ def _build_red_headlines_banner(canvas_w: int, canvas_h: int, edition_slot: str 
   bb_ban = d.textbbox((0, 0), banner_txt, font=f_ban)
   bb_sub = d.textbbox((0, 0), sub_txt, font=f_sub)
 
-  # Sleek crimson-glass pill (left) + subtle translucent show tag (right) + fading hairline rule
   red_w = tw_ban + 68
   x2 = x1 + red_w
   y2 = y1 + pill_h
 
-  # Soft subtle crimson under-glow (no heavy dark box)
   glow = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-  ImageDraw.Draw(glow).rounded_rectangle([x1 - 4, y1 - 2, x2 + 4, y2 + 6], radius=14, fill=(215, 20, 48, 85))
+  ImageDraw.Draw(glow).rounded_rectangle([x1 - 4, y1 - 2, x2 + 4, y2 + 6], radius=14, fill=glow_rgba)
   ov = Image.alpha_composite(ov, glow.filter(ImageFilter.GaussianBlur(10)))
   d = ImageDraw.Draw(ov)
 
-  # Translucent crimson glass fill with razor-thin top light reflection (zero chunky white border)
-  d.rounded_rectangle([x1, y1, x2, y2], radius=12, fill=(208, 22, 46, 212))
-  d.line([(x1 + 12, y1 + 1), (x2 - 12, y1 + 1)], fill=(255, 190, 200, 140), width=1)
+  d.rounded_rectangle([x1, y1, x2, y2], radius=12, fill=pill_rgba)
+  d.line([(x1 + 12, y1 + 1), (x2 - 12, y1 + 1)], fill=hi_rgba, width=1)
 
   # Minimal glowing live dot
   dot_cx, dot_cy = x1 + 24, (y1 + y2) // 2
@@ -266,8 +271,8 @@ def _build_red_headlines_banner(canvas_w: int, canvas_h: int, edition_slot: str 
     span = line_x2 - line_x1
     for lx in range(line_x1, line_x2):
       fade = 1.0 - ((lx - line_x1) / span)
-      d.point((lx, line_y), fill=(235, 52, 76, int(190 * fade)))
-      d.point((lx, line_y + 1), fill=(235, 52, 76, int(110 * fade)))
+      d.point((lx, line_y), fill=(*rule_rgb, int(190 * fade)))
+      d.point((lx, line_y + 1), fill=(*rule_rgb, int(110 * fade)))
 
   return ov
 
@@ -458,10 +463,13 @@ def render_stacked_intro_clip(
   rng = random.Random(seed)
   bg_base = Image.open(base_bg_png).convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
 
-  # Build exact forward turn-synced drop times (gracefully spreading any extra utility slabs across the tail)
-  latest_drop = max(0.60, duration_sec - 1.0)
+  # Reserve final 1.80s of beat_00_intro for the Post-Headlines Branded Bumper breather (zero logo hold at 0:00!)
+  bumper_sec = 1.80 if duration_sec >= 8.0 else 0.0
+  headlines_end_sec = max(1.0, duration_sec - bumper_sec)
+  latest_drop = max(0.60, headlines_end_sec - 0.80)
   if explicit_drop_times and len(explicit_drop_times) >= 2:
-    clean_ts = [round(max(0.25, min(latest_drop, float(t))), 3) for t in explicit_drop_times]
+    clean_ts = [round(max(0.0, min(latest_drop, float(t))), 3) for t in explicit_drop_times]
+    clean_ts[0] = 0.0  # Frame 1 = Card 01 immediately at 0:00.0!
     if len(clean_ts) >= total_slabs:
       drop_times_sec = clean_ts[:total_slabs]
     else:
@@ -475,11 +483,13 @@ def render_stacked_intro_clip(
     drop_times_sec = extract_intro_section_drop_times(
         intro_narration=intro_narration,
         num_sections=total_slabs,
-        duration_sec=duration_sec,
+        duration_sec=headlines_end_sec,
         intro_audio_path=intro_audio_path,
         word_timings=word_timings,
-        min_start_sec=0.28,
+        min_start_sec=0.0,
     )
+    if drop_times_sec:
+      drop_times_sec[0] = 0.0
 
   red_banner_ov = _build_red_headlines_banner(canvas_w, canvas_h, edition_slot=slot_u) if show_red_headlines_banner else None
 
@@ -535,10 +545,109 @@ def render_stacked_intro_clip(
   )
 
   total_frames = max(1, int(round(duration_sec * fps)))
-  handoff_frames = min(int(0.45 * fps), max(8, total_frames // 8))
+  bumper_frames = int(round(bumper_sec * fps)) if bumper_sec > 0.0 else 0
+  handoff_frames = min(int(0.40 * fps), max(8, total_frames // 10))
+  bumper_start_frame = max(1, total_frames - bumper_frames) if bumper_frames > 0 else max(1, total_frames - handoff_frames)
   handoff_start_frame = max(1, total_frames - handoff_frames)
   drop_anim_frames = max(5, int(0.18 * fps))
   cx, cy = canvas_w // 2, stage_center_y
+
+  bg_dimmed = ImageEnhance.Brightness(bg_base).enhance(0.45).convert("RGBA")
+  dim_stack_before: list[Image.Image] = []
+  settled_frame_by_idx: list[Image.Image] = []
+  running_dim = bg_dimmed.copy()
+  for idx, meta in enumerate(cards_meta):
+    dim_stack_before.append(running_dim.copy())
+    tx, ty = cx + meta["dx"], cy + meta["dy"]
+    active_comp = running_dim.copy()
+    _safe_alpha_paste(active_comp, meta["settled"], tx - meta["settled"].width // 2, ty - meta["settled"].height // 2)
+    active_comp = Image.alpha_composite(active_comp, meta["stamp"])
+    settled_frame_by_idx.append(active_comp.convert("RGB"))
+    _safe_alpha_paste(running_dim, meta["dimmed"], tx - meta["dimmed"].width // 2, ty - meta["dimmed"].height // 2)
+
+  cmd = [
+      "ffmpeg", "-y",
+      "-f", "rawvideo", "-vcodec", "rawvideo",
+      "-s", f"{canvas_w}x{canvas_h}", "-pix_fmt", "rgb24", "-r", str(fps),
+      "-i", "-",
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+      str(out_mp4),
+  ]
+  proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+  last_intro_rgb = settled_frame_by_idx[-1] if settled_frame_by_idx else bg_base
+
+  try:
+    for f in range(total_frames):
+      # Post-Headlines Branded Bumper (1.8s breather between Headlines and Story #1)
+      if bumper_frames > 0 and f >= bumper_start_frame:
+        bf = f - bumper_start_frame
+        b_prog = min(1.0, bf / max(1, bumper_frames - 1))
+        bz = 1.0 + 0.025 * b_prog
+        zw, zh = int(canvas_w * bz), int(canvas_h * bz)
+        b_scaled = bg_base.resize((zw, zh), Image.Resampling.BILINEAR)
+        bx, by = (zw - canvas_w) // 2, (zh - canvas_h) // 2
+        bumper_rgb = b_scaled.crop((bx, by, bx + canvas_w, by + canvas_h))
+        fade_in_f = min(8, bumper_frames // 4)
+        if bf < fade_in_f:
+          a_in = (bf + 1) / max(1, fade_in_f)
+          out_rgb = Image.blend(last_intro_rgb, bumper_rgb, a_in)
+        elif f >= handoff_start_frame:
+          z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
+          z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
+          out_rgb = Image.blend(bumper_rgb, detail_target, z_ease)
+        else:
+          out_rgb = bumper_rgb
+        proc.stdin.write(out_rgb.tobytes())
+        continue
+
+      if bumper_frames == 0 and f >= handoff_start_frame:
+        z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
+        z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
+        proc.stdin.write(Image.blend(last_intro_rgb, detail_target, z_ease).tobytes())
+        continue
+
+      top_active_idx = 0
+      for idx, meta in enumerate(cards_meta):
+        if f >= meta["drop_sec"] * fps:
+          top_active_idx = idx
+
+      meta = cards_meta[top_active_idx]
+      start_f = meta["drop_sec"] * fps
+      prog = 1.0 if (top_active_idx == 0 and f == 0) else min(1.0, (f - start_f) / drop_anim_frames)
+      if prog < 0.999:
+        ease = 1.0 - (1.0 - prog) ** 4
+        y_fall = int(-38 * (1.0 - ease))
+        tx, ty = cx + meta["dx"], cy + meta["dy"] + y_fall
+        cur_angle = meta["start_angle"] + (meta["rest_angle"] - meta["start_angle"]) * ease
+        scale = 1.12 - 0.12 * ease
+        rot = meta["raw"].rotate(cur_angle, resample=Image.Resampling.BICUBIC, expand=True)
+        sw, sh = max(2, int(rot.width * scale)), max(2, int(rot.height * scale))
+        card_img = rot.resize((sw, sh), Image.Resampling.BILINEAR)
+        frame = dim_stack_before[top_active_idx].copy()
+        _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
+        frame = Image.alpha_composite(frame, meta["stamp"])
+      else:
+        next_f = (cards_meta[top_active_idx + 1]["drop_sec"] * fps) if (top_active_idx + 1 < total_slabs) else float(bumper_start_frame)
+        hold_p = min(1.0, max(0.0, (f - (start_f + drop_anim_frames)) / max(1.0, next_f - (start_f + drop_anim_frames))))
+        hz = 1.0 + 0.016 * hold_p
+        zw, zh = int(canvas_w * hz), int(canvas_h * hz)
+        base_s = settled_frame_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
+        lx, ly = (zw - canvas_w) // 2, (zh - canvas_h) // 2
+        frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
+
+      if red_banner_ov is not None:
+        frame = Image.alpha_composite(frame, red_banner_ov)
+
+      rgb_out = frame.convert("RGB")
+      if f == bumper_start_frame - 1:
+        last_intro_rgb = rgb_out
+      proc.stdin.write(rgb_out.tobytes())
+  finally:
+    proc.stdin.close()
+    proc.wait()
+
+  return out_mp4, drop_times_sec
 
   # Pre-build dim background + progressive settled base layers so 2,700 frames render blazingly fast
   bg_dimmed = ImageEnhance.Brightness(bg_base).enhance(0.45).convert("RGBA")

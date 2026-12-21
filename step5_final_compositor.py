@@ -525,6 +525,10 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
             if not (inf_k and inf_k != use_k and place_cue(inf_k, t_sec, max(0.54, inf_v), 1.5, t_line_low, reg_up, False)):
               place_cue("whoosh", t_sec, 0.48, 1.5, t_line_low, reg_up, False, allow_repeat=True)
         cum_w += max(1, len(str(t.get("line", "")).split()))
+      # Crisp studio sting on the 1.80s post-headlines branded bumper breather
+      if b_dur >= 8.0:
+        bumper_at = b_start + max(0.5, b_dur - 1.80)
+        place_cue("whoosh" if is_news_show else "chime", bumper_at, 0.52, 0.0, beat_txt_low, reg_up, False, allow_repeat=True)
       continue
 
     # 2. STORY & UTILITY BEATS: Bold segment opener SFX + up to 1 mid-beat dramatic pocket SFX

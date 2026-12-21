@@ -72,19 +72,26 @@ HELD_ACHIEVEMENT_PATH = os.path.join("assets", "pink_held_achievement.json")
 MAJOR_BREAK_RE = re.compile(
     r"\b("
     r"(?:new|another|second|fresh)\s+(?:[a-z]+\s+)?(?:"
-    r"mine\s+(?:disaster|collapse|blast|explosion|cave-?in|accident|fire)|"
-    r"disaster|blast|explosion|collapse|crash|shooting|attack|quake|flood|"
-    r"fire(?!\s+(?:engine|brigade|truck|tender|safety|drill|plan|tactic|probe|panel|inquiry|team|crew|fighters?))"
+    r"mine\s+(?:disaster|collapse|blast|explosion|cave-?in)|"
+    r"disaster|blast|explosion|collapse|crash|quake"
     r")s?|"
-    r"revenge|retaliat\w*|avenge\w*|lynch\w*|ransack\w*|torched|arson|riot\w*|"
+    r"revenge|avenge\w*|lynch\w*|ransack\w*|torched|arson|"
     r"set\s+(?:it\s+|offices?\s+|houses?\s+|vehicles?\s+)?(?:on\s+fire|ablaze)|"
-    r"(?:mob|crowd|villagers?|locals?|families?|workers?)\s+(?:[a-z]+\s+)?(?:attack\w*|beat\w*|thrash\w*|torch\w*|storm\w*|ransack\w*)|"
+    r"(?:mob|crowd|villagers?|families?|workers?)\s+(?:[a-z]+\s+)?(?:attack\w*|thrash\w*|torch\w*|storm\w*|ransack\w*)|"
     r"stormed\s+(?:the\s+)?(?:office|house|plant|hq|station|police|site|mine)|"
-    r"violent\s+clash\w*|escaped?\s+from\s+(?:jail|custody)|"
+    r"escaped?\s+from\s+(?:jail|custody)|"
     r"war\s+(?:breaks?\s+out|declared)|assassina\w*|"
     r"(?:cm|pm|chief\s+minister|prime\s+minister|minister|owner|ceo|chairman)\s+resigns?|"
     r"death\s+penalty|life\s+sentence"
     r")\b",
+    re.I,
+)
+
+ROUTINE_FOLLOWUP_RE = re.compile(
+    r"\b(bodies?\s+recovered|more\s+bodies|death\s+toll|toll\s+(?:hits|reaches|rises|climbs|crosses)|"
+    r"after\s+\d+\s+days|rescue\s+(?:ends|continues|called\s+off|ops)|search\s+continues|"
+    r"suspects?\s+(?:held|arrested|detained)|remand|custody|bail|chargesheet|probe\s+panel|inquiry\s+panel|"
+    r"troops\s+deployed|clashes?\s+continue|tension\s+persists)\b",
     re.I,
 )
 
@@ -1345,12 +1352,10 @@ class VisualBeat(BaseModel):
   visual_stats: List[str] = Field(
       default_factory=list,
       description=(
-          "3 to 4 structured 'LABEL: VALUE' rows rendered inside the card's lower frosted-glass infographic panel! "
-          "MANDATORY ON: OTT/ANIME (['RATING: 8.5/10', 'PLATFORM: Prime Video', 'AUDIO: Hindi / Sub', 'VERDICT: Must Watch']); "
-          "SPORTS (['MATCH: Ind-W vs SA-W Test', 'SCORE: Ind 103/6 (Day 4)', 'STARS: Sune Luus & Wolvaardt', 'RESULT: Thrilling Draw']); "
-          "TRAVEL (['FROM KOLKATA: ~180 km', 'BY CAR: 4 - 4.5 hrs (NH16)', 'TRAIN / BUS: 3.5 hrs from Howrah', 'BEST STAY: Eco Beach Homestays']); "
-          "MARKETS/BULLION (['NIFTY 50: 25,921', 'BUY ON DIPS: Axis Bank ₹1,440', 'AVOID: Infosys ₹1,204', 'GOLD 24K: ₹1,21,473/10g']). "
-          "Leave [] on WEATHER (auto-filled with all live city temperatures in Python)."
+          "STRICTLY 0, 2, or 4 structured 'LABEL: VALUE' rows (NEVER 1 or 3 — odd counts leave an ugly blank grid hole!). "
+          "Every number/fact MUST be spoken aloud in dialogue_turns and NEVER duplicate hero_stat. "
+          "STRICTLY BANNED filler tiles: 'STATUS: ONGOING', 'ACTION: Compare...', 'STATUS: Body with...', 'NEXT MILESTONE: ...'. "
+          "Leave [] on WEATHER & ASTROLOGY."
       ),
   )
   narration: str = Field(
@@ -1522,6 +1527,40 @@ class UtilityAndPackagingBatch(BaseModel):
   )
 
 
+class ShowFirstHalfBatch(BaseModel):
+  segments: List[MainStoryPackage] = Field(
+      description="Strictly the first half of ordered show segments (Pink Bulletin: story_rank 1-4; Owl's Box: story_rank 1-3)."
+  )
+
+
+class ShowSecondHalfAndPackagingBatch(BaseModel):
+  bulletin_title: str = Field(
+      description="Punchy 5-7 word uppercase hook naming top 2-3 specific subjects."
+  )
+  lead_boom_catchphrase: str = Field(
+      description="Tight 2-5 word (under 36 chars) ALL-CAPS high-impact hook strictly about Segment #1."
+  )
+  lead_teaser_summary: str = Field(
+      description="2-3 crisp factual sentences summarizing today's show and ending with one sharp curiosity question."
+  )
+  your_voice_debate_cta: str = Field(
+      description="ONE relatable either/or question strictly about a topic featured in today's show (zero engagement bait)."
+  )
+  social_caption: str = Field(
+      description="Concise 2-sentence show summary + curiosity question (ZERO engagement bait)."
+  )
+  segments: List[MainStoryPackage] = Field(
+      description="Strictly the second half of ordered show segments (Pink Bulletin: story_rank 5-8; Owl's Box: story_rank 4-6)."
+  )
+  outro_beat: VisualBeat = Field(
+      description="Complete multi-voice outro beat following the prompt's exact turn structure + concrete A:/B: poll chips."
+  )
+  held_for_tomorrow_achievement: str = Field(
+      default="",
+      description="For PINK_BULLETIN only: 1-sentence summary of the 2nd Women's Achievement story saved for tomorrow; else ''.",
+  )
+
+
 def parse_published_dt(pub_str: str):
   if not pub_str:
     return None
@@ -1546,9 +1585,226 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
           aired_at TEXT NOT NULL,
           category_slug TEXT DEFAULT '',
           headline TEXT NOT NULL,
-          summary TEXT DEFAULT ''
+          summary TEXT DEFAULT '',
+          event_fingerprint TEXT DEFAULT ''
       )
   """)
+  aired_cols = {r[1] for r in conn.execute("PRAGMA table_info(aired_stories)").fetchall()}
+  if "event_fingerprint" not in aired_cols:
+    conn.execute("ALTER TABLE aired_stories ADD COLUMN event_fingerprint TEXT DEFAULT ''")
+  art_cols = {r[1] for r in conn.execute("PRAGMA table_info(articles)").fetchall()}
+  if "canonical_en" not in art_cols:
+    conn.execute("ALTER TABLE articles ADD COLUMN canonical_en TEXT DEFAULT ''")
+  if "event_fingerprint" not in art_cols:
+    conn.execute("ALTER TABLE articles ADD COLUMN event_fingerprint TEXT DEFAULT ''")
+
+
+class CanonicalFingerprintItem(BaseModel):
+  article_id: str
+  canonical_en: str = Field(
+      description="Clean concise canonical English headline (8-16 words). If already English, normalize key entities cleanly."
+  )
+  event_fingerprint: str = Field(
+      description=(
+          "Standardized 3-part fingerprint: 'WHO/WHERE | CORE EVENT OR SUBJECT | KEY STAT OR TITLE' "
+          "(e.g. 'Chinakuri Asansol | Coal Mine Collapse | 35 Bodies', 'Bank of Maharashtra Pune | Cyber Heist | ₹92 Crore', "
+          "'Dare Devil Ajith Kumar | Tamil Cinema | Oct 2027'). Strictly English."
+      )
+  )
+
+
+class CanonicalFingerprintBatch(BaseModel):
+  items: List[CanonicalFingerprintItem]
+
+
+def canonicalize_and_fingerprint_candidates(
+    candidates: List[dict], keys: List[str], edition_slot: str, db_path: str = DB_PATH
+) -> List[dict]:
+  """Stage 1A: Translates non-English feeds & builds 3-part Event/Subject Fingerprints, cached in SQLite."""
+  if not candidates or not os.path.isfile(db_path):
+    return candidates
+
+  conn = sqlite3.connect(db_path)
+  conn.row_factory = sqlite3.Row
+  ensure_aired_history_table(conn)
+  ids = [c["article_id"] for c in candidates if c.get("article_id")]
+  cached_map: dict[str, tuple[str, str]] = {}
+  if ids:
+    ph = ",".join("?" for _ in ids)
+    for row in conn.execute(
+        f"SELECT article_id, canonical_en, event_fingerprint FROM articles WHERE article_id IN ({ph})",
+        ids,
+    ).fetchall():
+      cached_map[row["article_id"]] = (str(row["canonical_en"] or "").strip(), str(row["event_fingerprint"] or "").strip())
+
+  needs_fp: List[dict] = []
+  for c in candidates:
+    c_en, c_fp = cached_map.get(c["article_id"], ("", ""))
+    if c_en and c_fp:
+      c["canonical_en"] = c_en
+      c["event_fingerprint"] = c_fp
+    else:
+      needs_fp.append(c)
+
+  if needs_fp:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    batch_size = 24
+    batches = [needs_fp[i : i + batch_size] for i in range(0, len(needs_fp), batch_size)]
+    print(
+        f"[Step 2 | Stage 1A Fingerprint] Translating & fingerprinting {len(needs_fp)} new candidate(s) "
+        f"across {len(batches)} parallel batch(es) ({len(candidates) - len(needs_fp)} cached)...",
+        flush=True,
+    )
+
+    def _run_fp_batch(b_idx: int, chunk: List[dict]) -> dict[str, tuple[str, str]]:
+      rot_keys = keys[b_idx % len(keys) :] + keys[: b_idx % len(keys)]
+      mini = [
+          {
+              "article_id": x["article_id"],
+              "lang": x.get("lang", "en"),
+              "region": x.get("region", ""),
+              "title": str(x.get("title") or "")[:180],
+              "summary": str(x.get("summary") or "")[:160],
+          }
+          for x in chunk
+      ]
+      fp_prompt = f"""
+Translate any non-English headlines (`bn`, `hi`, `ta`, `te`, `ml`, `mr`, `ja`, `ko`, `zh`, `fr`, `es`, `de`, `it`, `pt`, `gu`, `ur`, `pa`, `kn`, `or`, `as`) into crisp canonical English AND emit a standardized 3-part English `event_fingerprint` (`WHO/WHERE | CORE EVENT OR SUBJECT | KEY STAT OR TITLE`) for EVERY item below.
+Use consistent canonical names (e.g. 'Chinakuri Asansol', 'Bank of Maharashtra', 'Strait of Hormuz', 'Bangladesh Clashes', 'IndiGo') so identical stories across different newspapers and languages produce matching fingerprints!
+
+ITEMS ({len(mini)}):
+{json.dumps(mini, ensure_ascii=False)}
+"""
+      res = call_gemini_structured(
+          keys=rot_keys,
+          prompt=fp_prompt,
+          schema_cls=CanonicalFingerprintBatch,
+          validator_fn=lambda d: isinstance(d.get("items"), list) and len(d["items"]) >= max(1, len(chunk) // 2),
+          stage_label=f"Stage 1A Canonical Fingerprint ({b_idx + 1}/{len(batches)})",
+          temperature=0.1,
+      )
+      out_m: dict[str, tuple[str, str]] = {}
+      for it in (res.get("items") or []):
+        aid_i = str(it.get("article_id") or "").strip()
+        ce = str(it.get("canonical_en") or "").strip()
+        ef = str(it.get("event_fingerprint") or "").strip()
+        if aid_i and ce and ef:
+          out_m[aid_i] = (ce, ef)
+      return out_m
+
+    newly_computed: dict[str, tuple[str, str]] = {}
+    with ThreadPoolExecutor(max_workers=4) as fp_pool:
+      futs = [fp_pool.submit(_run_fp_batch, bi, ch) for bi, ch in enumerate(batches)]
+      for fut in as_completed(futs):
+        try:
+          newly_computed.update(fut.result() or {})
+        except Exception as exc:
+          print(f"[Step 2 | Stage 1A Warning] Batch failed ({str(exc)[:80]}); falling back to raw title.", flush=True)
+
+    for aid_k, (ce_v, ef_v) in newly_computed.items():
+      conn.execute(
+          "UPDATE articles SET canonical_en = ?, event_fingerprint = ? WHERE article_id = ?",
+          (ce_v[:240], ef_v[:200], aid_k),
+      )
+    conn.commit()
+    for c in needs_fp:
+      ce_v, ef_v = newly_computed.get(c["article_id"], (str(c.get("title") or ""), str(c.get("title") or "")[:90]))
+      c["canonical_en"] = ce_v
+      c["event_fingerprint"] = ef_v
+
+  conn.close()
+  return candidates
+
+
+def deduplicate_and_cluster_candidates(
+    candidates: List[dict], recently_aired: List[dict], edition_slot: str
+) -> List[dict]:
+  """Stage 1B: Cross-language fingerprint dedup against aired_stories + deterministic pre-clustering of related news."""
+  slot_u = (edition_slot or "MORNING").upper()
+  is_news = slot_u in ("MORNING", "EVENING")
+  _generic_ent = {
+      "india", "indian", "west", "bengal", "kolkata", "delhi", "mumbai", "world", "state",
+      "police", "court", "govt", "government", "minister", "chief", "official", "officials",
+      "news", "report", "reports", "deal", "case", "probe", "order", "people", "today",
+      "years", "first", "major", "after", "under", "against", "between", "clash", "clashes",
+      "killed", "dead", "bodies", "attack", "attacks", "crisis", "alert", "update",
+  }
+
+  def _spec_tokens(txt: str) -> set[str]:
+    return normalize_tokens(txt) - _generic_ent
+
+  aired_fps = []
+  for rec in recently_aired:
+    blob_a = f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')} {rec.get('summary', '')}"
+    aired_fps.append((blob_a.lower(), _spec_tokens(blob_a), normalize_tokens(f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')}")))
+
+  surviving: List[dict] = []
+  killed_cnt = 0
+  for c in candidates:
+    c_en = str(c.get("canonical_en") or c.get("title") or "")
+    c_fp = str(c.get("event_fingerprint") or c_en)
+    c_blob = f"{c_fp} {c_en}"
+    c_low = c_blob.lower()
+    c_spec = _spec_tokens(c_blob)
+    c_tok = normalize_tokens(c_blob)
+
+    is_repeat = False
+    for a_low, a_spec, a_head_tok in aired_fps:
+      spec_ov = len(c_spec & a_spec)
+      if spec_ov >= 2 or len(c_tok & a_head_tok) >= 3 or _fast_headlines_match(c_low, c_tok, a_low, a_head_tok, threshold=0.42):
+        is_repeat = True
+        break
+
+    if is_repeat:
+      has_true_break = bool(is_news and MAJOR_BREAK_RE.search(c_en) and not ROUTINE_FOLLOWUP_RE.search(c_en))
+      if not has_true_break:
+        killed_cnt += 1
+        continue
+    surviving.append(c)
+
+  # Stage 1B-2: Pre-cluster multi-outlet & sibling related news sharing 2+ specific entity tokens
+  clusters: List[dict] = []
+  cluster_meta: List[tuple[str, set[str], set[str]]] = []
+  for c in surviving:
+    c_en = str(c.get("canonical_en") or c.get("title") or "")
+    c_fp = str(c.get("event_fingerprint") or c_en)
+    c_spec = _spec_tokens(f"{c_fp} {c_en}")
+    c_tok = normalize_tokens(c_en)
+    c_low = c_en.lower()
+
+    merged = False
+    for ex, (e_low, e_spec, e_tok) in zip(clusters, cluster_meta):
+      same_event = (
+          len(c_spec & e_spec) >= 2
+          or _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.48)
+      )
+      if same_event:
+        if c["source"] not in ex["all_sources"]:
+          ex["buzz_count"] += int(c.get("buzz_count", 1))
+          ex["all_sources"].append(c["source"])
+        if c["article_id"] not in ex["related_ids"] and c["article_id"] != ex["article_id"]:
+          ex["related_ids"].append(c["article_id"])
+          ex.setdefault("pre_clustered_angles", []).append({
+              "article_id": c["article_id"],
+              "source": c["source"],
+              "canonical_en": c_en,
+          })
+        if c.get("summary") and c["summary"] not in ex.get("summary", ""):
+          ex["summary"] = f"{ex.get('summary', '')} | {c['source']}: {c['summary']}"[:700]
+        merged = True
+        break
+
+    if not merged:
+      c.setdefault("pre_clustered_angles", [])
+      clusters.append(c)
+      cluster_meta.append((c_low, c_spec, c_tok))
+
+  print(
+      f"[Step 2 | Stage 1B Dedup & Pre-Cluster] Killed {killed_cnt} cross-language repeat(s) | "
+      f"Clustered {len(surviving)} fresh items -> {len(clusters)} unified Story Clusters.",
+      flush=True,
+  )
+  return clusters
 
 
 def fetch_recently_aired_stories(
@@ -1563,7 +1819,7 @@ def fetch_recently_aired_stories(
   if show_mode == "NEWS":
     rows = conn.execute(
         """
-          SELECT edition_id, category_slug, headline, summary
+          SELECT edition_id, category_slug, headline, summary, event_fingerprint
           FROM aired_stories
           WHERE aired_at >= ?
             AND (edition_id LIKE '%_MORNING' OR edition_id LIKE '%_EVENING')
@@ -1576,7 +1832,7 @@ def fetch_recently_aired_stories(
   else:
     rows = conn.execute(
         """
-          SELECT edition_id, category_slug, headline, summary
+          SELECT edition_id, category_slug, headline, summary, event_fingerprint
           FROM aired_stories
           WHERE aired_at >= ?
           ORDER BY aired_at DESC
@@ -2127,8 +2383,8 @@ def mark_edition_usage(
     for rec in aired_story_records:
       conn.execute(
           """
-              INSERT INTO aired_stories (edition_id, aired_at, category_slug, headline, summary)
-              VALUES (?, ?, ?, ?, ?)
+              INSERT INTO aired_stories (edition_id, aired_at, category_slug, headline, summary, event_fingerprint)
+              VALUES (?, ?, ?, ?, ?, ?)
           """,
           (
               edition_id,
@@ -2136,6 +2392,7 @@ def mark_edition_usage(
               str(rec.get("category_slug", ""))[:80],
               str(rec.get("headline", ""))[:180],
               str(rec.get("summary", ""))[:480],
+              str(rec.get("event_fingerprint", ""))[:220],
           ),
       )
 
@@ -2187,7 +2444,7 @@ def call_gemini_structured(
                   response_mime_type="application/json",
                   response_schema=schema_cls,
                   temperature=temperature,
-                  max_output_tokens=16384,
+                  max_output_tokens=32768,
                   safety_settings=SAFETY_SETTINGS,
               ),
           )
@@ -2197,6 +2454,13 @@ def call_gemini_structured(
               if getattr(part, "text", None):
                 raw_text = part.text
                 break
+          fin_reason = (
+              str(getattr(response.candidates[0], "finish_reason", ""))
+              if (response and response.candidates)
+              else ""
+          )
+          if "MAX_TOKENS" in fin_reason.upper():
+            raise RuntimeError(f"Output truncated at MAX_TOKENS ({len(raw_text)} chars)")
           parsed = clean_and_parse_json(raw_text)
           if isinstance(parsed, dict) and validator_fn(parsed):
             print(
@@ -2646,6 +2910,10 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           (r"\bSFAVOURITE\b", "FAVOURITE"),
           (r"\bMOLWOOD\b", "MOLLYWOOD"),
           (r"\bKALIACHAH\b", "KALIACHAK"),
+          (r"\bGAZI\b", "QAZI"),
+          (r"\bLCKED\b", "LOCKED"),
+          (r"\bDum\s+and\s+Salt\s+Lake\b", "Dum Dum and Salt Lake"),
+          (r"\bBHARTIARTL\b", "Bharti Airtel"),
           (r"\bINDIAN FASHIONS\b", "INDIAN FASHION"),
           (r"\bRETRY ANIME\b", "REWATCH ANIME"),
           (r"\bMASH\s*,\s*BRISHA\b", "MESH, BRISHA"),
@@ -2686,11 +2954,22 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       filtered_tks = [x for x in cleaned_tks if not meta_bullet_re.search(x)]
       b["card_takeaways"] = filtered_tks or cleaned_tks[:2]
     if b.get("visual_stats"):
-      b["visual_stats"] = [
+      _dead_bento_re = re.compile(
+          r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE)\b|"
+          r"ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN)",
+          re.I,
+      )
+      clean_vs = [
           _clean_screen_text(x)
           for x in b["visual_stats"]
-          if str(x).strip() and not re.match(r"^\s*NEXT(?:\s+\w+)?\s*:", str(x), flags=re.I)
+          if str(x).strip() and not _dead_bento_re.search(str(x))
       ]
+      # Enforce 2x2 Bento symmetry (0, 2, or 4 tiles ONLY — never 1 or 3 leaving an empty bottom-right hole!)
+      if len(clean_vs) == 3:
+        clean_vs = clean_vs[:2]
+      elif len(clean_vs) == 1:
+        clean_vs = []
+      b["visual_stats"] = clean_vs[:4]
 
     banned_speech_re = re.compile(
         r"^(?:welcome\s+to\s+(?:the\s+)?(?:owl'?s\s+box|pink\s+bulletin|morning\s+riser|quick\s+evening\s+bites|the\s+ai\s+newsroom)[,!.\s]*(?:everyone[,!.\s]*)?|"
@@ -2768,17 +3047,6 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           synced_rows.append(f"NIFTY 50: {idx_map['NIFTY_50']['price']:,.1f}")
         if (idx_map.get("SENSEX") or {}).get("price"):
           synced_rows.append(f"SENSEX: {idx_map['SENSEX']['price']:,.1f}")
-        if buys:
-          b0 = buys[0]
-          synced_rows.append(
-              f"BUY ON DIPS: {b0['symbol']} ₹{float(b0['buy_zone_inr']):,.1f} (Tgt ₹{float(b0['near_term_target_inr']):,.1f})"
-          )
-        if avoids:
-          a0 = avoids[0]
-          synced_rows.append(f"AVOID: {a0['symbol']} (₹{float(a0['current_price_inr']):,.1f})")
-        if synced_rows:
-          b["visual_stats"] = synced_rows[:4]
-        # Deterministically sync Nifty level, Buy/Avoid prices & full company names across pills, bullets & speech
         ticker_names = {
             "LT": "Larsen & Toubro", "INFY": "Infosys", "INFSY": "Infosys", "TCS": "TCS",
             "HDFCBANK": "HDFC Bank", "ICICIBANK": "ICICI Bank", "SBIN": "SBI",
@@ -2788,25 +3056,37 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             "ITC": "ITC", "MARUTI": "Maruti Suzuki", "NTPC": "NTPC",
             "ONGC": "ONGC", "TITAN": "Titan", "WIPRO": "Wipro",
         }
+        if buys:
+          b0 = buys[0]
+          b_disp = ticker_names.get(b0["symbol"], b0["symbol"])
+          synced_rows.append(
+              f"BUY ON DIPS: {b_disp} ₹{float(b0['buy_zone_inr']):,.1f} (Tgt ₹{float(b0['near_term_target_inr']):,.1f})"
+          )
+        if avoids:
+          a0 = avoids[0]
+          a_disp = ticker_names.get(a0["symbol"], a0["symbol"])
+          synced_rows.append(f"AVOID: {a_disp} (₹{float(a0['current_price_inr']):,.1f})")
+        if synced_rows:
+          b["visual_stats"] = synced_rows[:4] if len(synced_rows) >= 4 else synced_rows[:2]
         nifty_p = (idx_map.get("NIFTY_50") or {}).get("price")
         if nifty_p:
           nifty_str = f"{nifty_p:,.1f}"
-          b["hero_stat"] = f"NIFTY {nifty_p:,.0f}"
-          tks_sync = [f"Nifty stands at {nifty_str}"]
+          b["hero_stat"] = f"NIFTY {nifty_str}"  # Consistent exact rounding (zero 25,729 vs 25,728.5 mismatch!)
+          tks_sync = []
           chips_sync = []
           if buys:
             b0 = buys[0]
             b_name = ticker_names.get(b0["symbol"], b0["symbol"])
             b_zone_fmt = f"{float(b0['buy_zone_inr']):,.1f}"
             tks_sync.append(f"Buy {b_name} on dips near ₹{b_zone_fmt}")
-            chips_sync.append(f"BUY: {b0['symbol']} ₹{b_zone_fmt}")
+            chips_sync.append(f"BUY: {b_name} ₹{b_zone_fmt}")
           if avoids:
             a0 = avoids[0]
             a_name = ticker_names.get(a0["symbol"], a0["symbol"])
             a_px_fmt = f"{float(a0['current_price_inr']):,.1f}"
-            tks_sync.append(f"Avoid fresh buying in {a_name} at ₹{a_px_fmt}")
-            chips_sync.append(f"AVOID: {a0['symbol']} ₹{a_px_fmt}")
-          b["card_takeaways"] = tks_sync[:3]
+            tks_sync.append(f"Avoid chasing {a_name} at ₹{a_px_fmt}")
+            chips_sync.append(f"AVOID: {a_name} ₹{a_px_fmt}")
+          b["card_takeaways"] = tks_sync[:2]  # No triple Nifty printing on the same slide!
           if chips_sync:
             b["screen_bullets"] = chips_sync[:2]
           # Replace stale hallucinated Nifty / stock prices & raw tickers in spoken lines (respecting weekends!)
@@ -2841,7 +3121,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           if buys:
             t1_parts.append(f"Watch {b_sym_spoken} as a buy on dips near rupees {buys[0]['buy_zone_inr']}")
           if avoids:
-            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only.")
+            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only. Before we go, one quick question for you.")
           t1_line = " ".join(t1_parts).strip()
           if t1_line and b.get("dialogue_turns"):
             b["dialogue_turns"] = [
@@ -2898,7 +3178,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           )
           t1_b = (
               f"Platinum stands at ₹{_fmt_inr_b(pt10)} per 10 grams... while 1-carat diamonds start near ₹{_fmt_inr_b(dm_base)} "
-              f"base, with lab-grown near ₹35,000 to ₹55,000 depending on the 4Cs—plus 3% GST and making charges!"
+              f"base, with lab-grown near ₹35,000 to ₹55,000 depending on the 4Cs—plus 3% GST and making charges. Now let's check Dalal Street."
           )
           b["dialogue_turns"] = [
               {"speaker": "ANANYA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t0_b},
@@ -2906,10 +3186,9 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           ]
           b["narration"] = f"{t0_b} {t1_b}"
           b["card_takeaways"] = [
-              f"24K Gold ₹{_fmt_inr_b(g24)} | Silver ₹{_fmt_inr_b(sil)}/kg",
-              f"Platinum ₹{_fmt_inr_b(pt10)}/10g | 1ct Diamond ₹{round(dm_base / 1000):,}K base",
-              "Check HUID hallmark; 3% GST & making extra",
-          ]
+              "Verify HUID hallmark before buying",
+              "3% GST & making charges apply extra",
+          ]  # Avoids triple-printing Gold & Silver numbers already in hero_stat + Bento tiles!
 
 
 def save_held_achievement(teaser_text: str, edition_id: str):
@@ -3367,11 +3646,16 @@ def generate_broadcast_package(edition_override: str = ""):
     print(f"Only {len(candidates)} fresh unseen stories found. Run step1_ingest_news.py first.")
     return None
 
-  history_hrs = 336 if show_mode != "NEWS" else 96
-  history_lim = 80 if show_mode != "NEWS" else 45
+  history_hrs = 336 if show_mode != "NEWS" else 72
+  history_lim = 80 if show_mode != "NEWS" else 60
   recently_aired_history = fetch_recently_aired_stories(
       hours=history_hrs, limit=history_lim, show_mode=show_mode
   )
+
+  # Stage 1A (Canonical English Translation + Event/Subject Fingerprinting) + Stage 1B (Cross-Language Dedup + Pre-Clustering)
+  candidates = canonicalize_and_fingerprint_candidates(candidates, keys, edition_slot=edition_slot)
+  candidates = deduplicate_and_cluster_candidates(candidates, recently_aired_history, edition_slot=edition_slot)
+  cand_fp_by_id = {c["article_id"]: str(c.get("event_fingerprint") or c.get("canonical_en") or "") for c in candidates}
 
   special_instructions, live_grounding_data, expected_segments = build_edition_special_instructions(
       edition_slot, recently_aired=recently_aired_history
@@ -3387,6 +3671,9 @@ def generate_broadcast_package(edition_override: str = ""):
           "buzz_count": c["buzz_count"],
           "local_weight": c.get("local_weight", 1.0),
           "local_tier": c.get("local_tier", "STANDARD"),
+          "canonical_en": c.get("canonical_en", c["title"]),
+          "event_fingerprint": c.get("event_fingerprint", ""),
+          "pre_clustered_angles": (c.get("pre_clustered_angles") or [])[:4],
           "title": c["title"],
           "summary": (c["summary"] or "")[:240],
           "full_context": c.get("full_context", "")[:420],
@@ -3525,9 +3812,9 @@ CANDIDATE STORIES:
   aired_news_index = [
       (
           rec,
-          f"{rec.get('category_slug', '')} {rec.get('headline', '')}".lower(),
-          normalize_tokens(f"{rec.get('category_slug', '')} {rec.get('headline', '')}"),
-          normalize_tokens(f"{rec.get('category_slug', '')} {rec.get('headline', '')} {rec.get('summary', '')}"),
+          f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')}".lower(),
+          normalize_tokens(f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')}"),
+          normalize_tokens(f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')} {rec.get('summary', '')}"),
       )
       for rec in recently_aired_history
   ]
@@ -3595,11 +3882,11 @@ CANDIDATE STORIES:
             or len(delta) < 18
             or len(novel_delta_toks) < 2
         ):
-          if call1_repeat_retries[0] < 6:
+          if call1_repeat_retries[0] < 10:
             call1_repeat_retries[0] += 1
             reason = f"already aired {prior_cnt}x — not a standalone major break"
             print(
-                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/6] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
+                f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/10] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
                 flush=True,
             )
             return False
@@ -3815,14 +4102,12 @@ CANDIDATE STORIES:
       if s_idx < len(slate_data["top_5_stories"]):
         nxt_st = slate_data["top_5_stories"][s_idx]
         nxt_slug_only = str(nxt_st.get("category_slug") or "").strip()
-        nxt_cat = str(nxt_st.get("category") or "UPDATE").lower()
-        nxt_reg = str(nxt_st.get("region") or "").replace("_", " ").title()
-        next_story_topic = f"a major {nxt_reg} {nxt_cat} twist ({nxt_slug_only} — tease in 5-7 words ONLY in Turn 3's closing clause; NEVER put it in Slide 3's headline, hero_stat, bullets, takeaways, or visual_stats!)"
+        next_story_topic = f"{nxt_slug_only} (clean 5-7 word human handoff ONLY in Turn 3's final clause — NEVER invent false causality between unrelated stories and NEVER say 'major twist'!)"
       else:
         next_story_topic = (
-            "your 12-Rashi daily luck check, Kolkata weather, wedding gold-platinum rates and today's Dalal Street setup"
+            "today's 12-Rashi luck check next (5-6 words ONLY — NEVER recite a long menu of weather, gold, and stocks!)"
             if edition_slot == "MORNING"
-            else "today's Dalal Street closing setup, Kolkata gold-platinum rates and tonight's 20-minute dinner"
+            else "Dalal Street's levels next (5-6 words ONLY — NEVER recite a long utility menu!)"
         )
       end_payoff_reminder = (
           "In Slide 3's final turn, casually keep the end-of-reel loop alive while pivoting straight into the next story "
@@ -3845,9 +4130,9 @@ CANDIDATE STORIES:
       )
       save_line_today = pick_save_checkpoint_line("NEWS", edition_id, rem_topics)
       save_after_story1_rule = (
-          '- **END-OF-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #1, SLIDE 3 FINAL TURN ONLY):** '
-          'Right after Story #1\'s takeaway and before the bridge to Story #2, say verbatim: '
-          '"Save this reel, we have more." (Short and crisp — NEVER put it on Story #2\'s screen!)'
+          '- **END-OF-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #1, SLIDE 3):** '
+          'Give verbatim `"Save this reel, we have more."` its OWN clean standalone final turn on Slide 3 '
+          '(never jam it mid-sentence before "Meanwhile..." and NEVER put it on Story #2\'s screen!).'
           if rk == 1
           else "- Do NOT include any 'Save this reel' line on this story."
       )
@@ -3923,7 +4208,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - `card_takeaways` = **2 to 3 TELEGRAPHIC FORENSIC CHIPS (3–6 words ONLY — raw proof, culprits, contradictions, e.g. `₹92 Cr drained via fake sites`, `Pilot forced emergency U-turn`)**. NEVER write full corporate sentences on cards!
   - `dialogue_turns` = **SHARP KOLKATA NEWSROOM STORYTELLING**—two editors dissecting hypocrisy, anger, pride, or dark irony like an Anandabazar front-page debate. Anchors MUST NEVER parrot or read `card_takeaways` word-for-word!
   - **INSTANT-REJECT AI SLOP (BANNED IN BOTH CARDS & SPEECH):** `"official claim cites"`, `"standard safety protocol"`, `"mirrored.*standards"`, `"global attention shifts"`, `"lesson for all of us"`, `"raises serious questions"`, `"only time will tell"`, `"let's track how this unfolds"`.
-- **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; exact `highlight_words` (1–2 sharpest words or `:P` from `screen_headline`), optional `visual_stats` (3 crisp `LABEL: VALUE` rows), and a bold literal `sfx_cue`.
+- **CARDS, SPOKEN-EQUALS-PRINTED, ZERO SPOILERS & BENTO SYMMETRY:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; exact `highlight_words` (1–2 sharpest words or `:P`), `visual_stats` with **STRICTLY 0, 2, or 4** crisp `LABEL: VALUE` rows (NEVER 3 rows, ZERO dead filler like `STATUS: ONGOING` or `ACTION: Compare...`), and a bold literal `sfx_cue`. NEVER print any stat, age, count, or acronym (`MRO`) on `hero_stat`/`screen_bullets`/`visual_stats` unless it is explained and spoken aloud in THAT SAME slide (zero Slide-3 spoilers on Slide 1–2!).
 - **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 {global_ex_rules}
 {news_ex_block}
@@ -4166,15 +4451,17 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
 {evergreen_block}
-- **ZERO EXIT RAMPS & CHRONOLOGICAL CARD-SYNC:** Never end the first utility segment on a flat stop—splice its final line directly into the next utility segment (e.g., from Rashifal straight into weather/gold/stocks, or from wedding gold straight into tonight's chill & dinner), and list `card_takeaways` in the exact order spoken so Step 4's progressive reveals sync cleanly!
-- Populate `dialogue_turns`, synced `narration`, **2–3 plain `card_takeaways`** (5–9 words each), situational `sfx_cue`, AND 3–4 `visual_stats` on `MARKETS` / `BULLION` beats (leave `visual_stats: []` on `WEATHER` and `ASTROLOGY`!).
+- **SEAMLESS 1-CLAUSE BRIDGES (ZERO HARD AUDIO CUTS & ZERO ROBOTIC RASHIFAL PHRASING!):**
+  - End EVERY utility beat with a natural 4–7 word spoken handoff into the next beat (Weather -> Bullion: *"Now check today's Kolkata gold rates."*; Bullion -> Markets: *"And before markets move, check Dalal Street."*; Markets -> Outro: *"Before we go, one quick question for you."*).
+  - On Rashifal, NEVER use textbook bridges like `"Moving forward to..."` or `"Rounding off with..."`, always write times as crisp digits (`7:30–9:00 AM`, never `"seven-thirty"`), and NEVER truncate `hero_stat` (write `"RAHU 7:30–9:00 AM"`).
+  - Use **STRICTLY 0, 2, or 4** rows in `visual_stats` (NEVER 3) and NEVER print raw NSE tickers (`BHARTIARTL` -> `Bharti Airtel`).
 - **STRICT AUDIO-TO-WIDGET SYNC ON MARKETS:** Speak the exact #1 `BUY` stock (with `buy_zone_inr` & `near_term_target_inr`) and #1 `AVOID` stock (with `current_price_inr`) from `LIVE_GROUNDING_DATA`!
 
-### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS — STRICTLY ABOUT TODAY'S STORY #1, ZERO COPIED EXAMPLES!):
-- `your_voice_debate_cta` MUST be strictly about **TODAY'S Story #1 (`{deep_news_list[0].get('category_slug', '')}`)** — NEVER copy example questions like *"urban congestion fees / metro lines / public buses"* from the examples below!
-- `MEERA` asks `your_voice_debate_cta` in plain local English; `ANANYA` promotes our other shows naturally: *"{next_promo}"*
-- **STRICTLY BANNED:** NEVER say `"vote in comments"`, `"cast your vote in our comments"`, or `"drop a comment"`—and NEVER put `VOTE IN COMMENTS` in `hero_stat`!
-- Put **2 concrete A/B stances** in `outro_beat.screen_bullets` (e.g. `["A: BAN ROAD RALLIES", "B: STRICT POLICE ESCORT"]` — NEVER lazy `A: YES IT DOES` / `B: NO IT DOES NOT`!).
+### 4. OUTRO (`outro_beat` — 34–46 WORDS ACROSS 2 TURNS — PLAIN KOLKATA TALK, ZERO TEXTBOOK JARGON!):
+- `your_voice_debate_cta` MUST be ONE blunt, everyday middle-class question about **TODAY'S Story #1 (`{deep_news_list[0].get('category_slug', '')}`)** — NEVER write economics-exam wording like *"strict domestic tariff caps"*!
+- `MEERA` asks `your_voice_debate_cta` in warm Kolkata English; `ANANYA` promotes our other shows naturally: *"{next_promo}"*
+- **STRICTLY BANNED:** NEVER say `"vote in comments"`, `"cast your vote in our comments"`, or `"drop a comment"`—and NEVER put `VOTE IN COMMENTS` or generic `WHAT'S YOUR TAKE?` in `screen_headline`!
+- Put **2 punchy everyday A/B choices** (2–4 words each) in `outro_beat.screen_bullets` (e.g. `["A: CAP AIRFARES NOW", "B: LET AIRLINES DECIDE"]`).
 
 ### 4B. STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):
 - Proofread EVERY word in `bulletin_title`, `lead_boom_catchphrase`, `intro_beat`, `utility_segments`, and `outro_beat` (`screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`) letter-by-letter!
@@ -4334,85 +4621,45 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       ]
       compact_show_briefs.append(br_copy)
 
-    core_stage2_block = f"""
-Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} ordered entries inside `top_stories`** (numbered `story_rank: 1` through `{expected_segments}` — NEVER stop at 5!) targeting **{cfg['word_min']} to {cfg['word_max']} spoken words** total (under **{cfg['max_seconds']} seconds**).
-- **UNHURRIED CONVERSATIONAL DEPTH + PLAIN KOLKATA ENGLISH:** Mix snappy 5–8 word reactions with rich 14–20 word step-by-step explanations, spoiler-free film/OTT takes, route details, and stories (**5 to 7 turns per beat**, ~75–95 words per beat) so every segment feels complete and hits the full runtime cleanly!
-- **ALWAYS populate `dialogue_turns`, synced `narration`, situational `sfx_cue`, AND 2–3 plain `card_takeaways` (5–9 words each) on all segment beats (and 1 crisp 5–8 word sub-line on `intro_beat.card_takeaways`).**
-
-{special_instructions}
-"""
+    split_n = 4 if edition_slot == "PINK_BULLETIN" else 3
+    second_n = expected_segments - split_n
     if edition_slot == "PINK_BULLETIN":
       bty_sub, bty_excl = resolve_pink_beauty_subtopic(live_grounding_data.get("todays_bone_blueprint") or {})
-      show_ex_parts = [
+      ex_part1 = [
           format_section_examples("step2_pink_bulletin", "BEAUTY_WEATHER", seed=f"{edition_id}:BEAUTY_WEATHER", state=ex_state, subtopic_filter=bty_sub, exclude_subtopics=bty_excl),
-          *[
-              format_section_examples("step2_pink_bulletin", sk, seed=f"{edition_id}:{sk}", state=ex_state)
-              for sk in ("FASHION", "BEAUTY_GLOBAL", "LADIES_GYM", "EATING_HABITS", "SELFIE", "OTT_CINEMA_PINK", "ANIME_PINK", "WOMEN_WINS", "OUTRO_PINK")
-          ],
+          *[format_section_examples("step2_pink_bulletin", sk, seed=f"{edition_id}:{sk}", state=ex_state) for sk in ("FASHION", "BEAUTY_GLOBAL", "LADIES_GYM")],
+      ]
+      ex_part2 = [
+          format_section_examples("step2_pink_bulletin", sk, seed=f"{edition_id}:{sk}", state=ex_state)
+          for sk in ("EATING_HABITS", "SELFIE", "OTT_CINEMA_PINK", "ANIME_PINK", "WOMEN_WINS", "OUTRO_PINK")
       ]
     else:
-      show_ex_parts = [
+      ex_part1 = [
           format_section_examples("step2_owls_box", ok, seed=f"{edition_id}:{ok}", state=ex_state)
-          for ok in ("OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
+          for ok in ("OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS")
       ]
-    show_examples_block = (
-        f"\n### SEGMENT-MATCHED {edition_slot} EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n"
-        + "\n\n".join(p for p in show_ex_parts if p)
-        + "\n"
-    )
-    call2_prompt = f"""
-You are the Showrunner, Lead Scriptwriter & Voice/Audio Director for **{show_name}** (`{edition_slot}`).
-Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Direction** for **{show_name}** ({edition_date_display} | {edition_id}).
+      ex_part2 = [
+          format_section_examples("step2_owls_box", ok, seed=f"{edition_id}:{ok}", state=ex_state)
+          for ok in ("WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
+      ]
 
-{core_stage2_block}
-
+    shared_show_rules = f"""
+{special_instructions}
 {evergreen_block}
-
 {RETENTION_3S_20S_60S_RULE}
-
 {BENGALI_MOULD_AND_WEIGHTING_RULE}
-
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 
-### RANDOMIZED CONVERSATIONAL PIVOTS FOR TODAY'S EPISODE (NO "WAIT..." / "HOLD ON..." SPAM!):
-- Spread these fresh pivots organically across your segments (never reuse any pivot twice, and use `"Wait"` or `"Hold on"` AT MOST ONCE across the entire show):
-  {json.dumps(pick_randomized_pivots(f"{edition_id}:show", count=14), ensure_ascii=False)}
-
-### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH & DAILY-CONTINUITY RULES:
-- **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"feels like ages"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"on our portal"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"botanical brilliance"*, *"minimalist aesthetic"*, *"understated elegance"*, *"like, share, or tag a friend"*, *"drop a comment below"*, or *"over chai"*.
-- **BBC-STYLE FRAME-1 HERO:** Set `lead_boom_catchphrase` to **2 to 4 GIANT ALL-CAPS WORDS** (under 26 chars) and put **1 crisp 5–8 word sub-line** in `intro_beat.card_takeaways`.
-- **NEVER COPY `bone_categories` INTO `screen_headline` (ZERO `X & Y` TEXTBOOK LABELS!):** Treat `todays_bone_blueprint.bone_categories` as internal topic directions ONLY—NEVER write dry chapter labels like `"Footwear & All-Day Comfort"`, `"Portraits & Natural Lighting"`, `"Upper-Body Tone & Posture"`, `"Intimate Skin Comfort In Winter"`, `"High-Protein Vegetarian Dinner"`, or `"<Title> On Netflix"`. Rewrite EVERY beat's `screen_headline` into a blunt 2–6 word scroll-stopping hook (`"STOP TORTURING YOUR FEET"`, `"DITCH RING LIGHTS. USE A WINDOW."`, `"KILL THAT SLOUCH IN 5 MINS"`, `"WINTER RASH? BLAME YOUR FABRIC"`, `"THINK VEG HAS NO PROTEIN?"`, `"MEGAVERSE: BINGE OR TIME WASTE?"`).
-- **CRISP DIGITS & SINGLE-PHRASE `highlight_words`:** Use exact digits/symbols on cards (`8.5/10`, `45° LIGHT`, `19.6°C`), copy `highlight_words` verbatim from `screen_headline`, and highlight ONLY the **1–2 tension/verdict words** (e.g. `["STOP", "TORTURING"]`, `["TIME", "WASTE"]` — NEVER flat nouns on both lines!).
-- **STRICT ZERO-TYPO SPELLING AUDIT (MANDATORY BEFORE OUTPUT):** Proofread EVERY word in `bulletin_title`, `lead_boom_catchphrase`, `screen_headline`, `screen_bullets`, `card_takeaways`, `hero_stat`, `visual_stats`, and `dialogue_turns` letter-by-letter! ZERO typos, ZERO stray letters (never `SFAVOURITE`, never `RETRY` when you mean `REWATCH`), ZERO misspelled movie/anime/person/place names (copy exact spellings verbatim from `SOURCE BRIEFS`), and ZERO doubled words!
-- **VOICE ACTING & BGM:** Set explicit `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and situational `sfx_cue` on EVERY beat.
-- **SYNCED PACKAGING FIELDS:** Set punchy `bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, and relatable plain-English `your_voice_debate_cta` (with concrete A:/B: stances in `outro_beat.screen_bullets`—NEVER `A: YES IT DOES`).
-
+### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH, BENTO SYMMETRY & SPELLING RULES:
+- **UNHURRIED CONVERSATIONAL DEPTH:** **5 to 7 natural turns per beat** (~75–95 words per beat), synced `narration`, situational `sfx_cue`, **2–3 plain `card_takeaways`** (5–9 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!).
+- **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"drop a comment below"*, or *"over chai"*.
+- **NEVER COPY `bone_categories` INTO `screen_headline`:** Rewrite EVERY beat's `screen_headline` into a blunt 2–5 word scroll-stopping hook (ZERO dry `X & Y` or `<Title> On Netflix` labels!).
+- **VOICE ACTING & ZERO TYPOS:** Set `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and `sfx_cue`. Proofread every word and proper noun verbatim from `SOURCE BRIEFS`.
 {global_ex_rules}
-{show_examples_block}
-### STRICT 14-DAY ANTI-REPEAT MEMORY (ZERO REPEATS ACROSS EPISODES):
-NEVER repeat ANY beauty ritual, fashion color combo, selfie angle, OTT/anime title, travel spot, comeback hero, woman achiever, or home remedy already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below!
-
-RECENTLY_AIRED_DO_NOT_REPEAT:
-{json.dumps(recently_aired_history, ensure_ascii=False)}
-
-SOURCE BRIEFS WITH VERIFIED MULTI-SOURCE EXCERPTS (FROM CALL 1):
-{json.dumps(compact_show_briefs, ensure_ascii=False)}
-
-LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHER):
-{json.dumps(live_grounding_data, ensure_ascii=False)}
 """
-    print(f"[{edition_id}] GEMINI CALL 2/2: Local Adda Articulation, Banter & Multi-Voice Direction...", flush=True)
-    rashi_checks_owls = [0]
-    length_checks_show = [0]
-    dialogue_checks_show = [0]
-    achiever_checks_show = [0]
-    title_checks_show = [0]
-    hook_title_checks_show = [0]
-    repeat_checks_show = [0]
-    intro_checks_show = [0]
-    min_spoken_words = int(cfg["word_min"] * 0.78)
+
     bone_cat_indexed = [
         (str(v).strip().lower(), normalize_tokens(str(v).strip()))
         for v in ((live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}).values()
@@ -4427,128 +4674,62 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
         r"SKINCARE\s+TIPS|BEAUTY\s+TIPS|GYM\s+TIPS|FASHION\s+TIPS|STYLING\s+TIPS|ROUTINE\s+GUIDE)\b",
         re.I,
     )
-
     _ph_re_show = re.compile(r"\[(?:Full Name|Exact |Use verified)[^\]]*\]|[\u0980-\u09FF]", re.I)
+    generic_ott_hl_re = re.compile(
+        r"^(?:ANIME\s+HIT|OTT\s+HIT|SLEEPER\s+HIT|BINGE\s+IT|MUST\s+WATCH|\d+(?:\.\d+)?/10\s+(?:BINGE|STREAM|MUST|ANIME|WORTH))",
+        re.I,
+    )
+    vague_speech_re = re.compile(
+        r"\b(this\s+new\s+action\s+thriller\s+hit|this\s+bengali\s+thriller|this\s+quiet\s+himalayan\s+village|"
+        r"this\s+hidden\s+gem\s+in\s+the\s+northeast|this\s+athlete'?s\s+story)\b",
+        re.I,
+    )
 
-    def _validate_show(d: dict) -> bool:
-      stories_out = d.get("top_stories") or []
-      if len(stories_out) < expected_segments:
-        print(
-            f"[Step 2 | Segment Check] Returned {len(stories_out)}/{expected_segments} segments in top_stories; retrying...",
-            flush=True,
-        )
+    def _validate_show_half(segs_out: list, need_cnt: int, min_w_half: int, counters: dict, check_part2_extras: bool = False) -> bool:
+      if len(segs_out) < need_cnt:
+        print(f"[Step 2 | Segment Check] Returned {len(segs_out)}/{need_cnt} segments; retrying...", flush=True)
         return False
-      if _ph_re_show.search(json.dumps(d, ensure_ascii=False)):
+      if _ph_re_show.search(json.dumps(segs_out, ensure_ascii=False)):
         print("[Step 2 | Placeholder Guard] Literal bracket placeholder detected; retrying...", flush=True)
         return False
-      repeats = find_evergreen_repeats(d, edition_slot=edition_slot)
-      if repeats and repeat_checks_show[0] < 2:
-        repeat_checks_show[0] += 1
-        print(
-            f"[Step 2 | Anti-Repeat] Blocked repeated evergreen item(s): {repeats} — retrying ({repeat_checks_show[0]}/2)...",
-            flush=True,
-        )
+      repeats = find_evergreen_repeats({"segments": segs_out}, edition_slot=edition_slot)
+      if repeats and counters["repeat"] < 2:
+        counters["repeat"] += 1
+        print(f"[Step 2 | Anti-Repeat] Blocked repeated evergreen item(s): {repeats} — retrying ({counters['repeat']}/2)...", flush=True)
         return False
 
-      # Hard Multi-Voice Dialogue Guard: block 1-turn-per-beat stubs (e.g. 16 beats with only 16 turns!)
-      seg_beats = [b_item for seg in stories_out for b_item in (seg.get("beats") or [])]
+      seg_beats = [b_item for seg in segs_out for b_item in (seg.get("beats") or [])]
       total_seg_turns = sum(len(b_item.get("dialogue_turns") or []) for b_item in seg_beats)
       avg_turns = total_seg_turns / max(1, len(seg_beats))
-      if avg_turns < 3.0 and dialogue_checks_show[0] < 6:
-        dialogue_checks_show[0] += 1
-        print(
-            f"[Step 2 | Dialogue Depth Check] Only {total_seg_turns} turns across {len(seg_beats)} segment beats "
-            f"(avg {avg_turns:.1f} < 3.0; need real multi-voice banter, attempt {dialogue_checks_show[0]}/6)...",
-            flush=True,
-        )
+      if avg_turns < 3.0 and counters["dialogue"] < 5:
+        counters["dialogue"] += 1
+        print(f"[Step 2 | Dialogue Depth Check] Only {total_seg_turns} turns across {len(seg_beats)} beats (avg {avg_turns:.1f} < 3.0); retrying...", flush=True)
         return False
 
-      # Count all spoken words across intro + segments + outro (dedicated 6-attempt budget, never shared!)
-      all_b = [d.get("intro_beat") or {}, d.get("outro_beat") or {}] + seg_beats
-      spoken_words = 0
-      for b_item in all_b:
-        turns_b = b_item.get("dialogue_turns") or []
-        if turns_b:
-          spoken_words += sum(len(str(t.get("line", "")).split()) for t in turns_b)
-        else:
-          spoken_words += len(str(b_item.get("narration", "")).split())
-      if spoken_words < min_spoken_words and length_checks_show[0] < 6:
-        length_checks_show[0] += 1
-        print(
-            f"[Step 2 | Runtime Check] Script too short ({spoken_words}w < {min_spoken_words}w for full 8-10 min show; "
-            f"retrying, attempt {length_checks_show[0]}/6)...",
-            flush=True,
-        )
+      spoken_words = sum(
+          sum(len(str(t.get("line", "")).split()) for t in (b_item.get("dialogue_turns") or [])) or len(str(b_item.get("narration", "")).split())
+          for b_item in seg_beats
+      )
+      if spoken_words < min_w_half and counters["length"] < 5:
+        counters["length"] += 1
+        print(f"[Step 2 | Runtime Check] Half too short ({spoken_words}w < {min_w_half}w); retrying ({counters['length']}/5)...", flush=True)
         return False
 
-      if edition_slot == "PINK_BULLETIN" and achiever_checks_show[0] < 2:
-        bonus_seg = stories_out[-1]
-        bonus_spoken = " ".join(
-            str(t.get("line", ""))
-            for b_item in (bonus_seg.get("beats") or [])
-            for t in (b_item.get("dialogue_turns") or [])
-        )
-        bonus_subj = " ".join(
-            str(b_item.get("primary_subject", "")) for b_item in (bonus_seg.get("beats") or [])
-        ).strip()
-        # Only enforce spoken name check when Segment #8 actually features a named person (not generic career/rights topics!)
-        _topic_words = {
-            "bonus", "woman", "women", "achiever", "project", "story", "india", "indian", "growth",
-            "gujarat", "bengal", "kolkata", "bihar", "transforms", "anganwadi", "founder", "career",
-            "switches", "switch", "restarts", "restart", "hospital", "violence", "safety", "rights",
-            "money", "salary", "finance", "workplace", "startup", "business", "leader", "health",
-            "mental", "break", "gap", "legal", "work", "tips", "guide", "hacks", "craft", "kashmiri",
-            "doctor", "scientist", "coach", "village", "rural", "local", "wins", "award", "audit",
-        }
-        person_matches = re.findall(r"\b(?:Dr\.?\s+)?([A-Z][a-z]{2,})\s+([A-Z][a-z]{2,})\b", bonus_subj)
-        person_names = [
-            f"{fn} {ln}" for fn, ln in person_matches
-            if fn.lower() not in _topic_words and ln.lower() not in _topic_words
-        ]
-        if person_names and not any(part.lower() in bonus_spoken.lower() for part in person_names[0].split()):
-          achiever_checks_show[0] += 1
-          print(
-              f"[Step 2 | Completeness Check] Bonus achiever ({person_names[0]}) missing from spoken dialogue; retrying ({achiever_checks_show[0]}/2)...",
-              flush=True,
-          )
-          return False
-
-      generic_ott_hl_re = re.compile(
-          r"^(?:ANIME\s+HIT|OTT\s+HIT|SLEEPER\s+HIT|BINGE\s+IT|MUST\s+WATCH|\d+(?:\.\d+)?/10\s+(?:BINGE|STREAM|MUST|ANIME|WORTH))",
-          re.I,
-      )
-      vague_speech_re = re.compile(
-          r"\b(this\s+new\s+action\s+thriller\s+hit|this\s+bengali\s+thriller|this\s+quiet\s+himalayan\s+village|"
-          r"this\s+hidden\s+gem\s+in\s+the\s+northeast|this\s+athlete'?s\s+story)\b",
-          re.I,
-      )
-      for seg in stories_out:
+      for seg in segs_out:
         s_reg = str(seg.get("region", "")).upper()
         for b_item in seg.get("beats") or []:
           b_reg = str(b_item.get("beat_region") or s_reg).upper()
           hl_str = str(b_item.get("screen_headline") or "").strip()
           sp_str = " ".join(str(t.get("line", "")) for t in (b_item.get("dialogue_turns") or []))
           if b_reg in ("OTT", "ANIME") and (generic_ott_hl_re.search(hl_str) or vague_speech_re.search(sp_str)):
-            if title_checks_show[0] < 3:
-              title_checks_show[0] += 1
-              print(
-                  f"[Step 2 | Named Title Check] Generic OTT/Anime headline or dialogue detected ('{hl_str}'); regenerating ({title_checks_show[0]}/3)...",
-                  flush=True,
-              )
-              return False
-          if b_reg in ("TRAVEL", "COMEBACK") and vague_speech_re.search(sp_str):
-            if title_checks_show[0] < 3:
-              title_checks_show[0] += 1
-              print(
-                  f"[Step 2 | Named Entity Check] Vague anonymous {b_reg} narration detected; regenerating ({title_checks_show[0]}/3)...",
-                  flush=True,
-              )
+            if counters["title"] < 3:
+              counters["title"] += 1
+              print(f"[Step 2 | Named Title Check] Generic OTT/Anime headline ('{hl_str}'); retrying ({counters['title']}/3)...", flush=True)
               return False
 
-      # Reject dry 'X & Y', '<Title> On Netflix', or copied bone_categories textbook labels on Pink Bulletin & Owl's Box
-      if hook_title_checks_show[0] < 3:
+      if counters["hook"] < 3:
         dry_hls = []
-        for seg in stories_out:
+        for seg in segs_out:
           for b_item in seg.get("beats") or []:
             hl_str = str(b_item.get("screen_headline") or "").strip()
             if not hl_str or re.search(r"[?!:]", hl_str):
@@ -4558,39 +4739,120 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
                 len(hl_tok & b_tok) >= 2 or _fast_headlines_match(hl_low, hl_tok, b_low, b_tok, threshold=0.52)
                 for b_low, b_tok in bone_cat_indexed
             )
-            if (
-                is_bone_copy
-                or re.search(r"\s&\s", hl_str)
-                or dry_show_platform_re.search(hl_str)
-                or dry_show_textbook_re.search(hl_str)
-            ):
+            if is_bone_copy or re.search(r"\s&\s", hl_str) or dry_show_platform_re.search(hl_str) or dry_show_textbook_re.search(hl_str):
               dry_hls.append(hl_str)
         if dry_hls:
-          hook_title_checks_show[0] += 1
-          print(
-              f"[Step 2 | Show Title Hook Guard] Blocked dry/textbook title(s) {dry_hls[:3]}; "
-              f"retrying for punchy hooks ({hook_title_checks_show[0]}/3)...",
-              flush=True,
-          )
+          counters["hook"] += 1
+          print(f"[Step 2 | Show Title Hook Guard] Blocked dry title(s) {dry_hls[:3]}; retrying ({counters['hook']}/3)...", flush=True)
           return False
 
-      if edition_slot == "OWLS_BOX":
-        missing = find_missing_rashis(stories_out)
-        if missing:
-          rashi_checks_owls[0] += 1
-          print(f"[Step 2 | Owl's Box Rashifal Check] Missing signs: {missing} (attempt {rashi_checks_owls[0]}/3)", flush=True)
-          if rashi_checks_owls[0] < 3:
-            return False
+      if check_part2_extras and edition_slot == "OWLS_BOX":
+        missing = find_missing_rashis(segs_out)
+        if missing and counters["rashi"] < 3:
+          counters["rashi"] += 1
+          print(f"[Step 2 | Owl's Box Rashifal Check] Missing signs: {missing} ({counters['rashi']}/3)", flush=True)
+          return False
       return True
 
-    package_data = call_gemini_structured(
+    # --- CALL 2A (PART 1): SEGMENTS 1..split_n ONLY ---
+    half1_min_w = int(cfg["word_min"] * 0.36)
+    p1_ex_block = "\n### PART 1 EXAMPLES (FRAMING ONLY):\n" + "\n\n".join(p for p in ex_part1 if p) + "\n"
+    call2_part1_prompt = f"""
+You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
+Write **ONLY Part 1 — Segments #1 through #{split_n}** (`story_rank: 1` to `{split_n}`) inside `segments` (do NOT write intro, outro, or Segments #{split_n + 1}–#{expected_segments} yet!).
+End Segment #{split_n}'s final turn with a natural conversational bridge into Segment #{split_n + 1}.
+
+{shared_show_rules}
+{p1_ex_block}
+### PIVOTS FOR PART 1:
+{json.dumps(pick_randomized_pivots(f"{edition_id}:show_p1", count=7), ensure_ascii=False)}
+
+RECENTLY_AIRED_DO_NOT_REPEAT:
+{json.dumps(recently_aired_history[:40], ensure_ascii=False)}
+
+SOURCE BRIEFS:
+{json.dumps(compact_show_briefs, ensure_ascii=False)}
+
+LIVE GROUNDING DATA:
+{json.dumps(live_grounding_data, ensure_ascii=False)}
+"""
+    p1_cnt = {"repeat": 0, "dialogue": 0, "length": 0, "title": 0, "hook": 0, "rashi": 0}
+    print(f"[{edition_id}] GEMINI CALL 2A/2 ({show_name} Part 1: Segments 1-{split_n})...", flush=True)
+    part1_res = call_gemini_structured(
         keys=keys,
-        prompt=call2_prompt,
-        schema_cls=BroadcastPackage,
-        validator_fn=_validate_show,
-        stage_label="Gemini Call 2 - Articulation",
-        temperature=0.55,
+        prompt=call2_part1_prompt,
+        schema_cls=ShowFirstHalfBatch,
+        validator_fn=lambda d: _validate_show_half(d.get("segments") or [], split_n, half1_min_w, p1_cnt, False),
+        stage_label=f"Gemini Call 2A - {show_name} Part 1 (Segs 1-{split_n})",
+        temperature=0.52,
     )
+    segs_part1 = list(part1_res["segments"])[:split_n]
+
+    # --- CALL 2B (PART 2): SEGMENTS (split_n+1)..expected_segments + OUTRO + PACKAGING ---
+    part1_recap = [
+        {
+            "rank": s.get("story_rank"),
+            "region": s.get("region"),
+            "headline": (s.get("beats") or [{}])[0].get("screen_headline", ""),
+            "closing_line": ((s.get("beats") or [{}])[-1].get("dialogue_turns") or [{}])[-1].get("line", ""),
+        }
+        for s in segs_part1
+    ]
+    half2_min_w = int(cfg["word_min"] * 0.34)
+    p2_ex_block = "\n### PART 2 EXAMPLES (FRAMING ONLY):\n" + "\n\n".join(p for p in ex_part2 if p) + "\n"
+    call2_part2_prompt = f"""
+You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
+Continue seamlessly from Part 1 (already scripted below) and write **ONLY Part 2 — Segments #{split_n + 1} through #{expected_segments}** (`story_rank: {split_n + 1}` to `{expected_segments}`) + **`outro_beat`** + packaging fields (`bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, `your_voice_debate_cta`, `social_caption`).
+Do NOT repeat Segments 1–{split_n} and do NOT include `"Save this reel"` in Part 2 (already placed in Segment #1)!
+
+### PART 1 ALREADY SCRIPTED (CONTINUE DIRECTLY FROM SEGMENT #{split_n}'S CLOSING LINE!):
+{json.dumps(part1_recap, ensure_ascii=False)}
+
+{shared_show_rules}
+{p2_ex_block}
+### PIVOTS FOR PART 2:
+{json.dumps(pick_randomized_pivots(f"{edition_id}:show_p2", count=7), ensure_ascii=False)}
+
+RECENTLY_AIRED_DO_NOT_REPEAT:
+{json.dumps(recently_aired_history[:40], ensure_ascii=False)}
+
+SOURCE BRIEFS:
+{json.dumps(compact_show_briefs, ensure_ascii=False)}
+
+LIVE GROUNDING DATA:
+{json.dumps(live_grounding_data, ensure_ascii=False)}
+"""
+    p2_cnt = {"repeat": 0, "dialogue": 0, "length": 0, "title": 0, "hook": 0, "rashi": 0}
+    print(f"[{edition_id}] GEMINI CALL 2B/2 ({show_name} Part 2: Segments {split_n + 1}-{expected_segments} + Outro)...", flush=True)
+    part2_res = call_gemini_structured(
+        keys=keys,
+        prompt=call2_part2_prompt,
+        schema_cls=ShowSecondHalfAndPackagingBatch,
+        validator_fn=lambda d: bool(d.get("outro_beat")) and _validate_show_half(d.get("segments") or [], second_n, half2_min_w, p2_cnt, True),
+        stage_label=f"Gemini Call 2B - {show_name} Part 2 (Segs {split_n + 1}-{expected_segments} + Outro)",
+        temperature=0.52,
+    )
+    segs_part2 = list(part2_res["segments"])[:second_n]
+
+    package_data = {
+        "bulletin_title": part2_res["bulletin_title"],
+        "lead_boom_catchphrase": part2_res["lead_boom_catchphrase"],
+        "lead_teaser_summary": part2_res["lead_teaser_summary"],
+        "your_voice_debate_cta": part2_res["your_voice_debate_cta"],
+        "social_caption": part2_res["social_caption"],
+        "intro_beat": {
+            "beat_number": 1, "card_style": "HOOK_CARD", "emotion": "COZY_INTIMATE",
+            "voice_rate": "+0%", "voice_pitch": "+0Hz",
+            "bgm_mood": "AMBIENT_NIGHT" if edition_slot == "OWLS_BOX" else "CULINARY_LIFESTYLE",
+            "hero_stat": "HIGHLIGHTS", "highlight_words": ["HIGHLIGHTS"], "camera_angle": "WIDE_STUDIO",
+            "screen_tag": show_name, "screen_headline": "HIGHLIGHTS", "screen_bullets": [],
+            "card_takeaways": [], "visual_stats": [], "narration": "", "dialogue_turns": [],
+        },
+        "top_stories": segs_part1 + segs_part2,
+        "outro_beat": part2_res["outro_beat"],
+        "held_for_tomorrow_achievement": part2_res.get("held_for_tomorrow_achievement", ""),
+        "ticker_items": slate_data.get("ticker_items", []),
+    }
 
   package_data["edition_id"] = edition_id
   package_data["edition_slot"] = edition_slot
@@ -4643,38 +4905,37 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
 
   package_data["top_stories"] = ordered_segments
 
-  # Dedicated Call 2C: ALWAYS author the standalone 1:20-1:30 Headlines Mini-Reel directly from finalized segments (exact 1:1 card sync!)
+  # Dedicated Call 2C: ZERO-DELAY 0:00.0 Headlines/Highlights Mini-Reel (Turn 0 = Segment #1 immediately; eased 50-65s for Pink/Owls!)
   def _build_dedicated_headlines_mini_reel():
     n_segs = len(ordered_segments)
-    expected_turns = n_segs + 2  # Turn 0 (mood) + Turns 1..N (1 per segment) + Turn N+1 (launch)
+    expected_turns = n_segs + 1  # Turns 0..N-1 = Segments 1..N (instant 0:00.0 hook!), Turn N = crisp launch into post-headlines bumper
+    is_casual_show = edition_slot in ("PINK_BULLETIN", "OWLS_BOX")
     if edition_slot == "PINK_BULLETIN":
       cast_lbl = "alternating NANDINI and SOHINI (voice_accent='INDIA' ONLY)"
-      turn0_hint = "Relatable Kolkata afternoon mood + 'Let's check what made today's headlines.' (sfx_cue='chime')"
-      bgm_default = "CULINARY_LIFESTYLE"
-      hl_default = "PINK HEADLINES"
+      bgm_default, hl_default, dur_lbl = "CULINARY_LIFESTYLE", "TODAY'S PICKS", "50–65 second Highlights Teaser"
+      min_w, max_w = 115, 165
+      per_seg_min, per_seg_max = max(13, int(115 / max(1, n_segs))), max(19, int(148 / max(1, n_segs)))
     elif edition_slot == "OWLS_BOX":
       cast_lbl = "rotating SHREYA, KOEL, MOHUA, and RIYA (voice_accent='INDIA' ONLY)"
-      turn0_hint = "Tired after-work Kolkata night mood + 'Before we crash, let's check what made tonight's headlines.' (sfx_cue='crickets')"
-      bgm_default = "AMBIENT_NIGHT"
-      hl_default = "STILL AWAKE? HEADLINES."
+      bgm_default, hl_default, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "50–65 second Highlights Teaser"
+      min_w, max_w = 110, 160
+      per_seg_min, per_seg_max = max(15, int(108 / max(1, n_segs))), max(22, int(142 / max(1, n_segs)))
     elif edition_slot == "EVENING":
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      turn0_hint = "Unwinding after a long Kolkata day + 'Before dinner, let's check what made our headlines.' (sfx_cue='sigh')"
-      bgm_default = "BREAKING_TENSION"
-      hl_default = "EVENING HEADLINES"
+      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "EVENING HEADLINES", "1:20–1:30 Headlines Mini-Reel"
+      min_w, max_w = 180, 250
+      per_seg_min, per_seg_max = max(21, int(175 / max(1, n_segs))), max(28, int(225 / max(1, n_segs)))
     else:
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      turn0_hint = "Sleepy wake-up jab + 'Good morning... wait, what's even good about this morning? Let's check what made our headlines.' (sfx_cue='alarm')"
-      bgm_default = "BREAKING_TENSION"
-      hl_default = "TODAY'S HEADLINES"
+      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "TODAY'S HEADLINES", "1:20–1:30 Headlines Mini-Reel"
+      min_w, max_w = 180, 250
+      per_seg_min, per_seg_max = max(18, int(175 / max(1, n_segs))), max(25, int(225 / max(1, n_segs)))
 
-    per_seg_min = max(19, int(175 / max(1, n_segs)))
-    per_seg_max = max(26, int(215 / max(1, n_segs)))
     seg_briefs = []
     for s_i, st in enumerate(ordered_segments, start=1):
       b0 = (st.get("beats") or [{}])[0]
       seg_briefs.append({
-          "turn_index": s_i,
+          "turn_index": s_i - 1,
           "segment_rank": s_i,
           "region": st.get("region", ""),
           "category": st.get("category", ""),
@@ -4683,24 +4944,20 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
       })
 
     intro_prompt = f"""
-You are producing the **1:20–1:30 standalone "HEADLINES" Mini-Reel** (`VisualBeat`) for **{show_name}** ({edition_slot} | {edition_date_display}).
-Treat this intro as a self-contained 90-second viral trailer that hooks cold scrollers and pulls them straight into Segment #1.
+You are producing the **ZERO-DELAY {dur_lbl}** (`VisualBeat`) for **{show_name}** ({edition_slot} | {edition_date_display}).
+**CRITICAL 0:00 RETENTION LAW:** ZERO greetings, ZERO *"Good morning"*, ZERO *"It's been a long day"*, ZERO *"Let's check tonight's headlines"*! Frame 1 (`0:00.0`) lands directly on Card 01 with Segment #1's sharpest hook!
 
 ### STRICT STRUCTURAL & LENGTH CONTRACT (NON-NEGOTIABLE):
-- Emit **EXACTLY {expected_turns} turns** inside `dialogue_turns` and **195 to 235 total spoken words** across all turns (so with 0.44s open-air SFX hits between headlines, runtime lands squarely at **1:20–1:30**).
+- Emit **EXACTLY {expected_turns} turns** inside `dialogue_turns` and **{min_w} to {max_w} total spoken words** across all turns.
 - **CAST:** {cast_lbl}.
-- **Turn 0 (12–16 words):** {turn0_hint}
-- **Turns 1 to {n_segs} (ONE dedicated turn per segment in EXACT forward order 1..{n_segs} — {per_seg_min} to {per_seg_max} words EACH!):**
-  - Turn `k` MUST cover **ONLY** `segment_rank == k` from `FINALIZED SEGMENTS` below so falling Card `0k` matches the spoken headline 1:1 (NEVER combine two segments into one turn, NEVER skip a segment, NEVER reorder!).
-  - Write each headline turn as a **2-part blade**:
-    1. **Sentence 1:** Drop the segment's exact punchy `screen_headline` angle naturally (strip `:P` from speech) with sharp Kolkata attitude.
-    2. **Sentence 2:** Twist the knife with ONE concrete unresolved curiosity sting or ironic contrast that makes viewers stay for the deep dive (never give away the whole answer!).
-  - Tag EVERY turn with a bold, distinct literal `sfx_cue` (`alarm`, `sigh`, `heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `steam_engine`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement` — NEVER repeat the same `sfx_cue` on consecutive turns, NEVER tag metaphors!).
-- **Turn {n_segs + 1} (12–16 words, `sfx_cue: "whoosh"`):** High-energy launch directly into Segment #1 (*"Stay locked in—Story one breaks right now."*). ZERO "Save" ask here!
+- **Turns 0 to {n_segs - 1} (ONE dedicated turn per segment in EXACT forward order 1..{n_segs} — {per_seg_min} to {per_seg_max} words EACH!):**
+  - Turn `k` (`0`-indexed) MUST cover **ONLY** `segment_rank == k + 1` from `FINALIZED SEGMENTS` below so falling Card `0(k+1)` syncs 1:1 with audio (Turn 0 = Segment #1 at `0:00.0`, Turn 1 = Segment #2, ..., Turn {n_segs - 1} = Segment #{n_segs}).
+  - Write each turn as a crisp 2-part scroll-stopper: Part 1 lands the segment's raw human stake (Middle Class -> Fear, Investors -> Trap, Voters -> Revenge, Women -> Youth, Homemakers -> Feminism, Workers -> Pleasure, Students -> Money, Night Scrollers -> bold adult tension, Parents -> A Break — NEVER speak these labels aloud!); Part 2 leaves an unresolved sting so viewers stay for the full breakdown!
+  - Tag EVERY turn with a distinct literal `sfx_cue` (`heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement`, `impact`, `whoosh` — NEVER repeat consecutive `sfx_cue`s, NEVER tag metaphors, NEVER tag `steam_engine` unless it's a train/metro story!).
+- **Turn {n_segs} (8–12 words, `sfx_cue: "whoosh"`):** Crisp launch straight into the post-headlines bumper (*"Full breakdown starts right now."*). ZERO "Save" ask here!
 
-- **HIT THE RAW DESIRE NERVE:** Frame every 2-sentence headline teaser around the raw trigger that stops the scroll (Middle Class -> Fear, Investors -> Trap, Voters -> Revenge/Accountability, Women -> Youth, Homemakers -> Feminism, Workers -> Pleasure, Students -> Money, Night Scrollers -> bold/unfiltered adult tension, Parents -> A Break) — NEVER speak these labels aloud!
-Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["HEADLINES"]`, `card_takeaways: ["90-second headlines before deep dives"]`.
-Write crisp, razor-sharp Kolkata Indian English with expressive punctuation (`...`, `—`, `?!`, `?`, `!`).
+Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["HEADLINES"]`, `card_takeaways: ["{dur_lbl}"]`.
+Write clean, grammatically spotless Kolkata Indian English with expressive punctuation (`...`, `—`, `?!`, `?`, `!`).
 
 FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
 {json.dumps(seg_briefs, ensure_ascii=False)}
@@ -4710,20 +4967,24 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
       w_cnt = sum(len(str(t.get("line") or "").split()) for t in ts)
       if len(ts) != expected_turns:
         print(
-            f"[Step 2 | 1:30 Headlines Builder] Got {len(ts)} turns (need EXACTLY {expected_turns} for 1:1 card sync); retrying...",
+            f"[Step 2 | 0:00 Mini-Reel Builder] Got {len(ts)} turns (need EXACTLY {expected_turns} for 1:1 sync); retrying...",
             flush=True,
         )
         return False
-      if w_cnt < 185 or w_cnt > 260:
+      if w_cnt < min_w or w_cnt > max_w + 15:
         print(
-            f"[Step 2 | 1:30 Headlines Builder] Got {w_cnt} words (need 185-260w for 1:15-1:35 duration); retrying...",
+            f"[Step 2 | 0:00 Mini-Reel Builder] Got {w_cnt} words (need {min_w}-{max_w + 15}w); retrying...",
             flush=True,
         )
+        return False
+      t0_low = str(ts[0].get("line") or "").lower()
+      if re.search(r"^(?:good\s+morning|it'?s\s+been\s+a\s+long|welcome\s+to|let'?s\s+check\s+what\s+made)", t0_low):
+        print("[Step 2 | 0:00 Mini-Reel Builder] Blocked throat-clearing Turn 0; must hook straight into Story #1...", flush=True)
         return False
       return True
 
     print(
-        f"[Step 2 | Call 2C] Building dedicated 1:30 Headlines Mini-Reel ({expected_turns} turns, 195-235w, 1:1 card sync)...",
+        f"[Step 2 | Call 2C] Building zero-delay 0:00.0 {dur_lbl} ({expected_turns} turns, {min_w}-{max_w}w)...",
         flush=True,
     )
     rebuilt_ib = call_gemini_structured(
@@ -4731,7 +4992,7 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
         prompt=intro_prompt,
         schema_cls=VisualBeat,
         validator_fn=_validate_intro_only,
-        stage_label="Gemini Call 2C - 1:30 Headlines Mini-Reel",
+        stage_label="Gemini Call 2C - Zero-Delay Headlines Mini-Reel",
         temperature=0.45,
     )
     rebuilt_ib["screen_tag"] = show_name
@@ -4930,11 +5191,25 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
       if r_hl:
         main_story_refs.append((r_hl.lower(), normalize_tokens(r_hl)))
 
+  aired_ticker_refs = [
+      (
+          f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')}".lower(),
+          normalize_tokens(f"{rec.get('event_fingerprint', '')} {rec.get('category_slug', '')} {rec.get('headline', '')}"),
+      )
+      for rec in recently_aired_history
+  ]
+
   def _ticker_overlaps_main(hl: str) -> bool:
     h_low, h_tok = hl.lower(), normalize_tokens(hl)
-    return any(
+    if any(
         len(h_tok & m_tok) >= 3 or _fast_headlines_match(h_low, h_tok, m_low, m_tok, threshold=0.42)
         for m_low, m_tok in main_story_refs
+    ):
+      return True
+    # Block yesterday's already-aired stories from recycling in the top HIGHLIGHTS ticker!
+    return any(
+        len(h_tok & a_tok) >= 3 or _fast_headlines_match(h_low, h_tok, a_low, a_tok, threshold=0.42)
+        for a_low, a_tok in aired_ticker_refs
     )
 
   merged_tickers = package_data.get("ticker_items") or slate_data.get("ticker_items", [])
@@ -5031,10 +5306,14 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
           "summary": f"CHIPS: {all_chips} | POINTS: {all_tk}"[:260],
       })
     elif st_reg not in special_regions:
+      fp_save = cand_fp_by_id.get(str(st.get("source_article_id") or ""), "")
+      if not fp_save:
+        fp_save = f"{st.get('category_slug', '')} | {beats_list[0]['screen_headline']}"
       aired_records.append({
           "category_slug": st.get("category_slug", ""),
           "headline": beats_list[0]["screen_headline"],
           "summary": " ".join(str(b.get("narration", "")).strip() for b in beats_list[:2])[:480],
+          "event_fingerprint": fp_save,
       })
     else:
       # Also log rotating special-segment dinners, tours & remedies so they never repeat back-to-back

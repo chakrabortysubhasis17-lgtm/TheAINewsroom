@@ -412,9 +412,9 @@ SEGMENT TO ILLUSTRATE:
     lock_prefix = ", ".join(locks)
     core_vis = f"{lock_prefix}. {vis}" if lock_prefix else vis
     tail = (
-        "upper-middle editorial framing filling the upper half cleanly, luminous natural light, 8k photojournalistic realism, zero overlaid text"
+        "upper-middle editorial framing filling the upper half cleanly, luminous natural light, 8k photojournalistic realism, plain solid unmarked clothing, blank abstract screens, zero readable text, zero labeled maps, zero numbers"
         if reg_r in BRIGHT_NATURAL_REGIONS
-        else "upper-middle editorial framing filling the upper half cleanly, crisp cinematic documentary lighting, 8k photojournalistic realism, zero overlaid text"
+        else "upper-middle editorial framing filling the upper half cleanly, crisp cinematic documentary lighting, 8k photojournalistic realism, plain solid unmarked clothing, blank abstract screens, zero readable text, zero labeled maps, zero numbers"
     )
     return rk, f"{core_vis}. {tail}"
 
@@ -1127,12 +1127,20 @@ def render_fullbleed_frame(
 
   hero_stat = (beat.get("hero_stat") or "").upper()
   if hero_stat and not is_outro:
-    hs_txt = hero_stat[:26]
-    hs_w = min(460, _tracked_text_width(draw, hs_txt, f_cat, tracking=cat_tr) + 42)
+    hs_txt = hero_stat[:32].strip()
+    max_hs_w = max(240, CANVAS_W - (card_x1 + cw_tag + 20) - card_x1)
+    hs_sz = 25
+    hs_tr = 2.0
+    f_hs = load_font(hs_sz, bold=True, style=pill_style)
+    while hs_sz > 18 and (_tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38) > max_hs_w:
+      hs_sz -= 1
+      hs_tr = max(1.0, hs_tr - 0.15)
+      f_hs = load_font(hs_sz, bold=True, style=pill_style)
+    hs_w = min(max_hs_w, _tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38)
     hx1 = CANVAS_W - card_x1 - hs_w
     _draw_frosted_glass_box(img, (hx1, top_safe_y, CANVAS_W - card_x1, top_safe_y + 50), 12, (*theme["surface"], 210), (*theme["hl_bg"], 165))
     draw = ImageDraw.Draw(img)
-    _draw_centered_pill(draw, (hx1, top_safe_y, CANVAS_W - card_x1, top_safe_y + 50), hs_txt, f_cat, None, theme["sub"], tracking=cat_tr)
+    _draw_centered_pill(draw, (hx1, top_safe_y, CANVAS_W - card_x1, top_safe_y + 50), hs_txt, f_hs, None, theme["sub"], tracking=hs_tr)
 
   raw_hl_d = str(beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").strip()
   if is_pink:
@@ -1800,7 +1808,7 @@ def render_scroll_text_strip(
   if has_widget:
     if w_grid:
       widget_kind = "WEATHER_GRID"
-      w_cnt = min(18, len(w_grid))
+      w_cnt = min(10, len(w_grid))
       w_rows_cnt = (w_cnt + 1) // 2
       row_h_calc = 62 if w_rows_cnt <= 3 else (50 if w_rows_cnt <= 5 else 40)
       widget_h = 48 + w_rows_cnt * row_h_calc + 10
@@ -1910,7 +1918,7 @@ def render_scroll_text_strip(
         _draw_tracked_text(s_draw, (rx1 + 20, ry1 + 40), v_clean, f_rval, (255, 252, 255, 255), tracking=0.0)
 
     elif widget_kind == "WEATHER_GRID":
-      w_items = w_grid[:18]
+      w_items = w_grid[:10]
       w_rows_cnt = (len(w_items) + 1) // 2
       compact_w = len(w_items) > 8
       ultra_w = w_rows_cnt > 5
@@ -2009,38 +2017,36 @@ def render_scroll_text_strip(
 
 
 def build_transition_frames(
-    prev_still_png: str, curr_still_png: str, flip_dir: str, num_frames: int = 10, style: str = "ZOOM_DISSOLVE"
+    prev_still_png: str, curr_still_png: str, flip_dir: str, num_frames: int = 8, style: str = "DIP_DARK"
 ) -> list[str]:
-  """Clean modern full-bleed transitions: ZOOM_DISSOLVE, SLIDE_PUSH, or CURTAIN_WIPE."""
+  """Zero-ghosting dip transitions (DIP_DARK / DIP_BLUSH / DIP_INDIGO / SLIDE_PUSH) so text cards never bleed."""
   os.makedirs(flip_dir, exist_ok=True)
   im_prev = Image.open(prev_still_png).convert("RGB")
   im_curr = Image.open(curr_still_png).convert("RGB")
   frame_paths = []
-  style_u = (style or "ZOOM_DISSOLVE").upper()
+  style_u = (style or "DIP_DARK").upper()
+
+  dip_rgb = (44, 16, 34) if style_u == "DIP_BLUSH" else ((14, 12, 38) if style_u == "DIP_INDIGO" else (8, 12, 22))
+  dip_plate = Image.new("RGB", (CANVAS_W, CANVAS_H), dip_rgb)
 
   for f_idx in range(num_frames):
     prog = (f_idx + 1) / num_frames
     if style_u == "SLIDE_PUSH":
       ease = 1.0 - (1.0 - prog) ** 3
       shift = int(round(CANVAS_W * ease))
-      canvas = Image.new("RGB", (CANVAS_W, CANVAS_H), (10, 14, 24))
+      canvas = Image.new("RGB", (CANVAS_W, CANVAS_H), dip_rgb)
       if shift < CANVAS_W:
         canvas.paste(im_prev.crop((shift, 0, CANVAS_W, CANVAS_H)), (0, 0))
       if shift > 0:
         canvas.paste(im_curr.crop((0, 0, shift, CANVAS_H)), (CANVAS_W - shift, 0))
-    elif style_u == "CURTAIN_WIPE":
-      ease = 1.0 - (1.0 - prog) ** 2.4
-      canvas = Image.blend(im_prev, im_curr, ease * 0.45)
-      cut_x = int(round(CANVAS_W * ease))
-      if cut_x > 0:
-        canvas.paste(im_curr.crop((0, 0, cut_x, CANVAS_H)), (0, 0))
     else:
-      ease = 0.5 - 0.5 * math.cos(math.pi * prog)
-      sc = 1.0 + 0.022 * ease
-      zw, zh = int(CANVAS_W * sc), int(CANVAS_H * sc)
-      p_z = im_prev.resize((zw, zh), Image.Resampling.BILINEAR)
-      lx, ty = (zw - CANVAS_W) // 2, (zh - CANVAS_H) // 2
-      canvas = Image.blend(p_z.crop((lx, ty, lx + CANVAS_W, ty + CANVAS_H)), im_curr, ease)
+      # Clean 2-phase dip-through-plate: zero double-text ghosting!
+      if prog <= 0.5:
+        a = prog * 2.0
+        canvas = Image.blend(im_prev, dip_plate, a)
+      else:
+        a = (prog - 0.5) * 2.0
+        canvas = Image.blend(dip_plate, im_curr, a)
 
     out_f = os.path.join(flip_dir, f"flip_{f_idx:03d}.png")
     canvas.save(out_f)
@@ -2273,7 +2279,8 @@ def run_newsroom_render():
     shutil.rmtree(clips_dir)
   os.makedirs(clips_dir, exist_ok=True)
 
-  transition_cycle = ("ZOOM_DISSOLVE", "SLIDE_PUSH", "CURTAIN_WIPE", "ZOOM_DISSOLVE")
+  dip_default = "DIP_BLUSH" if slot_raw == "PINK_BULLETIN" else ("DIP_INDIGO" if slot_raw == "OWLS_BOX" else "DIP_DARK")
+  transition_cycle = (dip_default, "SLIDE_PUSH", dip_default, dip_default)
   beats_list = timeline["beats"]
   print(f"Step 4B: Animating {len(beats_list)} full-bleed 30fps clips directly (no 1980s Blender box)...", flush=True)
 
@@ -2301,13 +2308,15 @@ def run_newsroom_render():
       c_w, c_h = 1040, 1460
       intro_audio_p = os.path.join("build", "audio_beats", "beat_00_intro.mp3")
 
-      # Exact forward turn-synced drop times for the 1:30 Headlines Mini-Reel (Story #1 drops on Headline #1!)
+      # Exact forward turn-synced drop times (Card 01 at 0:00.0, each subsequent card locked to start_sec_in_beat)
       intro_turns = b.get("dialogue_turns") or []
       turn_drop_times = [
-          float(t.get("sfx_pocket_sec_in_beat", t.get("start_sec_in_beat", 0.0)))
-          for t in intro_turns[1:]
-          if ("sfx_pocket_sec_in_beat" in t or "start_sec_in_beat" in t)
+          float(t.get("start_sec_in_beat", t.get("sfx_pocket_sec_in_beat", 0.0)))
+          for t in intro_turns
+          if ("start_sec_in_beat" in t or "sfx_pocket_sec_in_beat" in t)
       ]
+      if turn_drop_times:
+        turn_drop_times[0] = 0.0
       stack_kwargs = dict(
           base_bg_png=Path(still_png),
           ordered_story_images=[Path(p) for p in ordered_intro_bgs],

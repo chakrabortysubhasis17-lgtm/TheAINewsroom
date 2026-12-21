@@ -1024,6 +1024,14 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bSuvendu\b", "Shoo-ven-doo"),
       (r"\bRizvi\b", "Riz-vee"),
       (r"\bAlvi\b", "Aal-vee"),
+      (r"\bChinakuri\b", "Cheena-koo-ree"),
+      (r"\bBawali\b", "Baa-waa-lee"),
+      (r"\bmaker[\s-]+checker\b", "maker checker"),
+      (r"\bBigg\s+Boss\b", "Big Boss"),
+      (r"\bQazi\s+Touqeer\b", "Kaa-zee Too-keer"),
+      (r"\bQazi\b", "Kaa-zee"),
+      (r"\bU-S\s+A-I\b", "U-S, A-I"),
+      (r"\bBrisha\b", "Bree-sho"),
   )
   # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
   spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
@@ -1650,16 +1658,12 @@ async def synthesize_dialogue_beat(
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
     else:
-      # Lively speaker handoffs (pause <= 65ms across two speakers) get a natural 30ms conversational crossfade!
-      is_snappy_handoff = (prev_spk != spk and pending_gap_ms <= 65.0)
-      if is_snappy_handoff:
-        t_start_sec = max(0.0, (len(beat_pcm) / PCM_SR) - 0.030)
-        beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=0.0, xfade_ms=30.0, match_boundary_rms=False)
-      else:
-        t_start_sec = (len(beat_pcm) / PCM_SR) + (pending_gap_ms / 1000.0)
-        beat_pcm = _crossfade_join_pcm(
-            beat_pcm, turn_pcm, pause_ms=pending_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
-        )
+      # Clean non-overlapping speaker handoff (45ms minimum floor prevents voice-on-voice clipping)
+      safe_gap_ms = max(45.0, pending_gap_ms)
+      t_start_sec = (len(beat_pcm) / PCM_SR) + (safe_gap_ms / 1000.0)
+      beat_pcm = _crossfade_join_pcm(
+          beat_pcm, turn_pcm, pause_ms=safe_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
+      )
 
     turn["start_sec_in_beat"] = round(float(t_start_sec), 3)
     speech_dur = len(turn_pcm) / PCM_SR
@@ -1668,15 +1672,19 @@ async def synthesize_dialogue_beat(
           "word": ev["word"],
           "start": t_start_sec + ev["start"],
           "end": t_start_sec + ev["end"],
-          "speaker": spk,
+          "speaker": spk or "ANCHOR",
       })
 
-    pending_gap_ms = max(35.0, min(420.0, t_pause_ms))
+    pending_gap_ms = max(45.0, min(420.0, t_pause_ms))
     prev_spk = spk
 
   if len(beat_pcm) == 0:
     generate_silence_mp3(0.5, out_mp3)
     return []
+
+  # Append 1.80s post-headlines breather for the branded THE AI NEWSROOM / show bumper before Story #1
+  if is_intro_mini_reel:
+    beat_pcm = np.concatenate([beat_pcm, np.zeros(int(PCM_SR * 1.80), dtype=np.float32)])
 
   # Unbroken subtle studio room-tone bed glues every voice & turn into one real physical room
   seed_i = int(hashlib.md5((beat_id or out_mp3).encode("utf-8")).hexdigest()[:8], 16)

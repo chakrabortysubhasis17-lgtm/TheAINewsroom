@@ -402,8 +402,20 @@ def assemble_option2_post(payload: Option2FacebookPost, package: dict) -> str:
 
   # Tier 2: Up to 7 Wide-Net Popular FB tags (Gemini's episode-matched wide tags first, topped up from demographic pool)
   _append_bucket(list(payload.fb_high_search_hashtags or []) + fallback_pool, max_add=7, max_total=12)
-  # Tier 3: Up to 4 Story-Specific High-Search Entity/Place/Person tags (guaranteed slots!)
-  _append_bucket(list(payload.bottom_entity_hashtags or []), max_add=4, max_total=16)
+  # Tier 3: Up to 4 Story-Specific Entity/Place/Person tags — strictly verified against today's actual script!
+  script_blob_low = " ".join(
+      f"{st.get('category_slug', '')} "
+      + " ".join(f"{b.get('screen_headline', '')} {b.get('narration', '')}" for b in (st.get("beats") or []))
+      for st in (package.get("top_stories") or [])
+  ).lower()
+  script_compact = re.sub(r"[^a-z0-9]", "", script_blob_low)
+  verified_entity_tags = []
+  for raw_et in (payload.bottom_entity_hashtags or []):
+    norm_et = _normalize_hashtag(raw_et)
+    core_et = norm_et.lstrip("#").lower()
+    if norm_et and (core_et in script_compact or any(p in script_blob_low for p in re.findall(r"[a-z]{4,}", core_et))):
+      verified_entity_tags.append(norm_et)
+  _append_bucket(verified_entity_tags, max_add=4, max_total=16)
   # Top-up any spare room under 400 chars with remaining wide-net tags
   _append_bucket(fallback_pool, max_add=2, max_total=16)
   line1_tags = " ".join(chosen_tags)

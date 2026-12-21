@@ -1062,5 +1062,105 @@
     "subjects": [
       "What's so good about morning? Starting the day knowing the truth."
     ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Mehendi & Alta Winter Care",
+      "Kolkata Winter Stain Care"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Gariahat & Hatibagan Bazaar Finds",
+      "Smart Color & Fabric Pairing"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Sophie",
+      "London Oat-Milk Cleanse & Rosehip",
+      "Kolkata Kitchen Rose Water & Malai Swap"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Desk & Commute Stretches",
+      "Thoracic Spine & Neck Relief"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Palong Shaak & Posto Khichuri"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Window Bokeh & Saree Candid Poses",
+      "Candid Saree Poses & Lighting"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Kohrra Season 2",
+      "Sapne vs Everyone Season 2",
+      "KOHRRA S2 WINS OTT CROWN"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Frieren",
+      "Skip and Loafer",
+      "FRIEREN: 9.1 HEALING MASTERPIECE"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Milind Soman Pinkathon 2026",
+      "PINKATHON 2026: 6,000+ WOMEN UNITE",
+      "Grassroots Women Fitness & Financial Growth",
+      "SAVED FOR TOMORROW: HANDLOOM WIN"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Mehendi & Alta",
+      "Budget Shopping & Local Bazaars",
+      "Post-Travel Skin & Hair Recovery",
+      "Desk & Commute Stretches",
+      "Period & PMS Relief Foods",
+      "Content & Personal Branding",
+      "Family, Relationship & Slice-of-Life Dramas",
+      "Personal Budgeting"
+    ]
   }
 ]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21T03:21:20.045115+00:00",
+  "updated_at": "2026-12-21T07:56:30.061281+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -193,6 +193,50 @@
       "hit_count": 1,
       "first_seen": "2026-12-21_MORNING",
       "last_seen": "2026-12-21_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L018",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_07_1: Number(s) ['10'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
+      "correction_rule": "Remove the rating from the card_takeaways and keep it only in the visual_stats.",
+      "hit_count": 3,
+      "first_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L019",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_99_outro: vote in our poll",
+      "correction_rule": "Replace 'Vote in our poll' with 'Cast your vote for the best style'.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L020",
+      "scope": "ALL",
+      "pillar": "PR_LEGAL_SAFETY",
+      "mistake_seen": "beat_99_outro: Cast your vote for the best style",
+      "correction_rule": "Change card_takeaways[0] in beat_99_outro from 'Cast your vote for the best style' to 'Choose between classic handloom and fusion style'.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L021",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict adherence to the new poll card guidelines by keeping engagement calls strictly choice-based without forbidden Meta phrasing.",
+      "correction_rule": "Maintain strict adherence to the new poll card guidelines by keeping engagement calls strictly choice-based without forbidden Meta phrasing.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-21_PINK_BULLETIN",
       "status": "ACTIVE"
     }
   ]

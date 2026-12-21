@@ -228,7 +228,8 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   slot_u = (edition_slot or "MORNING").upper()
   common_rules = """
 ### UNIVERSAL PIPELINE RULES (STEP 2 + STEP 3A + STEP 4 + STEP 6):
-- **1:30 Headlines Mini-Reel Truth:** `beat_00_intro` is a standalone **1:30 Headlines Mini-Reel** (~185–240 words across multiple turns, ZERO "Save"). EVERY headline teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1 (never phantom genres, treks, or dinner on Morning Riser!).
+- **Zero-Delay 0:00.0 Mini-Reel Truth:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO *"Good morning"* / *"Let's check headlines"* throat-clearing; ~180–245w for News, ~110–160w for Pink/Owl's Box, ZERO "Save"). EVERY headline teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
+- **2x2 Bento Symmetry, Zero Filler & Honest Bridges:** `visual_stats` MUST have strictly 0, 2, or 4 rows (NEVER 3); ban dead filler (`STATUS: ONGOING`, `ACTION: Compare...`, `STATUS: Body with...`), truncated pills (`RAHU KAAL 7:30`), prompt-leak bridges (*"major West Bengal disaster twist"*, *"Moving forward to..."*), and forced false-causality links between unrelated stories.
 - **Kolkata Blade, Shelf-Life & Major-Break Law:** Reject butter-knife press-release titles, diluting `: 9 DEAD` tails (`DHAKA BURNS AGAIN` stands alone!), melodramatic clickbait (`MID-AIR TERROR?` for a safe landing), and recycled benchmark phrases (`ROBBED IN A CLICK` on a welfare hack -> demand `GOVERNMENT GOT LOOTED`). Allow cheeky `:P` emoticon highlights ONLY on genuine snubs/satire (`SISTERS SNUB NAQVI TOO :P` highlighting `:P`). Reject yesterday's cleared/expired threats with no blast (`KILL_AND_SWAP`). We do NOT have newspaper slots for routine follow-ups—`KILL_AND_SWAP` any follow-up (toll ticks, boreholes/cameras/water pumping, routine arrests/remands/bail, probe panels, statements) unless it is a **standalone major break ("news news")** such as a new disaster, enraged people taking revenge/mob retaliation, or an extraordinary reversal. Ensure every `sfx_cue` is literal (zero metaphors).
 - **Card-vs-Speech Separation & Zero AI Summary Slop:** On News detail slides, `card_takeaways` MUST be telegraphic 3–6 word forensic proof chips—NEVER full prose sentences that anchors read aloud verbatim! Reject corporate AI-slop phrasing (`"official claim cites"`, `"standard safety protocol"`, `"mirrored national unity standards"`, `"global attention shifts"`, `"lesson for all of us"`).
 - **Mandatory Pronunciation Accountability:** Inspect EVERY name in `copy_desk.pronunciation_watchlist` (e.g. `Naqvi`, `Pahalgam`, `Eisenkot`, Indian/Bengali/foreign surnames & towns). You MUST audit them in `pronunciation_audit` and supply clean Indian Edge-TTS phonetic respellings in `production_handoff_plan.episode_phonetic_overrides` so Edge-TTS NEVER says `"Nak-6"`, `"Pelgam"`, `"Icecote"`, or `"zero six thirty-seven"`!
@@ -664,15 +665,46 @@ def run_copy_desk_audit(
           _add("HARD_FLAG", "CARD_PARROT_READING", bid, f"Anchor parrots card_takeaway '{str(tk_c)[:60]}' verbatim — make card a 3-6 word forensic chip and rewrite speech.")
           break
 
-    # Collect unverified proper nouns / surnames / '-vi' traps for mandatory Chief Editor pronunciation sign-off
+    # Asymmetric 3-tile Bento grid, dead filler tiles, truncated pills & prompt-leak bridges
+    vs_list = [str(x).strip() for x in (b.get("visual_stats") or []) if str(x).strip()]
+    if len(vs_list) in (1, 3) and bid not in ("beat_00_intro", "beat_99_outro"):
+      _add("HARD_FLAG", "ASYMMETRIC_BENTO_GRID", bid, f"visual_stats has {len(vs_list)} tiles (must be 0, 2, or 4 to avoid an empty grid hole).")
+    if any(re.search(r"(?:STATUS\s*:\s*(?:ONGOING|BODY\s+WITH)|ACTION\s*:\s*COMPARE\s+AIRFARES|ONGOING\s+SITUATION\s+MONITOR|NEXT\s+MILESTONE\s+REMAINS)", x, re.I) for x in vs_list + [str(t) for t in (b.get("card_takeaways") or [])]):
+      _add("HARD_FLAG", "DEAD_BENTO_FILLER", bid, "Dead filler tile/bullet detected — replace with concrete verified fact or drop.")
+
+    hs_s = str(b.get("hero_stat") or "").strip()
+    if hs_s.endswith("...") or re.match(r"^RAHU\s+KAAL\s+\d{1,2}:\d{2}\s*$", hs_s, re.I):
+      _add("HARD_FLAG", "TRUNCATED_PILL", bid, f"Top-right hero_stat pill '{hs_s}' is truncated — keep full concise range/value.")
+
+    if re.search(r"\b(?:major\s+(?:west\s+bengal|india|world)\s+\w+\s+twist|moving\s+forward\s+to\s+(?:karkat|tula|makar)|rounding\s+off\s+with\s+(?:makar|kumbha))\b", spoken_joined, re.I):
+      _add("HARD_FLAG", "PROMPT_LEAK_BRIDGE", bid, "Spoken bridge leaks internal prompt template or robotic transition phrasing.")
+
+    # Unspoken card numbers & same-frame triple duplication checks
+    if bid not in ("beat_00_intro", "beat_99_outro") and reg not in ("WEATHER", "ASTROLOGY"):
+      sp_nums = _extract_numeric_keys(spoken_joined)
+      hs_nums = _extract_numeric_keys(hs_s)
+      tk_nums = _extract_numeric_keys(" ".join(str(x) for x in (b.get("card_takeaways") or [])))
+      vs_nums = _extract_numeric_keys(" ".join(vs_list))
+      card_only_nums = (hs_nums | vs_nums) - sp_nums - {"10", "19", "20", "24", "22", "100", "2026", "2027"}
+      if card_only_nums and len(sp_nums) > 0:
+        _add("SOFT_FLAG", "UNSPOKEN_CARD_NUMBER", bid, f"Card displays number(s) {sorted(card_only_nums)} not spoken aloud in this beat.")
+      triple_dups = hs_nums & tk_nums & vs_nums
+      if triple_dups:
+        _add("HARD_FLAG", "SAME_FRAME_DUP_STAT", bid, f"Number(s) {sorted(triple_dups)} repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.")
+
+    # Collect unverified proper nouns, '-vi' traps & hyphenated compounds ('maker-checker') for mandatory pronunciation sign-off
     for t_p in turns:
       ln_p = str(t_p.get("line") or "")
       tts_p = str(t_p.get("tts_spoken_line") or ln_p)
+      for raw_hc in re.findall(r"\b[a-z]{4,}-[a-z]{4,}\b", ln_p):
+        hc_low = raw_hc.lower()
+        if hc_low not in seen_pron_low and hc_low not in learned_ph_keys and raw_hc in tts_p:
+          seen_pron_low.add(hc_low)
+          pronunciation_watchlist.append(raw_hc)
       for raw_pn in re.findall(r"\b[A-Z][a-z]{3,}\b", ln_p):
         pn_low = raw_pn.lower()
         if pn_low in seen_pron_low or pn_low in _SAFE_PRONUNCIATION_PROPER_NOUNS or pn_low in BASE_NEWSROOM_WORDS or pn_low in learned_ph_keys:
           continue
-        # Skip if Step 3A already phonetically respelled it inside tts_spoken_line
         if raw_pn not in tts_p and pn_low not in tts_p.lower():
           continue
         is_roman_vi_trap = pn_low.endswith("vi") and len(pn_low) >= 4
