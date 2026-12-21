@@ -161,6 +161,22 @@ SPECIAL_REGIONS = {
     "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY", "PINK_BULLETIN", "OWLS_BOX",
 }
 
+_EMOTICON_TOKS = {":P", ":D", ":)", ":/", "?!"}
+
+_SAFE_PRONUNCIATION_PROPER_NOUNS = {
+    "india", "indian", "delhi", "mumbai", "chennai", "bengaluru", "hyderabad", "pune", "jaipur",
+    "lucknow", "patna", "bhopal", "gujarat", "maharashtra", "kerala", "punjab", "haryana", "assam",
+    "odisha", "bihar", "kashmir", "jammu", "srinagar", "goa", "dhaka", "bangladesh", "pakistan",
+    "islamabad", "lahore", "karachi", "israel", "israeli", "gaza", "iran", "iraq", "russia",
+    "russian", "ukraine", "china", "chinese", "japan", "japanese", "korea", "korean", "america",
+    "american", "britain", "british", "london", "paris", "france", "french", "germany", "german",
+    "australia", "canada", "europe", "european", "trump", "biden", "putin", "starmer", "zelensky",
+    "netanyahu", "hasina", "yunus", "kohli", "virat", "rohit", "bumrah", "dhoni", "gill", "adani",
+    "ambani", "tata", "reliance", "infosys", "wipro", "indigo", "google", "meta", "apple",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december",
+}
+
 
 # =============================================================================
 # 2. THE NEWSROOM CONSTITUTION (40-YEAR VETERAN + 12 VALUES + EDITION SLICES)
@@ -212,12 +228,15 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   slot_u = (edition_slot or "MORNING").upper()
   common_rules = """
 ### UNIVERSAL PIPELINE RULES (STEP 2 + STEP 3A + STEP 4 + STEP 6):
-- **Intro-to-Episode Truth:** `beat_00_intro` (12–22 words, 1 turn, ZERO "Save", ZERO greetings) MUST tease ONLY segments that genuinely exist in today's `top_stories` (never phantom treks, wrong remedies, or dinner on Morning Riser!).
+- **1:30 Headlines Mini-Reel Truth:** `beat_00_intro` is a standalone **1:30 Headlines Mini-Reel** (~185–240 words across multiple turns, ZERO "Save"). EVERY headline teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1 (never phantom genres, treks, or dinner on Morning Riser!).
+- **Kolkata Blade, Shelf-Life & Major-Break Law:** Reject butter-knife press-release titles, diluting `: 9 DEAD` tails (`DHAKA BURNS AGAIN` stands alone!), melodramatic clickbait (`MID-AIR TERROR?` for a safe landing), and recycled benchmark phrases (`ROBBED IN A CLICK` on a welfare hack -> demand `GOVERNMENT GOT LOOTED`). Allow cheeky `:P` emoticon highlights ONLY on genuine snubs/satire (`SISTERS SNUB NAQVI TOO :P` highlighting `:P`). Reject yesterday's cleared/expired threats with no blast (`KILL_AND_SWAP`). We do NOT have newspaper slots for routine follow-ups—`KILL_AND_SWAP` any follow-up (toll ticks, boreholes/cameras/water pumping, routine arrests/remands/bail, probe panels, statements) unless it is a **standalone major break ("news news")** such as a new disaster, enraged people taking revenge/mob retaliation, or an extraordinary reversal. Ensure every `sfx_cue` is literal (zero metaphors).
+- **Card-vs-Speech Separation & Zero AI Summary Slop:** On News detail slides, `card_takeaways` MUST be telegraphic 3–6 word forensic proof chips—NEVER full prose sentences that anchors read aloud verbatim! Reject corporate AI-slop phrasing (`"official claim cites"`, `"standard safety protocol"`, `"mirrored national unity standards"`, `"global attention shifts"`, `"lesson for all of us"`).
+- **Mandatory Pronunciation Accountability:** Inspect EVERY name in `copy_desk.pronunciation_watchlist` (e.g. `Naqvi`, `Pahalgam`, `Eisenkot`, Indian/Bengali/foreign surnames & towns). You MUST audit them in `pronunciation_audit` and supply clean Indian Edge-TTS phonetic respellings in `production_handoff_plan.episode_phonetic_overrides` so Edge-TTS NEVER says `"Nak-6"`, `"Pelgam"`, `"Icecote"`, or `"zero six thirty-seven"`!
 - **Save Checkpoint Lock:** Verbatim `"Save this reel, we have more."` appears EXACTLY ONCE, cleanly at the end of Story #1 / Segment #1's final beat — NEVER on Story #2's opening frame and NEVER bloated into a 15-word sentence!
-- **7-Layer Reel Titles & Highlights:** 2–6 words (max 44 chars), pocket/belly tension first, ZERO dry wire labels (`DEAL SIGNED`, `X & Y` textbook labels, `<Title> On Netflix`), ZERO nonsense typos (`CAFE PUFF`, `MOLIS`, `SFAVOURITE`, `KALIACHAH`), and **STRICTLY ZERO copy-pasted prompt benchmark titles** (`JUSTICE SERVED AT 35?`, `ROBBED IN A CLICK`, `PURSE RELIEF, ACTUALLY?`) on unrelated stories. `highlight_words` must exist verbatim in `screen_headline` on 1–3 tension/verdict words (never boring nouns on both lines).
-- **Audio-Visual & Number Sync:** Every number on `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` MUST match `studied_research_brief` / live grounding AND be spoken aloud. No duplicate numbers across opener chips (`$400,000` twice). Full institution names (`HIGH COURT`, `SUPREME COURT`, `ELECTION COMMISSION`, `BENGAL`).
+- **7-Layer Reel Titles & Highlights:** 2–5 razor-sharp words (max 38–44 chars), pocket/belly tension first, ZERO dry wire labels (`DEAL SIGNED`, `X & Y` textbook labels, `<Title> On Netflix`), ZERO nonsense typos (`CAFE PUFF`, `MOLIS`, `SFAVOURITE`, `KALIACHAH`), and **STRICTLY ZERO copy-pasted prompt benchmark titles**. `highlight_words` must exist verbatim in `screen_headline` on 1–2 action/shock/emoticon tokens (never flat city/helper words like `TEL AVIV`, `DHAKA`, `GOT`).
+- **Audio-Visual & Number Sync:** Every number on `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` MUST match `studied_research_brief` / live grounding AND be spoken aloud. No duplicate numbers or duplicate concepts across opener chips (`9 DEAD IN DHAKA` / `9 DEAD IN CLASHES`). Full institution names (`HIGH COURT`, `SUPREME COURT`, `ELECTION COMMISSION`, `BENGAL`).
 - **Plain Adult Kolkata English & Crutch Control:** Class-6 readable words with serious adult authority; natural contractions; 8-mark expressive punctuation (`...`, `—`, `?!`, `?`, `!`, `:`, `;`, `,`); NEVER announce irony (`"Wait, really?"`, `"Isn't that ironic?"`); NEVER spam `"Speaking of..."`, `"Wait..."`, or `"Hold on..."` (max 1 per episode); ZERO `"over chai"` / `"cup of chai"` / `"long time no see"`; ZERO Meta engagement bait (`"vote in comments"`, `"drop a comment"`); ZERO internal prompt leaks (`"1.5x"`, `"NO GENDER FILTERS"`, `"blueprint"`).
-- **Step 3A 4-Layer Voice Direction Lock:** Every turn's `rate_pct` and `pitch_hz` MUST stay strictly inside that speaker's `VOICE_SAFE_BOUNDARIES`; intra-sentence phrase splits stay within `±2Hz` / `±3%`; `tts_spoken_line` stays strictly Latin English (zero Bengali Unicode, zero speaker-name prefixes, zero `"haha"`/`*laughs*`); tragic/fatal stories NEVER use `TRIUMPH_SPORTS`, `PROUD_TRIUMPHANT`, or `PLAYFUL_TEASING`.
+- **Step 3A 4-Layer Voice Direction Lock:** Every turn's `rate_pct` and `pitch_hz` MUST stay strictly inside that speaker's widened `VOICE_SAFE_BOUNDARIES` with real expressive contrast (never flat `0%/0Hz` autopilot!); intra-sentence phrase splits stay within `±4Hz` / `±6%`; `tts_spoken_line` stays strictly Latin English (zero Bengali Unicode, zero speaker-name prefixes, zero `"haha"`/`*laughs*`); tragic/fatal stories NEVER use `TRIUMPH_SPORTS`, `PROUD_TRIUMPHANT`, or `PLAYFUL_TEASING`.
 """
 
   if slot_u == "MORNING":
@@ -303,7 +322,10 @@ class BgmOverrideItem(BaseModel):
 class ProductionHandoffPlan(BaseModel):
   episode_phonetic_overrides: List[PhoneticOverrideItem] = Field(
       default_factory=list,
-      description="Newly spotted tricky Bengali/Indian/foreign proper nouns needing Edge-TTS phonetic overrides (0 to 12 items).",
+      description=(
+          "MANDATORY whenever copy_desk.pronunciation_watchlist has tricky Indian/Bengali/foreign names, towns, or '-vi' surnames "
+          "(e.g. Naqvi->Naak-vee, Pahalgam->Puh-hul-gaam, Eisenkot->Eye-zen-kot). Provide clean Latin phonetic spellings for Edge-TTS (0 to 15 items)."
+      ),
   )
   pacing_overrides: List[PacingOverrideItem] = Field(
       default_factory=list,
@@ -345,6 +367,12 @@ class ChiefEditorReview(BaseModel):
   veteran_desk_note: str = Field(description="1-2 sentence candid note from the 40-year Kolkata news industry Editor-in-Chief covering factual accuracy, boldness, Kolkata voice & viewer value.")
   intro_promise_audit: str = Field(description="List every genre/topic teased in beat_00_intro and confirm where it exists in top_stories (or flag mismatch).")
   named_entities_audit: str = Field(description="Confirm Segment #8 achiever/person exists in dossier, every OTT/cinema beat names a real title, and Outro poll matches today's episode.")
+  pronunciation_audit: str = Field(
+      description=(
+          "MANDATORY sign-off on EVERY name in copy_desk.pronunciation_watchlist: confirm which names are safe as-is and list exact "
+          "phonetic respellings added to production_handoff_plan.episode_phonetic_overrides (e.g. 'Naqvi->Naak-vee, Pahalgam->Puh-hul-gaam')."
+      )
+  )
   approved_locked_beat_ids: List[str] = Field(
       description="Every beat_id that passed with ZERO blockers (frozen and off-limits to Huddle edits)."
   )
@@ -375,6 +403,7 @@ class PatchedTurnDirection(BaseModel):
   voice_accent: str = Field(default="INDIA")
   emotion: str
   vocal_react: str = Field(default="")
+  sfx_cue: str = Field(default="")
   line: str = Field(description="Clean subtitle/display spoken English line.")
   tts_spoken_line: str = Field(description="Minimal-touch Latin phonetic spoken line for Edge-TTS.")
   situation: str = Field(default="")
@@ -473,7 +502,17 @@ def run_copy_desk_audit(
   def _add(sev: str, code: str, bid: str, detail: str):
     flags.append({"severity": sev, "code": code, "beat_id": bid, "detail": detail})
 
+  cd_rules = _load_json_safe(COPY_DESK_RULES_JSON, {})
+  bm_thresh = int(cd_rules.get("benchmark_fuzzy_threshold") or 72)
+  fake_bn_flags = [str(x).lower() for x in (cd_rules.get("fake_bengali_red_flags") or []) if str(x).strip()]
+  card_bait_bans = [str(x).lower() for x in (cd_rules.get("card_bait_and_filler_bans") or []) if str(x).strip()]
+  bm_traps = list(cd_rules.get("benchmark_context_traps") or [])
   sp = _load_copy_desk_spellchecker(dossier, package)
+  base_en_sp = SpellChecker(distance=1) if SPELLCHECKER_AVAILABLE else None
+  learned_ph_keys = {
+      str(k).lower()
+      for k in ((_load_json_safe(LEARNED_PHONETICS_JSON, {"entries": {}})).get("entries") or {}).keys()
+  }
   grounding = dossier.get("grounding_snapshot") or {}
   bone_cats = ((grounding.get("todays_bone_blueprint") or {}).get("bone_categories") or {})
   stories_dossier = dossier.get("stories") or {}
@@ -483,6 +522,8 @@ def run_copy_desk_audit(
   speaking_of_hits: List[str] = []
   wait_hold_hits: List[str] = []
   all_proper_nouns: dict[str, set[str]] = {}  # metaphone -> {spellings}
+  pronunciation_watchlist: List[str] = []
+  seen_pron_low: set[str] = set()
   story_body_tokens: set[str] = set()
   story_body_text_parts: List[str] = []
 
@@ -505,6 +546,12 @@ def run_copy_desk_audit(
       re.I,
   )
   _tragic_re = re.compile(r"\b(?:death\s+toll|dead|killed|fatal|tragedy|trapped\s+miners|blast\s+site|bodies\s+recovered)\b", re.I)
+  _ai_slop_re = re.compile(
+      r"\b(official\s+claim\s+cites|standard\s+safety\s+protocol|mirrored\s+(?:senior\s+)?national\s+unity|"
+      r"global\s+attention\s+shifts|lesson\s+for\s+all\s+of\s+us|only\s+time\s+will\s+tell|"
+      r"let'?s\s+track\s+how\s+this\s+unfolds)\b",
+      re.I,
+  )
 
   for b in review_beats:
     bid = b["beat_id"]
@@ -566,9 +613,14 @@ def run_copy_desk_audit(
       hl_up = hl.upper()
       for bm in BENCHMARK_TITLE_BLACKLIST:
         sim = (rf_fuzz.token_set_ratio(hl_up, bm) if RAPIDFUZZ_AVAILABLE else (100 if bm in hl_up else 0))
-        if sim >= 88:
+        if sim >= bm_thresh:
           _add("HARD_FLAG", "BENCHMARK_TITLE_LEAK", bid, f"Headline '{hl}' closely copies prompt benchmark '{bm}' (sim={sim}).")
           break
+      for trap in bm_traps:
+        ph_t = str(trap.get("phrase") or "").lower()
+        req_rx = str(trap.get("required_context_regex") or "")
+        if ph_t and ph_t in hl.lower() and req_rx and not re.search(req_rx, f"{spoken_joined} {card_blob}", re.I):
+          _add("HARD_FLAG", "BENCHMARK_CONTEXT_TRAP", bid, str(trap.get("reason") or f"Mismatched phrase '{ph_t}'."))
       if len(hl.split()) > 7 or len(hl) > 48:
         _add("SOFT_FLAG", "HEADLINE_TOO_LONG", bid, f"Headline '{hl}' is {len(hl.split())} words / {len(hl)} chars (target 2-6w, <=44c).")
       if not is_news and (re.search(r"\s&\s", hl) or re.search(r"\bON\s+(?:NETFLIX|PRIME|HOICHOI|CRUNCHYROLL|YOUTUBE)\s*$", hl_up)):
@@ -576,15 +628,58 @@ def run_copy_desk_audit(
       if re.search(r"\bCAFE\s+PUFF\b|\bMOLIS\b|\bMASH\s*,\s*BRISHA\b", hl_up):
         _add("HARD_FLAG", "GARBLED_HEADLINE", bid, f"Garbled wording in headline '{hl}'.")
 
-    # 4.3 Highlight words verbatim check + opener duplicate-number chip check
-    hl_clean_toks = {t.strip(".,!?:;\"'…—–-").upper() for t in hl.split() if t.strip(".,!?:;\"'…—–-")}
+    for fb_ph in fake_bn_flags:
+      if fb_ph in spoken_joined.lower():
+        _add("HARD_FLAG", "FAKE_BENGALI_CULTURAL_SLIP", bid, f"Unnatural Bengali phrase '{fb_ph}' detected.")
+    for cb_ph in card_bait_bans:
+      if cb_ph in " ".join(str(x) for x in (b.get("card_takeaways") or [])).lower():
+        _add("HARD_FLAG", "CARD_BAIT_OR_FILLER", bid, f"Forbidden card phrase '{cb_ph}' printed inside card_takeaways.")
+
+    # 4.3 Highlight words verbatim check (preserves ':P' emoticons!) + AI-slop, Card-Parrot & diluting-tail checks
+    def _norm_hl(t_s: str) -> str:
+      tu = t_s.strip().upper()
+      return tu if tu in _EMOTICON_TOKS else tu.strip(".,!?:;\"'…—–-")
+
+    hl_clean_toks = {_norm_hl(t) for t in hl.split() if _norm_hl(t)}
     bad_hl_w = [
         tok for ph in (b.get("highlight_words") or [])
         for tok in str(ph).upper().split()
-        if tok.strip(".,!?:;\"'…—–-") not in hl_clean_toks
+        if _norm_hl(tok) not in hl_clean_toks
     ]
     if bad_hl_w:
       _add("HARD_FLAG", "HIGHLIGHT_MISMATCH", bid, f"highlight_words {bad_hl_w} not found verbatim in '{hl}'.")
+
+    if hl and bid not in ("beat_00_intro", "beat_99_outro") and re.search(r":\s*\d+\s+(?:DEAD|KILLED|INJURED)\s*$", hl, re.I):
+      _add("SOFT_FLAG", "DILUTED_TITLE_TAIL", bid, f"Headline '{hl}' appends a diluting ': N DEAD' tail — keep the core blade clean.")
+
+    if _ai_slop_re.search(f"{card_blob} {spoken_joined}"):
+      m_slop = _ai_slop_re.search(f"{card_blob} {spoken_joined}")
+      _add("HARD_FLAG", "AI_SUMMARY_SLOP", bid, f"Corporate AI-slop phrasing '{m_slop.group(0)}' detected — rewrite with sharp Kolkata editorial bite.")
+
+    if is_news and reg not in SPECIAL_REGIONS and bid not in ("beat_00_intro", "beat_99_outro") and not bid.endswith("_1"):
+      sp_toks_b = normalize_tokens(spoken_joined)
+      for tk_c in (b.get("card_takeaways") or []):
+        tk_toks_c = normalize_tokens(str(tk_c))
+        if len(tk_toks_c) >= 5 and len(tk_toks_c & sp_toks_b) / len(tk_toks_c) >= 0.85:
+          _add("HARD_FLAG", "CARD_PARROT_READING", bid, f"Anchor parrots card_takeaway '{str(tk_c)[:60]}' verbatim — make card a 3-6 word forensic chip and rewrite speech.")
+          break
+
+    # Collect unverified proper nouns / surnames / '-vi' traps for mandatory Chief Editor pronunciation sign-off
+    for t_p in turns:
+      ln_p = str(t_p.get("line") or "")
+      tts_p = str(t_p.get("tts_spoken_line") or ln_p)
+      for raw_pn in re.findall(r"\b[A-Z][a-z]{3,}\b", ln_p):
+        pn_low = raw_pn.lower()
+        if pn_low in seen_pron_low or pn_low in _SAFE_PRONUNCIATION_PROPER_NOUNS or pn_low in BASE_NEWSROOM_WORDS or pn_low in learned_ph_keys:
+          continue
+        # Skip if Step 3A already phonetically respelled it inside tts_spoken_line
+        if raw_pn not in tts_p and pn_low not in tts_p.lower():
+          continue
+        is_roman_vi_trap = pn_low.endswith("vi") and len(pn_low) >= 4
+        is_unknown_en = bool(base_en_sp is not None and base_en_sp.unknown([pn_low]))
+        if is_roman_vi_trap or is_unknown_en:
+          seen_pron_low.add(pn_low)
+          pronunciation_watchlist.append(raw_pn)
 
     if bid.endswith("_1") and 1 <= rk <= 10:
       chips = [str(b.get("hero_stat") or "")] + [str(c) for c in (b.get("screen_bullets") or [])]
@@ -749,10 +844,13 @@ def run_copy_desk_audit(
       f"stat={TEXTSTAT_AVAILABLE}, jelly={JELLYFISH_AVAILABLE}, diff={DEEPDIFF_AVAILABLE}).",
       flush=True,
   )
+  if pronunciation_watchlist:
+    print(f"[Step 3B | Pronunciation Watchlist] {len(pronunciation_watchlist)} proper noun(s) queued for Chief Editor: {pronunciation_watchlist[:14]}", flush=True)
   return {
       "hard_flag_count": hard_cnt,
       "soft_flag_count": soft_cnt,
       "flags": flags,
+      "pronunciation_watchlist": pronunciation_watchlist[:16],
       "bone_categories": bone_cats,
   }
 
@@ -886,12 +984,16 @@ def _apply_huddle_patch_with_lock(
     b_pkg = _find_package_beat_ref(package, bid)
 
     new_hl = str(pb.get("screen_headline") or b_live.get("screen_headline") or "").strip()
-    raw_hl_toks = [t.strip(".,!?:;\"'…—–-").upper() for t in new_hl.split() if t.strip(".,!?:;\"'…—–-")]
+    raw_hl_toks = [
+        (t.strip().upper() if t.strip().upper() in _EMOTICON_TOKS else t.strip(".,!?:;\"'…—–-").upper())
+        for t in new_hl.split()
+        if (t.strip().upper() in _EMOTICON_TOKS or t.strip(".,!?:;\"'…—–-"))
+    ]
     hl_set = set(raw_hl_toks)
     valid_hlw = []
     for ph in (pb.get("highlight_words") or []):
       for tok in str(ph).upper().split():
-        ck = tok.strip(".,!?:;\"'…—–-")
+        ck = tok if tok in _EMOTICON_TOKS else tok.strip(".,!?:;\"'…—–-")
         if ck in hl_set and ck not in valid_hlw:
           valid_hlw.append(ck)
     if not valid_hlw:
@@ -922,7 +1024,7 @@ def _apply_huddle_patch_with_lock(
       r_min, r_max, p_min, p_max = get_voice_boundary(spk, is_global_guest=is_g)
       rt_c = max(r_min, min(r_max, int(pt.get("rate_pct", 0))))
       pt_c = max(p_min, min(p_max, int(pt.get("pitch_hz", 0))))
-      pa_c = max(35, min(240, int(pt.get("pause_after_ms", 95))))
+      pa_c = max(35, min(420, int(pt.get("pause_after_ms", 110))))
       raw_tts = str(pt.get("tts_spoken_line") or ln).strip()
       safe_tts = guard_tts_rewrite(ln, raw_tts, label=f"huddle:{bid}[{ti}]")
       t_emo = str(pt.get("emotion") or new_emo).upper()
@@ -942,11 +1044,13 @@ def _apply_huddle_patch_with_lock(
       kept_pitch = int(orig_match.get("tts_pitch_hz", pt_c)) if same_line else pt_c
       kept_pause = int(orig_match.get("tts_pause_ms", pa_c)) if same_line else pa_c
 
+      t_sfx = str(pt.get("sfx_cue") or (orig_match.get("sfx_cue") if same_line else "") or "").strip()
       new_turns_pkg.append({
           "speaker": spk,
           "voice_accent": acc,
           "emotion": t_emo,
           "vocal_react": t_react,
+          "sfx_cue": t_sfx,
           "line": ln,
       })
       new_turns_live.append({
@@ -954,6 +1058,7 @@ def _apply_huddle_patch_with_lock(
           "voice_accent": acc,
           "emotion": t_emo,
           "vocal_react": t_react,
+          "sfx_cue": t_sfx,
           "line": ln,
           "tts_spoken_line": kept_tts,
           "tts_situation": str(pt.get("situation") or (orig_match.get("tts_situation") if same_line else "") or "").strip(),
@@ -1283,7 +1388,7 @@ def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slo
       is_g = (slot_u == "PINK_BULLETIN" and acc not in ("INDIA", "IN", "ELDER_INDIA", "") and spk not in ("NANDINI", "SOHINI"))
       r_min, r_max, _, _ = get_voice_boundary(spk, is_global_guest=is_g)
       t["tts_rate_pct"] = max(r_min, min(r_max, int(t.get("tts_rate_pct", 0)) + r_delta))
-      t["tts_pause_ms"] = max(35, min(260, int(t.get("tts_pause_ms", 95)) + p_bonus))
+      t["tts_pause_ms"] = max(35, min(420, int(t.get("tts_pause_ms", 110)) + p_bonus))
 
   _protected_phonetic_terms = {
       "india", "indian", "kolkata", "bengal", "alipore", "barrackpore", "midnapore",
@@ -1296,8 +1401,8 @@ def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slo
     term = str(ph.get("term") or "").strip()
     sp_ph = str(ph.get("spoken_phonetic") or "").strip()
     if (
-        len(term) >= 4
-        and len(sp_ph) >= 4
+        len(term) >= 3
+        and len(sp_ph) >= 3
         and term.lower() != sp_ph.lower()
         and term.lower() not in _protected_phonetic_terms
         and not re.search(r"[\u0980-\u09FF]", sp_ph)
@@ -1411,10 +1516,13 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
 1. **Check Pillar 0 FIRST:** Is every News story verified real news (not a fake leak, single-source rumor, or PR fluff)? Does every non-news/utility segment truly fulfill its Purpose Contract?
 2. **Account for EVERY Copy Desk `HARD_FLAG`:** Either elevate it into `blockers` OR explicitly justify why it is a false positive inside `dismissed_copy_desk_flags` (NEVER silently ignore a `HARD_FLAG`!).
 3. **ZERO-AMERICANIZATION & INTENDED-VOICE SHIELD:** NEVER reject or flag authentic Indian English, Kolkata/Bengali expressions, storytelling structure, dramatic pacing, or playful local phrasing! Catch ONLY unintended mistakes (wrong facts/numbers, fake leaks, broken purpose, real typos, intro lies, legal risks, tone/BGM/accent bugs). Put any non-blocking note in `polish_warnings` and freeze clean beats in `approved_locked_beat_ids`.
-4. **Strict Binary Logic:**
+4. **MANDATORY PRONUNCIATION AUDIT (`copy_desk.pronunciation_watchlist`):**
+   - Check EVERY single proper noun, surname, and town listed in `copy_desk.pronunciation_watchlist` (plus any other non-trivial name in the script).
+   - Sign off explicitly inside `pronunciation_audit`, and for EVERY name that Indian Edge-TTS could misread (e.g., `Naqvi`->`Naak-vee`, `Pahalgam`->`Puh-hul-gaam`, `Eisenkot`->`Eye-zen-kot`, Bengali/South-Indian/foreign names, `-vi` Roman-numeral traps), add it to `production_handoff_plan.episode_phonetic_overrides` — Step 3C applies these automatically and saves them permanently to `learned_phonetics.json`!
+5. **Strict Binary Logic:**
    - If `blockers` has 1 or more items -> set `verdict: "REJECTED"` and `production_handoff_plan: null`.
-   - If `blockers` is empty `[]` -> set `verdict: "APPROVED"` and populate the FULL `production_handoff_plan` (including `episode_phonetic_overrides` for any tricky names/towns/titles, `pacing_overrides`, `story_visual_specs` with `subject_type` + `mandatory_visual_details` + `hard_negative_bans` for every story, `approved_bgm_overrides`, `sfx_restraint_beats`, `approved_pr_angle`, `verified_entities`, and `do_not_say_list`).
-5. **Valid Target IDs ONLY:** Every `blockers[].target_id` MUST be an exact `beat_id` from `SCRIPT_AND_VOICE_SHEET` (or `story_XX` ONLY for `KILL_AND_SWAP`).
+   - If `blockers` is empty `[]` -> set `verdict: "APPROVED"` and populate `production_handoff_plan` (`episode_phonetic_overrides`, `pacing_overrides`, concise 1-line `story_visual_specs` ONLY if a story has a critical visual risk, `approved_bgm_overrides`, `sfx_restraint_beats`, `approved_pr_angle`, `verified_entities`, and `do_not_say_list`).
+6. **Valid Target IDs ONLY:** Every `blockers[].target_id` MUST be an exact `beat_id` from `SCRIPT_AND_VOICE_SHEET` (or `story_XX` ONLY for `KILL_AND_SWAP`).
 {re_review_context}
 ### LAYER A — COPY DESK RED-PEN AUDIT SHEET:
 {json.dumps(copy_desk, ensure_ascii=False)}
@@ -1472,6 +1580,11 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
           if review_retries[0] < 3:
             review_retries[0] += 1
             print("[Step 3B | Gate Validator] APPROVED verdict missing production_handoff_plan; rotating...", flush=True)
+            return False
+        if (copy_desk.get("pronunciation_watchlist") or []) and len(str(d.get("pronunciation_audit") or "").strip()) < 12:
+          if review_retries[0] < 2:
+            review_retries[0] += 1
+            print("[Step 3B | Gate Validator] APPROVED verdict skipped pronunciation_audit; rotating...", flush=True)
             return False
       return True
 
@@ -1751,6 +1864,6 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
   )
   return {
       "approved": final_approved,
-      "episode_phonetic_overrides": episode_phonetics,
+      "episode_phonetic_overrides": merged_phonetics,
       "handoff_plan": handoff_doc,
   }

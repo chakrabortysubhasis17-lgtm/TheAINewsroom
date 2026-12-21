@@ -120,17 +120,17 @@ def generate_silence_mp3(duration_sec: float, out_path: str):
 # Per-voice natural, non-metallic boundaries (min_rate%, max_rate%, min_pitchHz, max_pitchHz)
 # Gemini decides EVERY situation and picks exact rate/pitch freely inside each voice's safe envelope.
 VOICE_SAFE_BOUNDARIES: dict[str, tuple[int, int, int, int]] = {
-    "ANANYA": (-5, +5, -3, +4),
-    "MEERA": (-6, +4, -4, +3),
-    "NANDINI": (-6, +4, -4, +2),
-    "SOHINI": (-3, +6, -2, +5),
-    "SHREYA": (-5, +4, -3, +3),
-    "KOEL": (-3, +6, -2, +5),
-    "MOHUA": (-6, +4, -3, +3),
-    "RIYA": (-5, +4, -4, +2),
-    "DIDI": (-7, +1, -5, +0),
-    "ANCHOR": (-5, +5, -3, +3),
-    "GLOBAL_GUEST": (-5, +3, -3, +3),
+    "ANANYA": (-12, +14, -7, +8),
+    "MEERA": (-13, +12, -8, +7),
+    "NANDINI": (-13, +12, -8, +6),
+    "SOHINI": (-10, +15, -6, +9),
+    "SHREYA": (-12, +13, -7, +7),
+    "KOEL": (-10, +15, -6, +9),
+    "MOHUA": (-13, +12, -7, +7),
+    "RIYA": (-12, +12, -8, +6),
+    "DIDI": (-14, +8, -9, +4),
+    "ANCHOR": (-12, +14, -7, +8),
+    "GLOBAL_GUEST": (-11, +11, -6, +6),
 }
 
 # 5 situational acting examples (STRICTLY NO hardcoded pitch/rate numbers — teaches Gemini how each mood breathes across all 4 layers)
@@ -316,7 +316,7 @@ def _apply_word_accents_pcm(
         for ev in estimate_word_events(seg_text, total_sec)
     ]
 
-  style_db = {"PUNCH": 1.6, "HUSH": -2.2, "LINGER": 0.9}
+  style_db = {"PUNCH": 2.6, "HUSH": -3.2, "LINGER": 1.5}
   used_idx: set[int] = set()
   for acc in word_accents[:3]:
     w_target = re.sub(r"[^\w]", "", str(acc.get("word") or "").lower())
@@ -735,7 +735,7 @@ async def _synthesize_context_buffered_segment_pcm(
     pcm = _apply_word_accents_pcm(pcm, word_accents, w_bounds, clean_seg)
 
   if abs(gain_db) >= 0.08:
-    pcm = pcm * float(10.0 ** (max(-2.5, min(2.2, gain_db)) / 20.0))
+    pcm = pcm * float(10.0 ** (max(-3.5, min(3.0, gain_db)) / 20.0))
 
   return pcm, w_bounds
 
@@ -849,9 +849,9 @@ class SpokenPhrase(BaseModel):
   )
   rate_pct: int = Field(description="Exact target speed % strictly within this speaker's provided voice boundary.")
   pitch_hz: int = Field(description="Exact target pitch Hz strictly within this speaker's provided voice boundary.")
-  gain_db: float = Field(default=0.0, description="Subtle phrase loudness shift in dB from -1.8 to +1.6.")
+  gain_db: float = Field(default=0.0, description="Expressive phrase loudness shift in dB from -3.2 to +2.8.")
   pause_after_ms: int = Field(
-      description="0 for seamless continuous intra-sentence join (crossfaded with zero gap), or 45-220ms for an intentional breath/dramatic pause."
+      description="0 for seamless continuous intra-sentence join (crossfaded with zero gap), or 45-260ms for an intentional dramatic breath."
   )
   word_accents: List[WordAccent] = Field(
       default_factory=list,
@@ -875,7 +875,7 @@ class DirectedTurn(BaseModel):
   rate_pct: int = Field(description="Exact target speed % strictly within this speaker's voice boundary.")
   pitch_hz: int = Field(description="Exact target pitch Hz strictly within this speaker's voice boundary.")
   pause_after_ms: int = Field(
-      description="Pause after this turn in ms: 35-75 (lively banter handoff), 90-140 (conversational), 160-240 (heavy/reflective landing)."
+      description="Pause after this turn in ms: 40-80 (snappy clash), 100-170 (conversational), 220-380 (heavy shock / dramatic landing)."
   )
   word_accents: List[WordAccent] = Field(
       default_factory=list,
@@ -934,8 +934,13 @@ def apply_critical_tts_guard(text: str) -> str:
       decomposed = unicodedata.normalize("NFKD", ch)
       norm_chars.append("".join(c for c in decomposed if not unicodedata.combining(c)))
   spoken = "".join(norm_chars)
+  # Strip visual emoticons (':P', ':D', ':)') so Edge-TTS never says 'colon P'
+  spoken = re.sub(r"(?:^|\s):[PpDd)(/](?=\s|$|[.!?])", "", spoken)
   spoken = re.sub(r"\b12:00\s*PM\b", "12 noon", spoken, flags=re.I)
   spoken = re.sub(r"\b12:00\s*AM\b", "12 midnight", spoken, flags=re.I)
+  # Strip leading zeros on clock times ('06:37 AM' -> '6:37 AM') so Edge-TTS never says 'zero six thirty-seven'
+  spoken = re.sub(r"\b0([1-9]:\d{2})\b", r"\1", spoken)
+  spoken = re.sub(r"\b0([1-9])\s*(AM|PM)\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d{1,2}):00\s*(AM|PM)\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*-\s*(hour|hr|minute|min|day|year|part|car|coach|month|week)s?\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
@@ -1012,7 +1017,16 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bBoroline\b", "Boro-leen"),
       (r"\bFrieren\b", "Free-ren"),
       (r"\bSohini\b", "So-hee-nee"),
+      (r"\bMohsin\s+Naqvi\b", "Moh-seen Naak-vee"),
+      (r"\bNaqvi\b", "Naak-vee"),
+      (r"\bPahalgam\b", "Puh-hul-gaam"),
+      (r"\bEisenkot\b", "Eye-zen-kot"),
+      (r"\bSuvendu\b", "Shoo-ven-doo"),
+      (r"\bRizvi\b", "Riz-vee"),
+      (r"\bAlvi\b", "Aal-vee"),
   )
+  # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
+  spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
   if _EPISODE_PHONETIC_OVERRIDES:
     for term_ep, rep_ep in _EPISODE_PHONETIC_OVERRIDES.items():
       spoken = re.sub(rf"\b{re.escape(term_ep)}\b", rep_ep, spoken, flags=re.I)
@@ -1182,13 +1196,16 @@ def direct_pronunciation_and_acting_with_gemini(
   slot_u = (edition_slot or "MORNING").upper()
   directed_dump: dict[str, dict] = {}
 
-  # Send entire script in 1 call for compact shows (<=17 beats & <=62 turns), or 2 clean halves for longer bulletins
+  # Dedicated call for beat_00_intro (the 1:30 Headlines Mini-Reel), then focused 4-beat chunks so voice acting never goes flat!
   total_turns = sum(max(1, len(b.get("dialogue_turns") or [])) for b in beats)
-  if len(beats) <= 17 and total_turns <= 62:
-    parts = [beats]
-  else:
-    mid = len(beats) // 2
-    parts = [beats[:mid], beats[mid:]]
+  parts: List[List[dict]] = []
+  intro_only = [b for b in beats if b.get("beat_id") == "beat_00_intro"]
+  body_beats = [b for b in beats if b.get("beat_id") != "beat_00_intro"]
+  if intro_only:
+    parts.append(intro_only)
+  chunk_size = 4
+  for ci in range(0, len(body_beats), chunk_size):
+    parts.append(body_beats[ci : ci + chunk_size])
 
   # Build explicit per-voice boundary table for every active speaker in this edition
   active_speakers: dict[str, str] = {}
@@ -1244,10 +1261,15 @@ def direct_pronunciation_and_acting_with_gemini(
 You are the Executive Voice Actor & Audio Director preparing the complete **{slot_u}** spoken script (Part {p_idx} of {len(parts)}) for neural Edge-TTS synthesis.
 You are reading the full flow of the show—direct it so it sounds like real Kolkata women speaking naturally in one studio room, NEVER like flat AI flashcards.
 
-### 1. PER-VOICE SAFE BOUNDARIES (STRICTLY STAY INSIDE EACH VOICE'S NATURAL ENVELOPE):
+### 1. FULL-RANGE PER-VOICE ACTING BOUNDARIES (USE THE FULL DYNAMIC RANGE — NO FLAT POLITE AUTOPILOT!):
 {voice_boundaries_block}
-- **YOU DECIDE THE SITUATION & VARIATION:** Do NOT use robotic repeating numbers! Read the actual story/banter, judge the real human mood of each moment, and choose organic, varied `rate_pct` and `pitch_hz` values anywhere inside that speaker's boundary above.
-- **SEAMLESS INTRA-SENTENCE RULE:** When splitting one turn into `phrases`, keep adjacent phrases within `±2 Hz` pitch and `±3%` rate of each other and set `pause_after_ms: 0` on continuous mid-sentence joins (our PCM engine uses lookahead synthesis + equal-power cosine crossfades so continuous joins sound like one unbroken human breath!).
+- **COMMIT TO BOLD EMOTIONAL CONTRAST:** Flat `0% / +0Hz` corporate reading is a FAILURE! Swing decisively across each speaker's full boundary to match the real scene:
+  - *0:00 Tired Morning / Long-Day Opener:* Slow drag (`-8%` to `-11%`) & low weary pitch (`-5Hz` to `-7Hz`).
+  - *1:30 Headlines Mini-Reel & Breaking Shocks (`DHAKA BURNS`, `TEL AVIV BURNING`):* Tight, urgent snap (`+7%` to `+13%`) & sharp lifted pitch (`+3Hz` to `+7Hz`).
+  - *Cheeky Snubs / Satire (`SISTERS SNUB NAQVI TOO :P`):* Playful amused lift (`+4Hz` to `+8Hz`, `+4%` to `+9%`) with `PUNCH` on the sting word.
+  - *Deaths, Disasters & Betrayal:* Heavy, unhurried chest gravity (`-7%` to `-12%`, `-5Hz` to `-8Hz`, `pause_after_ms: 240-360`).
+  - *Outrage / Corruption (`GOVERNMENT GOT LOOTED`):* Low bitter bite (`-4Hz` to `-6Hz`) accelerating sharply (`+6%` to `+10%`) onto the culprit word (`PUNCH`).
+- **INTRA-SENTENCE PHRASE CONTRAST:** When splitting a turn into `phrases`, allow up to `±4 Hz` pitch and `±6%` rate swing between phrases (with `gain_db` `-3.2` to `+2.8`) so twists, hushed reveals, and punchlines genuinely land! Set `pause_after_ms: 0` only on continuous mid-sentence joins.
 
 ### 2. DIRECT ACROSS ALL 4 LAYERS:
 - **a) Paragraph by Paragraph (`paragraph_arc`):** Read each beat as a whole dramatic/conversational unit and shape how energy rises, softens, or lands from Turn 0 to the final turn.
@@ -1266,6 +1288,8 @@ Return EVERY `beat_id` and EVERY `turn_index` from the script below without skip
 SCRIPT PART {p_idx}/{len(parts)}:
 {json.dumps(payload_chunk, ensure_ascii=False)}
 """
+
+    flat_retries = [0]
 
     def _validate_chunk(d: dict) -> bool:
       out_beats = d.get("beats") or []
@@ -1288,6 +1312,25 @@ SCRIPT PART {p_idx}/{len(parts)}:
           if not need_idxs.issubset(got_idxs):
             return False
         elif not str(by_id[bid].get("solo_tts_text", "")).strip():
+          return False
+      # Reject flat autopilot acting: require genuine rate/pitch spread across the chunk's turns
+      all_rates, all_pitches = [], []
+      for ob in out_beats:
+        for t_v in (ob.get("turns") or []):
+          if isinstance(t_v, dict):
+            all_rates.append(int(t_v.get("rate_pct", 0)))
+            all_pitches.append(int(t_v.get("pitch_hz", 0)))
+      if len(all_rates) >= 4 and flat_retries[0] < 4:
+        flat_cnt = sum(1 for r_v, p_v in zip(all_rates, all_pitches) if abs(r_v) <= 2 and abs(p_v) <= 1)
+        r_spread = max(all_rates) - min(all_rates)
+        p_spread = max(all_pitches) - min(all_pitches)
+        if (flat_cnt / len(all_rates)) > 0.65 or (r_spread < 5 and p_spread < 4):
+          flat_retries[0] += 1
+          print(
+              f"[Step 3A | Flat-Acting Guard] Part {p_idx}/{len(parts)} too flat "
+              f"(flat={flat_cnt}/{len(all_rates)}, rate_span={r_spread}%, pitch_span={p_spread}Hz); retrying ({flat_retries[0]}/4)...",
+              flush=True,
+          )
           return False
       return True
 
@@ -1323,7 +1366,7 @@ SCRIPT PART {p_idx}/{len(parts)}:
           t["tts_situation"] = str(dt.get("situation") or "").strip()
           t["tts_rate_pct"] = max(r_min, min(r_max, int(dt.get("rate_pct", 0))))
           t["tts_pitch_hz"] = max(p_min, min(p_max, int(dt.get("pitch_hz", 0))))
-          t["tts_pause_ms"] = max(35, min(250, int(dt.get("pause_after_ms", 95))))
+          t["tts_pause_ms"] = max(35, min(420, int(dt.get("pause_after_ms", 110))))
           t["tts_word_accents"] = [
               {"word": str(wa.get("word") or "").strip(), "style": str(wa.get("style") or "PUNCH").upper()}
               for wa in (dt.get("word_accents") or [])
@@ -1345,17 +1388,17 @@ SCRIPT PART {p_idx}/{len(parts)}:
                 break
               pr = max(r_min, min(r_max, int(ph.get("rate_pct", t["tts_rate_pct"]))))
               pp = max(p_min, min(p_max, int(ph.get("pitch_hz", t["tts_pitch_hz"]))))
-              # Bound intra-sentence steps to ±3% rate / ±2Hz pitch so timbre never snaps mid-breath
+              # Bound intra-sentence steps to ±6% rate / ±4Hz pitch for bold natural delivery without snapping
               if prev_r is not None:
-                pr = max(prev_r - 3, min(prev_r + 3, pr))
-                pp = max(prev_p - 2, min(prev_p + 2, pp))
+                pr = max(prev_r - 6, min(prev_r + 6, pr))
+                pp = max(prev_p - 4, min(prev_p + 4, pp))
               prev_r, prev_p = pr, pp
               valid_p.append({
                   "text": p_txt,
                   "rate_pct": pr,
                   "pitch_hz": pp,
-                  "gain_db": round(max(-1.8, min(1.6, float(ph.get("gain_db", 0.0)))), 2),
-                  "pause_after_ms": max(0, min(115, int(ph.get("pause_after_ms", 0)))),
+                  "gain_db": round(max(-3.2, min(2.8, float(ph.get("gain_db", 0.0)))), 2),
+                  "pause_after_ms": max(0, min(180, int(ph.get("pause_after_ms", 0)))),
                   "word_accents": [
                       {"word": str(wa.get("word") or "").strip(), "style": str(wa.get("style") or "PUNCH").upper()}
                       for wa in (ph.get("word_accents") or [])
@@ -1425,7 +1468,9 @@ async def synthesize_dialogue_beat(
   """Synthesizes multi-voice 4-layer beats entirely in float32 PCM with context-buffered joins, cosine crossfades & room tone."""
   slot_u = edition_slot.upper()
   is_cozy = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
-  beat_pcm = np.zeros(0, dtype=np.float32)
+  is_intro_mini_reel = (beat_id == "beat_00_intro")
+  # 0.45s open sonic pocket at 0:00.0 so opening alarm/sigh + high-drive BGM hit boldly before the first word
+  beat_pcm = np.zeros(int(PCM_SR * 0.45), dtype=np.float32) if is_intro_mini_reel else np.zeros(0, dtype=np.float32)
   word_events: list[dict] = []
 
   async def _synth_seg_with_fallback(
@@ -1582,10 +1627,28 @@ async def synthesize_dialogue_beat(
 
     turn_pcm = _apply_subtle_mic_color(turn_pcm, spk)
 
-    # Track exact subtitle start/end before stitching into beat_pcm
-    if len(beat_pcm) == 0:
-      t_start_sec = 0.0
-      beat_pcm = turn_pcm
+    # Track exact subtitle & open-air SFX pocket timestamps before stitching into beat_pcm
+    has_turn_sfx = bool(str(turn.get("sfx_cue") or "").strip())
+    if not prev_spk:
+      if is_intro_mini_reel:
+        turn["sfx_pocket_sec_in_beat"] = 0.0
+        t_start_sec = len(beat_pcm) / PCM_SR
+        beat_pcm = np.concatenate([beat_pcm, turn_pcm])
+      else:
+        t_start_sec = 0.0
+        beat_pcm = turn_pcm
+    elif is_intro_mini_reel:
+      # Carve a crisp 440ms open-air SFX pocket before every headline in the 1:30 Mini-Reel
+      pocket_ms = max(440.0, pending_gap_ms)
+      turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
+      t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
+      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
+    elif has_turn_sfx:
+      # Carve a 340ms sonic pocket before dramatic mid-story SFX turns
+      pocket_ms = max(340.0, pending_gap_ms)
+      turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
+      t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
+      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
     else:
       # Lively speaker handoffs (pause <= 65ms across two speakers) get a natural 30ms conversational crossfade!
       is_snappy_handoff = (prev_spk != spk and pending_gap_ms <= 65.0)
@@ -1598,6 +1661,7 @@ async def synthesize_dialogue_beat(
             beat_pcm, turn_pcm, pause_ms=pending_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
         )
 
+    turn["start_sec_in_beat"] = round(float(t_start_sec), 3)
     speech_dur = len(turn_pcm) / PCM_SR
     for ev in estimate_word_events(clean_line, max(0.12, speech_dur)):
       word_events.append({
@@ -1607,7 +1671,7 @@ async def synthesize_dialogue_beat(
           "speaker": spk,
       })
 
-    pending_gap_ms = max(35.0, min(240.0, t_pause_ms))
+    pending_gap_ms = max(35.0, min(420.0, t_pause_ms))
     prev_spk = spk
 
   if len(beat_pcm) == 0:
@@ -1626,6 +1690,11 @@ async def synthesize_dialogue_beat(
     for ev in word_events:
       ev["start"] *= ratio
       ev["end"] *= ratio
+    for tr_s in turns:
+      if "start_sec_in_beat" in tr_s:
+        tr_s["start_sec_in_beat"] = round(float(tr_s["start_sec_in_beat"]) * ratio, 3)
+      if "sfx_pocket_sec_in_beat" in tr_s:
+        tr_s["sfx_pocket_sec_in_beat"] = round(float(tr_s["sfx_pocket_sec_in_beat"]) * ratio, 3)
   return word_events
 
 
@@ -1714,7 +1783,7 @@ def build_ordered_beats(package: dict) -> List[dict]:
   opener_cfg = bp.get("opener_cold_open") or {}
   catch_txt = str(opener_cfg.get("catchphrase") or "").strip()
   rj_greet = str(opener_cfg.get("rj_greeting") or "").strip()
-  if catch_txt:
+  if catch_txt and os.environ.get("ENABLE_COLD_OPEN", "").strip().lower() in ("1", "true", "yes"):
     ordered.append({
         "beat_id": "beat_00_cold_open",
         "story_rank": -1,
@@ -1998,12 +2067,12 @@ async def run_audio_pipeline():
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
   if slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    news_cap_sec = 780.0 if slot == "PINK_BULLETIN" else 750.0
+    news_cap_sec = 880.0 if slot == "PINK_BULLETIN" else 850.0
     special_cap_sec = 0.0
     edition_max_sec = news_cap_sec
   else:
     special_caps = {"MORNING": 215.0, "EVENING": 215.0}
-    news_cap_sec = 445.0 if slot == "MORNING" else 300.0
+    news_cap_sec = 545.0 if slot == "MORNING" else 400.0
     special_cap_sec = special_caps.get(slot, 215.0)
     edition_max_sec = news_cap_sec + special_cap_sec
 
@@ -2058,6 +2127,7 @@ async def run_audio_pipeline():
   news_end_scaled = news_end_orig / news_scale
 
   for b in timeline_beats:
+    b_scale = news_scale if b in news_beats else special_scale
     if b in news_beats:
       b["start_sec"] = round(b["start_sec"] / news_scale, 3)
       b["end_sec"] = round(b["end_sec"] / news_scale, 3)
@@ -2065,6 +2135,12 @@ async def run_audio_pipeline():
       b["start_sec"] = round(news_end_scaled + (b["start_sec"] - news_end_orig) / special_scale, 3)
       b["end_sec"] = round(news_end_scaled + (b["end_sec"] - news_end_orig) / special_scale, 3)
     b["duration_sec"] = round(b["end_sec"] - b["start_sec"], 3)
+    if b_scale > 1.0001:
+      for tr_b in (b.get("dialogue_turns") or []):
+        if "start_sec_in_beat" in tr_b:
+          tr_b["start_sec_in_beat"] = round(float(tr_b["start_sec_in_beat"]) / b_scale, 3)
+        if "sfx_pocket_sec_in_beat" in tr_b:
+          tr_b["sfx_pocket_sec_in_beat"] = round(float(tr_b["sfx_pocket_sec_in_beat"]) / b_scale, 3)
 
   for w in global_words:
     if w["start"] < news_end_orig:
@@ -2120,6 +2196,11 @@ async def run_audio_pipeline():
       b["start_sec"] = round(b["start_sec"] * sync_ratio, 3)
       b["end_sec"] = round(b["end_sec"] * sync_ratio, 3)
       b["duration_sec"] = round(b["end_sec"] - b["start_sec"], 3)
+      for tr_b in (b.get("dialogue_turns") or []):
+        if "start_sec_in_beat" in tr_b:
+          tr_b["start_sec_in_beat"] = round(float(tr_b["start_sec_in_beat"]) * sync_ratio, 3)
+        if "sfx_pocket_sec_in_beat" in tr_b:
+          tr_b["sfx_pocket_sec_in_beat"] = round(float(tr_b["sfx_pocket_sec_in_beat"]) * sync_ratio, 3)
     timeline_beats[-1]["end_sec"] = round(final_duration, 3)
     timeline_beats[-1]["duration_sec"] = round(timeline_beats[-1]["end_sec"] - timeline_beats[-1]["start_sec"], 3)
     for w in global_words:

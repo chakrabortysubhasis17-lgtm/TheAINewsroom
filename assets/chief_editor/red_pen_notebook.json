@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T14:00:00+05:30",
+  "updated_at": "2026-12-21T03:21:20.045115+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -105,6 +105,94 @@
       "hit_count": 1,
       "first_seen": "2026-12-20_PINK_BULLETIN",
       "last_seen": "2026-12-20_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L010",
+      "scope": "ALL",
+      "pillar": "FACTUAL_TRUTH",
+      "mistake_seen": "beat_01_1: his chartered flight to Delhi just turned back to Kolkata",
+      "correction_rule": "Ensure the phrasing clearly states it was an en-route turnback to avoid ambiguity about the flight's original intent.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_EVENING",
+      "last_seen": "2026-12-20_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L011",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_01_3: Save this reel, we have more—major Bangladesh clashes erupting now.",
+      "correction_rule": "Move the 'Save this reel' line to the very end of beat_01_3 and ensure it is spoken exactly as 'Save this reel, we have more.' without the trailing story tease.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_EVENING",
+      "last_seen": "2026-12-20_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L012",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify exact en-route flight turnback trajectories to prevent ambiguous destination phrasing.",
+      "correction_rule": "Always verify exact en-route flight turnback trajectories to prevent ambiguous destination phrasing.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_EVENING",
+      "last_seen": "2026-12-20_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L013",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Keep Save checkpoints strictly at the end of the final beat of Story 1 without trailing story teases.",
+      "correction_rule": "Keep Save checkpoints strictly at the end of the final beat of Story 1 without trailing story teases.",
+      "hit_count": 1,
+      "first_seen": "2026-12-20_EVENING",
+      "last_seen": "2026-12-20_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L014",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
+      "correction_rule": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_OWLS_BOX",
+      "last_seen": "2026-12-21_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L015",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
+      "correction_rule": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_OWLS_BOX",
+      "last_seen": "2026-12-21_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L016",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
+      "correction_rule": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_MORNING",
+      "last_seen": "2026-12-21_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L017",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict adherence to regional meteorological zone data for Kolkata weather reporting.",
+      "correction_rule": "Maintain strict adherence to regional meteorological zone data for Kolkata weather reporting.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_MORNING",
+      "last_seen": "2026-12-21_MORNING",
       "status": "ACTIVE"
     }
   ]

@@ -978,5 +978,89 @@
       "Feel-Good Comedy, Rom-Com & Light Watches",
       "Public Speaking & Communication"
     ]
+  },
+  {
+    "date": "2026-12-20",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Moong Dal Khichuri & Begun Bhaja",
+      "SUNDAY KHICHURI & BEGUN BHAJA"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Dare Devil",
+      "DARE DEVIL: 2027 WAIT?",
+      "Action Shows",
+      "ESPIONAGE THRILL?"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "The Patron of Villains",
+      "Patron of Villains",
+      "VILLAIN MASTERPIECE?"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Peanut Butter Cookies",
+      "PB Cookies",
+      "Airtight storage",
+      "PANTRY COOKIES: !",
+      "Cookie Hacks",
+      "FLAVOR TWEAKS?"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Sleeping Tabs",
+      "Late Night Focus",
+      "Brain Psychology"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Sleep Habits"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Tamil Cinema",
+      "Action, Espionage & Survival Shows",
+      "Villain, Anti-Hero & Ruthless-MC Progression",
+      "Historic Indian Sporting Moments",
+      "Leftover & Pantry Makeovers",
+      "Falling Asleep Faster Habits",
+      "Everyday Budgeting & Expense Tracking",
+      "Psychology, Memory & Human Behavior"
+    ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What's so good about morning? Starting the day knowing the truth."
+    ]
   }
 ]

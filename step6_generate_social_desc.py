@@ -596,7 +596,11 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
             "visual_stats": [v for beat in st.get("beats", []) for v in beat.get("visual_stats", [])][:8],
             "weather_grid": [w for beat in st.get("beats", []) for w in beat.get("weather_grid", [])][:18],
             "narration": " ".join(beat.get("narration", "") for beat in st.get("beats", [])),
-            "deep_research_brief": (dossier_stories.get(str(st.get("story_rank"))) or {}).get("studied_research_brief", {}),
+            "deep_research_brief": (
+                (dossier_stories.get(str(st.get("story_rank"))) or {}).get("studied_research_brief", {})
+                if slot_code in ("MORNING", "EVENING")
+                else {}
+            ),
         }
         for st in package.get("top_stories", [])
     ],

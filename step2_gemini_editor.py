@@ -68,43 +68,63 @@ STOPWORDS = {
 
 HELD_ACHIEVEMENT_PATH = os.path.join("assets", "pink_held_achievement.json")
 
+# Only true standalone breaking events ("news news") may bypass anti-repeat on an already-aired topic.
+MAJOR_BREAK_RE = re.compile(
+    r"\b("
+    r"(?:new|another|second|fresh)\s+(?:[a-z]+\s+)?(?:"
+    r"mine\s+(?:disaster|collapse|blast|explosion|cave-?in|accident|fire)|"
+    r"disaster|blast|explosion|collapse|crash|shooting|attack|quake|flood|"
+    r"fire(?!\s+(?:engine|brigade|truck|tender|safety|drill|plan|tactic|probe|panel|inquiry|team|crew|fighters?))"
+    r")s?|"
+    r"revenge|retaliat\w*|avenge\w*|lynch\w*|ransack\w*|torched|arson|riot\w*|"
+    r"set\s+(?:it\s+|offices?\s+|houses?\s+|vehicles?\s+)?(?:on\s+fire|ablaze)|"
+    r"(?:mob|crowd|villagers?|locals?|families?|workers?)\s+(?:[a-z]+\s+)?(?:attack\w*|beat\w*|thrash\w*|torch\w*|storm\w*|ransack\w*)|"
+    r"stormed\s+(?:the\s+)?(?:office|house|plant|hq|station|police|site|mine)|"
+    r"violent\s+clash\w*|escaped?\s+from\s+(?:jail|custody)|"
+    r"war\s+(?:breaks?\s+out|declared)|assassina\w*|"
+    r"(?:cm|pm|chief\s+minister|prime\s+minister|minister|owner|ceo|chairman)\s+resigns?|"
+    r"death\s+penalty|life\s+sentence"
+    r")\b",
+    re.I,
+)
+
 # 12-Hr Hard News (MORNING & EVENING) + 24-Hr Flagship All-Female Shows (PINK_BULLETIN & OWLS_BOX)
 EDITION_CONFIG = {
     "MORNING": {
         "show_name": "MORNING RISER",
         "mode": "NEWS",
-        "max_seconds": 660,
+        "max_seconds": 760,
         "news_count": 8,
-        "word_min": 1360,
-        "word_max": 1540,
-        "bonus_label": "7.5m Deep Top 8 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
+        "word_min": 1580,
+        "word_max": 1780,
+        "bonus_label": "1:30 Headlines Mini-Reel + 7.5m Deep Top 8 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
     },
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
         "mode": "PINK_F2F",
-        "max_seconds": 780,
+        "max_seconds": 880,
         "news_count": 8,
-        "word_min": 1360,
-        "word_max": 1560,
-        "bonus_label": "Intimate 2-Sister Afternoon Gathering (Elder Nandini ~35 & Younger Sohini 20s + Optional Global Guest): Bone-to-Meat across Grooming/Body Care, Fashion, Global Rituals, Fitness, Smart Nutrition, Filming & Portraits, Genre/Language Film & OTT, and Women's Growth/Achiever",
+        "word_min": 1560,
+        "word_max": 1780,
+        "bonus_label": "1:30 Highlights Mini-Reel + Intimate 2-Sister Afternoon Gathering (Elder Nandini ~35 & Younger Sohini 20s + Optional Global Guest) across all 8 pillars",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
         "mode": "NEWS",
-        "max_seconds": 515,
+        "max_seconds": 615,
         "news_count": 5,
-        "word_min": 960,
-        "word_max": 1120,
-        "bonus_label": "5m Deep Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m Bengal & India Weather + 0.8m Comfort Dinner & Tomorrow Watchlist",
+        "word_min": 1170,
+        "word_max": 1350,
+        "bonus_label": "1:30 Headlines Mini-Reel + 5m Deep Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m Bengal & India Weather + 0.8m Comfort Dinner & Tomorrow Watchlist",
     },
     "OWLS_BOX": {
         "show_name": "OWL'S BOX",
         "mode": "OWLS_ADDA",
-        "max_seconds": 690,
+        "max_seconds": 790,
         "news_count": 6,
-        "word_min": 1180,
-        "word_max": 1340,
-        "bonus_label": "After-Work 4-Friend Hangout for Everyone Awake (Shreya, Koel, Mohua & Riya — No Global Guest): Language Cinema + Genre/Language OTT + Anime/LitRPG + Sports + Food-Genre Night Kitchen + Weather/Curiosity + Gender-Neutral Bedtime Remedies & 12-Rashi",
+        "word_min": 1380,
+        "word_max": 1560,
+        "bonus_label": "1:30 Highlights Mini-Reel + After-Work 4-Friend Hangout for Everyone Awake (Shreya, Koel, Mohua & Riya — No Global Guest) across all 6 pillars",
     },
 }
 
@@ -1147,16 +1167,17 @@ class PrioritizedStoryBrief(BaseModel):
   is_major_update_to_aired: bool = Field(
       default=False,
       description=(
-          "Set True ONLY if this covers an ongoing event already in RECENTLY_AIRED_DO_NOT_REPEAT AND has a genuinely "
-          "major brand-new development after the earlier edition (e.g. new arrests, court/tribunal ruling, signed pact, "
-          "rescue breakthrough, or official order not in the aired summary). Otherwise False."
+          "Set True ONLY if this covers an already-aired event AND a STANDALONE MAJOR BREAK happened ('news news' strong "
+          "enough to run on its own with zero context — e.g. a NEW mine disaster, enraged locals taking revenge/attacking "
+          "officials, mob violence, prison escape, or a top-level fall). Routine arrests, remands, bail, court orders, "
+          "rescue tactics (borehole/camera/pumping), toll updates, or probes are strictly FALSE."
       ),
   )
   major_update_delta: str = Field(
       default="",
       description=(
-          "If is_major_update_to_aired is True, state in 8-18 concrete words the EXACT brand-new event/action that "
-          "happened AFTER the earlier edition (e.g. 'Police arrested ex-BCCL director Debal Gangopadhyay and manager on 8-day remand'). "
+          "If is_major_update_to_aired is True, state in 8-18 concrete words ONLY the brand-new standalone break "
+          "(e.g. 'Another blast collapsed the second shaft' or 'Angry villagers stormed the mine office in revenge'). "
           "Leave '' for brand-new stories."
       ),
   )
@@ -1215,6 +1236,16 @@ class DialogueTurn(BaseModel):
       description=(
           "Optional micro-reaction tag for PINK_BULLETIN / OWLS_BOX ONLY (max 1 per beat, strictly '' on MORNING/EVENING): "
           "'', 'SOFT_CHUCKLE', 'WARM_SIGH', or 'SURPRISE_GASP'. NEVER write 'haha', 'hehe', or '*laughs*' in line."
+      ),
+  )
+  sfx_cue: str = Field(
+      default="",
+      description=(
+          "Optional literal studio SFX key for this exact turn (REQUIRED on beat_00_intro headline turns, optional on dramatic deep-dive turns): "
+          "alarm, sigh, heartbeat, explosion, gunshot, slam, impact, glass_break, screech, wardrum, alert, clock, loot, coin, "
+          "steam_engine, car, crowd_murmur, market, rain, heavyrain, thunder, wind, ocean, forest, crickets, cooking, dishes, "
+          "cheer, disappointed, gasp, heartwarm, sparkle, chime, gong, bells, achievement, paper, whoosh. "
+          "LITERAL EVENTS ONLY — never tag metaphors ('political explosion', 'tears running'). Leave '' if none."
       ),
   )
   line: str = Field(
@@ -1280,10 +1311,9 @@ class VisualBeat(BaseModel):
   )
   highlight_words: List[str] = Field(
       description=(
-          "1-3 exact uppercase words COPIED VERBATIM from screen_headline where the TENSION, DILEMMA, WALLET PAIN, "
-          "or SHOCK SIGNIFICANCE sits (e.g. ['WAR', 'AGAIN'] in 'WAR AGAIN? BOMBS SOLD BY US', ['EXPENSIVE'] in "
-          "'OPTIONS TRADING GETTING EXPENSIVE...?', ['ACTUALLY'] in 'PURSE RELIEF, ACTUALLY?', ['ROBBED'] in "
-          "'ROBBED IN A CLICK'). STRICTLY NEVER highlight flat actor/topic labels like 'US', 'SALE', 'OPTIONS', or 'BENGAL'!"
+          "1-2 exact tokens COPIED VERBATIM from screen_headline where the SHARPEST ACTION, SHOCK, VERDICT, OR CHEEKY STING sits "
+          "(e.g. ['BURNING'] in 'TEL AVIV BURNING IN PROTEST', ['LOOTED'] in 'GOVERNMENT GOT LOOTED', [':P'] in 'SISTERS SNUB NAQVI TOO :P', "
+          "['BURNS'] in 'DHAKA BURNS AGAIN'). STRICTLY NEVER highlight flat city/actor/helper words ('TEL', 'AVIV', 'DHAKA', 'US', 'GOT', 'BENGAL')!"
       )
   )
   camera_angle: str = Field(
@@ -1294,26 +1324,22 @@ class VisualBeat(BaseModel):
   )
   screen_headline: str = Field(
       description=(
-          "Multi-layered 2 to 6 word (max 44 chars) REEL TITLE with Pocket/Belly Tension FIRST and raw everyday bite: "
-          "compress catchiness, question/dread, dry mockery, reverse truth, and unspoken proof into ONE sharp punch "
-          "(e.g. 'PURSE RELIEF, ACTUALLY?', 'US PROVOKING WAR AGAIN?', 'MURDERED IN CHINAKURI? NO ANSWERS.', "
-          "'ROBBED IN A CLICK', 'MAKE YOUR BANGLES TODAY OR YOU LOSE', 'FEELS LIKE SNOW', 'TRASH THE FOOD APPS', "
-          "'I SMELL HOT CHICKEN BROTH'). NEVER write dry wire labels or glue a news summary onto a question."
+          "RAZOR-SHARP 2 to 5 word (max 38 chars) BLADE TITLE — pen mightier than sword! Cut straight to the sting with ZERO diluting tails "
+          "('DHAKA BURNS AGAIN' — NEVER add ': 9 DEAD'; 'TEL AVIV BURNING IN PROTEST' — continuous live action; 'GOVERNMENT GOT LOOTED'; "
+          "'SISTERS SNUB NAQVI TOO :P' — cheeky ':P' allowed on snubs/satire!). NEVER write bloated melodrama ('MID-AIR TERROR? CHARTERED FLIGHT...')."
       )
   )
   screen_bullets: List[str] = Field(
       description=(
-          "STRICTLY 2 ultra-short visual data chips (2-4 words each) using CRISP DIGITS & EXACT FIGURES "
-          "(e.g. 'DIAL 1930', '24K GOLD', '7.5-5.5 SCORE', '₹1.39L SILVER', '23.2°C KOLKATA'). "
-          "NEVER spell numbers as words and NEVER round misleadingly."
+          "STRICTLY 2 distinct, non-repeating 2-4 word data chips with CRISP DIGITS (NEVER repeat the same number or word across both chips!)."
       )
   )
   card_takeaways: List[str] = Field(
       default_factory=list,
       description=(
-          "STRICTLY 2 to 3 crisp viewer-facing facts, tips, or ratings (5-9 words each, using CRISP DIGITS like '45°', '-0.3', '8.5/10'). "
-          "NEVER write script stage directions, transitions, or prompt rules here (BANNED: 'Both sisters laugh...', 'Notice our friend...', "
-          "'Transition smoothly...', 'Zero male superhero...', 'Now let us...', 'Okay X is sorted...')."
+          "STRICTLY 2 to 3 TELEGRAPHIC FORENSIC EVIDENCE FRAGMENTS (3-6 words each — raw numbers, culprits, dates, contradictions ONLY, "
+          "e.g. '₹92 Cr siphoned via fake portals', '2nd charter glitch in 6 months'). NEVER write full prose sentences or AI summary slop "
+          "('Official claim cites...', 'Global attention shifts...', 'Mirrored national standards') and NEVER duplicate spoken lines verbatim!"
       ),
   )
   visual_stats: List[str] = Field(
@@ -1394,9 +1420,9 @@ class BroadcastPackage(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "3-SECOND SENSORY HOOK INTRO (STRICTLY 12-18 WORDS, 1 SINGLE TURN, ~4-5 SECONDS): "
-          "Put the viewer directly inside a vivid, relatable human moment or sensory picture (the 'Mattress Rule' — "
-          "NEVER say 'Today on...' or list a boring table of contents, NEVER mention 'Save', ZERO greetings!)."
+          "1:30 MINI-REEL HIGHLIGHTS / HEADLINES OPENER (200-235 WORDS, 8-10 MULTI-VOICE TURNS, ~85-95 SECONDS): "
+          "Turn 0 sets the relatable mood + 'Let's check what made our headlines'; Turns 1..N fire ONE punchy 2-part "
+          "20-26 word headline teaser per segment (sharp hook weaving its exact crisp screen_headline + unresolved curiosity sting) + literal per-turn sfx_cue!"
       )
   )
   top_stories: List[MainStoryPackage] = Field(
@@ -1448,7 +1474,7 @@ class StudiedResearchBrief(BaseModel):
       description="Exact verified numbers/amounts/counts reconciled across outlets (every number on screen MUST come from here)."
   )
   visual_facts_for_artwork: str = Field(
-      description="Concrete visual facts for the illustrator: exact setting, day/night light, attire, vehicles, and exact subject gender."
+      description="Detailed visual brief for the photojournalist: exact named individuals (age, role, signature attire/marks), exact venue/city/neighborhood, weather/time of day, vehicles/props, crowd/action, and mood."
   )
 
 
@@ -1479,9 +1505,10 @@ class UtilityAndPackagingBatch(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "ULTRA-CRISP 1-LINE TOPICS-ONLY INTRO (STRICTLY 12-18 WORDS, 1 SINGLE TURN BY ANANYA): "
-          "Name ONLY today's news & utility topics in one punchy line—ZERO 'Save' ask, ZERO Story #1 spoilers, ZERO greetings! "
-          "Set screen_headline to a punchy 2-4 word show overview and put ONE crisp 5-8 word pillar sub-line in card_takeaways."
+          "1:30 STANDALONE 'HEADLINES' MINI-REEL INSIDE THE REEL (205-240 WORDS, 7-10 TURNS alternating ANANYA & MEERA, ~85-95 SECONDS): "
+          "Turn 0 delivers the raw mood opener ('Let's check what made our headlines'); Turns 1..N fire ONE razor-sharp 2-part "
+          "22-28 word headline flash per story (its exact crisp screen_headline blade + an unresolved sting that pulls viewers into the full breakdown) "
+          "+ 1 tight utility tease + bold literal per-turn sfx_cue (alarm, sigh, heartbeat, explosion, gunshot, loot, steam_engine, screech, slam, cheer, coin)."
       )
   )
   utility_segments: List[MainStoryPackage] = Field(
@@ -1713,15 +1740,18 @@ A **Master Title** puts **WHAT STRIKES THE VIEWER'S POCKET, BELLY, OR SAFETY FIR
 5. **HOW `"CONGRESS VANDALISED"` / `"CONGRESS GUTTED"` WORKS** *(highlight: `["VANDALISED"]` or `["GUTTED"]`)*:
    - Brutal 2-word punch mocking political collapse with past splits as built-in proof.
 
-#### LOCKED MASTER BENCHMARKS ACROSS ALL 4 EDITIONS (NEVER COPY VERBATIM — CARVE FRESH ONES FOR TODAY'S EXACT STORY!):
-- **Quake / Scam / Crisis:** `"TSUNAMI IN 2027?"` (`["TSUNAMI"]`), `"ROBBED IN A CLICK"` (`["ROBBED"]`)
-- **Gold / Markets / Rashifal:** `"MAKE YOUR BANGLES TODAY OR YOU LOSE"` (`["TODAY", "LOSE"]`), `"GOLD WINDOW OPEN. DON'T MISS IT!"` (`["DON'T", "MISS"]`), `"BE CAREFUL WITH YOUR MONEY MONDAY"` (`["BE", "CAREFUL"]`), `"DON'T SIGN AT 10:30 OR REGRET"` (`["DON'T", "SIGN"]`)
-- **Weather / Dinner / Night Kitchen:** `"FEELS LIKE SNOW"` (`["SNOW"]`), `"I SMELL HOT CHICKEN BROTH"` (`["HOT", "CHICKEN", "BROTH"]`), `"TRASH THE FOOD APPS"` (`["TRASH"]`)
-- **Pink Bulletin (Care, Fashion, Rituals, Gym, Food, Portraits, Achiever):** `"STOP RUINING YOUR OWN SKIN"` (`["RUINING"]`), `"MA'S TRUNK SHAMES THE MALL"` (`["MA'S", "TRUNK"]`), `"PARIS GLOW. ₹20 KITCHEN FIX."` (`["₹20", "KITCHEN"]`), `"JUST DANCE"` (`["JUST", "DANCE"]`), `"EASY DAL SAVES YOU"` (`["SAVES", "YOU"]`), `"YOU LOOK LIKE A PASSPORT"` (`["PASSPORT"]`), `"₹500 TO EMPIRE. NO EXCUSES LEFT."` (`["NO", "EXCUSES"]`)
-- **Owl's Box (Tech, Bedtime) & Show Frames:** `"STOLEN FROM LOCK SCREEN"` (`["STOLEN"]`), `"EYES BURNING? DROP THE PHONE NOW"` (`["EYES", "BURNING"]`), `"YOU ARE GLOWING"` (`["GLOWING"]`), `"STILL AWAKE? SIT DOWN."` (`["STILL", "AWAKE"]`), `"WHO PAYS WHEN THEY FAIL YOU?"` (`["WHO", "PAYS"]`)
+#### HOW A SHARP KOLKATA EDITOR WIELDS THE BLADE (PEN IS MIGHTIER THAN SWORD — ZERO SLOP!):
+- **NEVER dilute a knife-edge title with extra tails or melodrama:**
+  - *Dhaka unrest / killings:* **`"DHAKA BURNS AGAIN"`** (`["BURNS"]`) is COMPLETE — adding `: 9 DEAD` dilutes the blade!
+  - *Tel Aviv street protests:* **`"TEL AVIV BURNING IN PROTEST"`** (`["BURNING"]`) hits harder than flat `"BURNS"` — and NEVER highlight flat city names (`["TEL", "AVIV"]`)!
+  - *Public welfare/bank funds siphoned:* **`"GOVERNMENT GOT LOOTED"`** (`["LOOTED"]` ONLY — never highlight `"GOT"`, never paste `"ROBBED IN A CLICK"`!).
+  - *Cheeky sporting/political snub (e.g., U-19 girls snubbing Naqvi):* **`"SISTERS SNUB NAQVI TOO :P"`** with **`highlight_words: [":P"]`**! Use cheeky `:P` sparingly ONLY on genuine snubs/satire (NEVER on deaths/tragedies!).
+  - *Non-fatal VIP flight glitch:* NEVER write fake tabloid trash like `"MID-AIR TERROR? CHARTERED FLIGHT EMERGENCY"` — cut straight to the real sting (`"SUVENDU'S FLIGHT ABORTED"`, `"CHOPPER SCARE FOR SUVENDU?"`).
+  - *Cricketer rejects league crores:* **`"WRONG PEOPLE, NO DEAL"`** (`["WRONG", "PEOPLE"]`). *Global hike / food poison:* **`"JAPAN HIKES. YOUR SIP BLEEDS?"`** / **`"POISON IN YOUR RICE?"`**. *Debate answered:* **`"VETERANS SILENCED THE DOUBTERS"`**.
+- **2 TO 5 WORDS MAX (<=38 CHARS):** Every word must draw blood. Zero colons gluing extra stats onto a finished punchline. NEVER reuse any example above on an unrelated story!
 
 #### HARD RULES & ZERO-BREAKAGE GUARDRAILS:
-1. **INCH-PERFECT `highlight_words`:** Put ONLY the 1–3 words carrying tension, dilemma, wallet pain, or shock significance in `highlight_words`—NEVER highlight boring actor/topic labels (`"US"`, `"SALE"`, `"OPTIONS"`, `"BENGAL"`).
+1. **LASER `highlight_words` (1–2 TOKENS MAX):** Highlight ONLY the single sharpest verb, shock word, or cheeky emoticon (`["LOOTED"]`, `["BURNING"]`, `[":P"]`). STRICTLY NEVER highlight flat city/country/helper words (`"TEL"`, `"AVIV"`, `"DHAKA"`, `"US"`, `"GOT"`, `"BENGAL"`, `"SALE"`).
 2. **LENGTH, ZERO MASHUPS & ZERO EXAMPLE COPY-PASTE:** Strictly **2 to 6 words (max 44 chars)**, clean 1–2 lines. NEVER glue a full news summary onto a question with `...` or `—`, and **STRICTLY NEVER copy-paste or reuse benchmark phrases above** (like `"JUSTICE SERVED AT 35?"`, `"ROBBED IN A CLICK"`, `"PURSE RELIEF, ACTUALLY?"`, `"TRASH CAFE PUFF"`) onto an unrelated story — carve a fresh hook strictly from TODAY's verified story facts!
 3. **NO DRY WIRE LABELS:** BANNED: `"X MEETS Y"`, `"DEAL SIGNED"`, `"DEATH TOLL RISES"`, `"EARTHQUAKE HITS X"`, `"KOLKATA GOLD & SILVER"`, `"DALAL STREET WATCH"`, `"TONIGHT'S COMFORT BOWL"`, `"WINTER SKINCARE TIPS"`, `"TONIGHT'S DEBATE"`, `"CHECK RATES"`.
 4. **SLIDE PROGRESSION & PER-3-SECOND INTEREST:** Make Slides 1, 2, and 3 escalate distinctly—and ALWAYS populate **2–3 tight `card_takeaways`** + **3–4 crisp `visual_stats`** on Slides 2 and 3 so every ~3 seconds reveals a fresh visual hit with zero blank glass space!
@@ -1736,8 +1766,8 @@ RETENTION_3S_20S_60S_RULE = """
 ### LONG-FORM "ZERO-SWIPE" FULL-WATCH RETENTION ARCHITECTURE (MANDATORY ACROSS FULL 6–12 MIN RUNTIME):
 Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if you NEVER hand them a psychological exit ramp. Follow ALL 6 laws strictly:
 
-1. **THE OPEN-LOOP LADDER (PLANT AN END-OF-REEL PAYOFF AT 0:00 AND ESCALATE MID-REEL):**
-   - **`intro_beat` (0:00–0:04 — Sensory Scene + End-of-Reel Payoff Hook):** Never read a boring table of contents (*"Today on..."*). Drop viewers straight into a lived human scene AND plant ONE concrete payoff waiting near the end (*"...plus wait till the end for the one Dalal Street stock to avoid tomorrow and tonight's 20-minute dinner!"* or *"...plus stay till the bonus story that will give you goosebumps!"*).
+1. **THE OPEN-LOOP LADDER (1:30 HEADLINES MINI-REEL AT 0:00 + MID-REEL ESCALATION):**
+   - **`intro_beat` (0:00–1:30 — Standalone Headlines Mini-Reel):** Built in a dedicated post-segment pass with Turn 0 mood hook, Turns 1..N firing ONE razor-sharp 2-part teaser per segment (exact headline blade + unresolved sting), and a closing launch turn straight into Segment #1.
    - **Mid-Reel Re-Hook (Segments #2 & #4):** Briefly remind viewers the big payoff is still ahead using fresh varied phrasing (*"Before we get to that stock warning / bonus hero, look at what just broke..."*).
 
 2. **ZERO EXIT RAMPS ("BUT / THEREFORE" HANDOFF — BAN FINISHED-SOUNDING ENDINGS!):**
@@ -1759,6 +1789,34 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
 6. **CONTROLLED MICRO-REACTIONS & STRICT ZERO-ANONYMOUS-TITLES:**
    - On `PINK_BULLETIN` & `OWLS_BOX` ONLY (never News): max 1 short 1–4 word micro-reaction per beat (`"Wait, seriously?!"`, `"Stop teasing me, Didi!"`, `"Aww, honestly..."`, `"Ooh, tell me how!"`) paired with `vocal_react` (`SOFT_CHUCKLE`, `WARM_SIGH`, or `SURPRISE_GASP`). NEVER write `"haha"`, `"hehe"`, `"lol"`, or `"*laughs*"`.
    - Every **film, OTT web series, anime, travel town/village, 90s cartoon/hack, and real-life hero** MUST be named by its **EXACT REAL TITLE / FULL NAME** in BOTH `screen_headline` AND `dialogue_turns` AND `visual_stats`!
+"""
+
+RAW_PSYCHOLOGICAL_DESIRE_ENGINE = """
+### MASTER AUDIENCE PSYCHOLOGY — WHAT PEOPLE *REALLY* BUY (MANDATORY FOR PRIORITY & ARTICULATION):
+Never rank or pitch surface topics ("policy update", "lifestyle tips", "market wrap"). Every story selection, 2–5 word blade title, and opening hook MUST hit the exact raw human nerve of who is watching:
+1. **Women -> Youth** (radiance, glow, vitality, timeless looks, reversing dullness/fatigue)
+2. **Men -> Lust** (bold attraction, magnetism, status, physique, unapologetic adult tension — platform-safe)
+3. **Kids -> Fun** (pure play, wonder, punchy excitement)
+4. **Rich -> Time** (zero-fluff filters, sharp instant verdicts)
+5. **Poor -> Hope** (underdog wins, zero-cost fixes, welfare breakthroughs, rising from nothing)
+6. **Parents -> A Break** (instant relief, 20-minute dinners, effortless routines, breathing room)
+7. **Middle Class -> Fear** (lead with what they are about to LOSE — monthly bills, food poison, scams, safety, SIPs, jobs)
+8. **Workers (9-to-5) -> Pleasure** (guilt-free evening/night indulgence, craving food, escapist trips, cinema hype)
+9. **Seniors (55+) -> Youth** (feeling 35 again — strength, sharp mind, electric nostalgia; NEVER talk down like they're patients)
+10. **Students -> Money** (fast ROI, real cash skills, dodging scam degrees, income shortcuts)
+11. **Homemakers -> Feminism** (agency, body ownership, financial independence, unapologetic voice & respect)
+12. **Night Scrollers -> Nudity** (raw late-night voyeuristic/sensual pull — executed 100% Reels/YouTube-safely via bold steamy/taboo OTT & cinema dissections, glamour, unfiltered adult confessions & midnight curiosity; NEVER explicit porn or policy-violating text)
+13. **Startups / Hustlers -> Richness** (unfair margins, windfalls, who actually got rich vs. burned cash)
+14. **Investors -> Trap** (retail traps, fake rallies, hidden charges, exact stocks/schemes to dodge)
+15. **NRIs / Probashis -> Back in Country** (the itch to move home — Kolkata/India transformation, real estate, living like royalty back home)
+16. **Voters / Citizens -> Revenge & Accountability** (exposing hypocrisy, catching culprits, watching the powerful get humbled)
+17. **Patients / Families -> Relief & Cure** (concrete home remedies, medical scams exposed, immediate relief)
+18. **Small Biz / Shopkeepers -> Survival** (protecting margins from GST, utility, and policy shocks)
+
+#### SHOW-SPECIFIC DESIRE ROUTING (APPLY SILENTLY — NEVER SPEAK LABELS LIKE "MIDDLE CLASS FEAR" ALOUD!):
+- **MORNING RISER & QUICK EVENING BITES (News):** Prioritize & frame around **Middle Class -> Fear**, **Voters -> Revenge/Accountability**, **Investors -> Trap**, **Startups -> Richness**, **NRIs -> Back in Country**, and **Poor -> Hope** — then flip the Evening wind-down hard into **Workers -> Pleasure** and **Parents -> A Break**!
+- **THE PINK BULLETIN:** Power every pillar with **Women -> Youth** + **Homemakers -> Feminism** + **Parents -> A Break** + **Seniors -> Youth** (radiant self-care, agency, financial voice, unapologetic body care, and real women's power wins).
+- **OWL'S BOX:** Power every pillar with **Workers -> Pleasure** + **Night Scrollers -> Bold/Unfiltered Adult Tension** (edgy/steamy/taboo OTT & cinema dissections, unapologetic glamour, midnight confessions — strictly monetization-safe!) + **Students -> Money** (tech/money wildcards) + **Parents -> A Break** (bedtime relief).
 """
 
 _WEIGHT_15X_RE = re.compile(
@@ -1894,15 +1952,11 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     c_low = cand["title"].lower()
     c_tok = normalize_tokens(cand["title"])
     dup_thresh = 0.62 if edition_slot in ("MORNING", "EVENING") else 0.45
-    is_decisive_news_update = (
+    is_major_break_update = (
         edition_slot in ("MORNING", "EVENING")
-        and bool(re.search(
-            r"\b(arrested|arrests|remand|custody|convicted|sentenced|acquitted|chargesheet|"
-            r"verdict|quashes|resigns?|resigned|suspended|sacked|bail\s+(?:granted|denied|rejected))\b",
-            c_low,
-        ))
+        and bool(MAJOR_BREAK_RE.search(c_low))
     )
-    if not is_decisive_news_update and any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
+    if not is_major_break_update and any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
       continue
 
     merged = False
@@ -2590,6 +2644,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       # Common proper-noun / LLM slip corrections caught in audits
       typo_fixes = (
           (r"\bSFAVOURITE\b", "FAVOURITE"),
+          (r"\bMOLWOOD\b", "MOLLYWOOD"),
           (r"\bKALIACHAH\b", "KALIACHAK"),
           (r"\bINDIAN FASHIONS\b", "INDIAN FASHION"),
           (r"\bRETRY ANIME\b", "REWATCH ANIME"),
@@ -2609,7 +2664,15 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     if b.get("hero_stat"):
       b["hero_stat"] = _clean_screen_text(b["hero_stat"])
     if b.get("screen_bullets"):
-      b["screen_bullets"] = [_clean_screen_text(x) for x in b["screen_bullets"] if str(x).strip()]
+      dedup_chips = []
+      for x in b["screen_bullets"]:
+        cx = _clean_screen_text(x)
+        if not cx:
+          continue
+        if dedup_chips and headlines_match(cx, dedup_chips[-1], threshold=0.60):
+          continue
+        dedup_chips.append(cx)
+      b["screen_bullets"] = dedup_chips
     meta_bullet_re = re.compile(
         r"(^\s*next\s+up\s*[:.\-–—]|(?:transition|bridge)\s+(?:smoothly|into|to)|walking\s+in\s+right\s+on\s+cue|both\s+sisters\s+laugh|flop\s+onto\s+the\s+bed|"
         r"zero\s+male\s+superhero|now\s+let\s+us\s+test|now\s+open\s+the\s+cupboard|okay\s+skin\s+is\s+sorted|"
@@ -3155,10 +3218,11 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
 - **FILMING & PORTRAITS (SEGMENT #6) + GENRE/LANGUAGE FILM & OTT (SEGMENT #7):** Frame Segment #6 broadly as **Filming & Portraits** (poses, framing, lighting, short video/reels, or digital presence per `todays_bone_blueprint.bone_categories.SELFIE`), and curate Segment #7 by **genre and language** per `todays_bone_blueprint.bone_categories.OTT`.
 - **AUTHENTIC BENGALI + ENGLISH PAIRING:** On first mention of any Bengali word, pair the true Bengali word immediately with its English meaning (e.g. *narkel tael*—pure coconut oil, *tok doi*—plain curd, *chhena*—fresh cottage cheese, *aanchal*—saree end-drape).
 
-- **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
-  - Set `intro_beat.screen_headline` to a crisp **2–4 word ALL-CAPS HOOK TITLE** (e.g. `YOU ARE GLOWING`, `MA'S TRUNK SHAMES THE MALL`).
-  - **1 single punchy sensory hook turn by `NANDINI` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Put the viewer right inside today's lived moment (the Mattress Rule — e.g. *"Picture a crisp Kolkata afternoon—two-minute kitchen glow, Ma's almirah remix, and a thriller worth 9 out of 10!"*) — NEVER say *"Today on Pink Bulletin..."* and NEVER say *"Save"* here!
-  - Put **1 crisp 5–8 word topic tagline** in `intro_beat.card_takeaways` (e.g. `["Self-care, fashion, fitness, cinema & wins"]`).
+- **1:30 MINI-REEL "HEADLINES" OPENER (`intro_beat` — 200–230 WORDS, 9 TURNS alternating `NANDINI` & `SOHINI`, ~85–95 SECONDS, ZERO "SAVE"!):**
+  - Set `intro_beat.screen_headline` to **`"PINK HEADLINES"`**.
+  - **Turn 0 (`NANDINI`, `sfx_cue: "chime"`):** Relatable afternoon mood line + *"Let's check what made our headlines today."*
+  - **Turns 1–8 (1 punchy 2-part 20–24 word teaser per segment #1 through #8, alternating `SOHINI` & `NANDINI`):** Weave each segment's exact title/payoff verbatim + an unresolved curiosity hook (NEVER tease a genre/topic not in today's 8 segments!) and tag a literal `sfx_cue` (`sparkle`, `cooking`, `levelup`, `heartwarm`, `chime`, `whoosh`, `achievement`).
+  - Put **1 crisp 4–6 word tagline** in `intro_beat.card_takeaways` (e.g. `["Today's top picks in 90 seconds"]`).
 
 1. **Segment #1 — Lead Care, Grooming, Life or Everyday Fix (`region: "BEAUTY_WEATHER"`, `category: "SELF-CARE & LIFE"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_WEATHER`:** Adapt warmly to whichever broad category was drawn today (skincare, haircare, grooming, intimate/urinary/nipple care, relationships/breakups, or home living) using the prioritized meat from `SOURCE BRIEFS`!
@@ -3245,10 +3309,11 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On weekdays, lean into tired after-work unwinding (*"Survived the commute?"*, *"My eyes are burning from screens"*). On Saturday/Sunday, match weekend energy.
 - **STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous post-work hangout inside `todays_story_situation`, with Segment **6** as the wind-down before calling it a night.
 - Keep full cozy runtime: populate `dialogue_turns` with **5 to 7 relaxed after-work turns (10–16 words each)** across **`SHREYA`, `KOEL`, `MOHUA`, and `RIYA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
-- **1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):**
-  - Set `intro_beat.screen_headline` to a clean **2–4 word ALL-CAPS HOOK TITLE** (e.g. `STILL AWAKE? SIT DOWN.`, `TRASH THE FOOD APPS`) — NEVER mention `"Save"` or `"chai"`, and NEVER spoil Segment #1's exact title!
-  - **1 single punchy sensory hook turn by `SHREYA` (`INDIA`, `PLAYFUL_TEASING`, 12–18 words):** Drop listeners straight into four tired friends flopping onto cushions after work, teasing ONLY topics that actually appear in today's 6 segments (NEVER tease a train trek, travel escape, or throat remedy if not actually covered in today's `todays_bone_blueprint.bone_categories`!).
-  - Put **1 crisp 5–8 word topic sub-line** in `intro_beat.card_takeaways` (e.g. `["Cinema, OTT, anime/LitRPG, sports, kitchen & 12-Rashi"]`).
+- **1:30 MINI-REEL "TONIGHT'S HEADLINES" OPENER (`intro_beat` — 195–225 WORDS, 7–8 TURNS across `SHREYA`, `KOEL`, `MOHUA` & `RIYA`, ~85–95 SECONDS, ZERO "SAVE"!):**
+  - Set `intro_beat.screen_headline` to **`"STILL AWAKE? HEADLINES."`**.
+  - **Turn 0 (`SHREYA`, `sfx_cue: "crickets"` or `"sigh"`):** Tired after-work mood line + *"Before we crash, let's check what made tonight's headlines."*
+  - **Turns 1–6 (1 punchy 2-part 24–30 word teaser per segment #1 through #6, rotating all 4 friends):** Tease ONLY real titles and topics in today's 6 segments with an unresolved hook, tagging a literal `sfx_cue` (`interface`, `cheer`, `cooking`, `wind`, `clock`, `heartwarm`, `whoosh`).
+  - Put **1 crisp 4–6 word sub-line** in `intro_beat.card_takeaways` (e.g. `["Tonight's lineup in 90 seconds"]`).
 
 1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
    - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
@@ -3378,7 +3443,10 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 - **STRICT MEDIA-HOUSE NEUTRALITY (ZERO OUTLET BIAS):** Treat EVERY local, Indian, and global publisher equally—**NEVER favor or prioritize any specific newspaper, TV channel, or wire agency!** Score strictly on citizen impact, freshness, and multi-outlet convergence (`buzz_count`).
 - **Base Virality, Freshness & Follow-Up Decay (`base_virality_score`: 0–50 pts):**
   - Give **42–50 pts** to genuinely **FRESH** breaking shocks: disasters/blasts, **high-eyeball fresh political flashpoints**, **everyday household/wallet shocks** (monthly electricity billing changes, milk/food/fuel hikes, Metro/rail disruptions, public-safety reports), **high-drama sports results** (Kolkata football — East Bengal / Mohun Bagan / ISL — India cricket, chess, major tournaments), **major consumer/aviation/business exclusives**, Supreme/High Court orders, and **global macro/tech shocks** (central-bank rate moves, Big Tech fines, AI cyber surges).
-  - **DRAGGING BATTLE & NEXT-DAY FOLLOW-UP DECAY (-10 to -15 pts):** Fresh political clashes catch eyeballs and earn top weight—**HOWEVER**, long-running political battles, multi-day court wrangles, or next-day routine follow-ups without a decisive new arrest, resignation, or final verdict MUST lose 10–15 pts so fresh stories beat stale drama!
+  - **KOLKATA EMOTIONAL GRAVITY (WHAT MAKES A KOLKATAN STOP SCROLLING):** Rank highest for (a) **systemic betrayal & local pain** (hospital negligence, 9-hour Metro breakdowns, deadly adulterated food/liquor), (b) **moral defiance & pride** (turning down huge money on principle, refusing a trophy in protest), (c) **silent kitchen-table & SIP threats** (pesticides in daily food, global rate hikes hitting Indian mutual funds), and (d) **immediate Bengal-border tremors** (Bangladesh unrest, Ganga water treaty).
+  - **EVENT SHELF-LIFE — EXPIRED THREATS ARE TRASH:** A bomb threat or abandoned-bag scare (*Park Street bag*, *threat mail*) is top priority **ONLY while live on that same day**. Once the day passes with no explosion and no arrest, **REJECT IT COMPLETELY** the next morning — yesterday's cleared scare is trash!
+  - **NO NEWSPAPER FOLLOW-UP SLOTS (ONLY "NEWS NEWS" BREAKS):** We have 5–8 video slots, NOT a 20-page newspaper. Once an event has aired, **DO NOT pick follow-ups** — skip incremental death tolls, rescue methods (borehole, camera, drilling, pumping water), routine arrests/remands/bail, probe panels, statements, or court dates. Only pick an already-aired topic if a **standalone major break** hits that stops viewers cold on its own (e.g. *a new mine disaster*, *people taking revenge / mob retaliation*, *a major escape*, or a *dramatic reversal*).
+  - **SLATE ORDERING — CARRYOVER SPORTS GOES LAST:** Slots #1–#2 belong to fresh, high-pain Kolkata/Bengal or national shocks. Yesterday's carryover sports debates (e.g. *Kohli & Gill — veterans outclassing youngsters*) belong strictly in the **FINAL hard-news slot** (and must extract the *debate/thesis answered*, never just yesterday's scorecard)!
 - **CRITICAL REGION PRIORITY HIERARCHY (`KOLKATA > WEST_BENGAL > INDIA > WORLD`):**
   - **`KOLKATA` (Kolkata city & Greater Kolkata Metro — Alipore, Behala, Salt Lake, New Town, Dum Dum, Howrah, Park Street, Strand Road, Dakshineswar, Sealdah, Kolkata Metro, CESC, KMC, Kolkata Police, East Bengal / Mohun Bagan) = `region_weight: +45`** *(still set `region: "WEST_BENGAL"` for studio badge consistency, with the higher `+45` Kolkata weight!)*.
   - **`WEST_BENGAL` (Rest of West Bengal districts — Asansol, Durgapur, Siliguri, Darjeeling, Malda, Purulia, Nadia, district news) = `region_weight: +35`** (`region: "WEST_BENGAL"`).
@@ -3437,14 +3505,14 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
 {call1_role_header}
 
 {call1_rules_block}
+{RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 {evergreen_block if show_mode != "NEWS" else ""}
 {call1_examples}
 
-### STRICT ANTI-REPEAT, MULTI-DAY FATIGUE & MAJOR-UPDATE-ONLY RULE (ALL LANGUAGES):
-- Default rule: **DO NOT select** any candidate (in Bengali, Hindi, English, or any language) that covers an event already listed in `RECENTLY_AIRED_DO_NOT_REPEAT` below.
-- **MULTI-DAY FATIGUE BAN (NO 3RD/4TH-DAY DRAGGING STORIES!):** If an event (e.g., a coal mine disaster, protest, or trial) has **already aired 2 or more times** in `RECENTLY_AIRED_DO_NOT_REPEAT`, **DO NOT pick it again** unless there is a decisive final closure (final court conviction/verdict, top minister/owner resignation, or rescue formally ended).
-- **WHAT IS *NOT* A MAJOR UPDATE:** Incremental death-toll ticks (`"death toll rises from 36 to 42"`, `"6 more bodies recovered"`), continuing search/rescue ops, fan/ventilation delays, or forming another probe/inquiry panel are **ROUTINE FOLLOW-UPS — SKIP THEM!**
-- **ONLY VALID EXCEPTION (MAX 1 PER EDITION, NEVER RANK #1):** Only if an event aired ONCE before and has a truly decisive new milestone (major arrest/remand, binding court verdict, or signed treaty NOT in the earlier summary), set `is_major_update_to_aired: true` and fill `major_update_delta`. Ongoing follow-ups must NEVER take Rank #1 over genuinely fresh breaking news!
+### STRICT ANTI-REPEAT — STANDALONE "NEWS NEWS" MAJOR BREAKS ONLY (ALL LANGUAGES):
+- Default rule: **DO NOT select** any candidate (in Bengali, Hindi, English, or any language) about an event already in `RECENTLY_AIRED_DO_NOT_REPEAT`. We do **NOT** have newspaper space for follow-up columns!
+- **STRICTLY *NOT* A MAJOR UPDATE — SKIP COMPLETELY:** Incremental death tolls, more bodies recovered, continuing rescue/search ops, drilling boreholes, lowering cameras, pumping water, fan/ventilation delays, routine arrests/remands/bail/chargesheets, probe/inquiry panels, official statements, or rescue wrap-ups.
+- **ONLY VALID EXCEPTION (MAX 1 PER EDITION, NEVER RANK #1):** Allow an already-aired topic **ONLY** when a **standalone major break** happens that qualifies as breaking "news news" all by itself—for example, **a new mine disaster**, **enraged people taking revenge / mob retaliation**, or an extraordinary reversal (mass jailbreak, top-level fall/resignation, war declared). Set `is_major_update_to_aired: true` and state ONLY that major break in `major_update_delta`.
 
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history, ensure_ascii=False)}
@@ -3476,13 +3544,9 @@ CANDIDATE STORIES:
     _weak_delta_re = re.compile(
         r"\b(death\s+toll|toll\s+(?:hits|reaches|rises|climbs)|bodies\s+recovered|more\s+bodies|additional\s+bodies|"
         r"probe\s+panel|high[- ]level\s+panel|inquiry\s+panel|committee\s+formed|search\s+continues|rescue\s+continues|"
-        r"fan\s+fail|exhaust\s+fan|ventilation)\b",
-        re.I,
-    )
-    _decisive_closure_re = re.compile(
-        r"\b(arrested|arrests|remand|custody|chargesheet|convicted|sentenced|acquitted|"
-        r"bail\s+(?:granted|denied|rejected)|(?:supreme|high)\s+court\s+(?:orders|verdict|quashes|stays)|"
-        r"resigns?|resigned|suspended|sacked|fired|rescue\s+(?:ends|called\s+off))\b",
+        r"rescue\s+(?:ends|called\s+off)|fan\s+fail|exhaust\s+fan|ventilation|"
+        r"borehole|lower(?:ing|s)?\s+a?\s*camera|drill(?:ing|s)?|pump(?:ing)?\s+water|rescue\s+(?:plan|tactic|method)|"
+        r"remand|custody|bail|chargesheet|hearing|adjourned|notice|show[- ]cause|suspended|ex[- ]gratia|compensation)\b",
         re.I,
     )
     _generic_match_toks = {
@@ -3520,20 +3584,20 @@ CANDIDATE STORIES:
         is_maj = bool(st.get("is_major_update_to_aired"))
         delta = str(st.get("major_update_delta") or "").strip()
         novel_delta_toks = normalize_tokens(delta) - matched_all_tok
-        has_decisive_action = bool(_decisive_closure_re.search(f"{delta} {b_sum}"))
-        is_weak_followup = bool(_weak_delta_re.search(f"{delta} {b_sum}")) and not has_decisive_action
+        # Match strictly against `delta` (never old backstory in `b_sum`) so only genuine standalone breaks survive.
+        has_major_break = bool(MAJOR_BREAK_RE.search(delta))
+        is_weak_followup = bool(_weak_delta_re.search(delta)) and not has_major_break
 
-        # Block rewritten repeats & incremental toll/panel follow-ups; allow genuine arrests, remands, verdicts & resignations
         if (
-            (prior_cnt >= 2 and not has_decisive_action)
+            not is_maj
+            or not has_major_break
             or is_weak_followup
-            or not is_maj
             or len(delta) < 18
             or len(novel_delta_toks) < 2
         ):
           if call1_repeat_retries[0] < 6:
             call1_repeat_retries[0] += 1
-            reason = f"already aired {prior_cnt}x (no arrest/verdict/closure)" if prior_cnt >= 2 else "rewritten repeat or routine follow-up"
+            reason = f"already aired {prior_cnt}x — not a standalone major break"
             print(
                 f"[Step 2 | Anti-Repeat Reject {call1_repeat_retries[0]}/6] '{b_slug}' rejected ({reason}); regenerating fresh lead...",
                 flush=True,
@@ -3542,7 +3606,7 @@ CANDIDATE STORIES:
           print(f"[Step 2 | Anti-Repeat Warning] Retry cap reached; allowing '{b_slug}' to avoid stall.", flush=True)
         else:
           major_updates_used += 1
-          print(f"[Step 2 | Major Update Accepted] '{b_slug}' (prior={prior_cnt}x) -> NEW: {delta}", flush=True)
+          print(f"[Step 2 | Major Break Accepted] '{b_slug}' (prior={prior_cnt}x) -> NEW: {delta}", flush=True)
 
     if major_updates_used > max_allowed_updates and call1_repeat_retries[0] < 3:
       call1_repeat_retries[0] += 1
@@ -3587,8 +3651,9 @@ CANDIDATE STORIES:
   _world_only_re = re.compile(
       r"\b(white\s+house|pentagon|u\.?s\.?\s+(?:senate|congress|commerce|president|federal|arms|weapons|troops)|arms\s+sale|manhattan|new\s+york|unitedhealthcare|"
       r"mangione|california|texas|trump|biden|britain|british|uk\s+parliament|downing\s+street|buckingham\s+palace|king\s+charles|"
-      r"andy\s+burnham|house\s+of\s+lords|starmer|russia|putin|ukraine|zelensky|kerch|china|beijing|xi\s+jinping|israel|netanyahu|"
-      r"iran|gaza|hormuz|japan|tokyo|europe|eu\s+fines|nato|venezuela|icc\s+seeks|serbia|australia|france|french|chile|congo)\b",
+      r"andy\s+burnham|house\s+of\s+lords|starmer|russia|putin|ukraine|zelensky|kerch|china|beijing|xi\s+jinping|israel|tel\s+aviv|netanyahu|eisenkot|"
+      r"bangladesh|dhaka|chattogram|hasina|yunus|awami\s+league|bnp|pakistan|islamabad|lahore|karachi|myanmar|nepal|kathmandu|sri\s+lanka|colombo|afghanistan|kabul|"
+      r"iran|gaza|lebanon|syria|hormuz|japan|tokyo|europe|eu\s+fines|nato|venezuela|icc\s+seeks|serbia|australia|france|french|chile|congo)\b",
       re.I,
   )
   for brief in slate_data["top_5_stories"]:
@@ -3648,6 +3713,19 @@ CANDIDATE STORIES:
       print(f"[Step 2 | Fresh Lead Guard] Promoted fresh breaking story '{fresh_lead.get('category_slug')}' to Rank #1.", flush=True)
   reserve_bench_briefs = list(slate_data["top_5_stories"][target_news_cnt: target_news_cnt + 2])
   slate_data["top_5_stories"] = slate_data["top_5_stories"][:target_news_cnt]
+  # Push carryover/older sports items to the final hard-news slot so fresh shocks own Slots #1-#2
+  if show_mode == "NEWS" and len(slate_data["top_5_stories"]) >= 3:
+    non_carry_sports = []
+    carry_sports = []
+    for st_s in slate_data["top_5_stories"]:
+      is_sp = str(st_s.get("category") or "").upper() == "SPORTS"
+      is_older = bool(st_s.get("is_major_update_to_aired")) or bool(re.search(r"\byesterday\b", str(st_s.get("flashpoint_summary") or ""), re.I))
+      if is_sp and is_older:
+        carry_sports.append(st_s)
+      else:
+        non_carry_sports.append(st_s)
+    if carry_sports:
+      slate_data["top_5_stories"] = non_carry_sports + carry_sports
   winner_primary_ids = {str(b.get("source_article_id") or "").strip() for b in slate_data["top_5_stories"]}
   if len(reserve_bench_briefs) < 2:
     used_r_ids = set(winner_primary_ids) | {str(b.get("source_article_id") or "") for b in reserve_bench_briefs}
@@ -3753,8 +3831,8 @@ CANDIDATE STORIES:
           else "NEVER end Slide 3 with a flat wrap-up like 'We'll keep watching this closely'—splice the payoff straight into an irresistible curiosity hook for the next story!"
       )
       major_update_rule = (
-          f"- **MAJOR UPDATE FRAMING (TREAT AS FRESH BREAKING NEWS):** This story is a major new development on an ongoing event: "
-          f"\"{brief.get('major_update_delta', '')}\". Lead Slide 1 immediately with THIS brand-new breakthrough/arrest/ruling "
+          f"- **MAJOR BREAK FRAMING (TREAT AS FRESH BREAKING NEWS):** This is a standalone major break tied to an earlier event: "
+          f"\"{brief.get('major_update_delta', '')}\". Lead Slide 1 immediately with THIS new break "
           f"(do NOT re-open with old background—keep earlier context to 1 quick clause!)."
           if brief.get("is_major_update_to_aired") and brief.get("major_update_delta")
           else ""
@@ -3811,6 +3889,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."` and NEVER force a pivot onto every turn!
   - **STRICTLY ACCURATE BRIDGE TO NEXT STORY (`{next_story_topic}`):** Slide 3's final line MUST tease ONLY `{next_story_topic}` (NEVER invent a different topic like Kolkata Metro when the next story is a building fire, NEVER end mid-sentence like `"and."`, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 {SCROLL_STOP_TITLE_RULE}
+{RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
   - Whenever official numbers differ from ground reports, independent estimates, or analyst projections, present BOTH crisply for maximum credibility and drama: e.g., *"Official [PIB/RBI/ministry] numbers put it at [X], though ground reports / independent analysts warn it could climb/drop to [Y]."*
@@ -3840,7 +3919,11 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - Start Slide 1 Turn 1 inside the **lived human moment or personal wallet/safety shock** (NEVER a dry institutional lead!).
   - On Slides 2 & 3, let `MEERA` push back with sharp Kolkata-style skepticism (using one of today's story pivots like `{story_pivots[0]}` or a direct question—never generic `"Wait..."` / `"Hold on..."`) so dialogue crackles with live friction every 3 seconds.
   - Order `card_takeaways` strictly in the **exact chronological order** those points are spoken in `dialogue_turns` (Step 4 reveals each bullet & Bento tile progressively as they speak!).
-- **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; populate 2–3 ultra-plain `card_takeaways` (5–9 words each), exact `highlight_words` from `screen_headline`, optional `visual_stats` (3 crisp `LABEL: VALUE` rows on data-heavy stories), and a situational `sfx_cue`.
+- **HARD CARD-VS-SPEECH SEPARATION (NEVER READ THE CARD ALOUD!):**
+  - `card_takeaways` = **2 to 3 TELEGRAPHIC FORENSIC CHIPS (3–6 words ONLY — raw proof, culprits, contradictions, e.g. `₹92 Cr drained via fake sites`, `Pilot forced emergency U-turn`)**. NEVER write full corporate sentences on cards!
+  - `dialogue_turns` = **SHARP KOLKATA NEWSROOM STORYTELLING**—two editors dissecting hypocrisy, anger, pride, or dark irony like an Anandabazar front-page debate. Anchors MUST NEVER parrot or read `card_takeaways` word-for-word!
+  - **INSTANT-REJECT AI SLOP (BANNED IN BOTH CARDS & SPEECH):** `"official claim cites"`, `"standard safety protocol"`, `"mirrored.*standards"`, `"global attention shifts"`, `"lesson for all of us"`, `"raises serious questions"`, `"only time will tell"`, `"let's track how this unfolds"`.
+- **CARDS & SFX:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; exact `highlight_words` (1–2 sharpest words or `:P` from `screen_headline`), optional `visual_stats` (3 crisp `LABEL: VALUE` rows), and a bold literal `sfx_cue`.
 - **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 {global_ex_rules}
 {news_ex_block}
@@ -3909,6 +3992,27 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
                   flush=True,
               )
               return False
+        # Strictly reject AI-slop clichés & card-reading parroting
+        if _2a_retries[0] < 5:
+          _ai_slop_re = re.compile(
+              r"\b(official\s+claim\s+cites|standard\s+safety\s+protocol|mirrored\s+(?:senior\s+)?national\s+unity|"
+              r"global\s+attention\s+shifts|lesson\s+for\s+all\s+of\s+us|only\s+time\s+will\s+tell|"
+              r"let'?s\s+track\s+how\s+this\s+unfolds)\b",
+              re.I,
+          )
+          _story_blob_2a = json.dumps(pkg_2a, ensure_ascii=False)
+          if _ai_slop_re.search(_story_blob_2a):
+            _2a_retries[0] += 1
+            print(f"[Step 2 | Anti-Slop Guard 2A] Blocked corporate AI-slop phrasing in Story #{rk}; retrying ({_2a_retries[0]}/5)...", flush=True)
+            return False
+          for b_idx_p, b_p in enumerate(bts_2a):
+            sp_toks = normalize_tokens(" ".join(str(t.get("line") or "") for t in (b_p.get("dialogue_turns") or [])))
+            for tk_p in (b_p.get("card_takeaways") or []):
+              tk_toks = normalize_tokens(str(tk_p))
+              if len(tk_toks) >= 4 and len(tk_toks & sp_toks) / len(tk_toks) >= 0.80:
+                _2a_retries[0] += 1
+                print(f"[Step 2 | Card-Parrot Guard 2A] Story #{rk} Slide {b_idx_p + 1} reads card verbatim; retrying ({_2a_retries[0]}/5)...", flush=True)
+                return False
         # Block Slide 3 card hijack by Story N+1 (e.g. putting Adani headline/stats on Mehul Choksi's Slide 3!)
         if nxt_slug_only and len(bts_2a) >= 3 and _2a_retries[0] < 3:
           b3_chk = bts_2a[-1]
@@ -4016,9 +4120,9 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
 
     util_num_lbl = "#9 & #10" if edition_slot == "MORNING" else "#6 & #7"
     util_keys = (
-        ["INTRO_MORNING", "ASTROLOGY_RASHIFAL", "WEATHER_TRAVEL", "BULLION_GOLD", "MARKETS_CALLS", "OUTRO_NEWS"]
+        ["ASTROLOGY_RASHIFAL", "WEATHER_TRAVEL", "BULLION_GOLD", "MARKETS_CALLS", "OUTRO_NEWS"]
         if edition_slot == "MORNING"
-        else ["INTRO_EVENING", "MARKETS_CALLS", "BULLION_GOLD", "WEATHER_TRAVEL", "CULINARY_DINNER", "OUTRO_NEWS"]
+        else ["MARKETS_CALLS", "BULLION_GOLD", "WEATHER_TRAVEL", "CULINARY_DINNER", "OUTRO_NEWS"]
     )
     util_ex_parts = [
         format_section_examples(
@@ -4030,6 +4134,11 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
         for uk in util_keys
     ]
     util_examples_block = "\n### UTILITY & PACKAGING EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n" + "\n\n".join(p for p in util_ex_parts if p) + "\n"
+    turn0_rule = (
+        '`sfx_cue: "alarm"`, tiredly waking up: `"Good morning... wait, what\'s even good about this morning? Let\'s check what made our headlines."`'
+        if edition_slot == "MORNING"
+        else '`sfx_cue: "sigh"`, unwinding after a long day: `"Long day in Kolkata? Before dinner, let\'s check what made our headlines."`'
+    )
     call2b_prompt = f"""
 You are the Showrunner & Voice Director for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl}), Outro & Packaging**.
@@ -4041,13 +4150,18 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
+{RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 
-### 2. 1-LINE PUNCHY TOPICS-ONLY INTRO (`intro_beat` — STRICTLY 12–18 WORDS, 1 SINGLE TURN, ZERO "SAVE"!):
-- Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1 (used for Facebook description only).
-- Set `intro_beat.screen_headline` to a **2 to 5 word ALL-CAPS HOOK TITLE** (e.g. `{target_news_cnt} SHOCKS. PROTECT YOUR MONEY.`, `5 SHOCKS BEFORE DINNER`) — **NEVER put Story #1's headline on `intro_beat`!**
+### 2. 1:30 STANDALONE "HEADLINES" MINI-REEL (`intro_beat` — 205–240 WORDS, {target_news_cnt + 2} TURNS, ~85–95 SECONDS!):
+- Think of `intro_beat` as a **self-contained 90-second viral reel inside the reel** that drives cold scrollers straight into Story #1!
+- Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1.
+- Set `intro_beat.screen_headline` to **`"HEADLINES"`**.
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
-- Put **1 crisp 5–8 word show-pillar sub-line** in `intro_beat.card_takeaways` (e.g. `["Bengal, India, world shocks, markets & more"]`).
-- **3-SECOND SENSORY SCENE + END-OF-REEL PAYOFF HOOK (`intro_beat` — 1 SINGLE TURN BY `ANANYA`, 14–22 WORDS):** Put the viewer straight inside today's lived stakes (if mentioning Kolkata temperature, copy the EXACT `Kolkata - Alipore` `°C` from `LIVE_GROUNDING_DATA`—NEVER guess a degree number!), cite the exact story count (**`{target_news_cnt}`** — NEVER say `"three"`!), AND plant one concrete end-of-reel payoff that ACTUALLY EXISTS in this `{edition_slot}` show (`{"12-Rashi luck traps, wedding gold rates, and today's top Dalal Street stock call (NEVER mention dinner on Morning Riser!)" if edition_slot == "MORNING" else "today's Dalal Street stock call, Kolkata gold rates, and tonight's 20-minute dinner"}`). NEVER say *"Today on {show_name}..."*, ZERO "Save" ask, ZERO greetings!
+- Put **1 crisp 4–6 word sub-line** in `intro_beat.card_takeaways` (e.g. `["90-second headlines before deep dives"]`).
+- **EXACT TURN-BY-TURN MINI-REEL STRUCTURE (ALTERNATING `ANANYA` & `MEERA`, EVERY TURN HAS A BOLD LITERAL `sfx_cue`):**
+  - **Turn 0 (`ANANYA`):** {turn0_rule}
+  - **Turns 1 to {target_news_cnt} (ONE punchy 2-part 22–28 word headline flash per story from `DEEP NEWS HOOKS`, alternating `MEERA` & `ANANYA`):** Part 1 hits hard with that story's exact `headline` blade (strip `:P` from speech); Part 2 twists the knife with ONE unresolved curiosity sting (never spoiling the full answer!). Tag EACH turn with its bold literal `sfx_cue` (`explosion`, `gunshot`, `heartbeat`, `loot`, `steam_engine`, `screech`, `slam`, `wardrum`, `cheer`, `disappointed`, `coin` — NEVER repeat the same `sfx_cue` back-to-back, NEVER tag metaphors!).
+  - **Final Utility Turn (`MEERA` or `ANANYA`, `sfx_cue: "coin"` or `"cooking"` — 20–26 words):** Tease today's exact utility payoff (`{"12-Rashi traps, Kolkata's exact Alipore chill, wedding gold rates, and Dalal Street's top call" if edition_slot == "MORNING" else "Dalal Street's top call, Kolkata wedding gold, tonight's chill, and tonight's 20-minute dinner"}`) and hand straight into Story #1 (`"Stay locked in—Story one breaks right now."`). ZERO "Save" ask here!
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
@@ -4086,6 +4200,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
     outro_checks_2b = [0]
     beat_cnt_checks_2b = [0]
     weather_checks_2b = [0]
+    intro_checks_2b = [0]
     today_news_tokens = normalize_tokens(
         " ".join(
             f"{st.get('category_slug', '')} {st['beats'][0].get('screen_headline', '')} {st['beats'][0].get('narration', '')}"
@@ -4229,7 +4344,6 @@ Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} 
     if edition_slot == "PINK_BULLETIN":
       bty_sub, bty_excl = resolve_pink_beauty_subtopic(live_grounding_data.get("todays_bone_blueprint") or {})
       show_ex_parts = [
-          format_section_examples("step2_pink_bulletin", "INTRO_PINK", seed=f"{edition_id}:INTRO_PINK", state=ex_state),
           format_section_examples("step2_pink_bulletin", "BEAUTY_WEATHER", seed=f"{edition_id}:BEAUTY_WEATHER", state=ex_state, subtopic_filter=bty_sub, exclude_subtopics=bty_excl),
           *[
               format_section_examples("step2_pink_bulletin", sk, seed=f"{edition_id}:{sk}", state=ex_state)
@@ -4239,7 +4353,7 @@ Build the complete **{show_name}** broadcast with **EXACTLY {expected_segments} 
     else:
       show_ex_parts = [
           format_section_examples("step2_owls_box", ok, seed=f"{edition_id}:{ok}", state=ex_state)
-          for ok in ("INTRO_OWLS", "OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
+          for ok in ("OTT_CINEMA_OWLS", "ANIME_OWLS", "SPORTS_OWLS", "WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
       ]
     show_examples_block = (
         f"\n### SEGMENT-MATCHED {edition_slot} EXAMPLES (2 RANDOMIZED PAIRS PER SEGMENT — FRAMING ONLY):\n"
@@ -4260,6 +4374,7 @@ Perform **Stage 2: Local Adda Storytelling, Playful Banter & Multi-Voice Directi
 
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
+{RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 
 ### RANDOMIZED CONVERSATIONAL PIVOTS FOR TODAY'S EPISODE (NO "WAIT..." / "HOLD ON..." SPAM!):
 - Spread these fresh pivots organically across your segments (never reuse any pivot twice, and use `"Wait"` or `"Hold on"` AT MOST ONCE across the entire show):
@@ -4296,6 +4411,7 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
     title_checks_show = [0]
     hook_title_checks_show = [0]
     repeat_checks_show = [0]
+    intro_checks_show = [0]
     min_spoken_words = int(cfg["word_min"] * 0.78)
     bone_cat_indexed = [
         (str(v).strip().lower(), normalize_tokens(str(v).strip()))
@@ -4527,6 +4643,102 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
 
   package_data["top_stories"] = ordered_segments
 
+  # Dedicated Call 2C: ALWAYS author the standalone 1:20-1:30 Headlines Mini-Reel directly from finalized segments (exact 1:1 card sync!)
+  def _build_dedicated_headlines_mini_reel():
+    n_segs = len(ordered_segments)
+    expected_turns = n_segs + 2  # Turn 0 (mood) + Turns 1..N (1 per segment) + Turn N+1 (launch)
+    if edition_slot == "PINK_BULLETIN":
+      cast_lbl = "alternating NANDINI and SOHINI (voice_accent='INDIA' ONLY)"
+      turn0_hint = "Relatable Kolkata afternoon mood + 'Let's check what made today's headlines.' (sfx_cue='chime')"
+      bgm_default = "CULINARY_LIFESTYLE"
+      hl_default = "PINK HEADLINES"
+    elif edition_slot == "OWLS_BOX":
+      cast_lbl = "rotating SHREYA, KOEL, MOHUA, and RIYA (voice_accent='INDIA' ONLY)"
+      turn0_hint = "Tired after-work Kolkata night mood + 'Before we crash, let's check what made tonight's headlines.' (sfx_cue='crickets')"
+      bgm_default = "AMBIENT_NIGHT"
+      hl_default = "STILL AWAKE? HEADLINES."
+    elif edition_slot == "EVENING":
+      cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
+      turn0_hint = "Unwinding after a long Kolkata day + 'Before dinner, let's check what made our headlines.' (sfx_cue='sigh')"
+      bgm_default = "BREAKING_TENSION"
+      hl_default = "EVENING HEADLINES"
+    else:
+      cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
+      turn0_hint = "Sleepy wake-up jab + 'Good morning... wait, what's even good about this morning? Let's check what made our headlines.' (sfx_cue='alarm')"
+      bgm_default = "BREAKING_TENSION"
+      hl_default = "TODAY'S HEADLINES"
+
+    per_seg_min = max(19, int(175 / max(1, n_segs)))
+    per_seg_max = max(26, int(215 / max(1, n_segs)))
+    seg_briefs = []
+    for s_i, st in enumerate(ordered_segments, start=1):
+      b0 = (st.get("beats") or [{}])[0]
+      seg_briefs.append({
+          "turn_index": s_i,
+          "segment_rank": s_i,
+          "region": st.get("region", ""),
+          "category": st.get("category", ""),
+          "screen_headline": str(b0.get("screen_headline") or ""),
+          "gist": str(b0.get("narration") or "")[:280],
+      })
+
+    intro_prompt = f"""
+You are producing the **1:20–1:30 standalone "HEADLINES" Mini-Reel** (`VisualBeat`) for **{show_name}** ({edition_slot} | {edition_date_display}).
+Treat this intro as a self-contained 90-second viral trailer that hooks cold scrollers and pulls them straight into Segment #1.
+
+### STRICT STRUCTURAL & LENGTH CONTRACT (NON-NEGOTIABLE):
+- Emit **EXACTLY {expected_turns} turns** inside `dialogue_turns` and **195 to 235 total spoken words** across all turns (so with 0.44s open-air SFX hits between headlines, runtime lands squarely at **1:20–1:30**).
+- **CAST:** {cast_lbl}.
+- **Turn 0 (12–16 words):** {turn0_hint}
+- **Turns 1 to {n_segs} (ONE dedicated turn per segment in EXACT forward order 1..{n_segs} — {per_seg_min} to {per_seg_max} words EACH!):**
+  - Turn `k` MUST cover **ONLY** `segment_rank == k` from `FINALIZED SEGMENTS` below so falling Card `0k` matches the spoken headline 1:1 (NEVER combine two segments into one turn, NEVER skip a segment, NEVER reorder!).
+  - Write each headline turn as a **2-part blade**:
+    1. **Sentence 1:** Drop the segment's exact punchy `screen_headline` angle naturally (strip `:P` from speech) with sharp Kolkata attitude.
+    2. **Sentence 2:** Twist the knife with ONE concrete unresolved curiosity sting or ironic contrast that makes viewers stay for the deep dive (never give away the whole answer!).
+  - Tag EVERY turn with a bold, distinct literal `sfx_cue` (`alarm`, `sigh`, `heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `steam_engine`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement` — NEVER repeat the same `sfx_cue` on consecutive turns, NEVER tag metaphors!).
+- **Turn {n_segs + 1} (12–16 words, `sfx_cue: "whoosh"`):** High-energy launch directly into Segment #1 (*"Stay locked in—Story one breaks right now."*). ZERO "Save" ask here!
+
+- **HIT THE RAW DESIRE NERVE:** Frame every 2-sentence headline teaser around the raw trigger that stops the scroll (Middle Class -> Fear, Investors -> Trap, Voters -> Revenge/Accountability, Women -> Youth, Homemakers -> Feminism, Workers -> Pleasure, Students -> Money, Night Scrollers -> bold/unfiltered adult tension, Parents -> A Break) — NEVER speak these labels aloud!
+Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["HEADLINES"]`, `card_takeaways: ["90-second headlines before deep dives"]`.
+Write crisp, razor-sharp Kolkata Indian English with expressive punctuation (`...`, `—`, `?!`, `?`, `!`).
+
+FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
+{json.dumps(seg_briefs, ensure_ascii=False)}
+"""
+    def _validate_intro_only(d: dict) -> bool:
+      ts = d.get("dialogue_turns") or []
+      w_cnt = sum(len(str(t.get("line") or "").split()) for t in ts)
+      if len(ts) != expected_turns:
+        print(
+            f"[Step 2 | 1:30 Headlines Builder] Got {len(ts)} turns (need EXACTLY {expected_turns} for 1:1 card sync); retrying...",
+            flush=True,
+        )
+        return False
+      if w_cnt < 185 or w_cnt > 260:
+        print(
+            f"[Step 2 | 1:30 Headlines Builder] Got {w_cnt} words (need 185-260w for 1:15-1:35 duration); retrying...",
+            flush=True,
+        )
+        return False
+      return True
+
+    print(
+        f"[Step 2 | Call 2C] Building dedicated 1:30 Headlines Mini-Reel ({expected_turns} turns, 195-235w, 1:1 card sync)...",
+        flush=True,
+    )
+    rebuilt_ib = call_gemini_structured(
+        keys=keys,
+        prompt=intro_prompt,
+        schema_cls=VisualBeat,
+        validator_fn=_validate_intro_only,
+        stage_label="Gemini Call 2C - 1:30 Headlines Mini-Reel",
+        temperature=0.45,
+    )
+    rebuilt_ib["screen_tag"] = show_name
+    package_data["intro_beat"] = rebuilt_ib
+
+  _build_dedicated_headlines_mini_reel()
+
   # Sync beat.narration cleanly from dialogue_turns for multi-voice shows
   all_sync_beats = [package_data.get("intro_beat"), package_data.get("outro_beat")]
   for st in ordered_segments:
@@ -4543,30 +4755,45 @@ LIVE GROUNDING DATA (DAY/HOLIDAY CONTEXT, STORY SITUATION, GLOBAL GUESTS, WEATHE
   all_beats_ref = [package_data["intro_beat"], package_data["outro_beat"]]
   for st in ordered_segments:
     all_beats_ref.extend(st.get("beats", []))
+  _emoticon_toks = {":P", ":D", ":)", ":/", "?!"}
   _flat_actor_words = {
-      "us", "usa", "india", "bengal", "kolkata", "sale", "deal", "options",
-      "trading", "stock", "stocks", "today", "tonight", "news", "morning",
+      "us", "usa", "india", "bengal", "kolkata", "dhaka", "tel", "aviv", "israel", "bangladesh",
+      "pakistan", "got", "in", "sale", "deal", "options", "trading", "stock", "stocks",
+      "today", "tonight", "news", "morning", "evening",
   }
   for b_ref in all_beats_ref:
     raw_hl_toks = [t for t in str(b_ref.get("screen_headline", "")).upper().split() if t]
-    clean_hl_toks = [t.strip(".,!?:;\"'…—–-") for t in raw_hl_toks if t.strip(".,!?:;\"'…—–-")]
+    clean_hl_toks = [
+        t if t in _emoticon_toks else t.strip(".,!?:;\"'…—–-")
+        for t in raw_hl_toks
+        if (t in _emoticon_toks or t.strip(".,!?:;\"'…—–-"))
+    ]
     clean_hl_set = set(clean_hl_toks)
     valid_hl = []
     for phrase in (b_ref.get("highlight_words") or []):
       for tok in str(phrase).upper().split():
-        clean_k = tok.strip(".,!?:;\"'…—–-")
+        clean_k = tok if tok in _emoticon_toks else tok.strip(".,!?:;\"'…—–-")
         if clean_k in clean_hl_set and clean_k not in valid_hl:
           valid_hl.append(clean_k)
+    # Strip flat city/helper highlights whenever a real punch/emoticon token exists in the title
+    non_flat_hl = [w for w in valid_hl if w in _emoticon_toks or w.lower() not in _flat_actor_words]
+    if non_flat_hl:
+      valid_hl = non_flat_hl
+    else:
+      valid_hl = []
     if not valid_hl:
-      # Prefer punch/tension words at the END of the title, skipping flat actor/topic labels
-      punch_fb = [
-          w for w in clean_hl_toks
-          if len(w) >= 3 and w.lower() not in STOPWORDS and w.lower() not in _flat_actor_words
-      ]
-      if not punch_fb:
-        punch_fb = [w for w in clean_hl_toks if len(w) >= 3 and w.lower() not in STOPWORDS]
-      valid_hl = punch_fb[-2:] if len(punch_fb) >= 2 else punch_fb
-    b_ref["highlight_words"] = valid_hl[:3]
+      emo_in_hl = [w for w in clean_hl_toks if w in _emoticon_toks]
+      if emo_in_hl:
+        valid_hl = emo_in_hl[:1]
+      else:
+        punch_fb = [
+            w for w in clean_hl_toks
+            if len(w) >= 3 and w.lower() not in STOPWORDS and w.lower() not in _flat_actor_words
+        ]
+        if not punch_fb:
+          punch_fb = [w for w in clean_hl_toks if len(w) >= 3 and w.lower() not in STOPWORDS]
+        valid_hl = punch_fb[-2:] if len(punch_fb) >= 2 else punch_fb
+    b_ref["highlight_words"] = valid_hl[:2]
 
   total_news = len(news_items)
   for idx, st in enumerate(ordered_segments, start=1):

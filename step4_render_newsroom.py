@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import inspect
 import io
 import json
 import math
@@ -21,6 +22,7 @@ PACKAGE_JSON = "broadcast_package.json"
 DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
 BG_ART_DIR = os.path.join("build", "cf_backgrounds")
 OPENERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "openers")
+_EMOTICON_TOKS = {":P", ":D", ":)", ":/", "?!"}
 
 TIMELINE_JSON = os.path.join("build", "timeline.json")
 CARDS_DIR = os.path.join("build", "led_cards")
@@ -311,23 +313,17 @@ def load_cloudflare_accounts() -> list[tuple[str, str]]:
   return accounts
 
 
-class CartoonScenePrompt(BaseModel):
-  story_rank: int
-  subject_age_sex_ethnicity: str = Field(
-      description="EXACT demographics when people appear (or 'No people — pure landscape/object/chart')."
+class SingleForensicSceneOutput(BaseModel):
+  scene_type: str = Field(
+      description="Strictly one of: PERSON (1-2 named individuals), SCENERY (environment/weather/city/food/still-life), EVENT (protest/rally/ceremony/match/disaster/happening), or PERSON_IN_EVENT (1-2 named individuals inside a live event)."
   )
-  subject_attire_and_features: str = Field(
-      description="Exact clothing, facial expression, hairstyle, and iconic physical features."
+  cloudflare_prompt: str = Field(
+      description=(
+          "Complete, cohesive 150-230 word photorealistic Cloudflare Flux prompt dynamically authored by Gemini covering "
+          "EVERY applicable attribute from the matching forensic checklist (37-point PERSON, 23-point SCENERY, or 40-point EVENT). "
+          "Natural continuous photojournalistic prose, upper-middle framing (18%-55% from top), sharp focus, 8k realism, zero overlaid text."
+      )
   )
-  visual_scene: str = Field(
-      description="Detail-rich, subject-first 65-95 word visual scene with rich visual substance filling the upper-middle frame (no empty sky voids) and clean unmarked surfaces."
-  )
-
-
-class CartoonSceneSlate(BaseModel):
-  edition_art_style: str = Field(description="Cohesive modern editorial style unique to this edition.")
-  studio_accent_hex: str = Field(description="Vibrant 6-digit hex color accent.")
-  scenes: List[CartoonScenePrompt]
 
 
 def _pick_unique_edition_style(edition_id: str) -> str:
@@ -340,16 +336,27 @@ def _pick_unique_edition_style(edition_id: str) -> str:
   return EDITION_STYLE_ROTATION[seed_int % len(EDITION_STYLE_ROTATION)]
 
 
-def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, str], str]:
-  from step2_gemini_editor import MODEL_CANDIDATES, SAFETY_SETTINGS, clean_and_parse_json, load_gemini_keys
+FORENSIC_BLUEPRINTS_BLOCK = """
+### BLUEPRINT A — IF `PERSON` (1–2 NAMED INDIVIDUALS OR PORTRAIT — FIGURE OUT ALL APPLICABLE DETAILS):
+1. Age (exact age or specific bracket) | 2. Ethnicity / Regional Origin | 3. Gender | 4. Height & Limb Proportions | 5. Shoulder Width & Collarbone Prominence | 6. Bust / Chest Proportions | 7. Waist Definition & Torso Length | 8. Hip Width & Pelvic Silhouette | 9. Leg Shape & Arm Tone | 10. Posture & Stance | 11. Face Shape & Forehead Width | 12. Cheekbone & Jawline Structure | 13. Chin Shape & Neck Length | 14. Skin Tone & Undertone | 15. Skin Texture & Pores | 16. Age Lines, Creases & Under-Eye Details | 17. Head Hair Color, Length & Texture | 18. Hair Parting, Volume & Styling (bun, braid, combed back, open waves) | 19. Facial Hair (explicitly state clean-shaven chin/cheeks, light stubble, mustache-only, or full beard for men so Flux NEVER drifts to a lookalike!) | 20. Eyebrow Thickness, Arch & Grooming | 21. Eye Shape, Depth & Eyelid Weight | 22. Eye Color & Eyelash Length | 23. Nose Bridge Width & Tip Shape | 24. Lip Fullness, Shape & Mouth Corners | 25. Facial Expression & Gaze Direction | 26. Makeup Details (kajal/eyeliner, lipstick shade, blush—if applicable) | 27. Eyewear Frame Shape & Rim Style (or explicitly no glasses) | 28. Cultural / Religious Marks (tilak, bindi, sindoor—if applicable) | 29. Jewelry & Accessories (earrings, watch, rings, bangles, sacred thread) | 30. Inner / Primary Garment Type, Fabric & Fit (kurta, saree drape, blouse cut, dress, suit, jersey) | 31. Outer Layer Garment & Color (Nehru jacket, shawl, dupatta, cardigan, blazer) | 32. Lower Garment (pajama, dhoti, skirt, trousers) | 33. Neck Drape / Scarf (uttariya, gamcha, dupatta, stole, tie) | 34. Footwear (sandals, heels, mojaris, formal shoes—when visible) | 35. Hand Gestures & Body Orientation | 36. Camera Framing & Lens Focal Length (e.g. medium close-up, 85mm lens, shallow depth of field) | 37. Lighting Direction & Background Setting.
 
-  keys = load_gemini_keys()
-  expected_ranks = {int(s["story_rank"]) for s in story_items}
-  region_by_rank = {int(s["story_rank"]): str(s.get("region", "INDIA")).upper() for s in story_items}
+### BLUEPRINT B — IF `SCENERY` (WEATHER, CITY, TRAVEL, DISHES, MARKETS, BULLION, ASTROLOGY, STILL-LIFE):
+1. Setting Type & Environment Category | 2. Geographic Region & Cultural Context | 3. Time of Day | 4. Season & Weather Conditions | 5. Sky Color, Cloud Formations & Horizon Line | 6. Primary Light Source & Direction | 7. Shadow Length, Softness & Contrast | 8. Atmospheric Effects (fog, mist, haze, dust motes, smoke) | 9. Foreground Elements & Ground Texture | 10. Midground Focal Structures & Landmarks | 11. Background Terrain & Distant Horizon Elements | 12. Water Bodies, Reflections & Surface Ripples | 13. Vegetation, Trees & Foliage Density | 14. Architecture Style, Building Materials & Surface Wear | 15. Street Furniture, Vehicles & Man-Made Props | 16. Banners & Cultural Decorations (pure visual motifs, zero garbled text) | 17. Crowd Density & Background Human Activity | 18. Wildlife, Birds & Stray Animals | 19. Color Palette & Dominant Tones | 20. Motion & Dynamic Elements (wind in leaves, flowing water, trailing smoke) | 21. Camera Perspective & Vantage Point (eye-level, aerial, low-angle) | 22. Lens Focal Length & Depth of Field | 23. Photographic Medium & Visual Style.
+
+### BLUEPRINT C — IF `EVENT` OR `PERSON_IN_EVENT` (PROTEST, RALLY, CRICKET/FOOTBALL MATCH, DISASTER, CEREMONY, SUMMIT):
+1. Event Type & Exact Occasion | 2. Geographic Region, City & Neighborhood Context | 3. Indoor vs. Outdoor Venue Architecture & Boundaries | 4. Time of Day, Weather & Seasonal Atmosphere | 5. Ground / Flooring Surface & Texture (carpet, grass, mud, marble, asphalt) | 6. Central Focal Structure (stage, podium, mandap, altar, pitch, runway, barricade) | 7. Stage Height, Steps, Railings & Carpet Coverings | 8. Backdrop Artwork, Color Panels & Digital LED Screens (abstract/emblematic visuals, zero garbled text) | 9. Structural Framing (bamboo scaffolding, metal trusses, fabric canopies, shamiana) | 10. Floral Arrangements & Botanical Details (marigold garlands, lotus, petals—if applicable) | 11. Hanging Decorations (festoons, lanterns, chandeliers, bunting, streamers) | 12. Entrance Gates & Arches | 13. Sound & Media Rig (podium microphones, boom mics, speaker stacks, press cameras) | 14. Primary Lighting Setup (warm spotlights, stage beams, floodlights, fairy lights) | 15. Ambient Light Sources (diyas, candles, fire torches, neon signs, streetlamps) | 16. Shadow Contrast, Light Spill & Lens Flare Effects | 17. Primary Subject(s) & Exact Positioning | 18. Primary Subject's Action, Gesture & Facial Expression | 19. Primary Subject's Complete Real-World Anatomy, Facial Hair, Attire, Jewelry & Cultural Marks (apply Blueprint A precision!) | 20. Co-Hosts, Dignitaries, Priests, Players, or Performers | 21. Support Personnel (bodyguards, press photographers, rescue crew, volunteers) | 22. Event-Specific Objects (trophies, ribbons, documents, aircraft, fire hoses, bats/stumps) | 23. Food, Offerings & Refreshment Displays (if applicable) | 24. Crowd / Audience Size, Density & Spatial Layout | 25. Seating Arrangement (plastic chairs, VIP sofas, stands, barricades) | 26. Crowd Demographics | 27. Crowd Attire & Color Variations | 28. Crowd Body Language & Reactions (clapping, cheering, chanting, filming on phones) | 29. Handheld Crowd Props (flags, placards, sparklers, flowers, umbrellas) | 30. Security Barricades, Crowd Control Ropes & Walkways | 31. Foreground Framing Elements (blurred shoulders, raised hands, press lenses) | 32. Background Horizon & Surrounding Structures | 33. Airborne & Atmospheric Particles (confetti, incense smoke, dust, sparks, mist) | 34. Dynamic Motion & Blur (waving flags, running, flying spray) | 35. Dominant Color Palette & Contrast Mood | 36. Camera Angle & Elevation | 37. Camera Distance & Framing | 38. Lens Focal Length & Aperture Depth of Field | 39. Photographic Style & Realism Level | 40. Film Grain, Sharpness & Color Grading Tone.
+"""
+
+
+def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, str], str]:
+  """Runs 1 dedicated forensic Gemini Art Director call per segment (parallelized) for uncompromised 150-230w prompts."""
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+  from step2_gemini_editor import call_gemini_structured, load_gemini_keys
   from prompt_examples_loader import format_section_examples
 
-  locks_by_rank = {int(s["story_rank"]): list(s.get("visual_locks") or []) for s in story_items}
-  suggested_style = _pick_unique_edition_style(edition_id)
+  keys = load_gemini_keys()
+  art_style = _pick_unique_edition_style(edition_id)
+  accent_hex = "#F59E0B"
   art_key = "ART_PINK_OWLS" if any(k in str(edition_id).upper() for k in ("PINK", "OWLS")) else "ART_NEWS"
   art_examples = format_section_examples(
       "step4_art_director",
@@ -358,98 +365,69 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
       header_label=f"VISUAL COMPOSITION EXAMPLES ({art_key} — 2 RANDOMIZED)",
   )
 
-  prompt = f"""
-You are the Executive Visual Director for **The AI Newsroom** ({edition_id}).
-1. Pick one cohesive modern visual style (`edition_art_style`, e.g. "{suggested_style}") and vibrant `studio_accent_hex`.
-2. For EACH segment below, fill `subject_age_sex_ethnicity`, `subject_attire_and_features`, and a **subject-first 60-85 word `visual_scene`** matching the exact real person, jersey, sport, and place.
+  print(f"[Step 4 - Forensic Art Director] Generating {len(story_items)} dedicated 150-230w Flux prompts in parallel...", flush=True)
 
-### MANDATORY ACCURACY & FLUX RULES:
-1. **OBEY `visual_locks` & `gender_lock` 100%:** `MALE_ONLY` -> men exclusively; `FEMALE_ONLY` -> women exclusively.
-   - **PM Narendra Modi:** 76yo Indian man, trimmed white beard, rimless glasses, crisp white/pastel Indian kurta + sleeveless Modi jacket (NEVER Western suit/tie).
-   - **Mamata Banerjee:** 71yo Bengali Indian woman, neat bun, plain white cotton Tant saree with narrow blue border.
-   - **Indian National Sports Teams:** BRIGHT ELECTRIC ROYAL BLUE jersey with saffron-orange shoulder accents (NEVER green). Cricket scenes use ONLY wooden willow bat, leather ball, wooden stumps & pads (NEVER soccer balls).
-2. **FACTUAL GROUND SCENES ONLY:** NEVER draw a smiling TV anchor at a desk—illustrate the actual ground event, airport terminal, rescue workers (plain solid orange-and-navy unmarked Indian rescue coveralls + yellow hard hats), or warm Kolkata home/living-room scene.
-3. **BILATERAL SUMMITS:** Show both countries' national flags side-by-side behind the leaders.
-4. **UPPER-HALF VISUAL SUBSTANCE & CLEAN SURFACES (CRITICAL FOR DETAIL CARDS!):** Compose every scene so the primary subject, faces, landmark architecture, or dramatic focal action sits prominently across the **upper-middle band (18%–55% from the top)** — NEVER leave a blank sky or empty wall void across the top 40%! Keep a slim 12% breathing margin at the very top edge so heads aren't cut off, and fill the upper background with authentic story context (bridge steelwork/cables, colliery headgear & floodlights, courtroom arches, parliament dome, misty trees, or dramatic sky depth) using concrete details from `visual_facts` & `scene_details`. Plain unmarked walls ONLY — strictly ZERO wall posters, ZERO framed pictures, ZERO wall art, ZERO text or signs. ONLY for `MARKETS` render a tall glowing emerald-green and ruby-red 3D candlestick chart rising cleanly into the upper half over a crisp dark grid (NEVER draw charts or graphs for `ASTROLOGY`, `WEATHER`, or `BULLION`!).
+  def _build_one_scene(s_idx: int, item: dict) -> tuple[int, str]:
+    rk = int(item["story_rank"])
+    reg_r = str(item.get("region", "INDIA")).upper()
+    locks = list(item.get("visual_locks") or [])
+    rot_keys = keys[s_idx % len(keys) :] + keys[: s_idx % len(keys)]
+
+    seg_prompt = f"""
+You are the Executive Photojournalistic Prompt Architect for **The AI Newsroom** ({edition_id}).
+Focus 100% on THIS SINGLE SEGMENT ONLY (`art_id={rk}`, `{reg_r}` / `{item.get('category', 'NEWS')}`).
+1. Classify `scene_type` (`PERSON`, `SCENERY`, `EVENT`, or `PERSON_IN_EVENT`).
+2. **Figure out EVERY real-world visual detail yourself** from your world knowledge + the story facts below, and write ONE cohesive, hyper-detailed **150–230 word `cloudflare_prompt`** covering EVERY applicable point of the matching blueprint below!
+
+{FORENSIC_BLUEPRINTS_BLOCK}
+
+### MANDATORY FLUX COMPOSITION GUARDRAILS:
+1. **EDITION STYLE:** Blend seamlessly into: `{art_style}`.
+2. **UPPER-MIDDLE HERO FRAMING:** Place the hero face, landmark, or focal action prominently across the **upper-middle band (18%–55% from top)** with a slim 12% top headroom margin (never cut off heads, never leave a blank sky or empty wall void).
+3. **ACCURACY & GENDER LOCK:** Obey `gender_lock` and `visual_locks` 100%. Never draw a smiling TV anchor at a desk—illustrate the real person, event, or place. Bilateral summits show both nations' flags side-by-side. Indian national sports teams wear BRIGHT ELECTRIC ROYAL BLUE jerseys with saffron-orange accents.
+4. **ZERO GARBLED TEXT:** Describe banners, screens, and signs purely by color, light, and visual motif—explicitly end with clean unmarked surfaces and zero readable text/watermarks. ONLY `MARKETS` draws a glowing emerald-green/ruby-red 3D candlestick chart.
 
 {art_examples}
 
-Return one entry for EVERY `story_rank` in `{sorted(expected_ranks)}`.
-
-SEGMENTS TO ILLUSTRATE:
-{json.dumps(story_items, ensure_ascii=False)}
+SEGMENT TO ILLUSTRATE:
+{json.dumps(item, ensure_ascii=False)}
 """
+    def _val_one(d: dict) -> bool:
+      cf_p = str(d.get("cloudflare_prompt") or "").strip()
+      w_cnt = len(cf_p.split())
+      if w_cnt < 110:
+        print(f"     [Step 4 | Forensic Guard] art_id={rk} prompt too thin ({w_cnt}w < 110w); regenerating full detail...", flush=True)
+        return False
+      return True
 
-  active_keys = list(keys)
-  round_num = 0
-  while True:
-    if not active_keys:
-      raise RuntimeError("All Gemini API keys are permanently suspended or invalid.")
-    round_num += 1
-    dead_keys: list[str] = []
-    for idx, api_key in enumerate(active_keys, start=1):
-      masked = f"{api_key[:10]}...{api_key[-4:]}" if len(api_key) > 14 else "***"
-      client = genai.Client(api_key=api_key)
-      key_dead = False
-      for model_name in MODEL_CANDIDATES:
-        print(f"[Step 4 - Gemini Art Director] Round {round_num} | Key {idx}/{len(active_keys)} ({masked}) | {model_name}...", flush=True)
-        try:
-          response = client.models.generate_content(
-              model=model_name,
-              contents=prompt,
-              config=types.GenerateContentConfig(
-                  response_mime_type="application/json",
-                  response_schema=CartoonSceneSlate,
-                  temperature=0.58,
-                  safety_settings=SAFETY_SETTINGS,
-              ),
-          )
-          raw_text = response.text if response else ""
-          if not raw_text and response and response.candidates:
-            for part in response.candidates[0].content.parts:
-              if getattr(part, "text", None):
-                raw_text = part.text
-                break
-          parsed = clean_and_parse_json(raw_text)
-          scenes = parsed.get("scenes", []) if isinstance(parsed, dict) else []
-          art_style = str(parsed.get("edition_art_style", suggested_style)).strip()
-          accent_hex = str(parsed.get("studio_accent_hex", "#F59E0B")).strip()
-          scene_map: dict[int, str] = {}
-          for item in scenes:
-            if not isinstance(item, dict) or not item.get("visual_scene"):
-              continue
-            rk_i = int(item["story_rank"])
-            demo = str(item.get("subject_age_sex_ethnicity") or "").strip()
-            attire = str(item.get("subject_attire_and_features") or "").strip()
-            vis = str(item["visual_scene"]).strip()
-            parts_p = [p for p in (demo if not demo.lower().startswith("no people") else "", attire, vis) if p]
-            scene_map[rk_i] = ", ".join(parts_p)
-          if expected_ranks.issubset(scene_map.keys()):
-            print(f"     [Art Style Locked] {art_style} | Accent: {accent_hex}", flush=True)
-            final_prompts = {}
-            for r, vis in scene_map.items():
-              reg_r = region_by_rank.get(r, "INDIA")
-              lock_prefix = ", ".join(locks_by_rank.get(r) or [])
-              core_vis = f"{lock_prefix}, {vis}" if lock_prefix else vis
-              tail = (
-                  "upper-third editorial framing with rich visual subject and environmental depth filling the upper half (no blank sky void), luminous natural lighting, clean unmarked surfaces, zero text"
-                  if reg_r in BRIGHT_NATURAL_REGIONS
-                  else "upper-third editorial framing with rich visual subject and environmental depth filling the upper half (no blank sky void), crisp cinematic editorial lighting, clean unmarked surfaces, zero text"
-              )
-              final_prompts[r] = f"{core_vis}, {art_style}, {tail}"
-            return final_prompts, accent_hex
-        except Exception as exc:
-          err_msg = str(exc)
-          print(f"[Step 4 - Gemini Art Director] Key {idx} ({model_name}) failed ({err_msg[:110]}); rotating...", flush=True)
-          if "CONSUMER_SUSPENDED" in err_msg or "API_KEY_INVALID" in err_msg:
-            dead_keys.append(api_key)
-            key_dead = True
-            break
-      if key_dead:
-        continue
-    for dk in dead_keys:
-      if dk in active_keys:
-        active_keys.remove(dk)
+    res = call_gemini_structured(
+        keys=rot_keys,
+        prompt=seg_prompt,
+        schema_cls=SingleForensicSceneOutput,
+        validator_fn=_val_one,
+        stage_label=f"Step 4 Forensic Art Director (art_id={rk})",
+        temperature=0.45,
+    )
+    vis = str(res.get("cloudflare_prompt") or "").strip()
+    lock_prefix = ", ".join(locks)
+    core_vis = f"{lock_prefix}. {vis}" if lock_prefix else vis
+    tail = (
+        "upper-middle editorial framing filling the upper half cleanly, luminous natural light, 8k photojournalistic realism, zero overlaid text"
+        if reg_r in BRIGHT_NATURAL_REGIONS
+        else "upper-middle editorial framing filling the upper half cleanly, crisp cinematic documentary lighting, 8k photojournalistic realism, zero overlaid text"
+    )
+    return rk, f"{core_vis}. {tail}"
+
+  final_prompts: dict[int, str] = {}
+  with ThreadPoolExecutor(max_workers=4) as art_pool:
+    futs = {art_pool.submit(_build_one_scene, i, it): int(it["story_rank"]) for i, it in enumerate(story_items)}
+    for fut in as_completed(futs):
+      rk_done, prompt_done = fut.result()
+      final_prompts[rk_done] = prompt_done
+      print(f"     [Step 4 | Forensic Ready] art_id={rk_done} ({len(prompt_done.split())} words)", flush=True)
+
+  print(f"     [Art Style Locked] {art_style} | Accent: {accent_hex}", flush=True)
+  return final_prompts, accent_hex
 
 
 def _soften_cf_prompt(prompt: str) -> str:
@@ -472,7 +450,7 @@ def fetch_cloudflare_bg(
     return ""
 
   round_num = 0
-  active_prompt = cf_prompt[:950]
+  active_prompt = cf_prompt[:2200]
 
   while True:
     accounts = cf_state.get("accounts") or []
@@ -480,7 +458,7 @@ def fetch_cloudflare_bg(
       raise RuntimeError("All Cloudflare accounts are permanently unauthorized (HTTP 401/403).")
     round_num += 1
     if round_num == 2:
-      active_prompt = _soften_cf_prompt(cf_prompt)[:950]
+      active_prompt = _soften_cf_prompt(cf_prompt)[:2200]
     elif round_num >= 3:
       reg = str(beat.get("region", "INDIA")).replace("_", " ").lower()
       cat = str(beat.get("category", "NEWS")).lower()
@@ -810,9 +788,13 @@ def _draw_modern_headline_lines(
 ) -> int:
   """Draws airy editorial headlines with word-span yellow highlight blocks on matched tension words."""
   _strip_chars = ".,!?:;\"'…—–-"
+  def _norm_hl_tok(tok_s: str) -> str:
+    tu = tok_s.strip().upper()
+    return tu if tu in _EMOTICON_TOKS else tu.strip(_strip_chars)
+
   y = start_y
   max_bottom = start_y
-  any_hl_match = any(w.strip(_strip_chars).upper() in hl_tokens for ln in lines for w in ln.split())
+  any_hl_match = any(_norm_hl_tok(w) in hl_tokens for ln in lines for w in ln.split())
   sp_w = draw.textlength(" ", font=font) + tracking * 1.4
   trans_pad = 12.0
 
@@ -822,7 +804,7 @@ def _draw_modern_headline_lines(
       y += line_step
       continue
     flags = [
-        (True if (use_flat_block and not any_hl_match and li == 0) else (w.strip(_strip_chars).upper() in hl_tokens))
+        (True if (use_flat_block and not any_hl_match and li == 0) else (_norm_hl_tok(w) in hl_tokens))
         for w in words
     ]
     w_widths = [_tracked_text_width(draw, w, font, tracking=tracking) for w in words]
@@ -1052,10 +1034,10 @@ def render_fullbleed_frame(
       hl_txt = raw_hl.upper()
       hl_tr = 2.6
     hl_tokens = {
-        tok.strip(".,!?:;\"'…—–-").upper()
+        (tok.strip().upper() if tok.strip().upper() in _EMOTICON_TOKS else tok.strip(".,!?:;\"'…—–-").upper())
         for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or [])
         for tok in str(ph).split()
-        if len(tok.strip(".,!?:;\"'…—–-")) >= 2
+        if (tok.strip().upper() in _EMOTICON_TOKS or len(tok.strip(".,!?:;\"'…—–-")) >= 2)
     }
     hl_safe_w = content_w - 116  # Keeps right edge cleanly clear of Reels/FB Like-button rail
     h_sz = 78 if not is_owls else 82
@@ -1163,10 +1145,10 @@ def render_fullbleed_frame(
     hl_txt = raw_hl_d.upper()
     hl_tr = 2.0
   hl_tokens = {
-      tok.strip(".,!?:;\"'…—–-").upper()
+      (tok.strip().upper() if tok.strip().upper() in _EMOTICON_TOKS else tok.strip(".,!?:;\"'…—–-").upper())
       for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or [])
       for tok in str(ph).split()
-      if len(tok.strip(".,!?:;\"'…—–-")) >= 2
+      if (tok.strip().upper() in _EMOTICON_TOKS or len(tok.strip(".,!?:;\"'…—–-")) >= 2)
   }
   h_sz = 56 if is_pink else (60 if is_owls else 58)
   f_hl = load_font(h_sz, bold=True, style=disp_style)
@@ -1424,7 +1406,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   grouped_stories: dict[int, dict] = {}
   rep_beat_by_art: dict[int, dict] = {}
   news_rank_to_id: dict[int, int] = {}
-  extra_key_to_id: dict[tuple[int, str], int] = {}
+  extra_key_to_id: dict[tuple, int] = {}
   next_news_id = 1
 
   for beat in timeline["beats"]:
@@ -1441,7 +1423,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     rank, reg_key = int(beat.get("story_rank", 0)), str(beat.get("region", "INDIA")).upper()
     if rank in (0, 99) or reg_key not in SPECIAL_REGIONS_CARD:
       continue
-    ekey = (rank, reg_key)
+    # Cinema, Anime/LitRPG & OTT beats in Segment #1 cover distinct titles -> each beat gets its own dedicated artwork
+    ekey = (rank, reg_key, beat["beat_id"]) if reg_key in ("OTT", "ANIME") else (rank, reg_key)
     if ekey not in extra_key_to_id:
       extra_key_to_id[ekey] = next_extra_id
       next_extra_id += 1
@@ -1485,20 +1468,22 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     reg_key = str(beat.get("region", "INDIA")).upper()
     if aid not in grouped_stories:
       rep_beat_by_art[aid] = beat
-      d_brief = (dossier_by_rank.get(str(rank)) or {}).get("studied_research_brief") or {}
+      # On multi-topic special segments (e.g. Cinema/LitRPG/OTT or Weather/Tech), only Beat 1 shares rank's primary dossier
+      use_rank_dossier = (reg_key not in SPECIAL_REGIONS_CARD) or str(beat.get("beat_id", "")).endswith("_1")
+      d_brief = ((dossier_by_rank.get(str(rank)) or {}).get("studied_research_brief") or {}) if use_rank_dossier else {}
       extra_scene_bits = " | ".join(
           p for p in (
-              str(d_brief.get("exact_place_time_scale") or "").strip()[:160],
-              str(d_brief.get("micro_timeline_and_trigger") or "").strip()[:180],
-              str(d_brief.get("ground_human_impact") or "").strip()[:160],
+              str(d_brief.get("exact_place_time_scale") or "").strip(),
+              str(d_brief.get("micro_timeline_and_trigger") or "").strip(),
+              str(d_brief.get("ground_human_impact") or "").strip(),
           )
           if p
       )
       grouped_stories[aid] = {
           "story_rank": aid, "region": reg_key, "category": beat.get("category", "NEWS"),
           "emotion": beat.get("emotion", "COZY_INTIMATE"), "headlines": [], "details": [],
-          "visual_facts": str(d_brief.get("visual_facts_for_artwork") or d_brief.get("exact_place_time_scale") or "")[:360],
-          "scene_details": extra_scene_bits[:480],
+          "visual_facts": str(d_brief.get("visual_facts_for_artwork") or d_brief.get("exact_place_time_scale") or ""),
+          "scene_details": extra_scene_bits,
       }
     # Ignore Beat 3 bridge lines on multi-beat news stories so next-story teasers never hijack this story's artwork
     is_news_bridge_beat = (str(beat.get("beat_id", "")).endswith("_3") and reg_key not in SPECIAL_REGIONS_CARD)
@@ -1514,17 +1499,6 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     blob_l = blob.lower()
     reg_g = g_info["region"]
     v_locks: list[str] = []
-
-    if re.search(r"\b(narendra\s+modi|pm\s+modi|modi)\b", blob_l):
-      v_locks.append("76-year-old Indian man PM Narendra Modi wearing traditional crisp white Indian kurta and sleeveless Modi jacket bandhgala vest")
-    if re.search(r"\bmamata\b", blob_l):
-      v_locks.append("71-year-old Bengali Indian woman Mamata Banerjee wearing a plain white cotton Tant saree with narrow blue border")
-    if re.search(r"\b(suvendu|adhikari)\b", blob_l):
-      v_locks.append("55-year-old Bengali Indian man wearing a crisp white kurta and yellow scarf")
-    if re.search(r"\beisenkot\b", blob_l):
-      v_locks.append("66-year-old clean-shaven Israeli man PM Gadi Eisenkot with short grey-white hair in a dark navy business suit and tie")
-    if re.search(r"\btrump\b", blob_l):
-      v_locks.append("80-year-old American man President Donald Trump in a dark navy formal suit and red necktie")
 
     flag_map = [
         (r"\b(trump|united\s+states|u\.s\.|miami|washington)\b", "United States Stars and Stripes flag"),
@@ -1549,10 +1523,17 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?)\b", blob_l):
       v_locks.append("three giant maritime oil tankers at dusk in the Strait of Hormuz with dramatic flames and dark smoke on open sea")
 
-    if (reg_g == "SPORTS_OTT") or ("SPORTS" in str(g_info.get("category", "")).upper()) or re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|ipl|hockey|isl|mohun\s+bagan|east\s+bengal)\b", blob_l):
-      if re.search(r"\b(india|indian|ind-w|ind\s+vs|rohit|kohli|virat|mandhana|harmanpreet|bumrah)\b", blob_l):
+    is_true_sports = (reg_g == "SPORTS_OTT") or (
+        reg_g not in SPECIAL_REGIONS_CARD
+        and (
+            "SPORTS" in str(g_info.get("category", "")).upper()
+            or bool(re.search(r"\b(cricket\s+match|odi|test\s+match|t20|wicket|century|ipl|asia\s+cup|hockey|isl|mohun\s+bagan|east\s+bengal)\b", blob_l))
+        )
+    )
+    if is_true_sports:
+      if re.search(r"\b(india|indian|ind-w|ind\s+vs|rohit|kohli|virat|mandhana|harmanpreet|bumrah|u-19|under-19)\b", blob_l):
         v_locks.append("wearing bright electric royal blue Indian national team jersey with saffron-orange shoulder accents")
-      if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|rohit|kohli|virat|mandhana)\b", blob_l):
+      if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|asia\s+cup|rohit|kohli|virat|mandhana)\b", blob_l):
         v_locks.append("holding a wooden willow cricket bat with batting pads and helmet beside wooden cricket stumps on a green pitch")
       has_mb = bool(re.search(r"\bmohun\s+bagan\b", blob_l))
       has_eb = bool(re.search(r"\beast\s+bengal\b", blob_l))
@@ -1586,7 +1567,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif reg_g == "REMEDY":
       v_locks.append("warm lamp-lit Kolkata home bedtime wellness still life with a small brass bowl of golden mustard oil, fresh herbs, and a folded white cotton towel on a wooden table against a plain smooth wall, strictly no wall posters, no framed art, no text")
     elif reg_g in ("OTT", "ANIME"):
-      v_locks.append("cozy South Kolkata living room with warm fairy lights and plain smooth painted walls behind the subjects, strictly zero wall posters, zero framed pictures, zero signs")
+      v_locks.append("cinematic high-drama visual depicting the exact featured film, anime, LitRPG fantasy, or series world itself, clean unmarked surfaces, strictly zero wall posters, zero framed pictures, zero text or logos")
     elif reg_g == "OWLS_BOX":
       v_locks.append("four tired-but-relaxed young Indian women friends unwinding on floor cushions after work in a warm lamp-lit Kolkata living room at night with plain smooth painted walls, strictly zero wall posters, zero framed pictures, zero text")
 
@@ -1657,6 +1638,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   ordered_intro_bgs: list[str] = []
   ordered_intro_labels: list[str] = []
+  ordered_intro_headlines: list[str] = []
+  ordered_intro_highlights: list[list[str]] = []
   seen_intro_ranks: set[int] = set()
   for beat in timeline["beats"]:
     rk_b = int(beat.get("story_rank", 0))
@@ -1688,6 +1671,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       reg_k = str(beat.get("region") or "").upper()
       raw_reg_lbl = _stamp_labels.get(reg_k) or str(beat.get("region") or beat.get("category") or "TOP STORY").replace("_", " ").upper()
       ordered_intro_labels.append(raw_reg_lbl)
+      ordered_intro_headlines.append(str(beat.get("locked_title") or beat.get("screen_headline") or raw_reg_lbl).strip())
+      ordered_intro_highlights.append(list(beat.get("locked_highlights") or beat.get("highlight_words") or []))
 
   print(f"[Step 4A] Rendering {len(timeline['beats'])} modern full-bleed 1080x1920 frames...", flush=True)
   frame_map: dict[str, str] = {}
@@ -1703,7 +1688,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       opener_png = os.path.abspath(os.path.join(CARDS_DIR, f"{beat['beat_id']}_opener.png"))
       render_fullbleed_frame(beat, opener_png, bg_image_path=story_bg_map.get(aid, ""), edition_slot=slot_raw, force_bbc_opener=True)
 
-  return frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels
+  return frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels, ordered_intro_headlines, ordered_intro_highlights
 
 
 def render_scroll_text_strip(
@@ -2281,7 +2266,7 @@ def run_newsroom_render():
 
   slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   print(f"Step 4A: Generating modern full-bleed 1080x1920 frames for {slot_raw}...", flush=True)
-  frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels = generate_all_frames(timeline)
+  frame_map, viewport_map, ordered_intro_bgs, ordered_intro_labels, ordered_intro_headlines, ordered_intro_highlights = generate_all_frames(timeline)
 
   clips_dir = os.path.abspath(BEAT_CLIPS_DIR)
   if os.path.isdir(clips_dir):
@@ -2316,12 +2301,14 @@ def run_newsroom_render():
       c_w, c_h = 1040, 1460
       intro_audio_p = os.path.join("build", "audio_beats", "beat_00_intro.mp3")
 
-      print(
-          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating 2050 edge-bleeding stacked intro "
-          f"({len(ordered_intro_bgs)} slabs, {b['duration_sec']:.2f}s)...",
-          flush=True,
-      )
-      _, drop_times = render_stacked_intro_clip(
+      # Exact forward turn-synced drop times for the 1:30 Headlines Mini-Reel (Story #1 drops on Headline #1!)
+      intro_turns = b.get("dialogue_turns") or []
+      turn_drop_times = [
+          float(t.get("sfx_pocket_sec_in_beat", t.get("start_sec_in_beat", 0.0)))
+          for t in intro_turns[1:]
+          if ("sfx_pocket_sec_in_beat" in t or "start_sec_in_beat" in t)
+      ]
+      stack_kwargs = dict(
           base_bg_png=Path(still_png),
           ordered_story_images=[Path(p) for p in ordered_intro_bgs],
           duration_sec=float(b["duration_sec"]),
@@ -2335,10 +2322,26 @@ def run_newsroom_render():
           stage_center_y=stage_cy,
           card_w=c_w,
           card_h=c_h,
-          reverse_stack=True,
+          reverse_stack=False,
           seed=int(hashlib.md5(str(timeline.get("edition_id", "daily")).encode("utf-8")).hexdigest()[:8], 16),
           fps=OUTPUT_FPS,
       )
+      sig_params = inspect.signature(render_stacked_intro_clip).parameters
+      if "headline_titles" in sig_params:
+        stack_kwargs["headline_titles"] = ordered_intro_headlines
+      if "headline_highlights" in sig_params:
+        stack_kwargs["headline_highlights"] = ordered_intro_highlights
+      if "explicit_drop_times" in sig_params and turn_drop_times:
+        stack_kwargs["explicit_drop_times"] = turn_drop_times
+      if "show_red_headlines_banner" in sig_params:
+        stack_kwargs["show_red_headlines_banner"] = True
+
+      print(
+          f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] Animating 1:30 Headlines Mini-Reel intro "
+          f"({len(ordered_intro_bgs)} forward slabs, {b['duration_sec']:.2f}s)...",
+          flush=True,
+      )
+      _, drop_times = render_stacked_intro_clip(**stack_kwargs)
       with open(os.path.join("build", "intro_drop_times.json"), "w", encoding="utf-8") as dtf:
         json.dump(drop_times, dtf)
       prev_end_still = ""  # Intro already expanded seamlessly into Story #1 — skip duplicate transition on Beat #1

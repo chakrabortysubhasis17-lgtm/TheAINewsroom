@@ -99,6 +99,40 @@
         "#Chinakuri",
         "#SoniaGandhi"
       ]
+    },
+    {
+      "date": "2026-12-20",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#kolkataweatherupdate",
+        "#WorldNews",
+        "#SuvenduAdhikari",
+        "#SheikhHasina",
+        "#BhavikaAhire",
+        "#GadiEisenkot"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#YungDSA",
+        "#Chinakuri",
+        "#SaltLakeStadium",
+        "#Darjeeling"
+      ]
     }
   ],
   "OWLS": [
@@ -159,6 +193,40 @@
         "#KingMovie",
         "#AthulTM",
         "#KheloIndia"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#BengaliCinema",
+        "#cricket",
+        "#bingewatch",
+        "#IraJadhav",
+        "#UmaKashvi",
+        "#Shaktimaan",
+        "#Darjeeling"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#BengaliCinema",
+        "#anime",
+        "#cricket",
+        "#AjithKumar",
+        "#ShivaRajkumar",
+        "#BhavikaAhire",
+        "#Darjeeling"
       ]
     }
   ],

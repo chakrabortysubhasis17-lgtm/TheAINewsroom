@@ -220,12 +220,7 @@ RSS_FEEDS = {
         "WORLD",
         "pt",
     ),
-    # --- Priority 1B: Additional West Bengal & Kolkata Dailies (Including Anandabazar Patrika) ---
-    "GNews Anandabazar Bengal": (
-        "https://news.google.com/rss/search?q=site:anandabazar.com/west-bengal+OR+site:anandabazar.com/kolkata+when:1d&hl=bn&gl=IN&ceid=IN:bn",
-        "WEST_BENGAL",
-        "bn",
-    ),
+    # --- Priority 1B: West Bengal Native RSS + Anandabazar National/World/Business ---
     "GNews Anandabazar India": (
         "https://news.google.com/rss/search?q=site:anandabazar.com/india+when:1d&hl=bn&gl=IN&ceid=IN:bn",
         "INDIA",
@@ -241,18 +236,8 @@ RSS_FEEDS = {
         "INDIA",
         "bn",
     ),
-    "GNews Anandabazar Sports": (
-        "https://news.google.com/rss/search?q=site:anandabazar.com/sports+when:1d&hl=bn&gl=IN&ceid=IN:bn",
-        "WEST_BENGAL",
-        "bn",
-    ),
     "The Statesman": (
         "https://www.thestatesman.com/feed",
-        "WEST_BENGAL",
-        "en",
-    ),
-    "GNews Kolkata English Dailies": (
-        "https://news.google.com/rss/search?q=site:telegraphindia.com+OR+site:millenniumpost.in+OR+site:thestatesman.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
         "WEST_BENGAL",
         "en",
     ),
@@ -481,21 +466,11 @@ RSS_FEEDS = {
         "WORLD",
         "en",
     ),
-    # --- Priority 1C: Fast Bengal TV, Vernacular Dailies & Civic Utility ---
-    "GNews Bartaman Patrika": (
-        "https://news.google.com/rss/search?q=site:bartamanpatrika.com+when:1d&hl=bn&gl=IN&ceid=IN:bn",
-        "WEST_BENGAL",
-        "bn",
-    ),
+    # --- Priority 1C: Kolkata Civic & Utility Alerts ---
     "GNews Kolkata Civic & Utility": (
         "https://news.google.com/rss/search?q=(Kolkata+OR+\"West+Bengal\")+(CESC+OR+WBSEDCL+OR+\"power+bill\"+OR+electricity+OR+Metro+OR+milk+OR+fare+OR+fire+OR+blast)+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
         "WEST_BENGAL",
         "en",
-    ),
-    "GNews Bengal TV & Dailies": (
-        "https://news.google.com/rss/search?q=site:tv9bangla.com+OR+site:zeenews.india.com/bengali+OR+site:bengali.news18.com+OR+site:aajkaal.in+when:1d&hl=bn&gl=IN&ceid=IN:bn",
-        "WEST_BENGAL",
-        "bn",
     ),
     # --- Priority 2C: Indian Courts, Policy, Markets & Wires ---
     "LiveLaw India": (
@@ -505,6 +480,11 @@ RSS_FEEDS = {
     ),
     "Sangbad Pratidin Bengal": (
         "https://www.sangbadpratidin.in/bengal/feed/",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "Sangbad Pratidin Kolkata": (
+        "https://www.sangbadpratidin.in/kolkata/feed/",
         "WEST_BENGAL",
         "bn",
     ),
@@ -528,8 +508,8 @@ RSS_FEEDS = {
         "INDIA",
         "en",
     ),
-    "GNews Scroll & DownToEarth": (
-        "https://news.google.com/rss/search?q=site:scroll.in+OR+site:downtoearth.org.in+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+    "DownToEarth Direct": (
+        "https://www.downtoearth.org.in/rss/news",
         "INDIA",
         "en",
     ),
@@ -603,6 +583,397 @@ RSS_FEEDS = {
         "https://www.sciencedaily.com/rss/top.xml",
         "WORLD",
         "en",
+    ),
+    # --- Priority 1D: Direct RSS Feeds From Master List (Missing or Upgraded From GNews/Topics) ---
+    "NDTV Top Stories News": (
+        "https://feeds.feedburner.com/ndtvnews-top-stories",
+        "INDIA",
+        "en",
+    ),
+    "News18 India": (
+        "https://www.news18.com/commonfeeds/v1/eng/rss/india.xml",
+        "INDIA",
+        "en",
+    ),
+    "ANI News Direct": (
+        "https://aninews.in/rss/feed/category/national/politics.xml",
+        "INDIA",
+        "en",
+    ),
+    "Scroll.in Direct": (
+        "https://feeds.feedburner.com/ScrollinArticles.rss",
+        "INDIA",
+        "en",
+    ),
+    "Asianet News Tamil": (
+        "https://tamil.asianetnews.com/rss",
+        "INDIA",
+        "ta",
+    ),
+    "Dinamalar": (
+        "https://rss.dinamalar.com/?cat=ara1",
+        "INDIA",
+        "ta",
+    ),
+    "Vikatan": (
+        "https://www.vikatan.com/stories.rss",
+        "INDIA",
+        "ta",
+    ),
+    "Divya Bhaskar": (
+        "https://www.divyabhaskar.co.in/rss-v1--category-1037.xml",
+        "INDIA",
+        "gu",
+    ),
+    # --- Barak Valley (Assam) Bengali & WB Broadcast Fallback ---
+    "GNews Barak Valley Bengali": (
+        "https://news.google.com/rss/search?q=site:samayikprasanga.in+OR+site:nababartaprasanga.com+OR+site:prantajyoti.com+OR+site:sangbadlahari.com+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "INDIA",
+        "bn",
+    ),
+    "GNews WB Dainik Statesman & DD Bangla": (
+        "https://news.google.com/rss/search?q=(\"Dainik+Statesman\"+OR+\"DD+Bangla\")+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    # --- National English TV, Digital, Fact-Check, Legal & Opinion ---
+    "GNews India National TV 1": (
+        "https://news.google.com/rss/search?q=site:republicworld.com+OR+site:timesnownews.com+OR+site:indiatvnews.com+OR+site:wionews.com+OR+site:newsnationtv.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Digital News 1": (
+        "https://news.google.com/rss/search?q=site:firstpost.com+OR+site:oneindia.com+OR+site:ddnews.gov.in+OR+site:dnaindia.com+OR+site:etvbharat.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Magazines & Law": (
+        "https://news.google.com/rss/search?q=site:outlookindia.com+OR+site:theweek.in+OR+site:frontline.thehindu.com+OR+site:caravanmagazine.in+OR+site:verdictum.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Independent & Digital": (
+        "https://news.google.com/rss/search?q=site:newslaundry.com+OR+site:thequint.com+OR+site:opindia.com+OR+site:swarajyamag.com+OR+site:newsclick.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Fact-Check": (
+        "https://news.google.com/rss/search?q=site:altnews.in+OR+site:boomlive.in+OR+site:factly.in+OR+site:vishvasnews.com+OR+site:newsmobile.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Data & South": (
+        "https://news.google.com/rss/search?q=site:indiaspend.com+OR+site:article-14.com+OR+site:thenewsminute.com+OR+site:maktoobmedia.com+OR+site:twocircles.net+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Opinion & Others": (
+        "https://news.google.com/rss/search?q=site:millattimes.com+OR+site:clarionindia.net+OR+site:organiser.org+OR+site:panchjanya.com+OR+site:nationalheraldindia.com+OR+site:navjivanindia.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Business, Finance, Startups & Tech ---
+    "GNews India Business TV & Mags": (
+        "https://news.google.com/rss/search?q=site:cnbctv18.com+OR+site:zeebiz.com+OR+site:etnownews.com+OR+site:ndtvprofit.com+OR+site:businesstoday.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Business & Startups 1": (
+        "https://news.google.com/rss/search?q=site:fortuneindia.com+OR+site:forbesindia.com+OR+site:inc42.com+OR+site:yourstory.com+OR+site:entrackr.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Startups & Deep Dive": (
+        "https://news.google.com/rss/search?q=site:vccircle.com+OR+site:the-ken.com+OR+site:themorningcontext.com+OR+site:medianama.com+OR+site:techcircle.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India Tech & AI": (
+        "https://news.google.com/rss/search?q=site:gadgets360.com+OR+site:digit.in+OR+site:91mobiles.com+OR+site:beebom.com+OR+site:trak.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews India AI & Tech Analysis": (
+        "https://news.google.com/rss/search?q=site:analyticsindiamag.com+OR+site:factordaily.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Hindi National & Regional ---
+    "GNews Hindi National 1": (
+        "https://news.google.com/rss/search?q=site:aajtak.in+OR+site:zeenews.india.com+OR+site:livehindustan.com+OR+site:patrika.com+OR+site:navbharattimes.indiatimes.com+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+        "INDIA",
+        "hi",
+    ),
+    "GNews Hindi National & East": (
+        "https://news.google.com/rss/search?q=site:tv9hindi.com+OR+site:prabhatkhabar.com+OR+site:naidunia.com+OR+site:haribhoomi.com+OR+site:enavabharat.com+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+        "INDIA",
+        "hi",
+    ),
+    "GNews Hindi Central & Regional": (
+        "https://news.google.com/rss/search?q=site:lokmatnews.in+OR+site:deshbandhu.co.in+OR+site:ibc24.in+OR+site:bansalnews.com+OR+site:firstindianews.com+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+        "INDIA",
+        "hi",
+    ),
+    "GNews Hindi Regional Networks": (
+        "https://news.google.com/rss/search?q=site:hindi.news18.com+OR+site:zeenews.india.com/hindi/india/bihar-jharkhand+OR+site:azadsipahi.in+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+        "INDIA",
+        "hi",
+    ),
+    "GNews Hindi Himachal & Uttarakhand": (
+        "https://news.google.com/rss/search?q=site:divyahimachal.com+OR+site:himachaldastak.com+OR+site:shahtimesnews.com+when:1d&hl=hi&gl=IN&ceid=IN:hi",
+        "INDIA",
+        "hi",
+    ),
+    "GNews Uttarakhand English": (
+        "https://news.google.com/rss/search?q=site:garhwalpost.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Marathi & Goa ---
+    "GNews Marathi Major 1": (
+        "https://news.google.com/rss/search?q=site:lokmat.com+OR+site:tv9marathi.com+OR+site:marathi.abplive.com+OR+site:maharashtratimes.com+OR+site:loksatta.com+when:1d&hl=mr&gl=IN&ceid=IN:mr",
+        "INDIA",
+        "mr",
+    ),
+    "GNews Marathi Major 2": (
+        "https://news.google.com/rss/search?q=site:saamana.com+OR+site:lokmat.news18.com+OR+site:zeenews.india.com/marathi+OR+site:pudhari.news+OR+site:tarunbharat.com+when:1d&hl=mr&gl=IN&ceid=IN:mr",
+        "INDIA",
+        "mr",
+    ),
+    "GNews Marathi Regional 1": (
+        "https://news.google.com/rss/search?q=site:divyamarathi.bhaskar.com+OR+site:jaimaharashtranews.com+OR+site:esakal.com+OR+site:navakal.in+OR+site:prahaar.in+when:1d&hl=mr&gl=IN&ceid=IN:mr",
+        "INDIA",
+        "mr",
+    ),
+    "GNews Marathi Regional 2": (
+        "https://news.google.com/rss/search?q=site:deshdoot.com+OR+site:ekmat.com+OR+site:epunyanagari.com+OR+site:dailykesari.com+OR+site:mymahanagar.com+when:1d&hl=mr&gl=IN&ceid=IN:mr",
+        "INDIA",
+        "mr",
+    ),
+    "GNews Marathi Local & Goa": (
+        "https://news.google.com/rss/search?q=site:mumbaichoufer.com+OR+site:vruttakesari.com+OR+site:gomantaktimes.com+when:1d&hl=mr&gl=IN&ceid=IN:mr",
+        "INDIA",
+        "mr",
+    ),
+    "GNews Goa English TV": (
+        "https://news.google.com/rss/search?q=site:prudentmedia.in+OR+site:goa365.tv+OR+site:ingoa24x7.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Gujarati ---
+    "GNews Gujarati Major 1": (
+        "https://news.google.com/rss/search?q=site:gujarati.abplive.com+OR+site:gujaratsamachar.com+OR+site:sandesh.com+OR+site:tv9gujarati.com+OR+site:gujarati.news18.com+when:1d&hl=gu&gl=IN&ceid=IN:gu",
+        "INDIA",
+        "gu",
+    ),
+    "GNews Gujarati Regional 1": (
+        "https://news.google.com/rss/search?q=site:gujaratmitra.in+OR+site:akilanews.com+OR+site:nobat.com+OR+site:phulchhab.com+OR+site:kutchmitradaily.com+when:1d&hl=gu&gl=IN&ceid=IN:gu",
+        "INDIA",
+        "gu",
+    ),
+    "GNews Gujarati TV & News": (
+        "https://news.google.com/rss/search?q=site:vtvgujarati.com+OR+site:gstv.in+OR+site:zeenews.india.com/gujarati+OR+site:janmabhoominewspapers.com+OR+site:sambhaavnews.com+when:1d&hl=gu&gl=IN&ceid=IN:gu",
+        "INDIA",
+        "gu",
+    ),
+    "GNews Gujarati Regional 2": (
+        "https://news.google.com/rss/search?q=site:jaihinddaily.com+OR+site:westerntimesnews.in+OR+site:sardargurjari.com+OR+site:rakhewaldaily.com+OR+site:navgujaratsamay.com+when:1d&hl=gu&gl=IN&ceid=IN:gu",
+        "INDIA",
+        "gu",
+    ),
+    "GNews Gujarati Regional 3": (
+        "https://news.google.com/rss/search?q=site:mantavyanews.com+OR+site:loktej.com+when:1d&hl=gu&gl=IN&ceid=IN:gu",
+        "INDIA",
+        "gu",
+    ),
+    # --- Odia ---
+    "GNews Odia Dailies": (
+        "https://news.google.com/rss/search?q=site:sambad.in+OR+site:dharitri.com+OR+site:pragativadi.com+OR+site:thesamaja.in+OR+site:prameyanews7.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "or",
+    ),
+    "GNews Odia TV & Digital": (
+        "https://news.google.com/rss/search?q=site:odishabhaskar.com+OR+site:odishatv.in+OR+site:kanaknews.com+OR+site:kalingatv.com+OR+site:argusnews.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "or",
+    ),
+    "GNews Odisha English": (
+        "https://news.google.com/rss/search?q=site:sambadenglish.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Telugu ---
+    "GNews Telugu Major 1": (
+        "https://news.google.com/rss/search?q=site:tv9telugu.com+OR+site:sakshi.com+OR+site:andhrajyothy.com+OR+site:v6velugu.com+OR+site:ntvtelugu.com+when:1d&hl=te&gl=IN&ceid=IN:te",
+        "INDIA",
+        "te",
+    ),
+    "GNews Telugu Major 2": (
+        "https://news.google.com/rss/search?q=site:ntnews.com+OR+site:vaartha.com+OR+site:siasat.com+OR+site:greatandhra.com+OR+site:tupaki.com+when:1d&hl=te&gl=IN&ceid=IN:te",
+        "INDIA",
+        "te",
+    ),
+    "GNews Telugu Dailies": (
+        "https://news.google.com/rss/search?q=site:suryaa.com+OR+site:prabhanews.com+OR+site:prajasakti.com+OR+site:visalaandhra.com+OR+site:manatelangana.news+when:1d&hl=te&gl=IN&ceid=IN:te",
+        "INDIA",
+        "te",
+    ),
+    "GNews Telugu Regional & TV": (
+        "https://news.google.com/rss/search?q=site:navatelangana.com+OR+site:janamsakshi.org+OR+site:sakshitv.com+OR+site:tnewstelugu.com+OR+site:10tv.in+when:1d&hl=te&gl=IN&ceid=IN:te",
+        "INDIA",
+        "te",
+    ),
+    "GNews Telugu TV 2": (
+        "https://news.google.com/rss/search?q=site:hmtvlive.com+OR+site:mahaanews.co.in+OR+site:cvrnews.net+OR+site:prime9news.com+OR+site:rajnewstelugu.com+OR+site:studionnews.com+when:1d&hl=te&gl=IN&ceid=IN:te",
+        "INDIA",
+        "te",
+    ),
+    # --- Tamil ---
+    "GNews Tamil Major 1": (
+        "https://news.google.com/rss/search?q=site:dinakaran.com+OR+site:puthiyathalaimurai.com+OR+site:polimernews.com+OR+site:sunnews.in+OR+site:dinamani.com+when:1d&hl=ta&gl=IN&ceid=IN:ta",
+        "INDIA",
+        "ta",
+    ),
+    "GNews Tamil Major 2": (
+        "https://news.google.com/rss/search?q=site:maalaimalar.com+OR+site:hindutamil.in+OR+site:thanthitv.com+OR+site:news7tamil.live+OR+site:tamil.news18.com+when:1d&hl=ta&gl=IN&ceid=IN:ta",
+        "INDIA",
+        "ta",
+    ),
+    "GNews Tamil Regional 1": (
+        "https://news.google.com/rss/search?q=site:jayanetwork.in+OR+site:kalaignarseithigal.com+OR+site:nakheeran.in+OR+site:murasoli.in+OR+site:makkalkural.net+when:1d&hl=ta&gl=IN&ceid=IN:ta",
+        "INDIA",
+        "ta",
+    ),
+    "GNews Tamil Regional 2": (
+        "https://news.google.com/rss/search?q=site:viduthalai.in+OR+site:theekkathir.in+OR+site:malaimurasu.com+OR+site:thinaboomi.com+OR+site:namadhuamma.com+when:1d&hl=ta&gl=IN&ceid=IN:ta",
+        "INDIA",
+        "ta",
+    ),
+    "GNews Tamil Murasu SG": (
+        "https://news.google.com/rss/search?q=site:tamilmurasu.com.sg+when:1d&hl=ta&gl=IN&ceid=IN:ta",
+        "WORLD",
+        "ta",
+    ),
+    # --- Malayalam ---
+    "GNews Malayalam Major 1": (
+        "https://news.google.com/rss/search?q=site:onmanorama.com+OR+site:asianetnews.com+OR+site:keralakaumudi.com+OR+site:madhyamam.com+OR+site:mangalam.com+when:1d&hl=ml&gl=IN&ceid=IN:ml",
+        "INDIA",
+        "ml",
+    ),
+    "GNews Malayalam Dailies": (
+        "https://news.google.com/rss/search?q=site:deshabhimani.com+OR+site:deepika.com+OR+site:chandrikadaily.com+OR+site:janmabhumi.in+OR+site:sirajlive.com+when:1d&hl=ml&gl=IN&ceid=IN:ml",
+        "INDIA",
+        "ml",
+    ),
+    "GNews Malayalam TV 1": (
+        "https://news.google.com/rss/search?q=site:manoramanews.com+OR+site:twentyfournews.com+OR+site:mediaoneonline.com+OR+site:reporterlive.com+OR+site:kairalinewsonline.com+when:1d&hl=ml&gl=IN&ceid=IN:ml",
+        "INDIA",
+        "ml",
+    ),
+    "GNews Malayalam TV 2": (
+        "https://news.google.com/rss/search?q=site:janamtv.com+OR+site:malayalam.news18.com+OR+site:suprabhaatham.com+when:1d&hl=ml&gl=IN&ceid=IN:ml",
+        "INDIA",
+        "ml",
+    ),
+    # --- Kannada ---
+    "GNews Kannada Major 1": (
+        "https://news.google.com/rss/search?q=site:tv9kannada.com+OR+site:vijayavani.net+OR+site:prajavani.net+OR+site:udayavani.com+OR+site:kannadaprabha.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "kn",
+    ),
+    "GNews Kannada Dailies": (
+        "https://news.google.com/rss/search?q=site:vijaykarnataka.com+OR+site:samyuktakarnataka.com+OR+site:varthabharati.in+OR+site:sanjevani.com+OR+site:hosadigantha.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "kn",
+    ),
+    "GNews Kannada TV 1": (
+        "https://news.google.com/rss/search?q=site:kannada.asianetnews.com+OR+site:publictv.in+OR+site:kannada.news18.com+OR+site:zeenews.india.com/kannada+OR+site:powertvnews.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "kn",
+    ),
+    "GNews Kannada TV 2": (
+        "https://news.google.com/rss/search?q=site:vistaranews.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "kn",
+    ),
+    # --- Punjabi ---
+    "GNews Punjabi Major": (
+        "https://news.google.com/rss/search?q=site:punjabi.abplive.com+OR+site:ajitjalandhar.com+OR+site:jagbani.punjabkesari.in+OR+site:rozanaspokesman.com+OR+site:punjabitribuneonline.com+when:1d&hl=pa&gl=IN&ceid=IN:pa",
+        "INDIA",
+        "pa",
+    ),
+    "GNews Punjabi Dailies": (
+        "https://news.google.com/rss/search?q=site:charhdikala.com+OR+site:nawanzamana.in+OR+site:deshsewak.org+OR+site:akalipatrika.com+OR+site:dailypehredar.com+when:1d&hl=pa&gl=IN&ceid=IN:pa",
+        "INDIA",
+        "pa",
+    ),
+    "GNews Punjabi TV & News": (
+        "https://news.google.com/rss/search?q=site:sachkahoon.com+OR+site:chardiklatimetv.com+OR+site:ptcnews.tv+OR+site:mhonenews.com+OR+site:livingindianews.co.in+when:1d&hl=pa&gl=IN&ceid=IN:pa",
+        "INDIA",
+        "pa",
+    ),
+    # --- Urdu ---
+    "GNews Urdu Major": (
+        "https://news.google.com/rss/search?q=site:inquilab.com+OR+site:saharasamay.com+OR+site:munsifdaily.com+OR+site:etemaaddaily.com+OR+site:sahafat.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "ur",
+    ),
+    "GNews Urdu Regional": (
+        "https://news.google.com/rss/search?q=site:rahnuma.com+OR+site:qaumiawaz.com+OR+site:avadhnama.com+OR+site:hamarasamaj.com+OR+site:jadeedkhabar.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "ur",
+    ),
+    "GNews Urdu Misc & Networks": (
+        "https://news.google.com/rss/search?q=site:taasir.com+OR+site:pindaan.com+OR+site:urdu.news18.com+OR+site:zeenews.india.com/urdu+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "ur",
+    ),
+    # --- Assam, Northeast & Tripura Bengali ---
+    "GNews Assam Assamese 1": (
+        "https://news.google.com/rss/search?q=site:asomiyapratidin.in+OR+site:dainikjanambhumi.co.in+OR+site:niyomiyabarta.com+OR+site:glpublications.in+OR+site:dainikagradoot.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "as",
+    ),
+    "GNews Assam TV": (
+        "https://news.google.com/rss/search?q=site:pratidintime.com+OR+site:dy365.in+OR+site:newslivetv.com+OR+site:pragnews.com+OR+site:assamtalks.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "as",
+    ),
+    "GNews NE English 1": (
+        "https://news.google.com/rss/search?q=site:sentinelassam.com+OR+site:nenow.in+OR+site:eastmojo.com+OR+site:highlandpost.com+OR+site:meghalayamonitor.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews NE English 2": (
+        "https://news.google.com/rss/search?q=site:easternmirrornagaland.com+OR+site:nagalandpage.com+OR+site:thesangaiexpress.com+OR+site:arunachal24.in+OR+site:echoofarunachal.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews NE Local Languages": (
+        "https://news.google.com/rss/search?q=site:poknapham.in+OR+site:hueiyenlanpao.com+OR+site:vanglaini.org+OR+site:zozamtimes.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews Tripura Bengali": (
+        "https://news.google.com/rss/search?q=site:dainiksambad.net+OR+site:syandanpatrika.in+OR+site:dailydesherkatha.net+OR+site:channeldinraat.com+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "INDIA",
+        "bn",
+    ),
+    "GNews Tripura & Sikkim English": (
+        "https://news.google.com/rss/search?q=site:tripurainfo.com+OR+site:summittimes.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    # --- Jammu & Kashmir ---
+    "GNews JK English": (
+        "https://news.google.com/rss/search?q=site:kashmirobserver.net+OR+site:kashmirreader.com+OR+site:statetimes.in+OR+site:earlytimes.in+OR+site:kashmirlife.net+OR+site:brighterkashmir.com+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "en",
+    ),
+    "GNews JK Urdu & Regional": (
+        "https://news.google.com/rss/search?q=site:kashmiruzma.net+OR+site:dailyaftab.com+OR+site:gulistannews.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en",
+        "INDIA",
+        "ur",
     ),
 }
 
@@ -1275,12 +1646,287 @@ TOPIC_RSS_FEEDS = {
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
 # Format: "Source Name": (url, region, lang_code, min_chars)
 HTML_SCRAPE_SOURCES = {
-    "Ei Samay": (
+    # --- West Bengal & Kolkata Major Bengali & English Dailies ---
+    "Anandabazar Kolkata": (
+        "https://www.anandabazar.com/kolkata",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Anandabazar West Bengal": (
+        "https://www.anandabazar.com/west-bengal",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Anandabazar Sports": (
+        "https://www.anandabazar.com/sports",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Telegraph Kolkata": (
+        "https://www.telegraphindia.com/west-bengal/kolkata",
+        "WEST_BENGAL",
+        "en",
+        20,
+    ),
+    "Telegraph West Bengal": (
+        "https://www.telegraphindia.com/west-bengal",
+        "WEST_BENGAL",
+        "en",
+        20,
+    ),
+    "Bartaman Patrika": (
+        "https://bartamanpatrika.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Ei Samay Kolkata": (
+        "https://eisamay.com/west-bengal-news/kolkata-news",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Ei Samay West Bengal": (
         "https://eisamay.com/west-bengal-news",
         "WEST_BENGAL",
         "bn",
-        18,
+        14,
     ),
+    "Aajkaal": (
+        "https://www.aajkaal.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Millennium Post Bengal": (
+        "https://www.millenniumpost.in/bengal",
+        "WEST_BENGAL",
+        "en",
+        20,
+    ),
+    # --- North Bengal (Uttarbanga) & West Bengal District Dailies ---
+    "Uttarbanga Sambad": (
+        "https://uttarbangasambad.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Aamader Malda": (
+        "https://aamadermalda.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Manbhum Sambad": (
+        "https://manbhumsambad.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Bardhaman Barta": (
+        "https://bardhamanbarta.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    # --- West Bengal & Kolkata TV News Portals ---
+    "TV9 Bangla Kolkata": (
+        "https://tv9bangla.com/kolkata",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "TV9 Bangla WB": (
+        "https://tv9bangla.com/west-bengal",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Zee 24 Ghanta Kolkata": (
+        "https://www.zee24ghanta.com/west-bengal/kolkata",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Zee 24 Ghanta WB": (
+        "https://www.zee24ghanta.com/west-bengal",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "News18 Bangla Kolkata": (
+        "https://bengali.news18.com/kolkata/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "News18 Bangla WB": (
+        "https://bengali.news18.com/west-bengal/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Republic Bangla": (
+        "https://bangla.republicworld.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Kolkata TV": (
+        "https://kolkatatvonline.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "R Plus News": (
+        "https://rplus.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Calcutta News": (
+        "https://calcuttanews.tv/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "News Time Bangla": (
+        "https://newstimebangla.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "High News Bangla": (
+        "https://highnews.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Onkar News Bangla": (
+        "https://onkarnews.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Bangla Jago TV": (
+        "https://banglajagotv.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Aakash Aath": (
+        "https://aakashaath.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    # --- Other West Bengal & Kolkata Bengali, Hindi & Urdu Dailies ---
+    "Ganashakti": (
+        "https://ganashakti.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Puber Kalom": (
+        "https://puberkalom.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Jugasankha": (
+        "https://dainikjugasankha.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Kolkata 24x7": (
+        "https://kolkata24x7.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Banglar Khabar": (
+        "https://banglarkhabar.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Ekdin": (
+        "https://ekdin-newspaper.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Kalantar": (
+        "https://kalantar.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Jago Bangla": (
+        "https://jagobangla.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Ganadabi": (
+        "https://ganadabi.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Sukhabar": (
+        "https://sukhabar.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Arthik Lipi": (
+        "https://arthiklipi.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Ajker Deshabrati": (
+        "https://deshabrati.org/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Sanmarg Kolkata": (
+        "https://sanmarg.in/",
+        "WEST_BENGAL",
+        "hi",
+        16,
+    ),
+    "Vishwamitra Kolkata": (
+        "https://dainikvishwamitra.com/",
+        "WEST_BENGAL",
+        "hi",
+        16,
+    ),
+    "Chhapte Chhapte": (
+        "https://chhaptechhapte.com/",
+        "WEST_BENGAL",
+        "hi",
+        16,
+    ),
+    "Taaza TV Kolkata": (
+        "https://taazatv.com/",
+        "WEST_BENGAL",
+        "hi",
+        16,
+    ),
+    "Akhbar-e-Mashriq": (
+        "https://akhbaremashriq.com/",
+        "WEST_BENGAL",
+        "ur",
+        16,
+    ),
+    # --- Non-RSS National & Global Portals ---
     "Dainik Jagran": (
         "https://www.jagran.com/news/national-news-hindi.html",
         "INDIA",
@@ -1299,12 +1945,6 @@ HTML_SCRAPE_SOURCES = {
         "hi",
         20,
     ),
-    "Sakal": (
-        "https://www.esakal.com/desh",
-        "INDIA",
-        "mr",
-        18,
-    ),
     "Yomiuri Shimbun": (
         "https://www.yomiuri.co.jp/national/",
         "WORLD",
@@ -1316,12 +1956,6 @@ HTML_SCRAPE_SOURCES = {
         "WORLD",
         "zh",
         12,
-    ),
-    "Al-Ahram": (
-        "https://gate.ahram.org.eg/",
-        "WORLD",
-        "ar",
-        16,
     ),
 }
 
@@ -2472,14 +3106,130 @@ def extract_json_headlines(
   walk(payload)
 
 
+def _extract_html_page_headlines(
+    html: str,
+    target_url: str,
+    source_name: str,
+    region: str,
+    lang: str,
+    min_chars: int,
+    seen_titles: set[str],
+    source_items: list[dict],
+    limit: int = 25,
+):
+  now_iso = datetime.now(timezone.utc).isoformat()
+  soup = BeautifulSoup(html, "html.parser")
+
+  # 1. Extract embedded JSON-LD or Next.js __NEXT_DATA__ headlines (rescues JS-heavy portals)
+  for sc in soup.find_all("script"):
+    sc_type = str(sc.get("type") or "").lower()
+    sc_id = str(sc.get("id") or "")
+    if sc_type == "application/ld+json" or sc_id == "__NEXT_DATA__":
+      raw_js = (sc.string or sc.get_text() or "").strip()
+      if raw_js and len(raw_js) < 600000:
+        try:
+          extract_json_headlines(
+              json.loads(raw_js), target_url, source_name, region, lang, min_chars, seen_titles, source_items
+          )
+        except Exception:
+          pass
+      if len(source_items) >= limit:
+        del source_items[limit:]
+        return
+
+  # 2. Extract headline links from rendered DOM (strip nav/footer chrome first)
+  for chrome in soup(["script", "style", "nav", "footer", "noscript"]):
+    chrome.decompose()
+
+  for cand in soup.find_all(["h1", "h2", "h3", "h4", "a"]):
+    if len(source_items) >= limit:
+      break
+    title = clean_text(cand.get_text())
+    if (
+        len(title) < min_chars
+        or len(title) > 220
+        or title.lower() in NAV_NOISE_WORDS
+        or title in seen_titles
+    ):
+      continue
+    if lang not in ("ja", "zh", "ko") and len(title.split()) < 3:
+      continue
+
+    a_tag = (
+        cand
+        if cand.name == "a"
+        else (cand.find("a", href=True) or cand.find_parent("a", href=True))
+    )
+    href = a_tag["href"].strip() if (a_tag and a_tag.get("href")) else ""
+    if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
+      continue
+
+    full_url = urljoin(target_url, href)
+    low_u = full_url.lower()
+    if any(skip in low_u for skip in ("login", "subscribe", "preferences", "epaper", "/tag/", "/author/", "privacy", "terms")):
+      continue
+
+    seen_titles.add(title)
+    source_items.append({
+        "article_id": make_id(full_url, title),
+        "source": source_name,
+        "region": region,
+        "lang": lang,
+        "title": title,
+        "summary": "",
+        "url": full_url,
+        "published_at": now_iso,
+        "fetched_at": now_iso,
+    })
+
+
 def scrape_all_html_sources() -> list[dict]:
-  """Scrapes all non-RSS newspaper home/section pages using a single shared Playwright browser."""
+  """Fast parallel requests scrape first; Playwright fallback ONLY for reachable JS/403 portals (skips dead domains)."""
+  all_scraped: list[dict] = []
+  needs_playwright: list[tuple[str, str, str, str, int]] = []
+  dead_sites: list[str] = []
+  total_html = len(HTML_SCRAPE_SOURCES)
+
+  def _fast_req_scrape(name: str, url: str, reg: str, lang: str, min_c: int) -> tuple[str, list[dict], bool, float]:
+    t0 = time.perf_counter()
+    items: list[dict] = []
+    seen: set[str] = set()
+    reachable = False
+    try:
+      resp = requests.get(url, headers=HEADERS, timeout=7, allow_redirects=True)
+      reachable = resp.status_code in (200, 403, 503)
+      if resp.status_code == 200 and len(resp.text) > 1000:
+        _extract_html_page_headlines(resp.text, url, name, reg, lang, min_c, seen, items, limit=25)
+    except Exception:
+      reachable = False
+    return name, items, reachable, time.perf_counter() - t0
+
+  print(f"[Step 1 | Direct Web] Fast parallel scrape across {total_html} portals (WB/Kolkata + regional)...", flush=True)
+  with ThreadPoolExecutor(max_workers=16) as req_pool:
+    futs = {
+        req_pool.submit(_fast_req_scrape, n, u, r, l, mc): (n, u, r, l, mc)
+        for n, (u, r, l, mc) in HTML_SCRAPE_SOURCES.items()
+    }
+    for fut in as_completed(futs):
+      n, u, r, l, mc = futs[fut]
+      _, items, reachable, dt = fut.result()
+      if len(items) >= 5:
+        all_scraped.extend(items)
+        print(f"[Step 1 | Direct Web OK] {n} -> {len(items)} headlines ({dt:.1f}s)", flush=True)
+      elif reachable:
+        needs_playwright.append((n, u, r, l, mc))
+      else:
+        dead_sites.append(n)
+
+  if dead_sites:
+    print(f"[Step 1 | Direct Web Unreachable ({len(dead_sites)})] {', '.join(sorted(dead_sites))}", flush=True)
+
+  if not needs_playwright:
+    return all_scraped
+
   from playwright.sync_api import sync_playwright
 
-  now_iso = datetime.now(timezone.utc).isoformat()
-  all_scraped: list[dict] = []
-
-  print("[Step 1 | HTML] Launching headless Chromium browser...", flush=True)
+  print(f"[Step 1 | HTML] Launching headless Chromium fallback for {len(needs_playwright)} JS/protected portal(s)...", flush=True)
   with sync_playwright() as p:
     browser = p.chromium.launch(
         headless=True,
@@ -2491,10 +3241,9 @@ def scrape_all_html_sources() -> list[dict]:
     )
     page = context.new_page()
 
-    total_html = len(HTML_SCRAPE_SOURCES)
-    for h_idx, (source_name, (target_url, region, lang, min_chars)) in enumerate(HTML_SCRAPE_SOURCES.items(), start=1):
+    for h_idx, (source_name, target_url, region, lang, min_chars) in enumerate(needs_playwright, start=1):
       t_site = time.perf_counter()
-      print(f"[Step 1 | HTML {h_idx}/{total_html}] Visiting {source_name} ({target_url})...", flush=True)
+      print(f"[Step 1 | Playwright {h_idx}/{len(needs_playwright)}] Visiting {source_name} ({target_url})...", flush=True)
       seen_titles: set[str] = set()
       source_items: list[dict] = []
       json_payloads = []
@@ -2510,67 +3259,27 @@ def scrape_all_html_sources() -> list[dict]:
 
       page.on("response", on_response)
       try:
-        page.goto(target_url, wait_until="domcontentloaded", timeout=22000)
-        page.wait_for_timeout(1800)
+        page.goto(target_url, wait_until="domcontentloaded", timeout=10000)
+        page.wait_for_timeout(1200)
         html = page.content()
       except Exception as exc:
-        print(f"[HTML Warning] {source_name} timed out/failed: {exc}")
+        print(f"[HTML Warning] {source_name} timed out/failed: {str(exc)[:100]}", flush=True)
         page.remove_listener("response", on_response)
         continue
 
       page.remove_listener("response", on_response)
 
-      # 1. Extract any intercepted JSON API headlines (e.g., PTI / SPA news sites)
       for payload in json_payloads:
         extract_json_headlines(
             payload, target_url, source_name, region, lang, min_chars, seen_titles, source_items
         )
-
-      # 2. Extract headline links from rendered DOM
-      soup = BeautifulSoup(html, "html.parser")
-      for cand in soup.find_all(["h1", "h2", "h3", "h4", "a"]):
-        title = clean_text(cand.get_text())
-        if (
-            len(title) < min_chars
-            or len(title) > 220
-            or title.lower() in NAV_NOISE_WORDS
-            or title in seen_titles
-        ):
-          continue
-        # For spaced languages (en, hi, bn, mr, etc.) ensure at least 3 words
-        if lang not in ("ja", "zh", "ko") and len(title.split()) < 3:
-          continue
-
-        a_tag = (
-            cand
-            if cand.name == "a"
-            else (cand.find("a", href=True) or cand.find_parent("a", href=True))
-        )
-        href = a_tag["href"].strip() if (a_tag and a_tag.get("href")) else ""
-        if not href or href.startswith(("javascript:", "mailto:", "tel:", "#")):
-          continue
-
-        full_url = urljoin(target_url, href)
-        if any(skip in full_url.lower() for skip in ("login", "subscribe", "preferences", "epaper", "/tag/", "/author/")):
-          continue
-
-        seen_titles.add(title)
-        source_items.append({
-            "article_id": make_id(full_url, title),
-            "source": source_name,
-            "region": region,
-            "lang": lang,
-            "title": title,
-            "summary": "",
-            "url": full_url,
-            "published_at": now_iso,
-            "fetched_at": now_iso,
-        })
-        if len(source_items) >= 25:
-          break
+      if len(source_items) > 25:
+        source_items = source_items[:25]
+      if len(source_items) < 25:
+        _extract_html_page_headlines(html, target_url, source_name, region, lang, min_chars, seen_titles, source_items, limit=25)
 
       print(
-          f"[Step 1 | HTML {h_idx}/{total_html}] Done: {source_name} -> "
+          f"[Step 1 | Playwright {h_idx}/{len(needs_playwright)}] Done: {source_name} -> "
           f"{len(source_items)} headlines ({time.perf_counter() - t_site:.1f}s)",
           flush=True,
       )

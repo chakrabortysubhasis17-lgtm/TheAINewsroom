@@ -235,7 +235,7 @@ def build_chapter_progress_pngs(timeline: dict, edition_slot: str, fill_png: str
 
 
 def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> bool:
-  """Mixes subtle, beat-synced cues from D:\\Projects\\AINewsroom\\sfx via NumPy (zero extra packages)."""
+  """Newsroom SFX Engine: exact D:\\Projects\\AINewsroom\\sfx library, per-turn 1-min Headlines SFX, anti-metaphor guard & variant rotation."""
   sfx_root = SFX_DIR if os.path.isdir(SFX_DIR) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "sfx")
   if not os.path.isdir(sfx_root):
     return False
@@ -246,6 +246,71 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
   mix = np.zeros((total_samples, 2), dtype=np.float32)
   pcm_cache: dict[str, np.ndarray] = {}
   slot_u = (edition_slot or "").upper()
+  is_news_show = slot_u in ("MORNING", "EVENING")
+
+  # Respect Chief Editor sfx_restraint_beats (solemn/tragic beats never play bright/upbeat cues)
+  restraint_beats: set[str] = set()
+  handoff_p = os.path.join("build", "production_handoff_plan.json")
+  if os.path.isfile(handoff_p):
+    try:
+      with open(handoff_p, "r", encoding="utf-8") as hf:
+        restraint_beats = set((((json.load(hf) or {}).get("step5_mix_directives") or {}).get("sfx_restraint_beats") or []))
+    except Exception:
+      restraint_beats = set()
+
+  # Exact family map locked to files in D:\Projects\AINewsroom\sfx (auto-rotates variants!)
+  SFX_FAMILIES: dict[str, list[str]] = {
+      "alarm": ["alarm.mp3", "clock.mp3", "bells.mp3", "alert.mp3"],
+      "alert": ["alert.mp3", "clock.mp3"],
+      "explosion": ["explosion.mp3", "rumble.mp3", "impact.mp3"],
+      "gunshot": ["gunshot.mp3", "impact.mp3"],
+      "heartbeat": ["heartbeat.mp3", "rumble.mp3"],
+      "slam": ["slam.mp3", "thud.mp3", "impact.mp3"],
+      "impact": ["impact.mp3", "thud.mp3", "slam.mp3"],
+      "thud": ["thud.mp3", "impact.mp3"],
+      "glass_break": ["glass_break.mp3", "impact.mp3"],
+      "screech": ["screech.mp3", "impact.mp3"],
+      "wardrum": ["wardrum.mp3", "rumble.mp3"],
+      "rumble": ["rumble.mp3", "thunder.mp3"],
+      "clock": ["clock.mp3", "chime.mp3"],
+      "loot": ["loot.mp3", "coin.mp3"],
+      "coin": ["coin.mp3", "loot.mp3"],
+      "steam_engine": ["steam_engine.mp3", "whoosh1.mp3"],
+      "car": ["car1.mp3", "car2.mp3", "car.mp3"],
+      "crowd_murmur": ["crowd_murmur.mp3", "market.mp3"],
+      "market": ["market.mp3", "crowd_murmur.mp3"],
+      "rain": ["rain.mp3", "heavyrain.mp3"],
+      "heavyrain": ["heavyrain.mp3", "rain.mp3"],
+      "thunder": ["thunder.mp3", "rumble.mp3"],
+      "wind": ["wind1.mp3", "wind2.mp3", "wind3.mp3", "wind.mp3"],
+      "ocean": ["ocean.mp3", "wind1.mp3"],
+      "forest": ["forest.mp3", "wind1.mp3"],
+      "crickets": ["crickets.mp3", "wind1.mp3"],
+      "cooking": ["cooking1.mp3", "cooking2.mp3", "cooking3.mp3", "cooking.mp3"],
+      "dishes": ["dishes.mp3", "cooking1.mp3"],
+      "eating": ["eating.mp3", "dishes.mp3"],
+      "cheer": ["cheer1.mp3", "cheer2.mp3", "cheer3.mp3", "cheer.mp3"],
+      "disappointed": ["disappointed.mp3", "sigh.mp3"],
+      "gasp": ["gasp.mp3", "short_breath_female.mp3"],
+      "sigh": ["sigh.mp3", "short_breath_female.mp3"],
+      "heartwarm": ["heartwarm.mp3", "chime.mp3"],
+      "intimate": ["intimate.mp3", "heartwarm.mp3"],
+      "sparkle": ["sparkle.mp3", "chime.mp3"],
+      "chime": ["chime.mp3", "sparkle.mp3"],
+      "interface": ["interface.mp3", "chime.mp3"],
+      "gong": ["gong.mp3", "bells.mp3"],
+      "bells": ["bells.mp3", "chime.mp3"],
+      "achievement": ["achievement.mp3", "levelup.mp3"],
+      "levelup": ["levelup.mp3", "achievement.mp3"],
+      "intro": ["intro.mp3", "whoosh1.mp3"],
+      "paper": ["paper1.mp3", "paper2.mp3", "paper3.mp3", "paper4.mp3", "paper.mp3"],
+      "whoosh": ["whoosh1.mp3", "whoosh2.mp3", "whoosh3.mp3", "whoosh4.mp3", "whoosh.mp3"],
+      "swish": ["swish.mp3", "whoosh1.mp3"],
+      "footsteps": ["footsteps1.mp3", "footsteps2.mp3", "footsteps3.mp3", "footsteps.mp3"],
+      "haunt": ["haunt.mp3", "heartbeat.mp3"],
+  }
+  SOLEMN_ALLOWED_KEYS = {"heartbeat", "rumble", "clock", "sigh", "rain", "wind", "bells", "paper"}
+  family_cursor: dict[str, int] = {}
 
   def load_sfx(fname: str) -> np.ndarray | None:
     if fname in pcm_cache:
@@ -256,101 +321,130 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     try:
       raw = subprocess.check_output(
           [
-              "ffmpeg", "-v", "error", "-i", fpath, "-t", "2.0",
+              "ffmpeg", "-v", "error", "-i", fpath, "-t", "2.4",
               "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", "2", "pipe:1",
           ]
       )
       arr = np.frombuffer(raw, dtype=np.float32).reshape(-1, 2).copy()
-      if len(arr) > 4800:
-        fade_n = min(len(arr) // 3, int(0.14 * sr))
-        arr[-fade_n:] *= np.linspace(1.0, 0.0, fade_n, dtype=np.float32)[:, None]
+      # Peak-normalize every SFX clip to -2.5 dBFS so quiet MP3 files hit just as boldly as loud ones
+      peak = float(np.max(np.abs(arr))) if len(arr) > 0 else 0.0
+      if peak > 1e-4:
+        arr *= (0.75 / peak)
+      if len(arr) > 2400:
+        fi_n = min(len(arr) // 8, int(0.015 * sr))
+        fo_n = min(len(arr) // 3, int(0.18 * sr))
+        if fi_n > 1:
+          arr[:fi_n] *= np.linspace(0.0, 1.0, fi_n, dtype=np.float32)[:, None]
+        arr[-fo_n:] *= np.linspace(1.0, 0.0, fo_n, dtype=np.float32)[:, None]
       pcm_cache[fname] = arr
       return arr
     except Exception:
       return None
 
-  def _pick_existing(candidates: list[str], fallback: str = "whoosh1.mp3") -> str:
-    for fn in candidates:
-      if fn and os.path.isfile(os.path.join(sfx_root, fn)):
-        return fn
-    return fallback
+  def resolve_key_to_file(raw_key: str) -> tuple[str, str]:
+    k = re.sub(r"\.mp3$", "", str(raw_key or "").strip().lower())
+    if not k:
+      return "", ""
+    # Normalize numbered filenames (e.g. 'whoosh2' -> 'whoosh')
+    base_k = re.sub(r"[1-5]$", "", k) if k not in SFX_FAMILIES else k
+    cands = SFX_FAMILIES.get(k) or SFX_FAMILIES.get(base_k) or ([f"{k}.mp3"] if os.path.isfile(os.path.join(sfx_root, f"{k}.mp3")) else [])
+    avail = [fn for fn in cands if os.path.isfile(os.path.join(sfx_root, fn))]
+    if not avail:
+      return "", ""
+    idx_c = family_cursor.get(base_k, 0) % len(avail)
+    family_cursor[base_k] = idx_c + 1
+    return base_k, avail[idx_c]
 
-  def pick_minimal_sfx(b: dict, is_new_segment: bool, b_idx: int) -> tuple[str, float]:
-    """Minimal, high-impact SFX: fires ONLY on intro, outro, new segment openers, or major dramatic events."""
-    bid = str(b.get("beat_id", ""))
-    reg = str(b.get("region", "")).upper()
-    emo = str(b.get("emotion", "")).upper()
-    txt = f"{b.get('screen_headline', '')} {b.get('category', '')} {b.get('narration', '')}".lower()
+  def is_metaphorical_or_unsafe(key: str, text_low: str, reg_up: str, is_restraint: bool) -> bool:
+    if is_restraint and key not in SOLEMN_ALLOWED_KEYS:
+      return True
+    if not is_news_show and key in ("gunshot", "explosion", "wardrum"):
+      return True
+    if key == "steam_engine" and not re.search(r"\b(train|rail|railway|metro|locomotive|station|howrah|sealdah|vande\s+bharat|express)\b", text_low):
+      return True
+    if key in ("car", "screech") and not re.search(r"\b(car|crash|road|highway|traffic|accident|skid|brake|drive|cab|taxi|runway|landing)\b", text_low):
+      return True
+    if key in ("cooking", "dishes", "eating") and reg_up not in ("CULINARY", "EATING_HABITS") and not re.search(r"\b(cook|bake|kitchen|cookie|dinner|food|dish|recipe|snack|pantry|broth|rice|curry|tea|meal)\b", text_low):
+      return True
+    if key in ("rain", "heavyrain", "thunder") and not re.search(r"\b(rain|storm|cyclone|thunder|monsoon|shower|downpour|flood)\b", text_low):
+      return True
+    if key == "explosion" and (
+        re.search(r"\b(political\s+explosion|exploded\s+with\s+(?:anger|rage|laughter)|anger\s+exploded)\b", text_low)
+        or not re.search(r"\b(blast|explosion|bomb|detonat|missile|airstrike|methane|earthquake)\b", text_low)
+    ):
+      return True
+    if key == "gunshot" and not re.search(r"\b(gun|shot|shots|fired|firing|bullet|shootout|assassin|sniper)\b", text_low):
+      return True
+    if key == "loot" and not re.search(r"\b(loot|scam|fraud|cyber|hack|stolen|siphon|theft|rob|money|crore|bank)\b", text_low):
+      return True
+    if key == "alarm" and not re.search(r"\b(morning|wake|alarm|emergency|alert|scare|warning)\b", text_low):
+      return True
+    if key == "cheer" and re.search(r"\b(dead|died|killed|murder|tragedy|hospital|amputat|trapped|blast)\b", text_low):
+      return True
+    if reg_up in ("FASHION", "SELFIE", "BEAUTY_WEATHER") and key in ("gunshot", "wardrum", "explosion"):
+      return True
+    return False
 
-    if bid == "beat_00_cold_open":
-      return _pick_existing(["chime.mp3", "sparkle.mp3", "intro.mp3"], ""), 0.18
-    if bid == "beat_00_intro":
-      if slot_u == "PINK_BULLETIN":
-        return _pick_existing(["intimate.mp3", "sparkle.mp3"], ""), 0.21
-      if slot_u == "OWLS_BOX":
-        return _pick_existing(["crickets.mp3", "intro.mp3"], ""), 0.19
-      return _pick_existing(["intro.mp3", "alert.mp3"], ""), 0.20
-    if bid == "beat_99_outro":
-      return _pick_existing(["heartwarm.mp3", "chime.mp3"], ""), 0.19
-
-    # On continuation beats (Beats 2/3 of the same story), stay SILENT unless a distinct utility section starts
-    is_utility_shift = reg in ("MARKETS", "BULLION", "CULINARY", "WEATHER", "WELLNESS", "ANIME", "ASTROLOGY")
-    if not is_new_segment and not is_utility_shift:
-      return "", 0.0
-    # On 4-beat Rashifal, chime ONLY on Beat 1 (not all 4 beats)
-    if reg == "ASTROLOGY" and not is_new_segment and not bid.endswith("_1"):
-      return "", 0.0
-
-    # High-impact hard-news dramatic cues (gated so Fashion 'border' or Selfie 'shoot' never fires war/gunshot SFX!)
-    is_hard_news_beat = reg in ("WEST_BENGAL", "INDIA", "WORLD", "")
-    if is_hard_news_beat:
-      if re.search(r"\b(gunfire|gunshot|shots?\s+fired|firing|bullet)\b", txt):
-        return _pick_existing(["gunshot.mp3", "impact.mp3"], ""), 0.16
-      if re.search(r"\b(clip(?:ped)?\s+tails?|collis|crash|bikers?\s+pulled|skid|accident)\b", txt):
-        return _pick_existing(["screech.mp3", "impact.mp3"], ""), 0.15
-      if re.search(r"\b(blast|explosion|detonat|methane|mine\s+shaft|earthquake)\b", txt):
-        return _pick_existing(["rumble.mp3", "explosion.mp3", "impact.mp3"], ""), 0.17
-      if re.search(r"\b(murder|hostage|killed|horrific\s+crime)\b", txt):
-        return _pick_existing(["impact.mp3", "thud.mp3"], ""), 0.16
-      if re.search(r"\b(high\s+court|supreme\s+court|rejected\s+his\s+plea|verdict|sentence|jailed)\b", txt):
-        return _pick_existing(["slam.mp3", "gong.mp3"], ""), 0.17
-      if re.search(r"\b(stay\s+on|cleared\s+for|won|victory|medal|trophy|champion)\b", txt):
-        return _pick_existing(["achievement.mp3", "cheer1.mp3"], ""), 0.16
-      if re.search(r"\b(war|invasion|troops|border|missile|strike|putin|ukraine)\b", txt):
-        return _pick_existing(["wardrum.mp3", "rumble.mp3"], ""), 0.15
-    if re.search(r"\b(heavy\s+rain|cyclone|thunder|storm)\b", txt):
-      return _pick_existing(["thunder.mp3", "rain.mp3"], ""), 0.15
-    if reg == "MARKETS":
-      return _pick_existing(["market.mp3", "interface.mp3"], ""), 0.17
-    if reg == "BULLION":
-      return _pick_existing(["coin.mp3", "sparkle.mp3"], ""), 0.18
-    if reg == "CULINARY" or reg == "EATING_HABITS":
-      return _pick_existing(["cooking1.mp3", "chime.mp3"], ""), 0.16
-    if reg == "ASTROLOGY":
-      return _pick_existing(["bells.mp3", "chime.mp3"], ""), 0.15
-    if reg == "WEATHER":
-      return _pick_existing(["wind1.mp3", "wind.mp3"], ""), 0.14
-    if reg == "TRAVEL":
-      return _pick_existing(["ocean.mp3" if "river" in txt or "sea" in txt or "hooghly" in txt else "forest.mp3", "wind1.mp3"], ""), 0.14
-    if reg == "LADIES_GYM":
-      return _pick_existing(["levelup.mp3", "sparkle.mp3"], ""), 0.15
-    if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE"):
-      return _pick_existing(["sparkle.mp3", "chime.mp3"], ""), 0.15
-    if reg in ("OTT", "ANIME"):
-      return _pick_existing(["interface.mp3", "chime.mp3"], ""), 0.15
-    if reg == "REMEDY":
-      return _pick_existing(["heartwarm.mp3", "chime.mp3"], ""), 0.16
-    if reg in ("WOMEN_WINS", "COMEBACK"):
-      return _pick_existing(["achievement.mp3" if emo == "PROUD_TRIUMPHANT" else "heartwarm.mp3"], ""), 0.17
-    if reg == "WELLNESS":
-      return _pick_existing(["clock.mp3", "chime.mp3"], ""), 0.14
-
-    # Clean, subtle fallback ONLY on brand-new story openers
-    return _pick_existing(["interface.mp3" if reg == "WORLD" else "whoosh1.mp3"], ""), 0.13
+  def infer_literal_sfx(text_low: str, reg_up: str, is_intro_turn: bool = False) -> tuple[str, float]:
+    """Bold literal-event SFX matcher (normalized clips; mini-reel gets extra punch!)."""
+    boost = 1.28 if is_intro_turn else 1.0
+    if is_news_show or is_intro_turn:
+      if re.search(r"\b(gunfire|gunshot|shots?\s+fired|shootout|firing|bullet)\b", text_low):
+        return "gunshot", min(0.76, 0.56 * boost)
+      if re.search(r"\b(blast|explosion|bomb|detonat|missile|airstrike|methane|mine\s+blast|earthquake)\b", text_low):
+        return "explosion", min(0.78, 0.58 * boost)
+      if re.search(r"\b(trapped|miners?|borehole|camera\s+into|hospital|baby\s+lost|icu|critical|scare|trolley\s+bag|heart|murder|chargesheet|aborted|diverted|mid-air)\b", text_low):
+        return "heartbeat", min(0.76, 0.56 * boost)
+      if re.search(r"\b(metro|blue\s+line|train|rail|howrah|sealdah|vande\s+bharat)\b", text_low):
+        return "steam_engine", min(0.68, 0.50 * boost)
+      if re.search(r"\b(crash|collis|skid|accident|braked|highway|car\s+hit|emergency\s+landing)\b", text_low):
+        return "screech", min(0.70, 0.52 * boost)
+      if re.search(r"\b(looted|hackers?|scam|fraud|cyber|welfare\s+money|crore\s+gone|stolen|siphoned|bank)\b", text_low):
+        return "loot", min(0.72, 0.54 * boost)
+      if re.search(r"\b(high\s+court|supreme\s+court|verdict|sentence|jailed|arrested|remand|banned|rejected\s+his\s+plea)\b", text_low):
+        return "slam", min(0.72, 0.54 * boost)
+      if re.search(r"\b(war|troops|paramilitary|machete|riot|clash|burns|burning|protest|border|invasion|strike)\b", text_low):
+        return "wardrum", min(0.68, 0.50 * boost)
+      if re.search(r"\b(snub|snubbed|refused|wrong\s+people|rejected|boycott|disappoint)\b", text_low):
+        return "disappointed", min(0.68, 0.50 * boost)
+      if re.search(r"\b(trophy|champion|victory|won\s+the|asia\s+cup|world\s+record|century|silenced)\b", text_low):
+        return "cheer", min(0.68, 0.50 * boost)
+      if re.search(r"\b(sip|mutual\s+fund|nifty|sensex|stock|rate\s+hike|gold|silver|rupee|bill)\b", text_low):
+        return "coin", min(0.66, 0.48 * boost)
+    if re.search(r"\b(heavy\s+rain|cyclone|thunder|storm|monsoon)\b", text_low):
+      return "thunder", min(0.66, 0.48 * boost)
+    if re.search(r"\b(dinner|broth|kitchen|recipe|rice|cook|bake|cookie|sizzle|food)\b", text_low):
+      return "cooking", min(0.62, 0.46 * boost)
+    if re.search(r"\b(cinema|movie|film|trailer|box\s+office|actor|star|ott|series|thriller|espionage|anime|litrpg|dare\s+devil)\b", text_low):
+      return "impact", min(0.62, 0.48 * boost)
+    if reg_up == "MARKETS":
+      return "market", 0.46
+    if reg_up == "BULLION":
+      return "coin", 0.48
+    if reg_up in ("CULINARY", "EATING_HABITS"):
+      return "cooking", 0.46
+    if reg_up == "ASTROLOGY":
+      return "bells", 0.44
+    if reg_up == "WEATHER":
+      return "wind", 0.44
+    if reg_up == "TRAVEL":
+      return ("ocean" if any(w in text_low for w in ("river", "sea", "beach", "hooghly")) else "forest"), 0.44
+    if reg_up == "LADIES_GYM":
+      return "levelup", 0.46
+    if reg_up in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE"):
+      return "sparkle", 0.46
+    if reg_up in ("OTT", "ANIME"):
+      return "interface", 0.46
+    if reg_up == "REMEDY":
+      return "heartwarm", 0.44
+    if reg_up in ("WOMEN_WINS", "COMEBACK"):
+      return "achievement", 0.48
+    if reg_up == "WELLNESS":
+      return "clock", 0.42
+    return ("whoosh" if is_intro_turn else ""), (0.46 if is_intro_turn else 0.0)
 
   placed = 0
-  prev_rk = None
-  prev_reg = None
+  recent_keys: list[str] = []
   last_sfx_sec = -20.0
   last_react_sec = -30.0
   react_used_ranks: set = set()
@@ -360,51 +454,122 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
       "SOFT_CHUCKLE": ["short_breath_female1.mp3", "short_breath_female2.mp3"],
   }
 
-  for idx, b in enumerate(timeline.get("beats", [])):
+  def place_cue(raw_key: str, at_sec: float, vol: float, min_gap: float, text_low: str, reg_up: str, is_restraint: bool, allow_repeat: bool = False) -> bool:
+    nonlocal placed, last_sfx_sec
+    if not raw_key or (at_sec - last_sfx_sec) < min_gap:
+      return False
+    base_k, fname = resolve_key_to_file(raw_key)
+    if not fname or is_metaphorical_or_unsafe(base_k, text_low, reg_up, is_restraint):
+      return False
+    if not allow_repeat and base_k in recent_keys[-2:]:
+      return False
+    arr = load_sfx(fname)
+    if arr is None or len(arr) == 0:
+      return False
+    eff_vol = min(vol, 0.44) if is_restraint else vol
+    pos = max(0, int(at_sec * sr))
+    end = min(total_samples, pos + len(arr))
+    if end <= pos:
+      return False
+    mix[pos:end] += arr[: end - pos] * eff_vol
+    last_sfx_sec = at_sec
+    recent_keys.append(base_k)
+    placed += 1
+    return True
+
+  prev_rk = None
+  prev_reg = None
+
+  for b in timeline.get("beats", []):
+    bid = str(b.get("beat_id", ""))
     rk = b.get("story_rank")
-    reg_cur = str(b.get("region", "")).upper()
-    is_new_seg = (rk != prev_rk) or (reg_cur != prev_reg and reg_cur in ("MARKETS", "BULLION", "CULINARY", "WEATHER", "WELLNESS", "ANIME", "ASTROLOGY"))
-    prev_rk = rk
-    prev_reg = reg_cur
+    reg_up = str(b.get("region", "")).upper()
     b_start = float(b.get("start_sec", 0.0))
     b_dur = float(b.get("duration_sec", 4.0))
-    bid = str(b.get("beat_id", ""))
+    is_restraint = bid in restraint_beats
+    is_new_seg = (rk != prev_rk) or (reg_up != prev_reg and reg_up in ("MARKETS", "BULLION", "CULINARY", "WEATHER", "WELLNESS", "ANIME", "ASTROLOGY"))
+    prev_rk, prev_reg = rk, reg_up
+    turns_b = b.get("dialogue_turns") or []
+    beat_txt_low = f"{b.get('screen_headline', '')} {b.get('category', '')} {b.get('narration', '')}".lower()
 
-    # 1. Minimal primary cue with 8s spacing guard (exempting cold_open, intro & outro)
-    fname, vol = pick_minimal_sfx(b, is_new_seg, idx)
-    if fname and (bid in ("beat_00_cold_open", "beat_00_intro", "beat_99_outro") or (b_start - last_sfx_sec) >= 8.0):
-      arr = load_sfx(fname)
-      if arr is not None and len(arr) > 0:
-        pos = max(0, int(b_start * sr))
-        end = min(total_samples, pos + len(arr))
-        if end > pos:
-          mix[pos:end] += arr[: end - pos] * vol
-          last_sfx_sec = b_start
-          placed += 1
+    if bid == "beat_00_cold_open":
+      place_cue("chime", b_start, 0.48, 0.0, beat_txt_low, reg_up, False, allow_repeat=True)
+      continue
 
-    # 2. Controlled female micro-reactions (PINK_BULLETIN & OWLS_BOX ONLY, max 1/segment, >=25s cooldown)
-    if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and rk not in react_used_ranks and (b_start - last_react_sec) >= 25.0:
-      turns_b = b.get("dialogue_turns") or []
+    if bid == "beat_99_outro":
+      place_cue("heartwarm", b_start, 0.46, 0.0, beat_txt_low, reg_up, False, allow_repeat=True)
+      continue
+
+    # 1. 1:30 HEADLINES MINI-REEL: Bold open-air SFX firing inside every 0.44s sonic pocket!
+    if bid == "beat_00_intro" and turns_b:
       total_w = sum(max(1, len(str(t.get("line", "")).split())) for t in turns_b)
       cum_w = 0
-      for t in turns_b:
-        vr = str(t.get("vocal_react") or "").strip().upper()
-        if vr in react_map:
-          r_file = _pick_existing(react_map[vr], "")
-          r_arr = load_sfx(r_file) if r_file else None
-          if r_arr is not None and len(r_arr) > 0:
-            t_sec = b_start + (cum_w / max(1, total_w)) * max(0.5, b_dur - 0.3)
-            pos = max(0, int(t_sec * sr))
-            end = min(total_samples, pos + len(r_arr))
-            if end > pos:
-              mix[pos:end] += r_arr[: end - pos] * 0.11
-              last_react_sec = t_sec
-              react_used_ranks.add(rk)
-              placed += 1
-          break
+      for ti, t in enumerate(turns_b):
+        t_line_low = str(t.get("line") or "").lower()
+        if "sfx_pocket_sec_in_beat" in t:
+          t_offset = float(t["sfx_pocket_sec_in_beat"])
+        elif "start_sec_in_beat" in t:
+          t_offset = max(0.0, float(t["start_sec_in_beat"]) - 0.12)
+        else:
+          t_offset = (cum_w / max(1, total_w)) * max(0.5, b_dur - 0.3)
+        t_sec = b_start + t_offset
+        if ti == 0:
+          wake_key = "alarm" if slot_u == "MORNING" else ("sigh" if slot_u == "EVENING" else ("crickets" if slot_u == "OWLS_BOX" else "chime"))
+          place_cue(str(t.get("sfx_cue") or wake_key), t_sec, 0.72, 0.0, t_line_low, reg_up, False, allow_repeat=True)
+        else:
+          req_k = str(t.get("sfx_cue") or "").strip()
+          inf_k, inf_v = infer_literal_sfx(t_line_low, reg_up, is_intro_turn=True)
+          use_k = req_k if req_k else inf_k
+          use_v = 0.68 if req_k else max(0.58, inf_v)
+          if not place_cue(use_k, t_sec, use_v, 1.5, t_line_low, reg_up, False):
+            if not (inf_k and inf_k != use_k and place_cue(inf_k, t_sec, max(0.54, inf_v), 1.5, t_line_low, reg_up, False)):
+              place_cue("whoosh", t_sec, 0.48, 1.5, t_line_low, reg_up, False, allow_repeat=True)
+        cum_w += max(1, len(str(t.get("line", "")).split()))
+      continue
+
+    # 2. STORY & UTILITY BEATS: Bold segment opener SFX + up to 1 mid-beat dramatic pocket SFX
+    if is_new_seg and not (reg_up == "ASTROLOGY" and not bid.endswith("_1")):
+      req_beat_k = str(b.get("sfx_cue") or "").strip()
+      inf_beat_k, inf_beat_v = infer_literal_sfx(beat_txt_low, reg_up, is_intro_turn=False)
+      use_bk = req_beat_k if req_beat_k else (inf_beat_k or ("interface" if reg_up == "WORLD" else "whoosh"))
+      use_bv = 0.54 if req_beat_k else (inf_beat_v if inf_beat_k else 0.40)
+      place_cue(use_bk, b_start, use_bv, 3.8, beat_txt_low, reg_up, is_restraint)
+
+    # Check turns for explicit high-impact literal cues (firing inside their carved 0.34s pocket!)
+    if turns_b:
+      total_w = sum(max(1, len(str(t.get("line", "")).split())) for t in turns_b)
+      cum_w = 0
+      mid_placed = False
+      for ti, t in enumerate(turns_b):
+        t_line_low = str(t.get("line") or "").lower()
+        if "sfx_pocket_sec_in_beat" in t:
+          t_offset = float(t["sfx_pocket_sec_in_beat"])
+        elif "start_sec_in_beat" in t:
+          t_offset = float(t["start_sec_in_beat"])
+        else:
+          t_offset = (cum_w / max(1, total_w)) * max(0.5, b_dur - 0.3)
+        t_sec = b_start + t_offset
+        t_sfx = str(t.get("sfx_cue") or "").strip()
+        if not mid_placed and t_sfx and (ti > 0 or not is_new_seg):
+          if place_cue(t_sfx, t_sec, 0.56, 3.8, t_line_low, reg_up, is_restraint):
+            mid_placed = True
+        # Controlled female micro-reactions on Pink Bulletin / Owl's Box
+        if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and rk not in react_used_ranks and (t_sec - last_react_sec) >= 25.0:
+          vr = str(t.get("vocal_react") or "").strip().upper()
+          if vr in react_map:
+            r_file = next((fn for fn in react_map[vr] if os.path.isfile(os.path.join(sfx_root, fn))), "")
+            r_arr = load_sfx(r_file) if r_file else None
+            if r_arr is not None and len(r_arr) > 0:
+              pos = max(0, int(t_sec * sr))
+              end = min(total_samples, pos + len(r_arr))
+              if end > pos:
+                mix[pos:end] += r_arr[: end - pos] * 0.30
+                last_react_sec = t_sec
+                react_used_ranks.add(rk)
+                placed += 1
         cum_w += max(1, len(str(t.get("line", "")).split()))
 
-  # Layer soft tactile paper-flick SFX onto each falling portrait card (offset by beat_00_intro start_sec!)
+  # Crisp tactile paper-flick layered on each falling Headlines card
   intro_start_offset = next(
       (float(b.get("start_sec", 0.0)) for b in timeline.get("beats", []) if b.get("beat_id") == "beat_00_intro"),
       0.0,
@@ -415,13 +580,13 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
       with open(drop_times_json, "r", encoding="utf-8") as dtf:
         drop_secs = json.load(dtf) or []
       for d_i, d_sec in enumerate(drop_secs):
-        p_file = _pick_existing([f"paper{(d_i % 4) + 1}.mp3", "swish.mp3", "whoosh1.mp3"], fallback="")
+        _, p_file = resolve_key_to_file("paper")
         arr = load_sfx(p_file) if p_file else None
         if arr is not None and len(arr) > 0:
           pos = max(0, int((intro_start_offset + float(d_sec)) * sr))
           end = min(total_samples, pos + len(arr))
           if end > pos:
-            mix[pos:end] += arr[: end - pos] * 0.14
+            mix[pos:end] += arr[: end - pos] * 0.26
             placed += 1
     except Exception:
       pass
@@ -429,13 +594,15 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
   if placed == 0:
     return False
 
-  pcm16 = (np.clip(mix[: int(total_dur * sr)], -0.95, 0.95) * 32767.0).astype(np.int16)
+  # Soft tanh saturation keeps stacked bold SFX clean and punchy with zero harsh digital clipping
+  soft_mix = np.tanh(mix[: int(total_dur * sr)] * 1.15) * 0.94
+  pcm16 = (np.clip(soft_mix, -0.96, 0.96) * 32767.0).astype(np.int16)
   with wave.open(out_wav, "wb") as wf:
     wf.setnchannels(2)
     wf.setsampwidth(2)
     wf.setframerate(sr)
     wf.writeframes(pcm16.tobytes())
-  print(f"[Step 5B | SFX] Placed {placed} subtle SFX cues from {sfx_root} -> {out_wav}", flush=True)
+  print(f"[Step 5B | SFX] Placed {placed} bold normalized newsroom SFX cues from {sfx_root} -> {out_wav}", flush=True)
   return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000
 
 
@@ -479,14 +646,15 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
 
   spans = []
   for b in beats:
+    is_intro_span = (b.get("beat_id") == "beat_00_intro")
     mood = str(b.get("bgm_mood", "BREAKING_TENSION")).upper()
     if mood not in BGM_FILES:
       mood = "BREAKING_TENSION"
     dur = float(b.get("duration_sec", 5.0))
-    if spans and spans[-1]["mood"] == mood:
+    if spans and spans[-1]["mood"] == mood and spans[-1]["is_intro"] == is_intro_span:
       spans[-1]["duration"] += dur
     else:
-      spans.append({"mood": mood, "duration": dur})
+      spans.append({"mood": mood, "duration": dur, "is_intro": is_intro_span})
 
   seg_files = []
   for idx, sp in enumerate(spans):
@@ -497,13 +665,15 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
       return False
 
     dur = max(0.5, sp["duration"])
-    print(f"[Step 5B | BGM {idx + 1}/{len(spans)}] Rendering {sp['mood']} ({dur:.1f}s)...", flush=True)
+    span_boost = "1.42" if sp["is_intro"] else "1.00"
+    print(f"[Step 5B | BGM {idx + 1}/{len(spans)}] Rendering {sp['mood']} ({dur:.1f}s, gain={span_boost}x)...", flush=True)
     fade_out_start = max(0.0, dur - 0.45)
     seg_wav = os.path.abspath(os.path.join(BGM_SEGMENTS_DIR, f"bgm_span_{idx:02d}.wav"))
 
     af = (
         f"dynaudnorm=f=150:g=15,"
-        f"afade=t=in:st=0:d=0.40,"
+        f"volume={span_boost},"
+        f"afade=t=in:st=0:d=0.30,"
         f"afade=t=out:st={fade_out_start:.3f}:d=0.45"
     )
     subprocess.run(
@@ -636,10 +806,10 @@ def render_final_broadcast():
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.15" if slot_u == "PINK_BULLETIN" else ("0.17" if slot_u == "OWLS_BOX" else "0.24")
+    bgm_vol = "0.24" if slot_u == "PINK_BULLETIN" else ("0.26" if slot_u == "OWLS_BOX" else "0.34")
     audio_parts.append(
         f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
-        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.03:ratio=4.0:attack=15:release=220[bgm_ducked];"
+        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.06:ratio=2.2:attack=18:release=115:makeup=1.1[bgm_ducked];"
     )
     mix_inputs.append("[bgm_ducked]")
   else:
@@ -653,7 +823,8 @@ def render_final_broadcast():
     audio_parts.append("[vox_main]anull[a_out]")
   else:
     audio_parts.append(
-        f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=0:normalize=0[a_out]"
+        f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=0:normalize=0,"
+        f"alimiter=limit=0.96:attack=5:release=50:level=disabled[a_out]"
     )
 
   audio_chain = "".join(audio_parts)
