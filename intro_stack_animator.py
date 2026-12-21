@@ -229,9 +229,9 @@ def _build_red_headlines_banner(canvas_w: int, canvas_h: int, edition_slot: str 
   tr_ban = 4.2 if len(banner_txt) > 10 else 6.0
   tr_sub = 3.2
 
-  x1 = 64
-  y1 = 1616
-  pill_h = 54
+  x1 = 52
+  y1 = 1546
+  pill_h = 50
   tw_ban = _spaced_text_width(d, banner_txt, f_ban, tracking=tr_ban)
   tw_sub = _spaced_text_width(d, sub_txt, f_sub, tracking=tr_sub)
   bb_ban = d.textbbox((0, 0), banner_txt, font=f_ban)
@@ -319,10 +319,10 @@ def _build_section_stamp_overlay(
     hl_lines = _wrap_intro_headline(d, hl_disp, f_hl, max_hl_w, tracking=hl_tr)
 
   hl_lines = hl_lines[:3]
-  line_step = int(f_sz * 1.24)
-  bottom_anchor = 1484  # Stays cleanly above ASS subtitles (MarginV=345)
-  hl_start_y = max(1120, bottom_anchor - len(hl_lines) * line_step)
-  kicker_y = hl_start_y - 58
+  line_step = int(f_sz * 1.22)
+  bottom_anchor = 1340  # Stays cleanly above Zone-C ASS subtitles (MarginV=450)
+  hl_start_y = max(990, bottom_anchor - len(hl_lines) * line_step)
+  kicker_y = hl_start_y - 56
 
   # Red/Accent pill + index kicker ('01 / 07  •  WEST BENGAL')
   f_idx = _load_intro_font(25, kind="casual_hand" if is_casual else "pro_mono")
@@ -363,6 +363,7 @@ def _build_section_stamp_overlay(
       if wi < len(words) - 1:
         cx += ww + sp_w + (trans_pad if flags[wi] != flags[wi + 1] else 0.0)
 
+    run_inks: dict[int, tuple] = {}
     if any(flags):
       i_w = 0
       while i_w < len(words):
@@ -370,11 +371,20 @@ def _build_section_stamp_overlay(
           r_end = i_w
           while r_end + 1 < len(words) and flags[r_end + 1]:
             r_end += 1
+          run_txt = " ".join(words[i_w : r_end + 1])
+          if re.search(r"\b(scam|looted|war|blast|dead|burns|burning|murdered|fake|trap|avoid|bleeds|poison|danger|stop|banned|fire|crash|fraud)\b", run_txt, re.I):
+            p_fill, p_ink = (225, 29, 56, 255), (255, 255, 255, 255)
+          elif re.search(r"\b(buy|save|savings|relief|win|won|fixed|free|safe|verify|1930|cure|glow|smart)\b", run_txt, re.I):
+            p_fill, p_ink = (26, 138, 224, 255), (255, 255, 255, 255)
+          else:
+            p_fill, p_ink = hl_bg, hl_fg
           d.rounded_rectangle(
-              [int(round(x_spans[i_w][0])) - 10, bbox[1] - 8, int(round(x_spans[r_end][1])) + 10, bbox[3] + 8],
-              radius=10,
-              fill=hl_bg,
+              [int(round(x_spans[i_w][0])) - 12, bbox[1] - 8, int(round(x_spans[r_end][1])) + 12, bbox[3] + 8],
+              radius=12,
+              fill=p_fill,
           )
+          for k_m in range(i_w, r_end + 1):
+            run_inks[k_m] = p_ink
           i_w = r_end + 1
         else:
           i_w += 1
@@ -382,7 +392,7 @@ def _build_section_stamp_overlay(
     for wi, w in enumerate(words):
       wx = int(round(x_spans[wi][0]))
       if flags[wi]:
-        _draw_spaced_text(d, (wx, cy), w, f_hl, hl_fg, tracking=hl_tr)
+        _draw_spaced_text(d, (wx, cy), w, f_hl, run_inks.get(wi, hl_fg), tracking=hl_tr)
       else:
         _draw_spaced_text(d, (wx + 3, cy + 4), w, f_hl, (4, 6, 14, 230), tracking=hl_tr)
         _draw_spaced_text(d, (wx, cy), w, f_hl, (255, 255, 255, 255), tracking=hl_tr)
@@ -648,8 +658,6 @@ def render_stacked_intro_clip(
     proc.wait()
 
   return out_mp4, drop_times_sec
-
-  # Pre-build dim background + progressive settled base layers so 2,700 frames render blazingly fast
   bg_dimmed = ImageEnhance.Brightness(bg_base).enhance(0.45).convert("RGBA")
   dim_stack_before: list[Image.Image] = []
   settled_frame_by_idx: list[Image.Image] = []

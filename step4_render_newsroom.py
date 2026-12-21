@@ -109,6 +109,7 @@ def _ensure_pro_google_fonts(fonts_dir: str):
       ("Montserrat-ExtraBold.ttf", "https://fonts.googleapis.com/css2?family=Montserrat:wght@800"),
       ("Poppins-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Poppins:wght@600"),
       ("Caveat-SemiBold.ttf", "https://fonts.googleapis.com/css2?family=Caveat:wght@600"),
+      ("PlayfairDisplay-BoldItalic.ttf", "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700"),
   ]
   for fname, css_url in font_specs:
     fpath = os.path.join(fonts_dir, fname)
@@ -235,6 +236,13 @@ def load_font(size: int, bold: bool = True, style: str = "sans"):
         r"C:\Windows\Fonts\courbd.ttf",
         r"C:\Windows\Fonts\cour.ttf",
         r"C:\Windows\Fonts\georgiab.ttf",
+    ]
+  elif style == "italic_serif":
+    candidates = [
+        os.path.join(fonts_dir, "PlayfairDisplay-BoldItalic.ttf"),
+        r"C:\Windows\Fonts\georgiaz.ttf",
+        r"C:\Windows\Fonts\georgiai.ttf",
+        os.path.join(fonts_dir, "Caveat-SemiBold.ttf"),
     ]
   elif style == "script":
     candidates = [
@@ -384,8 +392,27 @@ Focus 100% on THIS SINGLE SEGMENT ONLY (`art_id={rk}`, `{reg_r}` / `{item.get('c
 ### MANDATORY FLUX COMPOSITION GUARDRAILS:
 1. **EDITION STYLE:** Blend seamlessly into: `{art_style}`.
 2. **UPPER-MIDDLE HERO FRAMING:** Place the hero face, landmark, or focal action prominently across the **upper-middle band (18%–55% from top)** with a slim 12% top headroom margin (never cut off heads, never leave a blank sky or empty wall void).
-3. **ACCURACY & GENDER LOCK:** Obey `gender_lock` and `visual_locks` 100%. Never draw a smiling TV anchor at a desk—illustrate the real person, event, or place. Bilateral summits show both nations' flags side-by-side. Indian national sports teams wear BRIGHT ELECTRIC ROYAL BLUE jerseys with saffron-orange accents.
-4. **ZERO GARBLED TEXT:** Describe banners, screens, and signs purely by color, light, and visual motif—explicitly end with clean unmarked surfaces and zero readable text/watermarks. ONLY `MARKETS` draws a glowing emerald-green/ruby-red 3D candlestick chart.
+3. **3 VISUAL HOOK ARCHETYPES (VARY COMPOSITION):** Choose **Anticipation** (split-second before impact — ball mid-air, plane on runway, gavel hovering), **Fake-Out** (glossy surface vs hidden catch), or **Danger / Lens-Break** (dramatic foreground smoke/sparks/rain pushing toward camera lens) to match the story energy.
+4. **ACCURACY, EXACT COUNTS & ZERO GARBLED TEXT:** Obey `gender_lock`, `visual_locks`, and exact object counts from story facts (e.g., if TWO oil tankers, draw strictly TWO — never three!). Never draw a smiling TV anchor at a desk. Explicitly end with plain solid unmarked clothing, blank abstract screens, zero readable text, zero labeled maps, and zero numbers. ONLY `MARKETS` draws a glowing emerald-green/ruby-red 3D candlestick chart.
+5. **SITUATIONAL CASTING, NATIONALITY & ATTIRE MATRIX (SILENT PHOTOGRAPHY — NEVER MENTIONED IN SCRIPT!):**
+   - **FEMALE_ONLY SHOW OVERRIDE (HIGHEST PRIORITY ON PINK BULLETIN & WOMEN'S EVENTS):** Whenever `gender_lock` is `FEMALE_ONLY` (especially `PINK_BULLETIN` or `WOMEN_WINS` events like Pinkathon), NEVER cast a male founder, organizer, coach, or bystander in the foreground even if a man is mentioned in the text — center exclusively on Indian women achievers/participants wearing plain solid unmarked athletic wear or sarees (STRICTLY zero race bibs, zero chest numbers, zero text).
+   - **NO DISEMBODIED HANDS / NO EMPTY STILL-LIFE:** Whenever `visual_locks` specifies a woman/person (including `EATING_HABITS`, `CULINARY`, `REMEDY`, `WEATHER`, `TRAVEL`, `BULLION`, `MARKETS`, `ASTROLOGY`), you MUST set `scene_type` to `PERSON` or `PERSON_IN_EVENT` (NEVER `SCENERY`) and show her full face, eyes, and upper torso prominently in the upper-middle band (`22%–55%`) — NEVER a disembodied arm or cropped hand! On `OTT`/`ANIME`, feature the lead character(s) in dramatic mid-scene action rather than an empty building or landscape.
+   - **NAMED PERSON OVERRIDE (HARD NEWS & NON-FEMALE_ONLY SEGMENTS — ANY ROLE):** Whenever ANY real individual is named in Hard News or Sports (politician, celebrity, athlete, CEO, scientist, victim, scammer, accused murderer, or terrorist), depict strictly that exact person's real-world age, gender, ethnicity, facial hair, and authentic setting — NEVER replace them with a generic model.
+   - **STRICT 5-TIER SPORTS HIERARCHY:**
+     1. *Named player(s)/coach:* Exact real likeness, gender, facial hair, and official team kit — zero generic models or fans.
+     2. *Single club/team named (no player named, no fan focus):* Pick **2–3 recognizable current star players** from that exact squad in authentic kits (e.g., Barcelona Men -> Raphinha, Lamine Yamal & Pedri in blue-and-garnet stripes; Barcelona Femeni -> Aitana Bonmati, Caroline Graham Hansen & Ewa Pajor; India Men -> Rohit/Kohli/Bumrah in royal blue).
+     3. *Two rival teams:* 1–2 recognizable current stars from each side in contrasting kits.
+     4. *Men's team (no fan focus):* Strictly male athletes — NEVER insert girls. *Women's team:* Strictly female athletes.
+     5. *Fans mentioned / Fans rejoicing (no single named player):* Attractive 20–22-year-old women fans matching the team's city/nationality cheering in team jerseys — and if rejoicing/celebrating, wearing **stylish fitted cropped team jerseys and sporty sleeveless fan jerseys** with team cheek paint under golden stadium floodlights.
+   - **NATIONALITY & DISASTER REALISM (ZERO STUDIO GLAMOUR IN TRAGEDIES!):** Match ethnicity strictly to geography (Ukrainian in Ukraine in winter parka, Israeli in Tel Aviv, Bangladeshi in Dhaka — never a Bengali model in a foreign story). For bomb blasts/riots, show a terrified local woman in disheveled, dust-streaked everyday clothes fleeing smoke/flames. For working-class tragedies (e.g. Chinakuri coal mines), show grieving families such as a poor mother clutching her young son in a worn, faded, frayed, dust-stained cheap cotton saree outside cordoned gates.
+   - **UNNAMED CIVIC NEWS:** Cast 20–22-year-old locals in realistic scene-matched attire (frustrated airport/Metro commuter, worried home-kurti shopper/scam victim, poised blazer/saree outside colonial courthouse, sharp blazer analyst with blurred 3D chart for Markets, Story #1-matched local for News Outro).
+   - **PURPOSE-JUSTIFIED LUXURY GLAMOUR (FAIR 20–22-YEAR-OLD MODELS — VOGUE / NYKAA / TANISHQ AESTHETIC):**
+     * *Lipstick shades, undertones & `COLOR + COLOR` fashion codes:* Rear close-up framed strictly from the **nape of the neck to upper shoulder blades** (hair pinned high) with 2–3 crisp parallel matte cosmetic pigment swatch bars applied side-by-side on smooth bare upper back.
+     * *Skincare / Hair / Body Oils / Bath / Bedtime Remedy:* Fair 20–22-year-old woman (Bengali for local, exact featured culture for Global Beauty) wrapped neatly in a **plush white spa towel showing bare shoulders** (or glistening collarbones for body oils; hair swept over one bare shoulder for hair masks; satin evening robe beside warm brass herbal-oil foot-soak bowl for bedtime remedy). *(Exception: clinical UTI/period discharge stays serene folded white cotton-towel flat-lay.)*
+     * *Two Sisters on Intimate/Private Pink Topics (Photography Only):* Two fair Indian sisters sitting close on a cushioned bed/vanity corner **wrapped neatly in plush white spa towels showing bare shoulders**, candid sunlit post-shower conversation.
+     * *Owl's Box 4 Friends at Night (Photography Only):* Four fair 20–22-year-old Indian women friends lounging on plush floor cushions under warm amber lamps in **minimal everyday nightwear** (thin-strap satin sleep camisoles, soft cotton sleep tops with sleep shorts, loose off-shoulder sleep tees), plain smooth painted walls, zero posters.
+     * *12-Rashi / Bullion / Fashion / Gym / Weather / Travel / Kitchen:* Ethereal woman in midnight-indigo silk saree **holding a glowing golden zodiac chakra** (Rashi); 24K bridal gold & diamonds resting directly on **bare collarbones/shoulders** (Bullion); deep-U backless *dori* blouse or waist-pleat saree drape (Fashion); strappy athletic wear (Gym); chic winter shawl on misty Kolkata balcony or rain-misted balcony/sundress for heatwave/monsoon (Weather); open-back linen resort wear (Beach/Travel); off-shoulder lounge shirt in warm kitchen light (Night Kitchen).
+6. **STRICT CLOUDFLARE PROMPT FIREWALL:** Describe ONLY concrete garments, towels, lighting, expressions, and lenses. STRICTLY NEVER write "nude", "nudity", "naked", "sexy", "lust", "seductive", "provocative", "lingerie", "cleavage", or "showing skin" anywhere inside `cloudflare_prompt`!
 
 {art_examples}
 
@@ -430,13 +457,26 @@ SEGMENT TO ILLUSTRATE:
   return final_prompts, accent_hex
 
 
+def _sanitize_cf_nsfw_terms(prompt: str) -> str:
+  """Hard firewall guaranteeing zero explicit/NSFW trigger words ever reach Cloudflare Flux."""
+  replacements = (
+      (r"\b(nude|nudity|naked|topless|unclothed|undressed|explicit|erotic|nsfw)\b", "editorial"),
+      (r"\b(sexy|seductive|sultry|provocative|sensual|lust|lustful)\b", "glamorous"),
+      (r"\b(cleavage|lingerie|underwear|bra\s+straps?|skimpy|revealing|showing\s+skin)\b", "elegant attire"),
+  )
+  cleaned = str(prompt or "")
+  for pat, rep in replacements:
+    cleaned = re.sub(pat, rep, cleaned, flags=re.I)
+  return re.sub(r"\s+", " ", cleaned).strip()
+
+
 def _soften_cf_prompt(prompt: str) -> str:
   banned = (
       r"\b(blood|bloody|gun|guns|rifle|weapon|weapons|murder|kill|killing|killed|dead|corpse|"
       r"terror|terrorist|bomb|explosion|violence|violent|assault|mob|attack|syringes?|needle|"
       r"handcuffs?|arrested|police|bribe|bribery|scam|fraud)\b"
   )
-  return re.sub(r"\s+", " ", re.sub(banned, "dramatic news", prompt, flags=re.I)).strip()
+  return _sanitize_cf_nsfw_terms(re.sub(banned, "dramatic news", prompt, flags=re.I))
 
 
 def fetch_cloudflare_bg(
@@ -449,8 +489,9 @@ def fetch_cloudflare_bg(
   if not accounts or not cf_prompt:
     return ""
 
+  safe_base_prompt = _sanitize_cf_nsfw_terms(cf_prompt)
   round_num = 0
-  active_prompt = cf_prompt[:2200]
+  active_prompt = safe_base_prompt[:2200]
 
   while True:
     accounts = cf_state.get("accounts") or []
@@ -543,60 +584,33 @@ def _fit_cover(im: Image.Image, tw: int, th: int, v_bias: float = 0.25) -> Image
 def _build_fullbleed_canvas(
     bg_image_path: str, theme: dict, slot_u: str, art_top_y: int = 0, is_detail_card: bool = False
 ) -> Image.Image:
-  """Composites aspect-preserved sharp artwork seamlessly into a full-bleed 1080x1920 atmospheric canvas."""
+  """2050s Spatial Full-Bleed Canvas: edge-to-edge art with dual cinema vignettes (zero opaque bottom boxes)."""
   surf = theme["surface"]
   if not bg_image_path or not os.path.isfile(bg_image_path):
     return Image.new("RGB", (CANVAS_W, CANVAS_H), surf)
 
   raw = Image.open(bg_image_path).convert("RGB")
-  base_blur = _fit_cover(raw, CANVAS_W, CANVAS_H, v_bias=0.35).filter(
-      ImageFilter.GaussianBlur(22 if is_detail_card else 34)
-  )
-  base_blur = ImageEnhance.Brightness(base_blur).enhance(
-      0.66 if slot_u == "PINK_BULLETIN" else (0.58 if is_detail_card else 0.50)
-  )
-  canvas = Image.alpha_composite(
-      base_blur.convert("RGBA"),
-      Image.new("RGBA", (CANVAS_W, CANVAS_H), (*theme["tint"], 108 if is_detail_card else 135)),
-  )
-
-  sharp = ImageEnhance.Color(raw).enhance(1.08)
-  sw, sh = sharp.size
-  if sw != CANVAS_W:
-    sh = int(round(sh * (CANVAS_W / max(1, sw))))
-    sharp = sharp.resize((CANVAS_W, sh), Image.Resampling.LANCZOS)
-  max_sh = 1280 if is_detail_card else (1180 if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else 1120)
-  if sh > max_sh:
-    sharp = sharp.crop((0, 0, CANVAS_W, max_sh))
-    sh = max_sh
-
-  alpha_mask = Image.new("L", (CANVAS_W, sh), 255)
-  m_draw = ImageDraw.Draw(alpha_mask)
-  top_fade = 68 if art_top_y > 20 else 0
-  bot_fade = 130 if is_detail_card else 220
-  for ry in range(top_fade):
-    m_draw.line([(0, ry), (CANVAS_W, ry)], fill=int(255 * (ry / max(1, top_fade))))
-  for ry in range(bot_fade):
-    yy = sh - 1 - ry
-    if yy >= 0:
-      m_draw.line([(0, yy), (CANVAS_W, yy)], fill=int(255 * (ry / max(1, bot_fade))))
-
-  sharp_rgba = sharp.convert("RGBA")
-  sharp_rgba.putalpha(alpha_mask)
-  canvas.alpha_composite(sharp_rgba, (0, art_top_y))
+  canvas_rgb = _fit_cover(raw, CANVAS_W, CANVAS_H, v_bias=0.22)
+  canvas_rgb = ImageEnhance.Color(canvas_rgb).enhance(1.08)
+  canvas_rgb = ImageEnhance.Contrast(canvas_rgb).enhance(1.04)
+  canvas = canvas_rgb.convert("RGBA")
 
   scrim = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
   s_draw = ImageDraw.Draw(scrim)
-  if is_detail_card:
-    # Keep scrim below the sharp photo edge so the glass card itself controls transparency cleanly
-    scrim_start = 1280
-    max_scrim_a = 155
-  else:
-    scrim_start = 820 if slot_u in ("PINK_BULLETIN", "OWLS_BOX") else 880
-    max_scrim_a = 244
+
+  # Top cinema scrim (y=0..520) gives top pills (y=236) & big Title Hook (y=306) crisp readability on bright skies/windows
+  top_h = 520
+  max_top_a = 205 if is_detail_card else 212
+  for ry in range(top_h):
+    prog = 1.0 - (ry / max(1, top_h))
+    s_draw.line([(0, ry), (CANVAS_W, ry)], fill=(*surf, int(max_top_a * (prog ** 1.18))))
+
+  # Lower cinema scrim (y=920..1920) supports floating white-pill checklists & Zone-C captions cleanly
+  scrim_start = 920 if is_detail_card else 1040
+  max_bot_a = 212 if is_detail_card else 224
   for ry in range(scrim_start, CANVAS_H):
     prog = (ry - scrim_start) / max(1, CANVAS_H - scrim_start)
-    s_draw.line([(0, ry), (CANVAS_W, ry)], fill=(*surf, int(min(max_scrim_a, max_scrim_a * (prog ** 1.08)))))
+    s_draw.line([(0, ry), (CANVAS_W, ry)], fill=(*surf, int(min(max_bot_a, max_bot_a * (prog ** 1.12)))))
   return Image.alpha_composite(canvas, scrim).convert("RGB")
 
 
@@ -648,20 +662,13 @@ def _draw_frosted_glass_box(
 
 
 def _draw_pink_botanical_accents(img: Image.Image):
+  """Whisper-clean champagne edge sparkles — zero bulky corner flowers colliding with top pills."""
   ol = Image.new("RGBA", img.size, (0, 0, 0, 0))
   d = ImageDraw.Draw(ol)
-  for cx, cy, flip in ((64, 118, 1), (CANVAS_W - 64, 118, -1)):
-    for ang_deg in range(0, 360, 60):
-      rad = math.radians(ang_deg)
-      px, py = cx + int(math.cos(rad) * 26), cy + int(math.sin(rad) * 26)
-      d.ellipse([px - 17, py - 17, px + 17, py + 17], fill=(248, 174, 204, 130))
-    d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=(255, 226, 148, 170))
-    d.polygon([(cx + flip * 36, cy + 18), (cx + flip * 62, cy + 8), (cx + flip * 52, cy + 32)], fill=(146, 206, 168, 115))
-    d.polygon([(cx + flip * 16, cy + 40), (cx + flip * 34, cy + 62), (cx + flip * 8, cy + 56)], fill=(146, 206, 168, 115))
-  for sx, sy, sr in ((175, 138, 12), (CANVAS_W - 180, 144, 11), (112, 232, 8), (CANVAS_W - 112, 240, 8)):
+  for sx, sy, sr in ((CANVAS_W - 72, 420, 11), (CANVAS_W - 52, 462, 7), (46, 620, 8)):
     pts = [(sx, sy - sr), (sx + sr // 4, sy - sr // 4), (sx + sr, sy), (sx + sr // 4, sy + sr // 4),
            (sx, sy + sr), (sx - sr // 4, sy + sr // 4), (sx - sr, sy), (sx - sr // 4, sy - sr // 4)]
-    d.polygon(pts, fill=(255, 230, 150, 195))
+    d.polygon(pts, fill=(255, 230, 155, 165))
   img.paste(Image.alpha_composite(img.convert("RGBA"), ol).convert("RGB"))
 
 
@@ -770,6 +777,43 @@ def build_intro_collage_image(bg_paths: list[str], out_jpg: str, edition_slot: s
   return out_jpg
 
 
+_SEMANTIC_RED_RE = re.compile(
+    r"\b(scam|looted|war|blast|dead|killed|burns?|burning|murdered|fake|trap|avoid|"
+    r"bleeds?|poison|danger|banned|fraud|heist|stop|fire|panic|wrong|riots?|crash|"
+    r"loss|tax|hike|alert|warning|mistake|fail|arrested|trapped|clash)\b",
+    re.I,
+)
+_SEMANTIC_BLUE_RE = re.compile(
+    r"\b(buy|save|savings|relief|win|won|fixed|free|safe|verify|clean|1930|100|"
+    r"cure|glow|smart|freehand|hack|fix|check|verified|proof|benefit|bonus|help|target)\b",
+    re.I,
+)
+_SEMANTIC_GOLD_RE = re.compile(
+    r"(?::P|\?|!|\b(?:actually|gold|silver|platinum|diamond|rashi|2027|secret|twist|myth|unpopular|rating)\b)",
+    re.I,
+)
+
+
+def _pick_semantic_pill_colors(
+    text: str, default_bg: tuple, default_fg: tuple, slot_u: str = "MORNING"
+) -> tuple[tuple, tuple]:
+  """Maps text meaning to high-contrast semantic pills (Red=Danger/Loss, Blue=Proof/Savings, Gold/Show=Curiosity)."""
+  t = str(text or "")
+  if _SEMANTIC_RED_RE.search(t):
+    if slot_u == "PINK_BULLETIN":
+      return (214, 42, 98), (255, 255, 255)
+    return (225, 29, 56), (255, 255, 255)
+  if _SEMANTIC_BLUE_RE.search(t):
+    return (26, 138, 224), (255, 255, 255)
+  if _SEMANTIC_GOLD_RE.search(t):
+    return (250, 198, 34), (16, 20, 34)
+  if slot_u == "PINK_BULLETIN" and default_bg == (250, 198, 34):
+    return (232, 68, 128), (255, 255, 255)
+  if slot_u == "OWLS_BOX" and default_bg == (250, 198, 34):
+    return (142, 82, 248), (255, 255, 255)
+  return default_bg, default_fg
+
+
 def _draw_modern_headline_lines(
     draw: ImageDraw.ImageDraw,
     lines: list[str],
@@ -785,12 +829,17 @@ def _draw_modern_headline_lines(
     align_center: bool = False,
     box_w: int = 992,
     tracking: float = 2.2,
+    slot_u: str = "MORNING",
+    use_dual_font_accent: bool = False,
 ) -> int:
-  """Draws airy editorial headlines with word-span yellow highlight blocks on matched tension words."""
+  """2050s Dual-Font + Semantic Pill Headline Renderer (Red=Danger, Blue=Proof, Gold/Italic-Serif=Curiosity)."""
   _strip_chars = ".,!?:;\"'…—–-"
   def _norm_hl_tok(tok_s: str) -> str:
     tu = tok_s.strip().upper()
     return tu if tu in _EMOTICON_TOKS else tu.strip(_strip_chars)
+
+  base_sz = max(24, int(getattr(font, "size", 56) or 56))
+  accent_font = load_font(int(base_sz * 1.06), bold=True, style="italic_serif") if use_dual_font_accent else font
 
   y = start_y
   max_bottom = start_y
@@ -807,9 +856,10 @@ def _draw_modern_headline_lines(
         (True if (use_flat_block and not any_hl_match and li == 0) else (_norm_hl_tok(w) in hl_tokens))
         for w in words
     ]
-    w_widths = [_tracked_text_width(draw, w, font, tracking=tracking) for w in words]
+    w_fonts = [(accent_font if (use_dual_font_accent and flags[wi]) else font) for wi in range(len(words))]
+    w_tracks = [(0.6 if (use_dual_font_accent and flags[wi]) else tracking) for wi in range(len(words))]
+    w_widths = [_tracked_text_width(draw, w, w_fonts[wi], tracking=w_tracks[wi]) for wi, w in enumerate(words)]
 
-    # Measure total line width including subtle breathing gap at highlight-block transitions
     total_w = 0.0
     for wi, ww in enumerate(w_widths):
       total_w += ww
@@ -819,7 +869,6 @@ def _draw_modern_headline_lines(
     x_start = start_x + max(0, (box_w - int(round(total_w))) // 2) if align_center else start_x
     bbox = draw.textbbox((x_start, y), line, font=font)
 
-    # Pre-compute each word's exact x span
     x_spans: list[tuple[float, float]] = []
     cx = float(x_start)
     for wi, ww in enumerate(w_widths):
@@ -828,16 +877,20 @@ def _draw_modern_headline_lines(
         cx += ww + sp_w + (trans_pad if (use_flat_block and flags[wi] != flags[wi + 1]) else 0.0)
 
     if use_flat_block and any(flags):
-      # Draw one unified rounded yellow block per contiguous run of highlighted words
+      run_fg_map: dict[int, tuple] = {}
       idx_w = 0
       while idx_w < len(words):
         if flags[idx_w]:
           run_end = idx_w
           while run_end + 1 < len(words) and flags[run_end + 1]:
             run_end += 1
+          run_txt = " ".join(words[idx_w : run_end + 1])
+          p_bg, p_fg = _pick_semantic_pill_colors(run_txt, hl_bg, hl_fg, slot_u=slot_u)
           rx1 = int(round(x_spans[idx_w][0])) - 12
           rx2 = int(round(x_spans[run_end][1])) + 12
-          draw.rounded_rectangle([rx1, bbox[1] - 10, rx2, bbox[3] + 10], radius=10, fill=hl_bg)
+          draw.rounded_rectangle([rx1, bbox[1] - 10, rx2, bbox[3] + 10], radius=12, fill=p_bg)
+          for km in range(idx_w, run_end + 1):
+            run_fg_map[km] = p_fg
           idx_w = run_end + 1
         else:
           idx_w += 1
@@ -845,7 +898,7 @@ def _draw_modern_headline_lines(
       for wi, w in enumerate(words):
         wx = int(round(x_spans[wi][0]))
         if flags[wi]:
-          _draw_tracked_text(draw, (wx, y), w, font, hl_fg, tracking=tracking)
+          _draw_tracked_text(draw, (wx, y), w, w_fonts[wi], run_fg_map.get(wi, hl_fg), tracking=w_tracks[wi])
         else:
           _draw_tracked_text(draw, (wx + 2, y + 3), w, font, (6, 10, 18), tracking=tracking)
           _draw_tracked_text(draw, (wx, y), w, font, base_fg, tracking=tracking)
@@ -853,10 +906,18 @@ def _draw_modern_headline_lines(
     else:
       for wi, w in enumerate(words):
         wx = int(round(x_spans[wi][0]))
-        col = hl_bg if (not use_flat_block and flags[wi]) else base_fg
-        _draw_tracked_text(draw, (wx + 3, y + 4), w, font, (4, 6, 14), tracking=tracking)
-        _draw_tracked_text(draw, (wx + 1, y + 2), w, font, (6, 10, 18), tracking=tracking)
-        _draw_tracked_text(draw, (wx, y), w, font, col, tracking=tracking)
+        wf = w_fonts[wi]
+        wt = w_tracks[wi]
+        if flags[wi]:
+          sem_bg, _ = _pick_semantic_pill_colors(w, hl_bg, hl_fg, slot_u=slot_u)
+          # Brighten semantic ink for high-contrast floating text without a solid pill
+          col = (255, 92, 108) if sem_bg == (225, 29, 56) else ((92, 198, 255) if sem_bg == (26, 138, 224) else hl_bg)
+          wy = y - (2 if use_dual_font_accent else 0)
+        else:
+          col, wy = base_fg, y
+        _draw_tracked_text(draw, (wx + 3, wy + 4), w, wf, (4, 6, 14), tracking=wt)
+        _draw_tracked_text(draw, (wx + 1, wy + 2), w, wf, (6, 10, 18), tracking=wt)
+        _draw_tracked_text(draw, (wx, wy), w, wf, col, tracking=wt)
       max_bottom = max(max_bottom, bbox[3] + 10)
     y += line_step
   return max(y, max_bottom)
@@ -994,13 +1055,13 @@ def render_fullbleed_frame(
     theme["tint"] = (14, 28, 34)
 
   margin_x = 44
-  content_w = CANVAS_W - margin_x * 2
-  top_safe_y = 86 if (is_pink or is_owls) else 238
+  right_safe_pad = 118  # Wider readable canvas while staying cleanly clear of Reels right icons
+  safe_w = CANVAS_W - margin_x - right_safe_pad
+  top_pill_y = 260      # Clears HUD pill + top-right notification toast even at peak 1.055x punch-in!
 
-  # --- 2. FULL-BLEED STORY / SEGMENT OPENER ---
+  # --- 2. 2050s SPATIAL FULL-BLEED STORY / SEGMENT OPENER (ZERO HEAVY BOXES) ---
   if is_opener:
-    art_y = 0 if (is_pink or is_owls) else 216
-    img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=art_y)
+    img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=0, is_detail_card=False)
     if is_pink:
       _draw_pink_botanical_accents(img)
     elif is_owls:
@@ -1010,19 +1071,17 @@ def render_fullbleed_frame(
     disp_style = "casual_hand" if (is_pink or is_owls) else "pro_display"
     pill_style = "casual_body" if (is_pink or is_owls) else "pro_mono"
 
-    if is_pink or is_owls:
-      show_lbl = "PINK BULLETIN  •  THE AI NEWSROOM" if is_pink else "OWL'S BOX  •  THE AI NEWSROOM"
-      f_sh = load_font(22, bold=True, style=pill_style)
-      sw = int(draw.textlength(show_lbl, font=f_sh)) + 36
-      _draw_frosted_glass_box(img, (margin_x, top_safe_y, margin_x + sw, top_safe_y + 44), 22, (*theme["surface"], 185), (255, 255, 255, 70))
-      draw = ImageDraw.Draw(img)
-      draw.text((margin_x + 18, top_safe_y + 9), show_lbl, font=f_sh, fill=(252, 246, 250))
-
     cat_tag = (beat.get("screen_tag") or beat.get("category") or "UPDATE").upper()
-    f_cat = load_font(26, bold=True, style=pill_style)
-    cat_tr = 2.4
-    cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 42
+    f_cat = load_font(28, bold=True, style=pill_style)
+    cat_tr = 2.0
+    cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 46
+    draw.rounded_rectangle([margin_x + 2, top_pill_y + 4, margin_x + cw_tag + 2, top_pill_y + 58], radius=27, fill=(4, 8, 18))
+    _draw_centered_pill(
+        draw, (margin_x, top_pill_y, margin_x + cw_tag, top_pill_y + 54),
+        cat_tag, f_cat, theme["accent"], (255, 255, 255), radius=27, tracking=cat_tr,
+    )
 
+    # Zone A: Upper-Third Bold Floating Title Hook (y=302..470)
     raw_hl = str(beat.get("locked_title") or beat.get("screen_headline") or "LIVE UPDATE").strip()
     if is_pink:
       _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI", "EU", "US", "UK", "UPI", "G20", "IPL", "ISL", "IST"}
@@ -1032,38 +1091,28 @@ def render_fullbleed_frame(
       hl_tr = 1.4
     else:
       hl_txt = raw_hl.upper()
-      hl_tr = 2.6
+      hl_tr = 2.2
     hl_tokens = {
         (tok.strip().upper() if tok.strip().upper() in _EMOTICON_TOKS else tok.strip(".,!?:;\"'…—–-").upper())
         for ph in (beat.get("locked_highlights") or beat.get("highlight_words") or [])
         for tok in str(ph).split()
         if (tok.strip().upper() in _EMOTICON_TOKS or len(tok.strip(".,!?:;\"'…—–-")) >= 2)
     }
-    hl_safe_w = content_w - 116  # Keeps right edge cleanly clear of Reels/FB Like-button rail
-    h_sz = 78 if not is_owls else 82
+    h_sz = 78 if not is_owls else 80
     f_hl = load_font(h_sz, bold=True, style=disp_style)
-    hl_lines = wrap_text(draw, hl_txt, f_hl, hl_safe_w, tracking=hl_tr)
-    while len(hl_lines) > 3 and h_sz > 54:
+    hl_lines = wrap_text(draw, hl_txt, f_hl, safe_w, tracking=hl_tr)
+    while len(hl_lines) > 2 and h_sz > 54:
       h_sz -= 4
       f_hl = load_font(h_sz, bold=True, style=disp_style)
-      hl_lines = wrap_text(draw, hl_txt, f_hl, hl_safe_w, tracking=hl_tr)
+      hl_lines = wrap_text(draw, hl_txt, f_hl, safe_w, tracking=hl_tr)
 
-    line_step = int(h_sz * 1.24)
-    pills_y = 1344
-    hl_start_y = max(860, pills_y - 34 - len(hl_lines[:3]) * line_step)
-    cat_y = hl_start_y - 76
-
-    _draw_centered_pill(
-        draw, (margin_x, cat_y, margin_x + cw_tag, cat_y + 50),
-        cat_tag, f_cat, theme["accent"], (255, 255, 255), radius=12, tracking=cat_tr,
-    )
-
+    line_step = int(h_sz * 1.22)
     _draw_modern_headline_lines(
-        draw, hl_lines[:3], hl_tokens, f_hl, margin_x, hl_start_y, line_step,
-        theme["hl_bg"], theme["hl_fg"], use_flat_block=True, tracking=hl_tr,
+        draw, hl_lines[:2], hl_tokens, f_hl, margin_x, top_pill_y + 72, line_step,
+        theme["hl_bg"], theme["hl_fg"], use_flat_block=True, tracking=hl_tr, slot_u=slot_u,
     )
 
-    # Deduplicate overlapping pills (e.g. '₹500 CRORE' vs '₹500 CRORE DEAL')
+    # Floating Semantic Data Pills tucked cleanly above Zone-C captions (leaving y=380..1220 100% open!)
     hero_stat = (beat.get("hero_stat") or "").upper()
     raw_chips = [str(c).strip().upper() for c in (beat.get("screen_bullets") or []) if str(c).strip()]
     def _num_keys(s: str) -> set[str]:
@@ -1081,30 +1130,41 @@ def render_fullbleed_frame(
       used_nums |= rc_nums
       if len(pills) >= 2:
         break
-    f_pl = load_font(25, bold=True, style=pill_style)
-    pl_tr = 2.0
+    pills_y = 1320
     px = margin_x
     for p_txt in pills:
-      if len(p_txt) > 28:
-        p_txt = p_txt[:25].rstrip() + "..."
-      pw = _tracked_text_width(draw, p_txt, f_pl, tracking=pl_tr) + 44
-      if px + pw > CANVAS_W - 144:
+      avail_w = (CANVAS_W - margin_x) - px
+      if avail_w < 190:
         break
-      pill_bg = (68, 22, 50, 212) if is_pink else ((28, 22, 64, 210) if is_owls else (18, 28, 52, 205))
-      pill_edge = (255, 204, 228, 130) if is_pink else ((196, 152, 255, 115) if is_owls else (255, 255, 255, 92))
-      _draw_frosted_glass_box(img, (px, pills_y, px + pw, pills_y + 56), 28, pill_bg, pill_edge)
-      draw = ImageDraw.Draw(img)
-      _draw_centered_pill(draw, (px, pills_y, px + pw, pills_y + 56), p_txt, f_pl, None, (248, 251, 255), tracking=pl_tr)
-      px += pw + 16
+      p_sz, pl_tr = 27, 1.4
+      f_pl = load_font(p_sz, bold=True, style=pill_style)
+      while p_sz > 20 and (_tracked_text_width(draw, p_txt, f_pl, tracking=pl_tr) + 44) > avail_w:
+        p_sz -= 1
+        pl_tr = max(0.6, pl_tr - 0.15)
+        f_pl = load_font(p_sz, bold=True, style=pill_style)
+      # Word-boundary trim ONLY if still wider than remaining row width (zero mid-word 'DISPL...' cutoffs!)
+      if (_tracked_text_width(draw, p_txt, f_pl, tracking=pl_tr) + 44) > avail_w:
+        p_words = p_txt.split()
+        while len(p_words) > 2 and (_tracked_text_width(draw, " ".join(p_words), f_pl, tracking=pl_tr) + 44) > avail_w:
+          p_words.pop()
+        p_txt = " ".join(p_words).rstrip(",:-")
+      pw = min(avail_w, _tracked_text_width(draw, p_txt, f_pl, tracking=pl_tr) + 44)
+      p_bg_s, p_fg_s = _pick_semantic_pill_colors(p_txt, theme["surface"], (248, 251, 255), slot_u=slot_u)
+      if p_bg_s == theme["surface"]:
+        _draw_frosted_glass_box(img, (px, pills_y, px + pw, pills_y + 58), 29, (*theme["surface"], 224), (255, 255, 255, 135), blur_radius=8)
+        draw = ImageDraw.Draw(img)
+        _draw_centered_pill(draw, (px, pills_y, px + pw, pills_y + 58), p_txt, f_pl, None, (250, 252, 255), tracking=pl_tr)
+      else:
+        _draw_centered_pill(draw, (px, pills_y, px + pw, pills_y + 58), p_txt, f_pl, (*p_bg_s, 245), p_fg_s, radius=29, tracking=pl_tr)
+      px += pw + 14
 
     if bg_image_path and os.path.isfile(bg_image_path):
-      _draw_imaginary_artwork_tag(img, margin_x=136)
+      _draw_imaginary_artwork_tag(img, margin_x=right_safe_pad)
     img.save(out_png)
-    return 72, 1480, CANVAS_W - 216, 60
+    return margin_x, 1290, safe_w, 60
 
-  # --- 3. MODERN DYNAMIC-HEIGHT FROSTED GLASS CARD + INTEGRATED SUBTITLE DOCK ---
-  art_y = 0 if (is_pink or is_owls) else 216
-  img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=art_y, is_detail_card=True)
+  # --- 3. 2050s SPATIAL FLOATING-OVERLAY DETAIL FRAME (NO HEAVY BOTTOM GLASS SLAB!) ---
+  img = _build_fullbleed_canvas(bg_image_path, theme, slot_u, art_top_y=0, is_detail_card=True)
   if is_pink:
     _draw_pink_botanical_accents(img)
   elif is_owls:
@@ -1115,33 +1175,38 @@ def render_fullbleed_frame(
   pill_style = "casual_body" if (is_pink or is_owls) else "pro_mono"
   body_style = "casual_body" if (is_pink or is_owls) else "sans"
 
-  card_x1 = 32  # Flush with frosted glass card edges (x=32 .. CANVAS_W-32)
   cat_tag = (beat.get("screen_tag") or beat.get("category") or "DETAIL").upper()
-  f_cat = load_font(25, bold=True, style=pill_style)
-  cat_tr = 2.2
-  cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 40
+  f_cat = load_font(27, bold=True, style=pill_style)
+  cat_tr = 1.8
+  cw_tag = _tracked_text_width(draw, cat_tag, f_cat, tracking=cat_tr) + 42
+  draw.rounded_rectangle([margin_x + 2, top_pill_y + 4, margin_x + cw_tag + 2, top_pill_y + 58], radius=27, fill=(4, 8, 18))
   _draw_centered_pill(
-      draw, (card_x1, top_safe_y, card_x1 + cw_tag, top_safe_y + 50),
-      cat_tag, f_cat, theme["accent"], (255, 255, 255), radius=12, tracking=cat_tr,
+      draw, (margin_x, top_pill_y, margin_x + cw_tag, top_pill_y + 54),
+      cat_tag, f_cat, theme["accent"], (255, 255, 255), radius=27, tracking=cat_tr,
   )
 
   hero_stat = (beat.get("hero_stat") or "").upper()
   if hero_stat and not is_outro:
-    hs_txt = hero_stat[:32].strip()
-    max_hs_w = max(240, CANVAS_W - (card_x1 + cw_tag + 20) - card_x1)
-    hs_sz = 25
-    hs_tr = 2.0
+    hs_txt = hero_stat[:30].strip()
+    max_hs_w = max(230, (CANVAS_W - margin_x) - (margin_x + cw_tag + 16))
+    hs_sz, hs_tr = 27, 1.6
     f_hs = load_font(hs_sz, bold=True, style=pill_style)
-    while hs_sz > 18 and (_tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38) > max_hs_w:
+    while hs_sz > 20 and (_tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 40) > max_hs_w:
       hs_sz -= 1
-      hs_tr = max(1.0, hs_tr - 0.15)
+      hs_tr = max(0.8, hs_tr - 0.15)
       f_hs = load_font(hs_sz, bold=True, style=pill_style)
-    hs_w = min(max_hs_w, _tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38)
-    hx1 = CANVAS_W - card_x1 - hs_w
-    _draw_frosted_glass_box(img, (hx1, top_safe_y, CANVAS_W - card_x1, top_safe_y + 50), 12, (*theme["surface"], 210), (*theme["hl_bg"], 165))
-    draw = ImageDraw.Draw(img)
-    _draw_centered_pill(draw, (hx1, top_safe_y, CANVAS_W - card_x1, top_safe_y + 50), hs_txt, f_hs, None, theme["sub"], tracking=hs_tr)
+    hs_w = min(max_hs_w, _tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 40)
+    hx1 = CANVAS_W - margin_x - hs_w
+    hs_bg, hs_fg = _pick_semantic_pill_colors(hs_txt, theme["surface"], theme["sub"], slot_u=slot_u)
+    draw.rounded_rectangle([hx1 + 2, top_pill_y + 4, CANVAS_W - margin_x + 2, top_pill_y + 58], radius=27, fill=(4, 8, 18))
+    if hs_bg == theme["surface"]:
+      _draw_frosted_glass_box(img, (hx1, top_pill_y, CANVAS_W - margin_x, top_pill_y + 54), 27, (*theme["surface"], 232), (*theme["hl_bg"], 210), blur_radius=8)
+      draw = ImageDraw.Draw(img)
+      _draw_centered_pill(draw, (hx1, top_pill_y, CANVAS_W - margin_x, top_pill_y + 54), hs_txt, f_hs, None, theme["sub"], tracking=hs_tr)
+    else:
+      _draw_centered_pill(draw, (hx1, top_pill_y, CANVAS_W - margin_x, top_pill_y + 54), hs_txt, f_hs, (*hs_bg, 248), hs_fg, radius=27, tracking=hs_tr)
 
+  # Zone A: Big Consistent Bold Headline With Solid Semantic Highlight Pills (never shrinks or washes out at 00:02!)
   raw_hl_d = str(beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").strip()
   if is_pink:
     _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI", "EU", "US", "UK", "UPI", "G20", "IPL", "ISL", "IST"}
@@ -1158,43 +1223,18 @@ def render_fullbleed_frame(
       for tok in str(ph).split()
       if (tok.strip().upper() in _EMOTICON_TOKS or len(tok.strip(".,!?:;\"'…—–-")) >= 2)
   }
-  h_sz = 56 if is_pink else (60 if is_owls else 58)
+  h_sz = 68 if is_pink else (72 if is_owls else 70)
   f_hl = load_font(h_sz, bold=True, style=disp_style)
-  hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 124, tracking=hl_tr)
-  while len(hl_lines) > 2 and h_sz > 42:
+  hl_lines = wrap_text(draw, hl_txt, f_hl, safe_w, tracking=hl_tr)
+  while len(hl_lines) > 2 and h_sz > 50:
     h_sz -= 4
     f_hl = load_font(h_sz, bold=True, style=disp_style)
-    hl_lines = wrap_text(draw, hl_txt, f_hl, CANVAS_W - 124, tracking=hl_tr)
-  hl_line_step = int(h_sz * 1.24)
-  hl_block_h = len(hl_lines[:2]) * hl_line_step
-
-  has_fashion_swatches = (region_key == "FASHION" and bool(beat.get("screen_bullets")))
-  swatch_h = 54 if has_fashion_swatches else 0
-
-  # Pre-measure exact bullet/widget content height so the card hugs its content & frees image space above!
-  vw = ((CANVAS_W - 112) // 2) * 2
-  probe_strip = out_png + "_probe.png"
-  _, _, raw_content_h = render_scroll_text_strip(beat, vw, 180, probe_strip, edition_slot=slot_u, measure_only=True)
-
-  # Anchor card bottom at y=1608 (wrapping right around the fixed subtitle band at MarginV=348)
-  dock_h = 128
-  panel_y2 = 1608
-  min_panel_y1 = 580 if (is_pink or is_owls) else 616
-  ideal_card_h = 52 + hl_block_h + swatch_h + 16 + raw_content_h + 14 + dock_h
-  panel_y1 = max(min_panel_y1, panel_y2 - ideal_card_h)
-
-  panel_fill = (52, 20, 42, 122) if is_pink else ((18, 16, 48, 126) if is_owls else (*theme["surface"], 120))
-  panel_outline = (255, 224, 236, 135) if is_pink else ((186, 132, 255, 140) if is_owls else (200, 224, 255, 125))
-  _draw_frosted_glass_box(
-      img, (32, panel_y1, CANVAS_W - 32, panel_y2), 26,
-      panel_fill, panel_outline, blur_radius=5, gradient_bottom_boost=44, glass_sheen=True,
-  )
-  draw = ImageDraw.Draw(img)
-
-  draw.rounded_rectangle([60, panel_y1 + 24, 152, panel_y1 + 32], radius=4, fill=theme["hl_bg"])
+    hl_lines = wrap_text(draw, hl_txt, f_hl, safe_w, tracking=hl_tr)
+  hl_line_step = int(h_sz * 1.22)
   y_after_hl = _draw_modern_headline_lines(
-      draw, hl_lines[:2], hl_tokens, f_hl, 60, panel_y1 + 46, hl_line_step,
-      theme["hl_bg"], theme["hl_fg"], use_flat_block=False, tracking=hl_tr,
+      draw, hl_lines[:2], hl_tokens, f_hl, margin_x, top_pill_y + 70, hl_line_step,
+      theme["hl_bg"], theme["hl_fg"], use_flat_block=True, tracking=hl_tr,
+      slot_u=slot_u, use_dual_font_accent=False,
   )
 
   swatch_rgb = {
@@ -1212,59 +1252,45 @@ def render_fullbleed_frame(
   }
   if region_key == "FASHION":
     chips = [str(c).strip().upper() for c in (beat.get("screen_bullets") or []) if str(c).strip()][:2]
-    cx, cy = 60, y_after_hl + 4
-    f_sw = load_font(22, bold=True, style=body_style)
-    drew_any = False
+    cx, cy = margin_x, y_after_hl + 8
+    f_sw = load_font(21, bold=True, style=body_style)
     for ch_t in chips:
       sws = [swatch_rgb[k] for k in swatch_rgb if re.search(rf"\b{re.escape(k)}\b", ch_t)][:2]
       if not sws:
         continue
-      drew_any = True
-      pw = int(draw.textlength(ch_t, font=f_sw)) + 34 + len(sws) * 28
-      if cx + pw > CANVAS_W - 60:
+      pw = int(draw.textlength(ch_t, font=f_sw)) + 34 + len(sws) * 26
+      if cx + pw > CANVAS_W - right_safe_pad:
         break
-      draw.rounded_rectangle([cx, cy, cx + pw, cy + 40], radius=20, fill=(78, 28, 58), outline=(255, 224, 236), width=1)
-      tx = cx + 14
+      draw.rounded_rectangle([cx, cy, cx + pw, cy + 38], radius=19, fill=(78, 28, 58), outline=(255, 224, 236), width=1)
+      tx = cx + 12
       for sc in sws:
-        draw.ellipse([tx, cy + 9, tx + 22, cy + 31], fill=sc, outline=(255, 255, 255), width=2)
-        tx += 28
-      draw.text((tx + 4, cy + 7), ch_t, font=f_sw, fill=(255, 246, 248))
-      cx += pw + 14
-    if drew_any:
-      y_after_hl += 52
+        draw.ellipse([tx, cy + 8, tx + 22, cy + 30], fill=sc, outline=(255, 255, 255), width=2)
+        tx += 26
+      draw.text((tx + 4, cy + 6), ch_t, font=f_sw, fill=(255, 246, 248))
+      cx += pw + 12
 
-  # Subtle 2050 Live Transcript Dock inside the bottom of the card directly behind the borderless subtitles
-  dock_y1 = panel_y2 - dock_h
-  dock_ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
-  dd = ImageDraw.Draw(dock_ov)
-  dock_tint = (32, 8, 24, 132) if is_pink else ((10, 8, 30, 128) if is_owls else (4, 8, 18, 124))
-  dd.rounded_rectangle([34, dock_y1, CANVAS_W - 34, panel_y2 - 2], radius=22, fill=dock_tint)
-  dd.line([(60, dock_y1 + 2), (CANVAS_W - 60, dock_y1 + 2)], fill=(255, 255, 255, 34), width=1)
-  # Minimal 3-bar audio waveform indicator aligned on the left rail
-  for bi, bh_bar in enumerate((12, 22, 15)):
-    bx = 56 + bi * 6
-    by_mid = dock_y1 + 62
-    dd.rounded_rectangle([bx, by_mid - bh_bar // 2, bx + 3, by_mid + bh_bar // 2], radius=2, fill=(*theme["hl_bg"], 210))
-  img = Image.alpha_composite(img.convert("RGBA"), dock_ov).convert("RGB")
+  vw = (safe_w // 2) * 2
+  probe_strip = out_png + "_probe.png"
+  _, _, raw_content_h = render_scroll_text_strip(beat, vw, 180, probe_strip, edition_slot=slot_u, measure_only=True)
+
+  zone_b_bottom = 1418  # Gives bigger 35-40px pills & 120px Bento tiles breathing room cleanly above Zone-C captions
+  min_zone_b_top = 860  # Keeps hero face, eyes & chin completely unobstructed!
+  vy1 = max(min_zone_b_top, zone_b_bottom - max(180, raw_content_h))
+  vh = max(160, ((zone_b_bottom - vy1) // 2) * 2)
 
   if bg_image_path and os.path.isfile(bg_image_path) and not is_outro:
-    # Place Imaginary artwork tag neatly right above the card's top-right edge (never colliding with Facebook icons)
     ov_art = Image.new("RGBA", img.size, (0, 0, 0, 0))
     oa_d = ImageDraw.Draw(ov_art)
-    f_art = load_font(16, bold=False, style="script")
+    f_art = load_font(15, bold=False, style="script")
     lbl = "Imaginary artwork"
     tw = int(oa_d.textlength(lbl, font=f_art))
-    tx, ty = CANVAS_W - 44 - tw, max(top_safe_y + 52, panel_y1 - 24)
+    tx, ty = CANVAS_W - margin_x - tw, top_pill_y + 52
     oa_d.text((tx + 1, ty + 1), lbl, font=f_art, fill=(4, 6, 12, 110))
-    oa_d.text((tx, ty), lbl, font=f_art, fill=(235, 240, 248, 140))
+    oa_d.text((tx, ty), lbl, font=f_art, fill=(235, 240, 248, 130))
     img = Image.alpha_composite(img.convert("RGBA"), ov_art).convert("RGB")
 
   img.save(out_png)
-
-  vx1 = 56
-  vy1 = min(y_after_hl + 14, dock_y1 - 140)
-  vh = max(140, ((dock_y1 - 12 - vy1) // 2) * 2)
-  return vx1, vy1, vw, vh
+  return margin_x, vy1, vw, vh
 
 
 def enrich_timeline_with_briefings(timeline: dict):
@@ -1431,8 +1457,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     rank, reg_key = int(beat.get("story_rank", 0)), str(beat.get("region", "INDIA")).upper()
     if rank in (0, 99) or reg_key not in SPECIAL_REGIONS_CARD:
       continue
-    # Cinema, Anime/LitRPG & OTT beats in Segment #1 cover distinct titles -> each beat gets its own dedicated artwork
-    ekey = (rank, reg_key, beat["beat_id"]) if reg_key in ("OTT", "ANIME") else (rank, reg_key)
+    # Cinema/Anime/OTT AND Fashion Beat 2 (color pairings / bare-back swatches) get their own dedicated artwork
+    ekey = (rank, reg_key, beat["beat_id"]) if reg_key in ("OTT", "ANIME", "FASHION") else (rank, reg_key)
     if ekey not in extra_key_to_id:
       extra_key_to_id[ekey] = next_extra_id
       next_extra_id += 1
@@ -1529,66 +1555,172 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if re.search(r"\b(indigo|flights?\s+cancelled|flight\s+disrupt|airline\s+outage)\b", blob_l):
       v_locks.append("crowded modern Indian airport departure hall with stranded travelers beside suitcases looking up at blank flight boards")
     if re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?)\b", blob_l):
-      v_locks.append("three giant maritime oil tankers at dusk in the Strait of Hormuz with dramatic flames and dark smoke on open sea")
+      tanker_cnt = "two" if re.search(r"\b(two|2)\s+(?:oil\s+)?(?:tankers?|vessels?|ships?)\b", blob_l) else "giant"
+      v_locks.append(f"{tanker_cnt} maritime oil tankers at dusk in the Strait of Hormuz with dramatic flames and dark smoke on open sea")
 
     is_true_sports = (reg_g == "SPORTS_OTT") or (
         reg_g not in SPECIAL_REGIONS_CARD
         and (
             "SPORTS" in str(g_info.get("category", "")).upper()
-            or bool(re.search(r"\b(cricket\s+match|odi|test\s+match|t20|wicket|century|ipl|asia\s+cup|hockey|isl|mohun\s+bagan|east\s+bengal)\b", blob_l))
+            or bool(re.search(r"\b(cricket\s+match|odi|test\s+match|t20|wicket|century|ipl|asia\s+cup|hockey|isl|mohun\s+bagan|east\s+bengal|barcelona|real\s+madrid|arsenal|liverpool|manchester)\b", blob_l))
         )
     )
+    is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|u-19\s+women|u-19\s+girls|wpl|femen[ií]|mandhana|harmanpreet|bhavika\s+ahire|sune\s+luus|wolvaardt|bonmati)\b", blob_l))
+    is_fans_mentioned = bool(re.search(r"\b(fans?|supporters?|spectators?|stadium\s+crowd|home\s+crowd)\b", blob_l))
+    is_fans_rejoicing = bool(re.search(
+        r"\b(fans?|supporters?|crowd)\s+(?:are\s+)?(?:rejoic|celebrat|erupt|cheer|go(?:ing)?\s+wild|flood\s+the\s+streets|party)|"
+        r"\b(rejoic|celebrat|wild\s+celebrations?)\w*\s+(?:by|among|of)\s+(?:the\s+)?(?:fans?|supporters?|crowd)\b",
+        blob_l,
+    ))
+    has_named_athlete = bool(re.search(
+        r"\b(kohli|virat|rohit\s+sharma|bumrah|dhoni|shubman|gill|hardik|pandya|suryakumar|pant|jadeja|ashwin|"
+        r"mandhana|harmanpreet|bhavika\s+ahire|sune\s+luus|wolvaardt|gukesh|praggnanandhaa|neeraj\s+chopra|sindhu|"
+        r"messi|ronaldo|mbappe|yamal|pedri|raphinha|arteta|travis\s+head|glenn\s+phillips|sunil\s+chhetri|shami|siraj)\b",
+        blob_l,
+    ))
     if is_true_sports:
-      if re.search(r"\b(india|indian|ind-w|ind\s+vs|rohit|kohli|virat|mandhana|harmanpreet|bumrah|u-19|under-19)\b", blob_l):
-        v_locks.append("wearing bright electric royal blue Indian national team jersey with saffron-orange shoulder accents")
-      if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|asia\s+cup|rohit|kohli|virat|mandhana)\b", blob_l):
-        v_locks.append("holding a wooden willow cricket bat with batting pads and helmet beside wooden cricket stumps on a green pitch")
       has_mb = bool(re.search(r"\bmohun\s+bagan\b", blob_l))
       has_eb = bool(re.search(r"\beast\s+bengal\b", blob_l))
-      if has_mb and has_eb:
-        v_locks.append("Kolkata football derby players in maroon-and-green striped jerseys competing against players in red-and-gold halved jerseys inside a packed floodlit stadium")
-      elif has_mb:
-        v_locks.append("wearing maroon and dark green vertical striped Mohun Bagan football jersey")
-      elif has_eb:
-        v_locks.append("wearing red and gold halved East Bengal football jersey")
+      is_ind_team = bool(re.search(r"\b(india|indian|ind-w|ind\s+vs|rohit|kohli|virat|mandhana|harmanpreet|bumrah|u-19|under-19|bcci)\b", blob_l))
+
+      if is_fans_rejoicing and not has_named_athlete:
+        kit_desc = (
+            "bright electric royal blue Indian cricket fan jerseys with saffron-orange accents"
+            if is_ind_team
+            else ("maroon-and-green Mohun Bagan fan jerseys" if has_mb else ("red-and-gold East Bengal fan jerseys" if has_eb else "vibrant team-color athletic fan jerseys"))
+        )
+        v_locks.append(
+            f"ecstatic, fair 20-to-22-year-old women fans matching the team's city and nationality rejoicing under golden stadium floodlights, wearing stylish fitted cropped {kit_desc} and sporty sleeveless fan jerseys, subtle team cheek paint, waving flags in jubilant celebration, candid sports magazine photography"
+        )
+      elif is_fans_mentioned and not has_named_athlete:
+        kit_desc = (
+            "bright electric royal blue Indian national team jerseys"
+            if is_ind_team
+            else ("maroon-and-green Mohun Bagan jerseys" if has_mb else ("red-and-gold East Bengal jerseys" if has_eb else "authentic team jerseys"))
+        )
+        v_locks.append(
+            f"enthusiastic 20-to-22-year-old women fans matching the team's city and nationality cheering passionately in packed stadium stands wearing {kit_desc}, vibrant floodlit sports photography"
+        )
+      else:
+        if is_ind_team:
+          v_locks.append("wearing bright electric royal blue Indian national team jersey with saffron-orange shoulder accents")
+        if re.search(r"\b(cricket|odi|test\s+match|t20|wicket|century|asia\s+cup|rohit|kohli|virat|mandhana)\b", blob_l):
+          v_locks.append("holding a wooden willow cricket bat with batting pads and helmet beside wooden cricket stumps on a green pitch")
+        if has_mb and has_eb:
+          v_locks.append("Kolkata football derby players in maroon-and-green striped jerseys competing against players in red-and-gold halved jerseys inside a packed floodlit stadium")
+        elif has_mb:
+          v_locks.append("wearing maroon and dark green vertical striped Mohun Bagan football jersey")
+        elif has_eb:
+          v_locks.append("wearing red and gold halved East Bengal football jersey")
+        elif not has_named_athlete:
+          v_locks.append("showcase 2 to 3 recognizable current star players from the exact named club or national squad in authentic match kits")
+
+    is_clinical_intimate = bool(re.search(
+        r"\b(period|menstrual|urinary|burning|vaginal|nipple|pelvic|uti|discharge|gynaecologist)\b",
+        blob_l,
+    ))
+    is_sister_intimate = bool(re.search(
+        r"\b(intimate|innerwear|hygiene|chafing|bra\s+fit|body\s+care|post[\s-]shower|skin\s+comfort)\b",
+        blob_l,
+    ))
+    is_color_swatch_beat = bool(re.search(
+        r"\b(lipstick|lip\s+shades?|undertone|color\s+pair|color\s+code|color\s+combo|shade\s+match|\+\s*(?:ivory|gold|indigo|rust|beige|cream|mint|silver|red|sand|white|maroon|ochre|charcoal|blush|pink))\b",
+        blob_l,
+    ))
 
     if reg_g == "WEATHER":
       if re.search(r"\b(kolkata|bengal|hooghly|howrah)\b", blob_l):
-        v_locks.append("pure outdoor scenic Kolkata Howrah Bridge, yellow taxis, misty winter morning skyline")
+        v_locks.append(
+            "poised, fair 21-year-old Bengali woman wrapped in a chic winter shawl holding a warm ceramic mug on a misty Kolkata balcony, Howrah Bridge and soft winter morning skyline blurred behind her, editorial lifestyle photography"
+        )
       else:
-        v_locks.append("pure outdoor scenic misty Indian winter morning skyline and hills, luminous natural atmosphere, no people")
-    elif reg_g in ("BEAUTY_WEATHER", "FASHION", "LADIES_GYM", "EATING_HABITS", "BEAUTY_GLOBAL") and re.search(
-        r"\b(intimate|period|menstrual|innerwear|hygiene|chafing|urinary|burning|vaginal|breast|nipple|bra\s+fit|pelvic|cotton\s+towel)\b",
-        blob_l,
-    ):
+        v_locks.append(
+            "attractive, fair 21-year-old Indian woman in stylish winter layering standing against a misty Indian morning hills skyline in golden light, editorial lifestyle photography"
+        )
+    elif reg_g in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") and is_clinical_intimate:
       v_locks.append(
           "serene sunlit pastel wellness flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure editorial wellness still life, no people"
       )
+    elif reg_g in ("BEAUTY_WEATHER", "FASHION", "BEAUTY_GLOBAL") and is_color_swatch_beat:
+      v_locks.append(
+          "close-up luxury beauty editorial shot from behind of a fair 21-year-old Bengali woman, dark hair swept up neatly in a loose high bun, framed strictly from the nape of the neck to the upper shoulder blades, featuring 2 to 3 neat smooth parallel matte cosmetic pigment swatch bars applied side-by-side across her smooth bare upper back in the exact featured shades, warm golden studio rim light, 85mm macro beauty photography, zero text"
+      )
+    elif reg_g == "BEAUTY_WEATHER" and is_sister_intimate:
+      v_locks.append(
+          "two fair Indian sisters sitting close together on a neat cushioned bedroom corner, wrapped neatly in plush white spa towels showing bare shoulders, hair loosely twisted up, leaning in warmly in candid post-shower conversation, soft sunlit afternoon Vogue India editorial photography"
+      )
+    elif reg_g == "BEAUTY_WEATHER":
+      v_locks.append(
+          "stunning, fair 21-year-old Bengali woman with luminous dewy glowing skin and dark hair loosely pinned up, wrapped neatly in a plush white spa towel showing bare shoulders and collarbones in a warm sunlit vanity bathroom, captivating natural gaze, luxury skincare magazine commercial photography, 85mm shallow depth of field"
+      )
+    elif reg_g == "BEAUTY_GLOBAL":
+      v_locks.append(
+          "stunning 21-year-old woman matching the exact featured country and culture of the beauty ritual (e.g. Korean, Japanese, French, Moroccan, or Indian), luminous dewy skin, hair loosely pinned up, wrapped neatly in a plush white spa towel showing bare shoulders or minimalist silk spa robe in warm regional vanity lighting, luxury skincare magazine photography"
+      )
+    elif reg_g == "FASHION":
+      v_locks.append(
+          "glamorous, fair 21-year-old Bengali woman modeling the exact featured saree drape, deep-U dori blouse cut, waist pleats, or ethnic fusion silhouette with confident editorial posture, warm sunlit Kolkata aesthetic, Vogue India fashion photography"
+      )
+    elif reg_g == "SELFIE":
+      v_locks.append(
+          "radiant, fair 21-year-old Bengali woman captured in the exact featured flattering portrait angle with warm golden window light and soft bokeh, high-fashion editorial portrait photography"
+      )
     elif reg_g == "LADIES_GYM":
       v_locks.append(
-          "26-year-old Indian woman standing upright and smiling warmly in a bright sunlit home or clean studio wearing a modest athletic t-shirt and leggings, holding a pair of small light dumbbells relaxed at waist level with natural straight standing posture, realistic natural anatomy, no bending or awkward poses"
+          "fit, attractive 21-year-old Indian woman with fair-wheatish complexion in a sleek fitted strappy athletic top and leggings in a bright sunlit studio or clean bedroom, holding light dumbbells with poised natural standing posture, commercial fitness editorial photography, realistic anatomy"
       )
-    elif reg_g == "EATING_HABITS":
-      v_locks.append("bright sunlit Kolkata home kitchen table with a wholesome freshly prepared Bengali balanced plate and warm home atmosphere")
+    elif reg_g in ("EATING_HABITS", "CULINARY"):
+      v_locks.append(
+          "medium waist-up portrait showing the full smiling face, eyes, and upper torso of a charming, fair 21-year-old Bengali woman in a relaxed off-shoulder lounge top sitting at a sunlit Kolkata kitchen table holding a ceramic bowl of the freshly prepared dish in her hands, strictly full human portrait (never a disembodied hand), appetizing Vogue lifestyle photography"
+      )
+    elif reg_g == "WOMEN_WINS":
+      v_locks.append(
+          "exclusively Indian women achievers and women participants (strictly zero men anywhere in the foreground), wearing plain solid unmarked athletic wear or graceful Indian attire with strictly zero race bibs, zero printed chest numbers, and zero text, triumphant warm golden daylight photojournalism"
+      )
     elif reg_g == "ASTROLOGY":
-      v_locks.append("serene celestial midnight indigo sky filled with glowing golden zodiac constellations, luminous crescent moon, and soft cosmic dust, pure atmospheric sky artwork, no charts, no graphs, no people, no text")
+      v_locks.append(
+          "ethereal, fair 21-year-old Bengali woman dressed in a flowing midnight-indigo and gold silk saree, gracefully holding a softly glowing golden zodiac chakra wheel in her hands against a starry cosmic indigo backdrop, captivating luxury editorial portrait, no charts, no text"
+      )
+    elif reg_g == "BULLION":
+      v_locks.append(
+          "glamorous, fair 22-year-old Bengali woman wearing intricate 24K gold bridal necklaces resting directly on luminous bare collarbones and bare shoulders with sparkling diamond accents in warm golden boutique lighting, Tanishq luxury jewellery campaign photography, 85mm shallow depth of field"
+      )
+    elif reg_g == "MARKETS":
+      v_locks.append(
+          "sharp, fair 22-year-old Indian female financial analyst in a crisp tailored blazer inside a modern glass office, with an abstract glowing emerald-green and ruby-red 3D candlestick chart softly out of focus behind her, editorial business portrait, zero readable numbers or text"
+      )
+    elif reg_g == "TRAVEL":
+      v_locks.append(
+          "stylish, fair 22-year-old Bengali woman in chic travel attire or breezy open-back linen resort wear gazing over the featured Bengal or Indian riverfront, heritage courtyard, beach, or misty hills in golden morning light, Conde Nast Traveller editorial photography"
+      )
     elif reg_g == "REMEDY":
-      v_locks.append("warm lamp-lit Kolkata home bedtime wellness still life with a small brass bowl of golden mustard oil, fresh herbs, and a folded white cotton towel on a wooden table against a plain smooth wall, strictly no wall posters, no framed art, no text")
+      v_locks.append(
+          "radiant, fair 21-year-old Bengali woman wrapped neatly in a plush white spa towel showing bare shoulders or soft satin evening robe in warm lamp-lit Kolkata bedroom glow, beside a small brass bowl of golden herbal oil and fresh herbs on a wooden table against a plain smooth wall, luxury wellness editorial, zero wall posters, zero text"
+      )
     elif reg_g in ("OTT", "ANIME"):
-      v_locks.append("cinematic high-drama visual depicting the exact featured film, anime, LitRPG fantasy, or series world itself, clean unmarked surfaces, strictly zero wall posters, zero framed pictures, zero text or logos")
+      v_locks.append("cinematic high-drama mid-shot featuring the lead protagonist or main character(s) in action inside the exact featured film, anime, LitRPG fantasy, or series world (never an empty landscape or uninhabited building), clean unmarked surfaces, strictly zero wall posters, zero framed pictures, zero text or logos")
     elif reg_g == "OWLS_BOX":
-      v_locks.append("four tired-but-relaxed young Indian women friends unwinding on floor cushions after work in a warm lamp-lit Kolkata living room at night with plain smooth painted walls, strictly zero wall posters, zero framed pictures, zero text")
+      v_locks.append("four stylish, fair 20-to-22-year-old Indian women friends lounging naturally on plush floor cushions in minimal everyday nightwear — thin-strap satin sleep camisoles, soft cotton sleep tops with sleep shorts, and loose off-shoulder sleep tees — under warm amber bedside table lamps in a cozy Kolkata room at night with plain smooth painted walls, strictly zero wall posters, zero framed pictures, zero text")
 
     if re.search(r"\b(tomorrow\s+watch|tomorrow'?s\s+watchlist|3-point\s+watchlist)\b", blob_l) and reg_g not in ("ASTROLOGY", "MARKETS", "BULLION"):
-      v_locks.append("atmospheric misty Kolkata morning dawn skyline with golden sunrise rays over Howrah Bridge and a neat wooden desk with a steaming mug, pure scenic editorial shot, no blank portrait, no text")
+      v_locks.append("poised, fair 22-year-old Bengali woman in smart casual evening wear by a window overlooking Kolkata's dusk skyline with a warm mug, atmospheric editorial lifestyle shot, zero text")
 
-    is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|mandhana|harmanpreet|sune\s+luus|wolvaardt)\b", blob_l))
-    if reg_g in ("PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM", "EATING_HABITS", "SELFIE", "WOMEN_WINS") or is_women_sport:
+    female_editorial_regions = (
+        "PINK_BULLETIN", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "LADIES_GYM",
+        "EATING_HABITS", "SELFIE", "WOMEN_WINS", "ASTROLOGY", "BULLION", "REMEDY",
+        "WEATHER", "MARKETS", "CULINARY", "TRAVEL", "OWLS_BOX",
+    )
+    if is_true_sports:
+      if is_women_sport or ((is_fans_mentioned or is_fans_rejoicing) and not has_named_athlete):
+        g_info["gender_lock"] = "FEMALE_ONLY"
+      else:
+        g_info["gender_lock"] = "MALE_ONLY"
+    elif reg_g in female_editorial_regions:
       g_info["gender_lock"] = "FEMALE_ONLY"
     elif male_detect_re.search(blob) and not re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "MALE_ONLY"
       if re.search(r"\b(coal\s+miners?|miners?|colliery|workers?\s+trapped|rescue\s+workers?)\b", blob_l):
-        v_locks.append("male Indian NDRF disaster rescue workers wearing plain solid orange-and-navy unmarked coveralls and yellow hard hats")
+        v_locks.append("grieving working-class Bengali families including a poor mother clutching her young son in a worn faded dust-stained cheap cotton saree outside cordoned mine gates alongside male Indian NDRF rescue workers in plain unmarked orange-and-navy coveralls and yellow hard hats")
     elif female_detect_re.search(blob) or re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "FEMALE_ONLY"
     c_spec = chief_visual_specs.get(int(rep_beat_by_art[aid].get("story_rank", 0))) if aid in rep_beat_by_art else None
@@ -1620,7 +1752,18 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     except Exception:
       prev_hash = ""
 
-  if prev_hash != fp_hash:
+  prev_ed_id = ""
+  if os.path.isfile(manifest_path):
+    try:
+      with open(manifest_path, "r", encoding="utf-8") as mf:
+        prev_ed_id = str(json.load(mf).get("edition_id", ""))
+    except Exception:
+      prev_ed_id = ""
+  keep_existing_cf = (
+      os.environ.get("KEEP_CF_IMAGES", "").strip().lower() in ("1", "true", "yes")
+      or (bool(prev_ed_id) and prev_ed_id == str(timeline.get("edition_id", "")))
+  )
+  if prev_hash != fp_hash and not keep_existing_cf:
     for fname in os.listdir(BG_ART_DIR):
       if fname.endswith(".jpg"):
         try:
@@ -1629,6 +1772,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
           pass
     with open(manifest_path, "w", encoding="utf-8") as mf:
       json.dump({"fingerprint": fp_hash, "edition_id": timeline.get("edition_id", "")}, mf, indent=2)
+  elif keep_existing_cf:
+    print(f"[Step 4A] Keeping existing Cloudflare images in {BG_ART_DIR} for {prev_ed_id or 'current run'}.", flush=True)
 
   missing_stories = [
       info for aid, info in sorted(grouped_stories.items())
@@ -1736,12 +1881,12 @@ def render_scroll_text_strip(
   body_style = "casual_body" if is_casual else "sans"
   kicker_tr = 2.0 if is_casual else 3.0
   body_tr = 0.8
-  font_kicker = load_font(25 if has_widget else 32, bold=True, style=kicker_style)
-  font_body = load_font(33 if has_widget else 42, bold=True, style=body_style)
-  line_h = 43 if has_widget else 54
-  item_gap = 11 if has_widget else 20
-  pad_x, pad_top, pad_bot = 4, 10, 12  # Aligns kicker, bullet bars, red pill & Bento tiles on exact x=60 rail
-  max_w = vw - (pad_x * 2) - 36
+  font_kicker = load_font(26 if has_widget else 30, bold=True, style=kicker_style)
+  font_body = load_font(35 if has_widget else 40, bold=True, style=body_style)
+  line_h = 44 if has_widget else 50
+  item_gap = 12 if has_widget else 16
+  pad_x, pad_top, pad_bot = 4, 8, 10
+  max_w = vw - (pad_x * 2) - 92  # Clean room for larger 35-40px solid-white pills + icon badge
 
   # Harmonized translucent tile palette (lets subtle photo color glow through while keeping numbers 100% sharp)
   if is_pink:
@@ -1772,30 +1917,53 @@ def render_scroll_text_strip(
   y = pad_top
 
   kicker = str(beat.get("briefing_kicker") or "").strip()
+  kicker_box = None
   if kicker:
-    for kl in wrap_text(d_draw, kicker, font_kicker, max_w + 24, tracking=kicker_tr):
-      op = (pad_x, y, kl, font_kicker, lbl_col, kicker_tr)
-      draw_ops.append(op)
-      kicker_ops.append(op)
-      y += 42 if has_widget else 48
-    y += 12
+    k_lines = wrap_text(d_draw, kicker, font_kicker, max_w + 18, tracking=kicker_tr)
+    if k_lines:
+      k_y1 = y
+      y += 10
+      k_max_w = 0
+      for kl in k_lines:
+        k_max_w = max(k_max_w, _tracked_text_width(d_draw, kl, font_kicker, tracking=kicker_tr))
+        op = (pad_x + 20, y, kl, font_kicker, lbl_col, kicker_tr)
+        draw_ops.append(op)
+        kicker_ops.append(op)
+        y += 38 if has_widget else 44
+      k_y2 = y + 8
+      kicker_box = (pad_x, k_y1, min(vw - 4, pad_x + 40 + k_max_w), k_y2)
+      y = k_y2 + 12
 
-  for kind, txt in (beat.get("briefing_items") or []):
+  # 2050s Floating Crisp White-Pill Checklist (high-save scanability with zero heavy opaque slabs)
+  use_white_pills = (reg_up != "ASTROLOGY")
+  pill_meta_ops: list[tuple[int, int, int, int, str]] = []
+  for it_i, (kind, txt) in enumerate(beat.get("briefing_items") or []):
     wrapped = wrap_text(d_draw, txt, font_body, max_w, tracking=body_tr)
     if not wrapped:
       continue
-    t_col = (165, 245, 255, 255) if kind == "tip" else (252, 250, 255, 255)
-    item_y0 = y + 8
+    is_warn_it = bool(_SEMANTIC_RED_RE.search(txt))
+    is_win_it = (kind == "tip") or bool(_SEMANTIC_BLUE_RE.search(txt))
+    badge_kind = "WARN" if is_warn_it else ("CHECK" if is_win_it else f"NUM:{it_i + 1}")
+    t_col = (16, 22, 36, 255) if use_white_pills else ((165, 245, 255, 255) if kind == "tip" else (252, 250, 255, 255))
+    pill_y1 = y
+    y += 10 if use_white_pills else 0
     grp_ops = []
+    max_line_w = 0
     for wl in wrapped:
-      op = (pad_x + 26, y, wl, font_body, t_col, body_tr)
+      lw_px = _tracked_text_width(d_draw, wl, font_body, tracking=body_tr)
+      max_line_w = max(max_line_w, lw_px)
+      tx_in = (pad_x + 56) if use_white_pills else (pad_x + 26)
+      op = (tx_in, y, wl, font_body, t_col, body_tr)
       draw_ops.append(op)
       grp_ops.append(op)
       y += line_h
-    b_op = (item_y0, y - 10, 6)
-    bar_ops.append(b_op)
-    item_groups.append((grp_ops, b_op))
-    y += item_gap
+    pill_y2 = y + (8 if use_white_pills else 0)
+    pill_x2 = min(vw - 4, pad_x + 56 + max_line_w + 26) if use_white_pills else (pad_x + 6)
+    p_meta = (pad_x, pill_y1, pill_x2, pill_y2, badge_kind)
+    pill_meta_ops.append(p_meta)
+    bar_ops.append((pill_y1, pill_y2, 6))
+    item_groups.append((grp_ops, p_meta))
+    y = pill_y2 + item_gap
 
   poll_boxes: list[str] = []
   if beat.get("beat_id") == "beat_99_outro":
@@ -1818,7 +1986,7 @@ def render_scroll_text_strip(
     elif v_stats:
       widget_kind = "DATA_BENTO"
       bento_rows = (len(v_stats) + 1) // 2
-      widget_h = 48 + bento_rows * 116 + 8
+      widget_h = 54 + bento_rows * 142 + 8
 
   content_h = max(y + pad_bot, (y + 20 + widget_h + 8) if widget_kind else 0)
   total_h = max(vh, content_h)
@@ -1827,14 +1995,43 @@ def render_scroll_text_strip(
   strip = Image.new("RGBA", (vw, total_h + 4), (0, 0, 0, 0))
   s_draw = ImageDraw.Draw(strip)
 
-  # Sleek modern vertical accent bars beside each bullet
-  for by0, by1, bw_bar in bar_ops:
-    s_draw.rounded_rectangle([pad_x, by0, pad_x + bw_bar, max(by0 + 22, by1)], radius=3, fill=bullet_col)
+  def _draw_pill_item_badge(drw: ImageDraw.ImageDraw, pm: tuple[int, int, int, int, str]):
+    px1, py1, px2, py2, bkind = pm
+    if use_white_pills:
+      drw.rounded_rectangle([px1 + 2, py1 + 4, px2 + 2, py2 + 4], radius=16, fill=(4, 8, 18, 130))
+      drw.rounded_rectangle([px1, py1, px2, py2], radius=16, fill=(252, 253, 255, 244))
+      cx_b, cy_b, r_b = px1 + 28, (py1 + py2) // 2, 15
+      if bkind == "WARN":
+        drw.ellipse([cx_b - r_b, cy_b - r_b, cx_b + r_b, cy_b + r_b], fill=(225, 29, 56, 255))
+        drw.line([(cx_b - 6, cy_b - 6), (cx_b + 6, cy_b + 6)], fill=(255, 255, 255, 255), width=3)
+        drw.line([(cx_b + 6, cy_b - 6), (cx_b - 6, cy_b + 6)], fill=(255, 255, 255, 255), width=3)
+      elif bkind == "CHECK":
+        drw.ellipse([cx_b - r_b, cy_b - r_b, cx_b + r_b, cy_b + r_b], fill=(26, 138, 224, 255))
+        drw.line([(cx_b - 7, cy_b), (cx_b - 2, cy_b + 5), (cx_b + 7, cy_b - 5)], fill=(255, 255, 255, 255), width=3)
+      else:
+        num_lbl = bkind.split(":", 1)[1] if ":" in bkind else "•"
+        drw.ellipse([cx_b - r_b, cy_b - r_b, cx_b + r_b, cy_b + r_b], fill=(*hdr_pill_bg[:3], 255))
+        f_num = load_font(19, bold=True, style="pro_mono")
+        _draw_centered_pill(drw, (cx_b - r_b, cy_b - r_b, cx_b + r_b, cy_b + r_b), num_lbl, f_num, None, (255, 255, 255, 255), tracking=0.0)
+    else:
+      drw.rounded_rectangle([px1, py1 + 6, px1 + 6, max(py1 + 26, py2 - 6)], radius=3, fill=bullet_col)
+
+  def _draw_kicker_pill(drw: ImageDraw.ImageDraw):
+    if kicker_box is not None:
+      kx1, ky1, kx2, ky2 = kicker_box
+      drw.rounded_rectangle([kx1 + 2, ky1 + 4, kx2 + 2, ky2 + 4], radius=14, fill=(4, 8, 18, 150))
+      drw.rounded_rectangle([kx1, ky1, kx2, ky2], radius=14, fill=(10, 16, 32, 228), outline=(*lbl_col[:3], 170), width=2)
+
+  _draw_kicker_pill(s_draw)
+  for pm in pill_meta_ops:
+    _draw_pill_item_badge(s_draw, pm)
 
   for tx, ty, txt, fnt, col, tr_val in draw_ops:
-    _draw_tracked_text(s_draw, (tx + 2, ty + 3), txt, fnt, (4, 8, 16, 230), tracking=tr_val)
-    _draw_tracked_text(s_draw, (tx, ty + 1), txt, fnt, (4, 8, 16, 145), tracking=tr_val)
-    _draw_tracked_text(s_draw, (tx, ty), txt, fnt, col, tracking=tr_val)
+    if use_white_pills and col[0] < 40:
+      _draw_tracked_text(s_draw, (tx, ty), txt, fnt, col, tracking=tr_val)
+    else:
+      _draw_tracked_text(s_draw, (tx + 2, ty + 3), txt, fnt, (4, 8, 16, 230), tracking=tr_val)
+      _draw_tracked_text(s_draw, (tx, ty), txt, fnt, col, tracking=tr_val)
 
   widget_y1 = 0
   if widget_kind:
@@ -1852,37 +2049,59 @@ def render_scroll_text_strip(
           "BULLION": "GOLD, SILVER, PLATINUM & GEMS",
           "LADIES_GYM": "GYM + FREEHAND HOME PLAN",
           "EATING_HABITS": "SMART BENGALI HOME EATING",
-          "CULINARY": "MIDNIGHT KITCHEN HACK",
-          "WELLNESS": "MIDNIGHT WILDCARD",
+          "CULINARY": "MIDNIGHT KITCHEN HACK" if is_owls else "20-MIN DINNER",
+          "WELLNESS": "MIDNIGHT WILDCARD" if is_owls else "TOMORROW'S WATCHLIST",
       }
       hdr_txt = hdr_map.get(reg_up, "QUICK HIGHLIGHTS")
-      f_hdr = load_font(24, bold=True, style=kicker_style)
-      hdr_tr = 2.6
-      hw = _tracked_text_width(s_draw, hdr_txt, f_hdr, tracking=hdr_tr) + 40
-      _draw_centered_pill(
-          s_draw, (wx1, wy1, wx1 + hw, wy1 + 42),
-          hdr_txt, f_hdr, hdr_pill_bg, (255, 248, 250, 255), radius=21, tracking=hdr_tr,
-      )
+      f_hdr = load_font(28, bold=True, style=kicker_style)
+      hdr_tr = 2.2
+      hw = min(wx2 - wx1, _tracked_text_width(s_draw, hdr_txt, f_hdr, tracking=hdr_tr) + 48)
+      use_grad = reg_up in ("MARKETS", "SPORTS_OTT", "LADIES_GYM", "EATING_HABITS", "TRAVEL") or bool(_SEMANTIC_BLUE_RE.search(" ".join(v_stats)))
+      if use_grad:
+        g_bar = Image.new("RGBA", (hw, 48), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(g_bar)
+        for gx in range(hw):
+          t_g = gx / max(1, hw - 1)
+          gd.line([(gx, 0), (gx, 48)], fill=(int(24 + 0 * t_g), int(126 + 58 * t_g), int(224 - 102 * t_g), 245))
+        gm = Image.new("L", (hw, 48), 0)
+        ImageDraw.Draw(gm).rounded_rectangle([0, 0, hw - 1, 47], radius=24, fill=255)
+        g_bar.putalpha(gm)
+        strip.alpha_composite(g_bar, (wx1, wy1))
+        s_draw = ImageDraw.Draw(strip)
+        _draw_centered_pill(s_draw, (wx1, wy1, wx1 + hw, wy1 + 48), hdr_txt, f_hdr, None, (255, 255, 255, 255), tracking=hdr_tr)
+      else:
+        _draw_centered_pill(
+            s_draw, (wx1, wy1, wx1 + hw, wy1 + 48),
+            hdr_txt, f_hdr, hdr_pill_bg, (255, 248, 250, 255), radius=24, tracking=hdr_tr,
+        )
 
       col_gap, row_gap = 14, 12
       tile_w = (wx2 - wx1 - col_gap) // 2
-      tile_h = 104
-      f_lbl = load_font(20, bold=True, style=kicker_style)
-      f_val = load_font(30, bold=True, style=("casual_body" if is_casual else "pro_display"))
-      lbl_tr, val_tr = 2.0, 0.8
+      tile_h = 130
+      f_lbl = load_font(24, bold=True, style=kicker_style)
+      val_style = "casual_body" if is_casual else "pro_display"
+      lbl_tr = 1.5
 
       for di, drow in enumerate(v_stats[:4]):
         r_i, c_i = divmod(di, 2)
         tx1 = wx1 + c_i * (tile_w + col_gap)
-        ty1 = wy1 + 48 + r_i * (tile_h + row_gap)
-        s_draw.rounded_rectangle([tx1, ty1, tx1 + tile_w, ty1 + tile_h], radius=16, fill=tile_bg, outline=tile_border, width=2)
+        ty1 = wy1 + 54 + r_i * (tile_h + row_gap)
+        s_draw.rounded_rectangle([tx1, ty1, tx1 + tile_w, ty1 + tile_h], radius=18, fill=(*tile_bg[:3], 230), outline=tile_border, width=2)
         lbl, val = (drow.split(":", 1) if ":" in drow else ("DETAIL", drow))
+        val_s = val.strip()
         _draw_tracked_text(s_draw, (tx1 + 18, ty1 + 12), lbl.strip().upper()[:22], f_lbl, lbl_col, tracking=lbl_tr)
-        v_lines = wrap_text(s_draw, val.strip(), f_val, tile_w - 36, tracking=val_tr)[:2]
-        vy = ty1 + 40
-        for vl in v_lines:
+        v_sz, val_tr = (28, 0.3) if (len(val_s) > 18 or "|" in val_s) else (34, 0.5)
+        f_val = load_font(v_sz, bold=True, style=val_style)
+        v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 36, tracking=val_tr)
+        while len(v_lines) > 2 and v_sz > 23:
+          v_sz -= 2
+          f_val = load_font(v_sz, bold=True, style=val_style)
+          v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 36, tracking=val_tr)
+        vy = ty1 + 46
+        v_step = int(v_sz * 1.15)
+        for vl in v_lines[:2]:
           _draw_tracked_text(s_draw, (tx1 + 18, vy), vl, f_val, (255, 252, 255, 255), tracking=val_tr)
-          vy += 32
+          vy += v_step
 
     elif widget_kind == "OTT_RATING":
       # Modern Harmonized Rating Bento (Score Tile Left + 3 Sleek Glass Info Tiles Right)
@@ -1969,19 +2188,21 @@ def render_scroll_text_strip(
     # Export individual progressive-reveal transparent layers when the card fits without scrolling
     if reveal_layers_prefix and out_layers is not None and content_h <= vh and len(item_groups) >= 2:
       out_layers.clear()
-      for g_idx, (grp_ops, (by0, by1, bw_bar)) in enumerate(item_groups):
+      for g_idx, (grp_ops, p_meta) in enumerate(item_groups):
         lyr = Image.new("RGBA", (vw, vh), (0, 0, 0, 0))
         ld = ImageDraw.Draw(lyr)
         if g_idx == 0 and kicker_ops:
+          _draw_kicker_pill(ld)
           for tx, ty, txt, fnt, col, tr_val in kicker_ops:
-            _draw_tracked_text(ld, (tx + 2, ty + 3), txt, fnt, (4, 8, 16, 230), tracking=tr_val)
-            _draw_tracked_text(ld, (tx, ty + 1), txt, fnt, (4, 8, 16, 145), tracking=tr_val)
+            _draw_tracked_text(ld, (tx + 1, ty + 2), txt, fnt, (4, 8, 16, 210), tracking=tr_val)
             _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
-        ld.rounded_rectangle([pad_x, by0, pad_x + bw_bar, max(by0 + 22, by1)], radius=3, fill=bullet_col)
+        _draw_pill_item_badge(ld, p_meta)
         for tx, ty, txt, fnt, col, tr_val in grp_ops:
-          _draw_tracked_text(ld, (tx + 2, ty + 3), txt, fnt, (4, 8, 16, 230), tracking=tr_val)
-          _draw_tracked_text(ld, (tx, ty + 1), txt, fnt, (4, 8, 16, 145), tracking=tr_val)
-          _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
+          if use_white_pills and col[0] < 40:
+            _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
+          else:
+            _draw_tracked_text(ld, (tx + 2, ty + 3), txt, fnt, (4, 8, 16, 230), tracking=tr_val)
+            _draw_tracked_text(ld, (tx, ty), txt, fnt, col, tracking=tr_val)
         lp = f"{reveal_layers_prefix}_lyr_{g_idx:02d}.png"
         lyr.save(lp)
         out_layers.append(lp)
@@ -1989,7 +2210,7 @@ def render_scroll_text_strip(
       if widget_kind == "DATA_BENTO" and len(v_stats) >= 3 and widget_y1 > 0:
         # Split 2-row Bento into Row 1 (red pill + top 2 tiles) and Row 2 (bottom 2 tiles) for per-3s interest
         w_top = max(0, widget_y1 - 4)
-        split_y = min(vh, widget_y1 + 48 + 104 + 6)
+        split_y = min(vh, widget_y1 + 54 + 130 + 6)
         w_lyr1 = Image.new("RGBA", (vw, vh), (0, 0, 0, 0))
         w_crop1 = strip.crop((0, w_top, vw, min(split_y, strip.height)))
         w_lyr1.paste(w_crop1, (0, w_top), w_crop1)
@@ -2152,7 +2373,8 @@ def animate_beat_clip_ffmpeg(
     mid_frames = 8
     mid_flip_dur = mid_frames / OUTPUT_FPS
     mid_dir = out_mp4 + "_midflip_frames"
-    build_transition_frames(opener_still_png, start_still, mid_dir, num_frames=mid_frames, style="ZOOM_DISSOLVE")
+    mid_dip = "DIP_BLUSH" if str(edition_slot).upper() == "PINK_BULLETIN" else ("DIP_INDIGO" if str(edition_slot).upper() == "OWLS_BOX" else "DIP_DARK")
+    build_transition_frames(opener_still_png, start_still, mid_dir, num_frames=mid_frames, style=mid_dip)
     mid_flip_mp4 = out_mp4 + "_midflip.mp4"
     subprocess.run(
         ["ffmpeg", "-y", "-framerate", str(OUTPUT_FPS), "-i", os.path.join(mid_dir, "flip_%03d.png"),
@@ -2164,20 +2386,20 @@ def animate_beat_clip_ffmpeg(
   m_mode = 1 if beat.get("beat_id") == "beat_00_cold_open" else (motion_idx % 4)
   if m_mode == 0:
     post_fx = (
-        f"scale=w='trunc({CANVAS_W}*(1+0.014*t/{hold_dur:.3f})/2)*2':"
-        f"h='trunc({CANVAS_H}*(1+0.014*t/{hold_dur:.3f})/2)*2':eval=frame,"
+        f"scale=w='trunc({CANVAS_W}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':"
+        f"h='trunc({CANVAS_H}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 1:
     post_fx = (
-        f"scale=w='trunc({CANVAS_W}*(1.014-0.014*t/{hold_dur:.3f})/2)*2':"
-        f"h='trunc({CANVAS_H}*(1.014-0.014*t/{hold_dur:.3f})/2)*2':eval=frame,"
+        f"scale=w='trunc({CANVAS_W}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':"
+        f"h='trunc({CANVAS_H}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 2:
-    post_fx = f"scale=1098:1952,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*min(1\\,t/{hold_dur:.3f})':y='(ih-{CANVAS_H})/2'"
+    post_fx = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*min(1\\,t/{hold_dur:.3f})':y='(ih-{CANVAS_H})/2'"
   else:
-    post_fx = f"scale=1098:1952,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-min(1\\,t/{hold_dur:.3f}))':y='(ih-{CANVAS_H})/2'"
+    post_fx = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-min(1\\,t/{hold_dur:.3f}))':y='(ih-{CANVAS_H})/2'"
 
   has_prefix = bool(flip_mp4 or opener_mp4)
   hold_mp4 = out_mp4 + "_hold.mp4" if has_prefix else out_mp4

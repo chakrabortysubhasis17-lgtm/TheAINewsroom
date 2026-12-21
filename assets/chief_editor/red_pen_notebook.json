@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21T07:56:30.061281+00:00",
+  "updated_at": "2026-12-21T12:31:15.148143+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -237,6 +237,39 @@
       "hit_count": 1,
       "first_seen": "2026-12-21_PINK_BULLETIN",
       "last_seen": "2026-12-21_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L022",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
+      "correction_rule": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L023",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict alignment between intro tease counts and top story segments.",
+      "correction_rule": "Maintain strict alignment between intro tease counts and top story segments.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_EVENING",
+      "last_seen": "2026-12-21_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L024",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Verify all regional meteorological data points before broadcast.",
+      "correction_rule": "Verify all regional meteorological data points before broadcast.",
+      "hit_count": 1,
+      "first_seen": "2026-12-21_EVENING",
+      "last_seen": "2026-12-21_EVENING",
       "status": "ACTIVE"
     }
   ]

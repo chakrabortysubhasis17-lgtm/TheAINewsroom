@@ -68,7 +68,7 @@ DEFAULT_PITCH = "+0Hz"
 
 CANVAS_W = 1080
 CANVAS_H = 1920
-SUBTITLE_MARGIN_V = 345
+SUBTITLE_MARGIN_V = 400
 
 
 def get_audio_duration(filepath: str) -> float:
@@ -985,7 +985,7 @@ def apply_critical_tts_guard(text: str) -> str:
   _phonetic_fixes = (
       (r"\bI-T-T\b", "I-I-T"),
       (r"\bDalal\s+Street\b", "Duh-laal Street"),
-      (r"\bOwl['’]s\s+Box\b", "Owls Box"),
+      (r"\bOwl['’]s\s+Box\b", "Aowlz Box"),
       (r"\bBengal\b", "Beng-gaul"),
       (r"\bAlipore\b", "Ali-pore"),
       (r"\bBarrackpore\b", "Barrack-pore"),
@@ -1032,6 +1032,14 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bQazi\b", "Kaa-zee"),
       (r"\bU-S\s+A-I\b", "U-S, A-I"),
       (r"\bBrisha\b", "Bree-sho"),
+      (r"\bGangasagar\b", "Gang-ga-sa-gar"),
+      (r"\bAkhilesh\b", "Uh-khee-laysh"),
+      (r"\bFrankie\s+Valli\b", "Frankie Val-ee"),
+      (r"\bValli\b", "Val-ee"),
+      (r"\bfalsetto\b", "fall-set-toe"),
+      (r"\bKasundi\b", "Kaa-shoon-dee"),
+      (r"\bSumit\b", "Soo-mit"),
+      (r"\brevellers?\b", "reh-vel-ers"),
   )
   # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
   spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
@@ -1714,14 +1722,14 @@ def format_ass_time(seconds: float) -> str:
 
 
 def write_ass_subtitles(
-    all_words: List[dict], out_ass_path: str, words_per_caption: int = 5, edition_slot: str = "MORNING"
+    all_words: List[dict], out_ass_path: str, words_per_caption: int = 4, edition_slot: str = "MORNING"
 ):
   slot_u = (edition_slot or "MORNING").upper()
   is_casual = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   font_name = "Outfit" if is_casual else "DM Sans"
-  font_size = 46 if is_casual else 45
-  letter_spacing = 1.2 if is_casual else 1.4
-  # BorderStyle=1 (borderless transparent text with crisp shadow), Alignment=1 (flush-left inside card dock), MarginR=144
+  font_size = 56 if is_casual else 55
+  letter_spacing = 0.8 if is_casual else 1.0
+  # Zone-C Safe Band (y~1440..1520, big crisp 56px captions below Bento & above FB bottom UI)
   header = f"""[Script Info]
 Title: AI Newsroom Broadcast Subtitles
 ScriptType: v4.00+
@@ -1732,7 +1740,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: NewsCap,{font_name},{font_size},&H00FFFFFF,&H0000D7FF,&H99060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,2.6,1.8,1,98,144,{SUBTITLE_MARGIN_V},1
+Style: NewsCap,{font_name},{font_size},&H00FFFFFF,&H0000D7FF,&H00060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,3.6,2.2,1,46,126,{SUBTITLE_MARGIN_V},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1768,7 +1776,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       end_t = min(grp[-1]["end"] + 0.30, chunks[idx + 1][0]["start"])
     else:
       end_t = grp[-1]["end"] + 0.25
-    caption_text = " ".join(item["word"] for item in grp).replace("{", "(").replace("}", ")")
+    _red_cap_re = re.compile(r"^(?:scam|looted|war|blast|dead|killed|fake|trap|avoid|bleeds|poison|danger|banned|fraud|heist|stop|fire|panic|wrong|riots?)$", re.I)
+    _blue_cap_re = re.compile(r"^(?:buy|save|savings|relief|win|won|fixed|free|safe|verify|clean|1930|100|cure|glow|smart|freehand)$", re.I)
+    styled_toks = []
+    for item in grp:
+      raw_tok = item["word"].replace("{", "(").replace("}", ")")
+      core_tok = raw_tok.strip(".,!?:;\"'—–-")
+      if _red_cap_re.match(core_tok):
+        styled_toks.append(f"{{\\c&H4834FF&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+      elif _blue_cap_re.match(core_tok):
+        styled_toks.append(f"{{\\c&HFFA82A&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+      elif re.search(r"(?:₹|\d+%|\d+/10|\d+°|crore|lakh)", raw_tok, re.I):
+        styled_toks.append(f"{{\\c&H22C6FA&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+      else:
+        styled_toks.append(raw_tok)
+    caption_text = " ".join(styled_toks)
     spk = grp[0].get("speaker", "")
     if spk and spk != "ANCHOR":
       c_hex = get_speaker_ass_color(spk)

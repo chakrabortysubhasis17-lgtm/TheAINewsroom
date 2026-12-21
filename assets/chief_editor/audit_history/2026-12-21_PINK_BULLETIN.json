@@ -2,11 +2,9 @@
   "edition_id": "2026-12-21_PINK_BULLETIN",
   "edition_slot": "PINK_BULLETIN",
   "final_verdict": "APPROVED",
-  "rounds": 3,
-  "elapsed_sec": 61.92,
+  "rounds": 1,
+  "elapsed_sec": 6.02,
   "scores": [
-    75,
-    85,
-    98
+    94
   ]
 }

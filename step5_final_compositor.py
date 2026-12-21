@@ -24,6 +24,7 @@ TOP_HEADER_PNG = os.path.join("build", "top_header.png")
 TWINKLE_DOT_PNG = os.path.join("build", "live_twinkle_dot.png")
 CHAPTER_FILL_PNG = os.path.join("build", "chapter_fill.png")
 CHAPTER_GRID_PNG = os.path.join("build", "chapter_grid.png")
+NOTIF_TOASTS_MOV = os.path.join("build", "notif_toasts.mov")
 
 OUTPUT_DIR = "output"
 
@@ -120,75 +121,37 @@ def _draw_centered_in_box(
 
 
 def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -> int:
-  """Modern 2026 borderless translucent header with pixel-perfect visual centering across all pills."""
-  img = Image.new("RGBA", (CANVAS_W, HEADER_H), (0, 0, 0, 0))
+  """2050s Floating Spatial HUD Pill (ultra-slim translucent island — zero 1980s full-width cable header!)."""
+  hud_h = 48
+  img = Image.new("RGBA", (CANVAS_W, hud_h), (0, 0, 0, 0))
   draw = ImageDraw.Draw(img)
-  slot_u = (edition_slot or "").upper()
-  is_evening = slot_u == "EVENING"
+  slot_u = (edition_slot or "MORNING").upper()
+  if slot_u == "PINK_BULLETIN":
+    bg_rgba, edge_rgba, accent_rgba = (52, 18, 38, 198), (255, 206, 228, 120), (236, 72, 138, 255)
+    label_txt = "THE AI NEWSROOM  •  PINK BULLETIN"
+  elif slot_u == "OWLS_BOX":
+    bg_rgba, edge_rgba, accent_rgba = (18, 14, 46, 202), (196, 152, 255, 120), (252, 198, 38, 255)
+    label_txt = "THE AI NEWSROOM  •  OWL'S BOX"
+  elif slot_u == "EVENING":
+    bg_rgba, edge_rgba, accent_rgba = (12, 24, 34, 198), (255, 196, 168, 110), (234, 88, 42, 255)
+    label_txt = "THE AI NEWSROOM  •  QUICK BITES"
+  else:
+    bg_rgba, edge_rgba, accent_rgba = (10, 20, 42, 198), (186, 214, 255, 110), (225, 29, 56, 255)
+    label_txt = "THE AI NEWSROOM  •  MORNING RISER"
 
-  hdr_fill = (12, 26, 34, 232) if is_evening else (10, 22, 46, 232)
-  pill_fill = (224, 78, 36, 255) if is_evening else (214, 26, 44, 255)
-  draw.rectangle([0, 0, CANVAS_W, HEADER_H], fill=hdr_fill)
-  draw.rectangle([0, HEADER_H - 2, CANVAS_W, HEADER_H], fill=(255, 255, 255, 36))
+  f_hud = load_font(20, bold=True)
+  bb = draw.textbbox((0, 0), label_txt, font=f_hud)
+  tw = bb[2] - bb[0]
+  pill_w = min(CANVAS_W - 96, tw + 74)
+  px1 = 48
+  px2 = px1 + pill_w
 
-  pill_y1, pill_y2 = 13, HEADER_H - 13
-  edge_pad = 28
+  draw.rounded_rectangle([px1, 2, px2, hud_h - 2], radius=22, fill=bg_rgba, outline=edge_rgba, width=1)
+  draw.line([(px1 + 22, 3), (px2 - 22, 3)], fill=(255, 255, 255, 85), width=1)
 
-  # Left: Sleek dark pill wordmark ("THE AI NEWSROOM")
-  font_brand = load_font(21, bold=True)
-  brand_txt = "THE AI NEWSROOM"
-  b_bb = draw.textbbox((0, 0), brand_txt, font=font_brand)
-  brand_w = (b_bb[2] - b_bb[0]) + 36
-  draw.rounded_rectangle(
-      [edge_pad, pill_y1, edge_pad + brand_w, pill_y2],
-      radius=24, fill=(22, 38, 68, 238), outline=(145, 180, 230, 95), width=2,
-  )
-  _draw_centered_in_box(draw, (edge_pad, pill_y1, edge_pad + brand_w, pill_y2), brand_txt, font_brand, (255, 255, 255, 255))
-
-  # Center-Left: Balanced DAILY pill with properly spaced pulsing dot (size=26)
-  live_x1 = edge_pad + brand_w + 12
-  font_daily = load_font(21, bold=True)
-  d_bb = draw.textbbox((0, 0), "DAILY", font=font_daily)
-  daily_tw = d_bb[2] - d_bb[0]
-  dot_x = live_x1 + 12
-  live_x2 = live_x1 + 42 + daily_tw + 18
-  draw.rounded_rectangle([live_x1, pill_y1, live_x2, pill_y2], radius=24, fill=pill_fill)
-  _draw_centered_in_box(draw, (live_x1 + 40, pill_y1, live_x2 - 12, pill_y2), "DAILY", font_daily, (255, 255, 255, 255))
-
-  # Right: Translucent frosted Show Name pill (symmetrical edge padding & dead-center text)
-  slot_txt = "QUICK EVENING BITES" if is_evening else "MORNING RISER"
-  font_slot = load_font(19 if len(slot_txt) > 15 else 21, bold=True)
-  s_bb = draw.textbbox((0, 0), slot_txt, font=font_slot)
-  slot_w = (s_bb[2] - s_bb[0]) + 38
-  slot_x2 = CANVAS_W - edge_pad
-  slot_x1 = slot_x2 - slot_w
-  draw.rounded_rectangle(
-      [slot_x1, pill_y1, slot_x2, pill_y2],
-      radius=24, fill=(255, 255, 255, 36), outline=(255, 255, 255, 80), width=1,
-  )
-  _draw_centered_in_box(draw, (slot_x1, pill_y1, slot_x2, pill_y2), slot_txt, font_slot, (246, 250, 255, 255))
-
-  # Center: Bulletin topic title dead-centered between DAILY and Show Name pills
-  gap_x1 = live_x2 + 16
-  gap_x2 = slot_x1 - 16
-  max_title_w = gap_x2 - gap_x1
-  clean_title = re.sub(
-      r"^(?:MORNING|EVENING|NIGHTLY|AFTERNOON)\s+(?:BRIEFING|EDITION|NEWS|BULLETIN|RISER)\s*[:|\-–—]\s*",
-      "",
-      bulletin_title.upper(),
-  ).strip()
-  if max_title_w > 130 and clean_title:
-    t_size = 20
-    font_title = load_font(t_size, bold=True)
-    while t_size > 16 and draw.textlength(clean_title, font=font_title) > max_title_w:
-      t_size -= 1
-      font_title = load_font(t_size, bold=True)
-    if draw.textlength(clean_title, font=font_title) > max_title_w:
-      words = clean_title.split()
-      while len(words) > 2 and draw.textlength(" ".join(words) + "...", font=font_title) > max_title_w:
-        words.pop()
-      clean_title = " ".join(words).rstrip(",:-") + "..."
-    _draw_centered_in_box(draw, (gap_x1, pill_y1, gap_x2, pill_y2), clean_title, font_title, (226, 238, 252, 238))
+  dot_x = px1 + 14
+  draw.ellipse([dot_x + 4, (hud_h - 14) // 2, dot_x + 18, (hud_h + 14) // 2], fill=accent_rgba)
+  _draw_centered_in_box(draw, (px1 + 38, 2, px2 - 14, hud_h - 2), label_txt, f_hud, (246, 250, 255, 248))
 
   img.save(out_png)
   return dot_x
@@ -641,6 +604,105 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
   return single_width
 
 
+def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_mov: str) -> bool:
+  """Builds sleek 2050s top-right corner spatial notification toasts (488x68 RGBA, 5.5s on / 2.5s quiet)."""
+  slot_u = (edition_slot or "").upper()
+  if slot_u not in ("MORNING", "EVENING"):
+    return False
+  cleaned = []
+  for h in (headlines or []):
+    safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h or ""))
+    safe_h = re.sub(r"\s+", " ", safe_h).strip()
+    if len(safe_h) >= 12:
+      cleaned.append(safe_h)
+  if not cleaned:
+    return False
+
+  tw_box, th_box = 488, 68
+  work_dir = os.path.join("build", "notif_toasts")
+  os.makedirs(work_dir, exist_ok=True)
+
+  bg_rgba = (12, 24, 34, 218) if slot_u == "EVENING" else (10, 20, 42, 218)
+  dot_rgba = (234, 88, 42, 255) if slot_u == "EVENING" else (225, 29, 56, 255)
+  edge_rgba = (255, 206, 178, 125) if slot_u == "EVENING" else (186, 214, 255, 125)
+  f_tag = load_font(13, bold=True)
+  f_txt = load_font(17, bold=True)
+
+  blank_png = os.path.abspath(os.path.join(work_dir, "blank.png"))
+  Image.new("RGBA", (tw_box, th_box), (0, 0, 0, 0)).save(blank_png)
+  gap_mov = os.path.abspath(os.path.join(work_dir, "gap.mov"))
+  subprocess.run(
+      [
+          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+          "-loop", "1", "-framerate", "30", "-t", "2.500", "-i", blank_png,
+          "-c:v", "png", "-pix_fmt", "rgba", gap_mov,
+      ],
+      check=True,
+  )
+
+  part_movs = [gap_mov]
+  for idx, raw_hl in enumerate(cleaned[:14]):
+    img = Image.new("RGBA", (tw_box, th_box), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([1, 1, tw_box - 2, th_box - 2], radius=16, fill=bg_rgba, outline=edge_rgba, width=1)
+    d.line([(18, 2), (tw_box - 18, 2)], fill=(255, 255, 255, 80), width=1)
+    # Tiny glowing notification dot + micro FLASH header
+    d.ellipse([12, 10, 20, 18], fill=dot_rgba)
+    d.text((25, 6), "FLASH UPDATE", font=f_tag, fill=(250, 206, 72, 245))
+
+    # Clean 2-line sentence-case wrap so it reads like a crisp phone notification
+    disp_txt = raw_hl[0].upper() + raw_hl[1:].lower() if raw_hl.isupper() else raw_hl
+    words, lines, curr = disp_txt.split(), [], []
+    max_lw = tw_box - 30
+    for w in words:
+      test = " ".join(curr + [w])
+      if d.textlength(test, font=f_txt) <= max_lw:
+        curr.append(w)
+      else:
+        if curr:
+          lines.append(" ".join(curr))
+        curr = [w]
+        if len(lines) >= 2:
+          break
+    if curr and len(lines) < 2:
+      lines.append(" ".join(curr))
+    if len(lines) == 2 and d.textlength(lines[1], font=f_txt) > max_lw:
+      ws2 = lines[1].split()
+      while len(ws2) > 1 and d.textlength(" ".join(ws2) + "...", font=f_txt) > max_lw:
+        ws2.pop()
+      lines[1] = " ".join(ws2).rstrip(",:-") + "..."
+
+    ty = 23 if len(lines) == 2 else 30
+    for ln in lines[:2]:
+      d.text((14, ty), ln, font=f_txt, fill=(248, 251, 255, 252))
+      ty += 20
+
+    t_png = os.path.abspath(os.path.join(work_dir, f"toast_{idx:02d}.png"))
+    t_mov = os.path.abspath(os.path.join(work_dir, f"toast_{idx:02d}.mov"))
+    img.save(t_png)
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-loop", "1", "-framerate", "30", "-t", "5.500", "-i", t_png,
+            "-vf", "format=rgba,fade=t=in:st=0:d=0.35:alpha=1,fade=t=out:st=5.15:d=0.35:alpha=1",
+            "-c:v", "png", "-pix_fmt", "rgba", t_mov,
+        ],
+        check=True,
+    )
+    part_movs.extend([t_mov, gap_mov])
+
+  c_txt = os.path.join(work_dir, "concat_toasts.txt")
+  with open(c_txt, "w", encoding="utf-8") as cf:
+    for pm in part_movs:
+      cf.write(f"file '{pm.replace(chr(92), '/')}'\n")
+  subprocess.run(
+      ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_txt, "-c", "copy", os.path.abspath(out_mov)],
+      check=True,
+  )
+  print(f"[Step 5A | Top-Right Notifications] Built {len(cleaned[:14])} spatial toast notifications -> {out_mov}", flush=True)
+  return os.path.isfile(out_mov) and os.path.getsize(out_mov) > 1000
+
+
 def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
   """Assembles a beat-synced multi-mood BGM bed from root MP3 stems."""
   os.makedirs(BGM_SEGMENTS_DIR, exist_ok=True)
@@ -724,7 +786,6 @@ def render_final_broadcast():
   final_reel_mp4 = os.path.join(OUTPUT_DIR, f"{edition_id}_reel.mp4")
 
   slot_u = edition_slot.upper()
-  is_tickerless = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   build_chapter_progress_pngs(timeline, edition_slot, CHAPTER_FILL_PNG, CHAPTER_GRID_PNG)
 
   print("Step 5B: Assembling timeline-synced situational BGM & micro-SFX tracks...")
@@ -740,61 +801,51 @@ def render_final_broadcast():
   intro_end_str = f"{intro_end_sec:.3f}"
   after_intro = f"gte(t\\,{intro_end_str})"
 
-  if is_tickerless:
-    print(f"Step 5A: {edition_slot} full-height tickerless mode (chapter bar + clean subtitles only)...", flush=True)
-    # Inputs: 0=raw_mp4, 1=voice, 2=chap_fill, 3=chap_grid, [4=bgm], [4/5=sfx]
-    cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
-        "-i", os.path.abspath(RAW_STUDIO_MP4),
-        "-i", os.path.abspath(MASTER_AUDIO_MP3),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
-    ]
-    voice_idx = 1
-    next_idx = 4
-    video_chain = (
-        f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-        f"[0:v]{sub_filter},drawbox=x=0:y=64:w=1080:h=6:color=#0F172A@0.55:t=fill:enable='{after_intro}'[v_sub];"
-        f"[v_sub][2:v]overlay=x='-1080+1080*t/{dur_str}':y=64:shortest=1:enable='{after_intro}'[v_b2];"
-        f"[v_b2][3:v]overlay=x=0:y=64:shortest=1:enable='{after_intro}'[v_out];"
-    )
-  else:
-    print(f"Step 5A: Building modern borderless {edition_slot} header, slim HIGHLIGHTS ticker & chapter bar...", flush=True)
-    dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
-    build_twinkle_dot_png(TWINKLE_DOT_PNG)
-    build_ticker_badge_png(TICKER_BADGE_PNG, label="HIGHLIGHTS", edition_slot=edition_slot)
-    strip_width = build_ticker_strip(ticker_headlines, TICKER_PNG)
-    x_expr = f"-mod(max(0\\,t-{intro_end_str})*{TICKER_SPEED_PX_SEC}\\, {strip_width})"
-    ticker_hex = "#0C222C@0.92" if slot_u == "EVENING" else "#0E1C36@0.92"
+  print(f"Step 5A: 2050s Spatial Full-Bleed HUD + Top-Right Notifications for {edition_slot}...", flush=True)
+  dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
+  build_twinkle_dot_png(TWINKLE_DOT_PNG)
+  has_notif = build_notification_ticker_mov(ticker_headlines, edition_slot, NOTIF_TOASTS_MOV)
+  hud_y = 152
+  bar_y = 138
 
-    # Inputs: 0=raw_mp4, 1=hdr, 2=dot, 3=ticker, 4=badge, 5=voice, 6=chap_fill, 7=chap_grid, [8=bgm], [8/9=sfx]
-    cmd = [
-        "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
-        "-i", os.path.abspath(RAW_STUDIO_MP4),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TICKER_BADGE_PNG),
-        "-i", os.path.abspath(MASTER_AUDIO_MP3),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
-        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
-    ]
-    voice_idx = 5
-    next_idx = 8
-    video_chain = (
-        f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
-        f"[0:v]{sub_filter}[v_sub];"
-        f"[v_sub][1:v]overlay=x=0:y={HEADER_Y}:shortest=1:enable='{after_intro}'[v_hdr];"
-        f"[2:v]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.58+0.42*sin(2*PI*0.8*T))'[dot_pulse];"
-        f"[v_hdr][dot_pulse]overlay=x={dot_x}:y={HEADER_Y + (HEADER_H - 26) // 2}:shortest=1:enable='{after_intro}'[v_dot];"
-        f"[v_dot]drawbox=x=0:y={TICKER_Y}:w=1080:h={TICKER_H}:color={ticker_hex}:t=fill:enable='{after_intro}',"
-        f"drawbox=x=0:y=206:w=1080:h=6:color=#0F172A@0.80:t=fill:enable='{after_intro}'[v_bar];"
-        f"[3:v]crop=w={strip_width + 856}:h={TICKER_H}:x=0:y=0[tk_trim];"
-        f"[v_bar][tk_trim]overlay=x='224{x_expr}':y={TICKER_Y}:shortest=1:enable='{after_intro}'[v_scroll];"
-        f"[v_scroll][4:v]overlay=x=0:y={TICKER_Y}:shortest=1:enable='{after_intro}'[v_b1];"
-        f"[v_b1][6:v]overlay=x='-1080+1080*t/{dur_str}':y=206:shortest=1:enable='{after_intro}'[v_b2];"
-        f"[v_b2][7:v]overlay=x=0:y=206:shortest=1:enable='{after_intro}'[v_out];"
-    )
+  # Inputs: 0=raw_mp4, 1=voice, 2=hud_pill, 3=twinkle_dot, 4=chap_fill, 5=chap_grid, [6=notif], [bgm], [sfx]
+  cmd = [
+      "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
+      "-i", os.path.abspath(RAW_STUDIO_MP4),
+      "-i", os.path.abspath(MASTER_AUDIO_MP3),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
+      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
+  ]
+  voice_idx = 1
+  next_idx = 6
+  notif_idx = None
+  if has_notif:
+    notif_idx = next_idx
+    cmd.extend(["-stream_loop", "-1", "-t", dur_str, "-i", os.path.abspath(NOTIF_TOASTS_MOV)])
+    next_idx += 1
+
+  last_v_tag = "[v_bar_done]" if notif_idx is not None else "[v_out]"
+  notif_chain = (
+      f"[{notif_idx}:v]format=rgba[nt_rgba];"
+      f"[v_bar_done][nt_rgba]overlay=x=548:y=148:shortest=1:enable='{after_intro}'[v_out];"
+      if notif_idx is not None
+      else ""
+  )
+  video_chain = (
+      f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
+      f"[0:v]{sub_filter},drawbox=x=0:y={bar_y}:w=1080:h=6:color=#0F172A@0.55:t=fill:enable='{after_intro}'[v_sub];"
+      f"[2:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[hud_fade];"
+      f"[v_sub][hud_fade]overlay=x=0:y={hud_y}:shortest=1:enable='{after_intro}'[v_hud];"
+      f"[3:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.55+0.45*sin(2*PI*0.8*T))'[dot_pulse];"
+      f"[v_hud][dot_pulse]overlay=x={dot_x - 2}:y={hud_y + 11}:shortest=1:enable='{after_intro}'[v_dot];"
+      f"[4:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[cf_fade];"
+      f"[v_dot][cf_fade]overlay=x='-1080+1080*t/{dur_str}':y={bar_y}:shortest=1:enable='{after_intro}'[v_b2];"
+      f"[5:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[cg_fade];"
+      f"[v_b2][cg_fade]overlay=x=0:y={bar_y}:shortest=1:enable='{after_intro}'{last_v_tag};"
+      f"{notif_chain}"
+  )
 
   bgm_idx = None
   sfx_idx = None

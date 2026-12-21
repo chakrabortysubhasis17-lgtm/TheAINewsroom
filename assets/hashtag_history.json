@@ -133,6 +133,40 @@
         "#SaltLakeStadium",
         "#Darjeeling"
       ]
+    },
+    {
+      "date": "2026-12-21",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#SmitaPandey",
+        "#LakeClub",
+        "#GangasagarMela",
+        "#Titan"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "slot": "EVENING",
+      "tags": [
+        "#kolkatanews",
+        "#WestBengalNews",
+        "#IndiaNews",
+        "#WorldNews",
+        "#sharemarket",
+        "#goldrate",
+        "#kolkataweatherupdate",
+        "#SmitaPandey",
+        "#LakeClub",
+        "#SuvenduAdhikari",
+        "#AkhileshYadav"
+      ]
     }
   ],
   "OWLS": [

@@ -3121,7 +3121,12 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           if buys:
             t1_parts.append(f"Watch {b_sym_spoken} as a buy on dips near rupees {buys[0]['buy_zone_inr']}")
           if avoids:
-            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only. Before we go, one quick question for you.")
+            mkt_handoff = (
+                "Now let's check today's Kolkata gold rates."
+                if str(edition_slot).upper() == "EVENING"
+                else "Before we go, one quick question for you."
+            )
+            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only. {mkt_handoff}")
           t1_line = " ".join(t1_parts).strip()
           if t1_line and b.get("dialogue_turns"):
             b["dialogue_turns"] = [
@@ -3176,9 +3181,14 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
               f"Shopping for winter wedding jewellery in Kolkata? 24K gold sits at ₹{_fmt_inr_b(g24)} "
               f"and 22K at ₹{_fmt_inr_b(g22)} per 10 grams—with silver at ₹{_fmt_inr_b(sil)} a kilo."
           )
+          bul_handoff = (
+              "Next, check tonight's Kolkata chill and dinner."
+              if str(edition_slot).upper() == "EVENING"
+              else "Now let's check Dalal Street."
+          )
           t1_b = (
               f"Platinum stands at ₹{_fmt_inr_b(pt10)} per 10 grams... while 1-carat diamonds start near ₹{_fmt_inr_b(dm_base)} "
-              f"base, with lab-grown near ₹35,000 to ₹55,000 depending on the 4Cs—plus 3% GST and making charges. Now let's check Dalal Street."
+              f"base, with lab-grown near ₹35,000 to ₹55,000 depending on the 4Cs—plus 3% GST and making charges. {bul_handoff}"
           )
           b["dialogue_turns"] = [
               {"speaker": "ANANYA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t0_b},
