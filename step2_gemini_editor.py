@@ -17,6 +17,11 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 import requests
+from requests.adapters import HTTPAdapter
+
+_ED_HTTP = requests.Session()
+_ED_HTTP.mount("https://", HTTPAdapter(pool_connections=24, pool_maxsize=24))
+_ED_HTTP.mount("http://", HTTPAdapter(pool_connections=24, pool_maxsize=24))
 
 from evergreen_rotation import (
     build_rotation_and_ban_prompt,
@@ -100,38 +105,38 @@ EDITION_CONFIG = {
     "MORNING": {
         "show_name": "MORNING RISER",
         "mode": "NEWS",
-        "max_seconds": 760,
+        "max_seconds": 900,
         "news_count": 8,
-        "word_min": 1580,
-        "word_max": 1780,
-        "bonus_label": "1:30 Headlines Mini-Reel + 7.5m Deep Top 8 News + 2m Panchang & 12-Rashi + 1.5m Weather/1-Hr Tour, Occasion Gold & Buy/Avoid Stocks",
+        "word_min": 1150,
+        "word_max": 1850,
+        "bonus_label": "Compact 35s Headlines Teaser + Elastic 1-5 Slide Deep Top 8 News + Crisp 12-Rashi + Weather, Occasion Gold & Dalal Street",
     },
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
         "mode": "PINK_F2F",
-        "max_seconds": 880,
+        "max_seconds": 900,
         "news_count": 8,
-        "word_min": 1560,
-        "word_max": 1780,
-        "bonus_label": "1:30 Highlights Mini-Reel + Intimate 2-Sister Afternoon Gathering (Elder Nandini ~35 & Younger Sohini 20s + Optional Global Guest) across all 8 pillars",
+        "word_min": 1100,
+        "word_max": 1800,
+        "bonus_label": "Compact 35s Highlights Teaser + Elastic 2-Sister Afternoon Gathering (Nandini & Sohini + Optional Global Guest) across 8 pillars",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
         "mode": "NEWS",
-        "max_seconds": 615,
+        "max_seconds": 900,
         "news_count": 5,
-        "word_min": 1170,
-        "word_max": 1350,
-        "bonus_label": "1:30 Headlines Mini-Reel + 5m Deep Top 5 News + 1m Closing Bell & Kolkata Gold/Silver + 1.2m Bengal & India Weather + 0.8m Comfort Dinner & Tomorrow Watchlist",
+        "word_min": 950,
+        "word_max": 1650,
+        "bonus_label": "Compact 35s Headlines Teaser + Elastic 1-5 Slide Top 5 News + Closing Bell & Gold + Weather, 20-Min Dinner & Watchlist",
     },
     "OWLS_BOX": {
         "show_name": "OWL'S BOX",
         "mode": "OWLS_ADDA",
-        "max_seconds": 790,
+        "max_seconds": 900,
         "news_count": 6,
-        "word_min": 1380,
-        "word_max": 1560,
-        "bonus_label": "1:30 Highlights Mini-Reel + After-Work 4-Friend Hangout for Everyone Awake (Shreya, Koel, Mohua & Riya — No Global Guest) across all 6 pillars",
+        "word_min": 1000,
+        "word_max": 1700,
+        "bonus_label": "Compact 35s Highlights Teaser + Elastic 4-Friend After-Work Hangout (Shreya, Koel, Mohua & Riya — No Global Guest) across 6 pillars",
     },
 }
 
@@ -290,11 +295,14 @@ def fetch_topic_headlines(keywords: List[str], db_path: str = DB_PATH, limit: in
 def fetch_yahoo_quote(symbol: str) -> dict:
   try:
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=2d"
-    resp = requests.get(
+    r = _ED_HTTP.get(
         url,
         headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-        timeout=6,
-    ).json()
+        timeout=(4, 7),
+    )
+    if r.status_code != 200:
+      return {}
+    resp = r.json()
     meta = resp["chart"]["result"][0]["meta"]
     price = float(meta.get("regularMarketPrice", 0))
     prev = float(meta.get("chartPreviousClose", price) or price)
@@ -312,28 +320,28 @@ def fetch_yahoo_quote(symbol: str) -> dict:
 
 
 def fetch_live_nse_movers() -> dict:
-  """Fetches Nifty/BankNifty + scans 20 Nifty 50 stocks to extract today's top gainers & losers."""
-  print("[Step 2 | Markets] Fetching live Nifty 50, Sensex, Bank Nifty & India VIX...", flush=True)
-  indices = {
-      "NIFTY_50": fetch_yahoo_quote("%5ENSEI"),
-      "SENSEX": fetch_yahoo_quote("%5EBSESN"),
-      "BANK_NIFTY": fetch_yahoo_quote("%5ENSEBANK"),
-      "INDIA_VIX": fetch_yahoo_quote("%5EINDIAVIX"),
-  }
+  """Fetches Nifty/BankNifty + scans 20 Nifty 50 stocks in parallel to extract today's top gainers & losers."""
+  from concurrent.futures import ThreadPoolExecutor
+
+  print("[Step 2 | Markets] Fetching live Nifty 50, Sensex, Bank Nifty, India VIX & 20 stocks in parallel...", flush=True)
+  idx_syms = [
+      ("NIFTY_50", "%5ENSEI"),
+      ("SENSEX", "%5EBSESN"),
+      ("BANK_NIFTY", "%5ENSEBANK"),
+      ("INDIA_VIX", "%5EINDIAVIX"),
+  ]
   basket = [
       "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS",
       "SBIN.NS", "BHARTIARTL.NS", "ITC.NS", "LT.NS", "AXISBANK.NS",
       "KOTAKBANK.NS", "SUNPHARMA.NS", "MARUTI.NS", "TATAMOTORS.NS", "NTPC.NS",
       "ONGC.NS", "TITAN.NS", "BAJFINANCE.NS", "WIPRO.NS", "ADANIENT.NS",
   ]
-  print(f"[Step 2 | Markets] Scanning {len(basket)} Nifty 50 stocks for top gainers/losers...", flush=True)
-  quotes = []
-  for s_idx, sym in enumerate(basket, start=1):
-    q = fetch_yahoo_quote(sym)
-    if q and q.get("price"):
-      quotes.append(q)
-    if s_idx % 5 == 0 or s_idx == len(basket):
-      print(f"[Step 2 | Markets] Scanned {s_idx}/{len(basket)} stocks ({len(quotes)} priced)", flush=True)
+  with ThreadPoolExecutor(max_workers=6) as m_pool:
+    idx_res = list(m_pool.map(lambda pair: (pair[0], fetch_yahoo_quote(pair[1])), idx_syms))
+    stock_res = list(m_pool.map(fetch_yahoo_quote, basket))
+  indices = dict(idx_res)
+  quotes = [q for q in stock_res if q and q.get("price")]
+  print(f"[Step 2 | Markets] Priced {len(quotes)}/{len(basket)} Nifty 50 stocks cleanly.", flush=True)
   quotes.sort(key=lambda x: x.get("change_pct", 0), reverse=True)
   top_gainers = quotes[:4]
   top_losers = list(reversed(quotes[-4:])) if len(quotes) >= 4 else []
@@ -647,10 +655,10 @@ def fetch_article_lead(url: str) -> str:
   if not url or "#" in url or not url.startswith("http"):
     return ""
   try:
-    resp = requests.get(
+    resp = _ED_HTTP.get(
         url,
         headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0"},
-        timeout=7,
+        timeout=(4, 7),
     )
     if resp.status_code != 200:
       return ""
@@ -726,7 +734,7 @@ def _discover_external_story_sources(
     if len(discovered) >= max_extra:
       break
     try:
-      resp = requests.get(furl, headers=hdrs, timeout=8)
+      resp = _ED_HTTP.get(furl, headers=hdrs, timeout=(4, 8))
       if resp.status_code != 200:
         continue
       parsed = feedparser.parse(resp.content)
@@ -931,7 +939,7 @@ def enrich_winners_with_full_articles(stories: List[dict], db_path: str = DB_PAT
     if "news.google.com/" in url:
       return url, ""
     try:
-      resp = requests.get(url, headers=hdrs, timeout=9, allow_redirects=True)
+      resp = _ED_HTTP.get(url, headers=hdrs, timeout=(4, 9), allow_redirects=True)
       if resp.status_code == 200:
         return url, _extract_full_paragraphs(resp.text)
     except Exception:
@@ -1218,6 +1226,34 @@ class PrioritizedSlate(BaseModel):
   ticker_items: List[TickerItem]
 
 
+class MasterSegmentPlan(BaseModel):
+  story_rank: int
+  planned_slides: int = Field(
+      description="Exact slides earned by verified information density: 1-2 for sleek/short items, 3 for standard multi-angle, 4-5 for deep multi-thread or bundled related news."
+  )
+  target_words: int = Field(
+      description="Tight spoken word budget for this segment based strictly on real information depth (e.g. 55-85w for 1-2 slides, 95-135w for 3 slides, 145-215w for 4-5 slides)."
+  )
+  transition_style: str = Field(
+      description="Strictly one of: VISUAL_SFX_SNAP (clean punchy stop, zero fake glue), BATON_CUT (3-5 word contrast handoff), or ROOM_CALLBACK (1-line cozy link)."
+  )
+  editorial_rationale: str = Field(
+      description="Concise 6-14 word justification for why this segment earned this exact slide count."
+  )
+
+
+class MasterShowPlan(BaseModel):
+  planned_total_minutes: float = Field(
+      description="Whole-show planned runtime in minutes: ideally 8.0 to 12.0, strictly <= 15.0."
+  )
+  intro_target_words: int = Field(
+      description="Compact curiosity-only intro word budget (65 to 110 words total; 7-11 words per card, zero spoilers)."
+  )
+  segments: List[MasterSegmentPlan] = Field(
+      description="One tailored allocation for EVERY segment in the episode (never divide equally)."
+  )
+
+
 # --- STAGE 2 SCHEMA: Gemini Call 2 (Articulation, Multi-Voice Dialogue, Emotion & BGM Direction) ---
 class DialogueTurn(BaseModel):
   speaker: str = Field(
@@ -1485,10 +1521,10 @@ class StudiedResearchBrief(BaseModel):
 
 class SingleDeepStoryOutput(BaseModel):
   studied_research_brief: StudiedResearchBrief = Field(
-      description="BBC-depth 5-layer research dossier extracted from ALL provided unshortened multi-source articles."
+      description="Deep multi-perspective research dossier extracted from ALL provided unshortened multi-source articles."
   )
   story_package: MainStoryPackage = Field(
-      description="Strictly 1 deep news story articulated into max 3 slides in plain local Kolkata/Indian English (ANANYA + MEERA)."
+      description="Strictly 1 news story articulated into the planned 1 to 5 elastic slides in compact, conversational Kolkata/Indian English (ANANYA + MEERA)."
   )
 
 
@@ -1959,7 +1995,7 @@ def pick_randomized_pivots(seed_key: str, count: int = 3, exclude: Optional[set[
 
 
 def pick_save_checkpoint_line(slot: str, edition_id: str, topics_text: str) -> str:
-  return "Save this reel, we have more."
+  return "Follow The AI Newsroom, we have more."
 
 
 EXPRESSIVE_PUNCTUATION_RULE = """
@@ -2956,7 +2992,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     if b.get("visual_stats"):
       _dead_bento_re = re.compile(
           r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE)\b|"
-          r"ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN)",
+          r"ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN|"
+          r"HITS\s*:\s*MULTIPLE\b|LEGACY\s*:\s*(?:ETERNAL|TIMELESS)\b|IMPACT\s*:\s*(?:HUGE|MASSIVE)\b)",
           re.I,
       )
       clean_vs = [
@@ -3116,22 +3153,24 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             open_lbl = "In morning Dalal Street trade, Nifty sits near"
           else:
             open_lbl = "Dalal Street closed with Nifty at"
-          t0_line = f"{open_lbl} {nifty_str} points."
+          t0_line = f"{open_lbl} {nifty_str} points—so where's the smart money watching?"
           t1_parts = []
           if buys:
-            t1_parts.append(f"Watch {b_sym_spoken} as a buy on dips near rupees {buys[0]['buy_zone_inr']}")
+            b_zone_str = f"₹{float(buys[0]['buy_zone_inr']):,.1f}"
+            t1_parts.append(f"Track {b_sym_spoken} as a buy on dips near {b_zone_str}")
           if avoids:
+            a_px_str = f"₹{float(avoids[0]['current_price_inr']):,.1f}"
             mkt_handoff = (
                 "Now let's check today's Kolkata gold rates."
                 if str(edition_slot).upper() == "EVENING"
                 else "Before we go, one quick question for you."
             )
-            t1_parts.append(f"and avoid {a_sym_spoken} around rupees {avoids[0]['current_price_inr']}, for educational study only. {mkt_handoff}")
+            t1_parts.append(f"and avoid chasing {a_sym_spoken} around {a_px_str}—for educational study only. {mkt_handoff}")
           t1_line = " ".join(t1_parts).strip()
           if t1_line and b.get("dialogue_turns"):
             b["dialogue_turns"] = [
                 {"speaker": "ANANYA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t0_line},
-                {"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "TENSE_URGENT", "line": t1_line},
+                {"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "COZY_INTIMATE", "line": t1_line},
             ]
             b["narration"] = f"{t0_line} {t1_line}"
       elif eff_reg == "BULLION" and bull_data:
@@ -3427,7 +3466,7 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
     }
     instructions = """
 ### ADDITIONAL MORNING SEGMENTS (+3.2 MINUTES AFTER TOP 8 NEWS — PRACTICAL MIDDLE-CLASS UTILITY):
-9. **Segment #9 — Panchang & Exciting Daily Rashifal for All 12 Signs (~1.8 mins / ~225–250 words | `region: "ASTROLOGY"`, `category: "DAILY RASHIFAL"`, `source_article_id: "SPECIAL_ASTROLOGY"`):**
+9. **Segment #9 — Compact Panchang & Daily Rashifal for All 12 Signs (~40–50s / ~120–150 words | `region: "ASTROLOGY"`, `category: "DAILY RASHIFAL"`, `source_article_id: "SPECIAL_ASTROLOGY"`):**
    - Persona: **Sharp, Relatable Life Coach & Astrologer** (`emotion: "COZY_INTIMATE"`, `voice_rate: "+0%"`, `voice_pitch: "+0Hz"`, `bgm_mood: "CULINARY_LIFESTYLE"`).
    - **ZERO greetings or robotic transitions** (NEVER say *"Good morning everyone"*, *"Welcome to your daily cosmic briefing"*, *"Continuing our 12 sign forecast"*, or *"Moving forward with celestial alignments"* — this plays 9 minutes into the show!).
    - Make every sign exciting and practical—give **1 smart win to grab** or **1 trap to dodge** today (money, boss/office, family, or travel).
@@ -3436,8 +3475,8 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
      - Beat 2 (`STAT_CALLOUT`, `hero_stat: "12 RASHI GUIDE"`): **Karkat (Cancer)**, **Singha (Leo)**, **Kanya (Virgo)**
      - Beat 3 (`IMPACT_CARD`): **Tula (Libra)**, **Vrishchik (Scorpio)**, **Dhanu (Sagittarius)**
      - Beat 4 (`IMPACT_CARD`): **Makar (Capricorn)**, **Kumbha (Aquarius)**, **Meen (Pisces)** + 1 fun practical question.
-10. **Segment #10 — Weather Life-Impact & 1-Hr Weekend Tour, Occasion Gold Strategy & Dalal Street Buy/Sell Calls (~1.8 mins / ~205–235 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
-   - Emit **3 crisp, high-utility beats** (**68–80 words per beat**):
+10. **Segment #10 — Compact Weather, Occasion Gold & Dalal Street Calls (~1.1 mins / ~145–175 words | `region: "WEATHER"`, `category: "WEATHER, GOLD & STOCKS"`, `source_article_id: "SPECIAL_WEATHER"`):**
+   - Emit **3 tight, zero-fluff beats** (**45–58 words per beat**, 2 snappy alternating turns each — ZERO mid-video greetings like *"Good morning Kolkata"* or warm-up filler!):
      - Beat 1 (`HOOK_CARD`, `emotion: "COZY_INTIMATE"`): **Min/Max Chill Life-Impact, Kolkata 4 Zones, Hills & 1-Hr Escape** — Say **"this morning"** (NEVER say *"wakes up to a chill tonight"* on a morning show!). Use ONLY `last_night_or_tonight_chill_min_c` for the morning chill and `today_afternoon_warm_max_c` for afternoon warmth. **MANDATORY SPOKEN KOLKATA 4-ZONE READOUT:** Explicitly speak **ALL 4 Kolkata zones** (**Alipore, Dum Dum, Salt Lake, and Behala**) with their exact morning min °C AND today's afternoon max °C (group matching zones crisply so it flows naturally, e.g. *"Alipore and Behala start at X°C, Dum Dum and Salt Lake at Y°C, warming to Z°C this afternoon"*), then highlight 2–3 key Bengal/hill/metro contrasts (like Darjeeling, Shantiniketan, Delhi/Mumbai) + pitch 1 trending 1-hour getaway from `weekend_1hr_tours` (starting after mist clears around 8:30 AM).
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold, Silver, Platinum & Diamond Utility** — Cite exact Kolkata 24K/22K Gold per 10g, Silver per kg, Platinum per 10g, and 1-carat Diamond (studded base rate + brief note that certified natural solitaires run ₹2.6–3.8 lakh while IGI lab-grown starts near ₹35–55K depending on the 4Cs), driven through `upcoming_gold_occasion` in warm local talk + jeweller 3% GST & making-charges reminder.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
@@ -3517,7 +3556,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_WEATHER`:** Adapt warmly to whichever broad category was drawn today (skincare, haircare, grooming, intimate/urinary/nipple care, relationships/breakups, or home living) using the prioritized meat from `SOURCE BRIEFS`!
    - **BODY & INTIMATE CARE SAFETY RULE (WHEN APPLICABLE):** Keep sisterly tone compassionate, shame-free, and Reels-safe. Stick strictly to medically vetted external/practical care and calmly advise consulting a gynaecologist for persistent burning, itching, pain, discharge changes, or lumps.
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`, **80–95 words across 6 turns**): Unpack the core problem and practical Kolkata/home-first steps inside `todays_story_situation`, weaving Kolkata's live weather only where natural.
-   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, drop the crisp cue `"Save this reel, we have more."` on the final turn, and bridge smoothly into Segment #2.
+   - Beat 2 (`IMPACT_CARD`, `EMPATHETIC_SOFT`, **80–90 words across 6 turns**): Call out one common mistake tied to today's drawn category, give an actionable fix, and end with a clean standalone final turn: `"Follow The AI Newsroom, we have more."` (never mash it mid-sentence into Segment #2!).
 
 2. **Segment #2 — Fashion, Fit & Styling (`region: "FASHION"`, `category: "FASHION & STYLING"`, `source_article_id: "SPECIAL_FASHION"` | 2 beats, ~175–200 words total):**
    - Do NOT repeat any `"Save this reel"` line here — launch straight into Segment #2's hook.
@@ -3608,7 +3647,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
    - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
    - **Beat 1 — CINEMA (`todays_bone_blueprint.bone_categories.CINEMA`, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Review 1 real film from `SOURCE BRIEFS` matching today's drawn cinema language/category (`/10` rating + Theatre vs. OTT call). Fill 4 `visual_stats` rows.
    - **Beat 2 — ANIME OR LITRPG (`todays_bone_blueprint.bone_categories.ANIME`, `STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME & LITRPG"`):** All 4 friends (`SHREYA`, `KOEL`, `MOHUA`, `RIYA` — NO foreign guest!) debate 1 real anime or LitRPG/progression title matching today's drawn genre/subgenre (`/10` + platform/audio/read note). Fill 4 `visual_stats` rows.
-   - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict), drop the crisp cue `"Save this reel, we have more."` on the final turn, and bridge into Segment #2 sports. STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
+   - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict) and end with a clean standalone final turn: `"Follow The AI Newsroom, we have more."` (never mash it mid-sentence into Segment #2!). STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
 
 2. **Segment #2 — Indian & International Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
    - Do NOT repeat any `"Save this reel"` line here — launch straight into Segment #2's sports hook.
@@ -3638,6 +3677,110 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
   - Put 2 concrete midnight poll choices in `outro_beat.screen_bullets` prefixed with `A:` and `B:` (e.g., `["A: ONE MORE EPISODE", "B: PHONE DOWN & SLEEP"]`).
 """
   return instructions, live_data, 6
+
+def plan_master_show_pacing(
+    keys: List[str],
+    edition_id: str,
+    edition_slot: str,
+    show_name: str,
+    show_mode: str,
+    briefs: List[dict],
+    live_grounding_data: dict,
+    expected_segments: int,
+) -> dict[int, dict]:
+  """Upfront Master Showrunner pass: budgets 8-12 min ideal (15:00 max) with elastic 1-5 slides per segment."""
+  seg_summaries = []
+  if show_mode == "NEWS":
+    for idx, br in enumerate(briefs, start=1):
+      docs = br.get("full_articles_dossier") or []
+      rel_cnt = len((br.get("total_news_map") or {}).get("related_news_dig") or [])
+      seg_summaries.append({
+          "story_rank": idx,
+          "region": br.get("region", "INDIA"),
+          "category": br.get("category", "NEWS"),
+          "slug": br.get("category_slug", ""),
+          "source_count": len(docs),
+          "dossier_chars": sum(len(str(d.get("full_article_text") or "")) for d in docs),
+          "related_news_count": rel_cnt,
+          "facts_count": len(br.get("key_metrics_or_facts") or []),
+          "summary": str(br.get("flashpoint_summary") or "")[:200],
+      })
+  else:
+    bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
+    bone_list = list(bone_cats.items())
+    for idx in range(1, expected_segments + 1):
+      br = briefs[idx - 1] if idx - 1 < len(briefs) else {}
+      b_key, b_val = bone_list[idx - 1] if idx - 1 < len(bone_list) else (f"SEG_{idx}", "")
+      docs = br.get("full_articles_dossier") or []
+      seg_summaries.append({
+          "story_rank": idx,
+          "slot_key": b_key,
+          "bone_category": b_val,
+          "source_count": len(docs),
+          "dossier_chars": sum(len(str(d.get("full_article_text") or "")) for d in docs),
+          "summary": str(br.get("flashpoint_summary") or b_val)[:180],
+      })
+
+  n_plan = len(seg_summaries)
+  max_sl = 5 if show_mode == "NEWS" else 4
+  plan_prompt = f"""
+You are the Master Showrunner planning the ENTIRE **{show_name}** ({edition_slot}) broadcast BEFORE a single beat is written.
+- **WHOLE-SHOW BUDGET:** Plan the full reel naturally around **8.0 to 12.0 minutes** (~1,200–1,800 spoken words at ~150 wpm), strictly under the **15.0-minute hard ceiling**.
+- **NEVER DIVIDE SEGMENTS EQUALLY:** Allocate slides (`1` to `{max_sl}`) and `target_words` strictly by **actual verified information density** in `SEGMENTS_INVENTORY` below:
+  - **Sleek, single-angle update or quick hack** -> **`1` or `2` slides (`50–85w`)**. Do NOT stretch thin items with commentary!
+  - **Standard multi-perspective story (Side A vs Side B + history + takeaway)** -> **`3` slides (`95–135w`)**.
+  - **Heavy multi-thread / bundled `related_news_count >= 1` / multi-step recipe / 3-title Cinema-Anime-OTT debate** -> **`4` or `{max_sl}` slides (`145–215w`)** so rich facts breathe cleanly without cutting info or cramming cards.
+- **COMPACT INTRO (`intro_target_words`):** Keep between **70 and 105 words** (7–11 word curiosity spark per card, zero spoilers).
+- **SMART TRANSITIONS:** Pick `VISUAL_SFX_SNAP` (clean punchy stop, zero verbal bridge) for unrelated topics, `BATON_CUT` (3–5 word contrast cut) for contrasting news pairs, or `ROOM_CALLBACK` (1-line cozy link) for Pink/Owl's Box.
+
+SEGMENTS_INVENTORY ({n_plan} segments):
+{json.dumps(seg_summaries, ensure_ascii=False)}
+"""
+  plan_res = call_gemini_structured(
+      keys=keys,
+      prompt=plan_prompt,
+      schema_cls=MasterShowPlan,
+      validator_fn=lambda d: len(d.get("segments") or []) >= max(1, n_plan - 1),
+      stage_label=f"Master Show Plan ({show_name})",
+      temperature=0.25,
+  )
+  plan_map: dict[int, dict] = {}
+  for sp in (plan_res.get("segments") or []):
+    rk_p = int(sp.get("story_rank", 0))
+    if 1 <= rk_p <= n_plan:
+      sl = max(1, min(max_sl, int(sp.get("planned_slides", 2))))
+      tw = max(48, min(230, int(sp.get("target_words", sl * 38))))
+      plan_map[rk_p] = {
+          "planned_slides": sl,
+          "target_words": tw,
+          "transition_style": str(sp.get("transition_style") or "VISUAL_SFX_SNAP").upper(),
+          "editorial_rationale": str(sp.get("editorial_rationale") or "").strip(),
+      }
+  # Protect multi-topic compound segments so sub-topics (Cinema/Anime/OTT, Weather/Wildcard, Remedy/12-Rashi) never get dropped
+  min_slides_floor: dict[int, int] = {}
+  if edition_slot == "OWLS_BOX":
+    min_slides_floor = {1: 3, 4: 2, 6: 2}
+  elif edition_slot == "PINK_BULLETIN":
+    min_slides_floor = {7: 2}
+
+  for idx in range(1, n_plan + 1):
+    plan_map.setdefault(idx, {
+        "planned_slides": 3 if (show_mode == "NEWS" and idx == 1) else 2,
+        "target_words": 115 if (show_mode == "NEWS" and idx == 1) else 85,
+        "transition_style": "VISUAL_SFX_SNAP" if show_mode == "NEWS" else "ROOM_CALLBACK",
+        "editorial_rationale": "Balanced default allocation.",
+    })
+    if idx in min_slides_floor and plan_map[idx]["planned_slides"] < min_slides_floor[idx]:
+      plan_map[idx]["planned_slides"] = min_slides_floor[idx]
+      plan_map[idx]["target_words"] = max(plan_map[idx]["target_words"], min_slides_floor[idx] * 48)
+  tot_w_est = sum(v["target_words"] for v in plan_map.values()) + int(plan_res.get("intro_target_words", 85)) + (260 if show_mode == "NEWS" else 45)
+  print(
+      f"[Master Show Plan] Target ~{plan_res.get('planned_total_minutes', round(tot_w_est / 150.0, 1))} min "
+      f"(~{tot_w_est}w) | Slides: " + ", ".join(f"#{k}:{v['planned_slides']}sl/{v['target_words']}w" for k, v in sorted(plan_map.items())),
+      flush=True,
+  )
+  return plan_map
+
 
 def generate_broadcast_package(edition_override: str = ""):
   edition_id, edition_slot = get_current_edition(edition_override)
@@ -4083,8 +4226,19 @@ CANDIDATE STORIES:
     if macro_metrics:
       live_grounding_data["official_gov_and_central_bank_metrics"] = macro_metrics
 
+  master_plan = plan_master_show_pacing(
+      keys=keys,
+      edition_id=edition_id,
+      edition_slot=edition_slot,
+      show_name=show_name,
+      show_mode=show_mode,
+      briefs=slate_data["top_5_stories"],
+      live_grounding_data=live_grounding_data,
+      expected_segments=expected_segments,
+  )
   deep_research_dossier: dict[str, Any] = {
       "edition_id": edition_id,
+      "master_show_plan": master_plan,
       "stories": {},
       "grounding_snapshot": live_grounding_data,
       "reserve_bench": reserve_bench_briefs,
@@ -4108,23 +4262,25 @@ CANDIDATE STORIES:
       used_episode_pivots.update(story_pivots)
       rk = int(brief.get("rank", s_idx))
       slug_lbl = brief.get("category_slug") or f"STORY_{rk}"
+      seg_plan = master_plan.get(rk) or {"planned_slides": 2, "target_words": 85, "transition_style": "VISUAL_SFX_SNAP", "editorial_rationale": ""}
+      planned_slides = max(1, min(5, int(seg_plan["planned_slides"])))
+      target_words = int(seg_plan["target_words"])
+      trans_style = str(seg_plan["transition_style"]).upper()
       nxt_slug_only = ""
       if s_idx < len(slate_data["top_5_stories"]):
         nxt_st = slate_data["top_5_stories"][s_idx]
         nxt_slug_only = str(nxt_st.get("category_slug") or "").strip()
-        next_story_topic = f"{nxt_slug_only} (clean 5-7 word human handoff ONLY in Turn 3's final clause — NEVER invent false causality between unrelated stories and NEVER say 'major twist'!)"
+        if trans_style == "VISUAL_SFX_SNAP":
+          next_story_topic = f"ZERO verbal bridge required — end the final slide on the sharpest fact or takeaway so the audio/visual snap hits cleanly into {nxt_slug_only}!"
+        else:
+          next_story_topic = f"{nxt_slug_only} (ultra-crisp 3-5 word contrast baton ONLY if natural — NEVER invent false causality, NEVER use upbeat phrasing before a death, NEVER say 'major twist'!)"
       else:
         next_story_topic = (
-            "today's 12-Rashi luck check next (5-6 words ONLY — NEVER recite a long menu of weather, gold, and stocks!)"
+            "today's 12-Rashi next (3-5 words max — or clean stop)"
             if edition_slot == "MORNING"
-            else "Dalal Street's levels next (5-6 words ONLY — NEVER recite a long utility menu!)"
+            else "Dalal Street next (3-5 words max — or clean stop)"
         )
-      end_payoff_reminder = (
-          "In Slide 3's final turn, casually keep the end-of-reel loop alive while pivoting straight into the next story "
-          "(ZERO flat wrap-ups like 'We'll keep watching this closely'!)."
-          if rk in (2, 4)
-          else "NEVER end Slide 3 with a flat wrap-up like 'We'll keep watching this closely'—splice the payoff straight into an irresistible curiosity hook for the next story!"
-      )
+      end_payoff_reminder = "NEVER pad the final slide with generic wrap-ups ('We'll keep watching closely', 'For families, stakes are high') — land the sharpest concrete fact or takeaway and stop cleanly!"
       major_update_rule = (
           f"- **MAJOR BREAK FRAMING (TREAT AS FRESH BREAKING NEWS):** This is a standalone major break tied to an earlier event: "
           f"\"{brief.get('major_update_delta', '')}\". Lead Slide 1 immediately with THIS new break "
@@ -4132,19 +4288,12 @@ CANDIDATE STORIES:
           if brief.get("is_major_update_to_aired") and brief.get("major_update_delta")
           else ""
       )
-      reg_prefix = "Bengal, India, and world updates" if has_wb_in_slate else "India and world updates"
-      rem_topics = (
-          f"{reg_prefix}, 12-Rashi, weather, gold, platinum and Dalal Street"
-          if edition_slot == "MORNING"
-          else f"{reg_prefix}, stocks, gold, weather, dinner and tomorrow's watchlist"
-      )
-      save_line_today = pick_save_checkpoint_line("NEWS", edition_id, rem_topics)
       save_after_story1_rule = (
-          '- **END-OF-STORY-1 SAVE CHECKPOINT (MANDATORY ON STORY #1, SLIDE 3):** '
-          'Give verbatim `"Save this reel, we have more."` its OWN clean standalone final turn on Slide 3 '
-          '(never jam it mid-sentence before "Meanwhile..." and NEVER put it on Story #2\'s screen!).'
+          f'- **END-OF-STORY-1 FOLLOW CTA (MANDATORY ON STORY #1\'S FINAL SLIDE — SLIDE {planned_slides}):** '
+          'Give verbatim `"Follow The AI Newsroom, we have more."` its OWN clean standalone final turn on the last slide '
+          '(strictly standalone — NEVER jam it into Story #2, and NEVER put it on Story #2\'s screen!).'
           if rk == 1
-          else "- Do NOT include any 'Save this reel' line on this story."
+          else "- Do NOT include any 'Follow The AI Newsroom' or 'Save this reel' line on this story."
       )
       news_ex_block = format_news_examples(
           brief,
@@ -4177,12 +4326,11 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
 - **THE TOTAL NEWS (MAIN NEWS + DEEP-DIVED RELATED NEWS — YOU PICK THE BEST OPENER & INFORMATION!):**
   - `full_articles_dossier` below contains full deep-dived reports labeled by `angle`: **`MAIN_NEWS`** plus every **`RELATED_NEWS_*`** item found for this story (summarized in `total_news_map`).
   - Read the **ENTIRE** combined dossier first, extract key facts from BOTH the main news and all related news into `studied_research_brief`, and then **decide on your own** which single sharpest angle/hook makes the strongest Slide 1 opener and which concrete details from the main + related news (e.g., both US & UK deals plus exact farmer gains, or both Mohun Bagan & East Bengal match results and standings) belong across your 3 slides!
-  - Keep the exact same 3-slide conversational format (**135 to 155 words total** across all 3 slides) — weave the main news, related news, Side A, Side B, and real citizen impact into ONE complete, balanced analysis instead of reciting surface headlines!
-- **REAL TWO-ANCHOR CONVERSATION RULE (DEEP 360-DEGREE DISCUSSION, NEVER PR FLASHCARDS!):**
-  - Target **135 to 155 spoken words across all 3 slides** (3 turns on Slide 1, 4 turns on Slide 2, 3–4 turns on Slide 3; **12–18 natural flowing words per turn**).
-  - **TRUE BACK-AND-FORTH LISTENING:** On Slides 2 and 3, Meera and Ananya MUST directly respond to what the other *just said*—reacting, building on each other's point, asking a natural follow-up, or pushing back warmly—NEVER read disconnected bullet points one after another!
-  - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."` and NEVER force a pivot onto every turn!
-  - **STRICTLY ACCURATE BRIDGE TO NEXT STORY (`{next_story_topic}`):** Slide 3's final line MUST tease ONLY `{next_story_topic}` (NEVER invent a different topic like Kolkata Metro when the next story is a building fire, NEVER end mid-sentence like `"and."`, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
+  - Fit the full story cleanly inside the exact Master-Planned budget (**{planned_slides} slide(s), ~{target_words} words total**) — weave the main news, related news, Side A, Side B, and real citizen impact without padding thin items or starving heavy stories!
+- **REAL TWO-ANCHOR CONVERSATION RULE (PING-PONG FROM SLIDE 1, NEVER PR FLASHCARDS!):**
+  - **TRUE BACK-AND-FORTH LISTENING:** On EVERY slide (starting on Slide 1!), Meera and Ananya MUST directly react, push back, or build on what the other *just said*—NEVER read disconnected bullet points one after another!
+  - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."`!
+  - **TRANSITION DISCIPLINE (`{trans_style}`):** Obey `{next_story_topic}` strictly on the final slide (NEVER invent false links, NEVER end mid-sentence, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
@@ -4200,15 +4348,18 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
     - *Politics / Geopolitics (`CONGRESS TO FALL DOWN NOW` / `WAR AGAIN?`):* Slide 1 hooks with the flashpoint + any bundled related news; Slide 2 pulls in **real history** (past splits, broken truces, or prior court/policy fights) + both rival claims; Slide 3 pins down what shifts for ordinary voters, fuel, or travel right now.
   - **SHOW, NEVER ANNOUNCE THE IRONY (ZERO META-COMMENTARY!):** Let the sharp contrast between Side A, Side B, and past history speak for itself—viewers are smart and catch the wink immediately! **STRICTLY BANNED in spoken lines:** NEVER say `"Wait, really?"`, `"Isn't that ironic?"`, `"Isn't this sarcastic?"`, `"How ironic"`, `"Talk about irony"`, `"Quite sarcastic"`, or `"The irony is..."`. Deliver the contradiction straight and crisp!
   - **FACTUAL HONESTY LOCK:** Only cite real, verified history from `full_articles_dossier`, `untold_backstory_and_debate`, or established public record—NEVER invent fake past years, fake quotes, or unverified numbers!
-- **COMPLETE 3-SLIDE MULTI-PERSPECTIVE ARCHITECTURE (~135–155 WORDS TOTAL — ZERO EMPTY FILLER!):**
+- **ELASTIC MASTER-PLANNED ARCHITECTURE — EXACTLY {planned_slides} SLIDE(S) (~{target_words} WORDS TOTAL | `{seg_plan.get('editorial_rationale', '')}`):**
   {save_after_story1_rule}
   {major_update_rule}
-  - **Slide 1 (`HOOK_CARD`, 0–15s — 3 crisp turns by `ANANYA`, ~42–48 words):** Speak directly into the human stake & central question behind Slide 1's `screen_headline`, lay down the verified core facts + any bundled related news, and open the mystery pulling into Slide 2.
-  - **Slide 2 (`STAT_CALLOUT`, 20s TWO-SIDED CLASH + HISTORY — 4 turns between `MEERA` & `ANANYA`, ~50–60 words):** Unpack **BOTH perspectives AND the historical track record** from `studied_research_brief`! One anchor states **Side A** (official/company/proponent claim & exact numbers); the other immediately pushes back with **Side B** (critics/opposition/defense/expert warning or hidden catch) **plus `historical_precedent_and_pattern`** (*what happened in past years, earlier pacts, or prior incidents that explains why people are skeptical today!*).
-  - **Slide 3 (`IMPACT_CARD`, VERDICT, CITIZEN REALITY & NEXT MILESTONE — 3–4 turns between `ANANYA` & `MEERA`, ~42–48 words):** Connect the whole picture back to everyday citizens (exact wallet/bill/safety/rights mechanism, what to watch next, and exact deadline/court date/helpline if relevant)—**BANNED filler:** NEVER write hollow wrap-ups like *"Let's track how this unfolds"*, *"Only time will tell"*, or *"It shows how traditions are guarded"*! End Turn 3's final clause with ONE tight **5–7 word thematic bridge** to **`{next_story_topic}`**. {end_payoff_reminder}
+  - **EARN EVERY SLIDE (ANTI-STRETCH & ANTI-STARVATION LAW):** Emit **{planned_slides} slide(s)** (adjust by ±1 ONLY if verified facts strictly demand it; hard bounds `1` to `5`). Every additional slide MUST introduce **at least 2 new verified facts, numbers, quotes, or bundled `RELATED_NEWS` angles**—ZERO empty commentary slides!
+  - **COMPACT CONVERSATIONAL PING-PONG FROM SLIDE 1 (`ANANYA` + `MEERA`, 2–3 turns / ~30–44 words per slide):**
+    - **Slide 1 (`HOOK_CARD`):** `ANANYA` drops the lived human hook + core verified facts; `MEERA` cuts straight in on the final turn of Slide 1 with a sharp 6–12 word challenge, catch, or question so real conversation starts immediately!
+    - **Middle Slides (`STAT_CALLOUT`, if 2+ slides):** Unpack Side A vs. Side B, `historical_precedent_and_pattern`, and any bundled `RELATED_NEWS` cleanly across separate slides so no card ever overflows.
+    - **Final Slide (`IMPACT_CARD`):** Land ONE concrete citizen/wallet/safety takeaway (plus real Indian helpline if relevant). Transition mode (`{trans_style}`): **{next_story_topic}**. {end_payoff_reminder}
+  - **BAN EMPTY AGREEMENT TURNS:** NEVER waste a turn just saying *"Exactly."*, *"True."*, or *"It really does."* Every turn must add a new fact, flip to Side B, or deliver practical impact.
   - **TONE & BGM LOCK ON DISASTERS/DEATHS:** If this story involves deaths, casualties, fires, blasts, or tragedies, NEVER set `emotion` to `PROUD_TRIUMPHANT` or `PLAYFUL_TEASING` and NEVER set `bgm_mood` to `TRIUMPH_SPORTS` — use `EMPATHETIC_SOFT` or `TENSE_URGENT` with `DARK_INVESTIGATIVE` or `BREAKING_TENSION`!
-  - **MANDATORY `dialogue_turns` ON ALL 3 SLIDES:** Populate `dialogue_turns` on **EVERY** slide (Slide 1: 3 turns by `ANANYA`; Slides 2–3: 3–4 turns alternating `MEERA` & `ANANYA`). NEVER leave `dialogue_turns` empty!
-  - **STRICT CARD & NUMBER ISOLATION (ZERO NEXT-STORY OR HALLUCINATED STATS!):** Keep Slide 3's `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` **100% about Story #{rk} ONLY** — NEVER add a `NEXT:` row in `visual_stats`, and NEVER put any number or fact in `hero_stat` or `visual_stats` unless that EXACT number appears in `verified_key_numbers` AND is spoken aloud in `dialogue_turns`!
+  - **MANDATORY `dialogue_turns` ON ALL SLIDES:** Populate `dialogue_turns` (2–4 crisp alternating turns) on EVERY slide. NEVER leave `dialogue_turns` empty!
+  - **STRICT CARD & NUMBER ISOLATION (ZERO NEXT-STORY OR HALLUCINATED STATS!):** Keep the final slide's `screen_headline`, `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` **100% about Story #{rk} ONLY** — NEVER add a `NEXT:` row in `visual_stats`, and NEVER put any number or fact in `hero_stat` or `visual_stats` unless that EXACT number appears in `verified_key_numbers` AND is spoken aloud in `dialogue_turns`!
   - **NEVER write speaker names (`Ananya`, `Meera`) inside `dialogue_turns[].line`!**
 - **MATTRESS RULE + PING-PONG FRICTION + CHRONOLOGICAL CARD-SYNC:**
   - Start Slide 1 Turn 1 inside the **lived human moment or personal wallet/safety shock** (NEVER a dry institutional lead!).
@@ -4308,8 +4459,12 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
                 _2a_retries[0] += 1
                 print(f"[Step 2 | Card-Parrot Guard 2A] Story #{rk} Slide {b_idx_p + 1} reads card verbatim; retrying ({_2a_retries[0]}/5)...", flush=True)
                 return False
-        # Block Slide 3 card hijack by Story N+1 (e.g. putting Adani headline/stats on Mehul Choksi's Slide 3!)
-        if nxt_slug_only and len(bts_2a) >= 3 and _2a_retries[0] < 3:
+        # Enforce elastic 1..5 slide bounds & block final-slide card hijack by Story N+1
+        if not (1 <= len(bts_2a) <= 5) and _2a_retries[0] < 3:
+          _2a_retries[0] += 1
+          print(f"[Step 2 | Elastic Slide Guard 2A] Story #{rk} returned {len(bts_2a)} slides (must be 1-5); retrying...", flush=True)
+          return False
+        if nxt_slug_only and len(bts_2a) >= 2 and _2a_retries[0] < 3:
           b3_chk = bts_2a[-1]
           nxt_toks = normalize_tokens(nxt_slug_only)
           b3_card_toks = normalize_tokens(
@@ -4373,16 +4528,26 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       else:
         st_pkg["region"] = "WORLD"
 
-      # Deterministic disaster-tone safety clamp (never play triumphant music or teasing emotion on deaths/tragedies)
-      if str(st_pkg.get("category", "")).upper() == "DISASTER" or re.search(r"\b(death\s+toll|dead|killed|tragedy|trapped)\b", _core_blob, re.I):
-        for b_tr in (st_pkg.get("beats") or []):
-          if str(b_tr.get("bgm_mood", "")).upper() == "TRIUMPH_SPORTS":
-            b_tr["bgm_mood"] = "DARK_INVESTIGATIVE"
-          if str(b_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
-            b_tr["emotion"] = "EMPATHETIC_SOFT"
-          for t_tr in (b_tr.get("dialogue_turns") or []):
-            if str(t_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
-              t_tr["emotion"] = "EMPATHETIC_SOFT"
+      # Deterministic solemn/obituary clamp + single locked BGM mood across all 3 slides of a story (zero mid-story hip-hop flips!)
+      is_solemn_story = (
+          str(st_pkg.get("category", "")).upper() == "DISASTER"
+          or bool(re.search(r"\b(death\s+toll|dead|killed|tragedy|trapped|passes?\s+away|passed\s+away|dies?\s+at|died\s+at|obituary|mourns?|funeral|shut\s+down|fire\s+safety)\b", _core_blob, re.I))
+      )
+      st_beats_list = st_pkg.get("beats") or []
+      if st_beats_list:
+        lead_mood = str(st_beats_list[0].get("bgm_mood") or "BREAKING_TENSION").upper()
+        if is_solemn_story:
+          lead_mood = "DARK_INVESTIGATIVE"
+        elif lead_mood == "CULINARY_LIFESTYLE" and str(st_pkg.get("category", "")).upper() in ("POLITICS", "CRIME", "DISASTER", "WORLD AFFAIRS", "DEFENSE"):
+          lead_mood = "BREAKING_TENSION"
+        for b_tr in st_beats_list:
+          b_tr["bgm_mood"] = lead_mood
+          if is_solemn_story:
+            if str(b_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
+              b_tr["emotion"] = "EMPATHETIC_SOFT"
+            for t_tr in (b_tr.get("dialogue_turns") or []):
+              if str(t_tr.get("emotion", "")).upper() in ("PROUD_TRIUMPHANT", "PLAYFUL_TEASING"):
+                t_tr["emotion"] = "EMPATHETIC_SOFT"
       deep_news_list.append(st_pkg)
       dossier_docs = brief.get("full_articles_dossier") or []
       deep_research_dossier["stories"][str(rk)] = {
@@ -4554,7 +4719,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
           b1 = astro_seg["beats"][0]
           b1_txt = " ".join(str(t.get("line", "")) for t in (b1.get("dialogue_turns") or [])) or str(b1.get("narration", ""))
           b1_words = len(b1_txt.split())
-        if (missing or b1_words < 30) and rashi_checks_2b[0] < 7:
+        if (missing or b1_words < 22) and rashi_checks_2b[0] < 7:
           rashi_checks_2b[0] += 1
           print(f"[Step 2 | Rashifal Check] missing={missing}, beat1_words={b1_words}; retrying ({rashi_checks_2b[0]}/7)...", flush=True)
           return False
@@ -4662,8 +4827,8 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 
-### ZERO ENGAGEMENT-BAIT, LOCAL ENGLISH, BENTO SYMMETRY & SPELLING RULES:
-- **UNHURRIED CONVERSATIONAL DEPTH:** **5 to 7 natural turns per beat** (~75–95 words per beat), synced `narration`, situational `sfx_cue`, **2–3 plain `card_takeaways`** (5–9 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!).
+### COMPACT CONVERSATIONAL DEPTH, ELASTIC SLIDES & CARD RULES:
+- **ELASTIC MASTER-PLANNED PACING:** Follow each segment's planned slide count (`1` to `4` slides) and `target_words` from `MASTER_SHOW_PLAN` below! Use **3 to 5 punchy turns per beat** (`~45–70` words per beat, banning empty agreement turns like `"Exactly."` / `"So true."`), synced `narration`, situational `sfx_cue`, **2–3 plain `card_takeaways`** (5–9 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!). Keep 100% of real recipes, drape/cut/stitch details, freehand home gym swaps, nutrients, and exact film/OTT/anime titles intact — cut ONLY repetition and throat-clearing.
 - **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"drop a comment below"*, or *"over chai"*.
 - **NEVER COPY `bone_categories` INTO `screen_headline`:** Rewrite EVERY beat's `screen_headline` into a blunt 2–5 word scroll-stopping hook (ZERO dry `X & Y` or `<Title> On Netflix` labels!).
 - **VOICE ACTING & ZERO TYPOS:** Set `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and `sfx_cue`. Proofread every word and proper noun verbatim from `SOURCE BRIEFS`.
@@ -4711,9 +4876,9 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       seg_beats = [b_item for seg in segs_out for b_item in (seg.get("beats") or [])]
       total_seg_turns = sum(len(b_item.get("dialogue_turns") or []) for b_item in seg_beats)
       avg_turns = total_seg_turns / max(1, len(seg_beats))
-      if avg_turns < 3.0 and counters["dialogue"] < 5:
+      if avg_turns < 2.5 and counters["dialogue"] < 5:
         counters["dialogue"] += 1
-        print(f"[Step 2 | Dialogue Depth Check] Only {total_seg_turns} turns across {len(seg_beats)} beats (avg {avg_turns:.1f} < 3.0); retrying...", flush=True)
+        print(f"[Step 2 | Dialogue Depth Check] Only {total_seg_turns} turns across {len(seg_beats)} beats (avg {avg_turns:.1f} < 2.5); retrying...", flush=True)
         return False
 
       spoken_words = sum(
@@ -4765,12 +4930,14 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       return True
 
     # --- CALL 2A (PART 1): SEGMENTS 1..split_n ONLY ---
-    half1_min_w = int(cfg["word_min"] * 0.36)
+    p1_plan = {k: v for k, v in master_plan.items() if 1 <= k <= split_n}
+    half1_min_w = max(320, int(sum(v["target_words"] for v in p1_plan.values()) * 0.72))
     p1_ex_block = "\n### PART 1 EXAMPLES (FRAMING ONLY):\n" + "\n\n".join(p for p in ex_part1 if p) + "\n"
     call2_part1_prompt = f"""
 You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
 Write **ONLY Part 1 — Segments #1 through #{split_n}** (`story_rank: 1` to `{split_n}`) inside `segments` (do NOT write intro, outro, or Segments #{split_n + 1}–#{expected_segments} yet!).
-End Segment #{split_n}'s final turn with a natural conversational bridge into Segment #{split_n + 1}.
+### MASTER_SHOW_PLAN FOR PART 1 (FOLLOW EACH SEGMENT'S SLIDE COUNT & WORD BUDGET):
+{json.dumps(p1_plan, ensure_ascii=False)}
 
 {shared_show_rules}
 {p1_ex_block}
@@ -4808,12 +4975,15 @@ LIVE GROUNDING DATA:
         }
         for s in segs_part1
     ]
-    half2_min_w = int(cfg["word_min"] * 0.34)
+    p2_plan = {k: v for k, v in master_plan.items() if split_n < k <= expected_segments}
+    half2_min_w = max(300, int(sum(v["target_words"] for v in p2_plan.values()) * 0.72))
     p2_ex_block = "\n### PART 2 EXAMPLES (FRAMING ONLY):\n" + "\n\n".join(p for p in ex_part2 if p) + "\n"
     call2_part2_prompt = f"""
 You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
 Continue seamlessly from Part 1 (already scripted below) and write **ONLY Part 2 — Segments #{split_n + 1} through #{expected_segments}** (`story_rank: {split_n + 1}` to `{expected_segments}`) + **`outro_beat`** + packaging fields (`bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, `your_voice_debate_cta`, `social_caption`).
-Do NOT repeat Segments 1–{split_n} and do NOT include `"Save this reel"` in Part 2 (already placed in Segment #1)!
+Do NOT repeat Segments 1–{split_n} and do NOT include `"Follow The AI Newsroom"` or `"Save this reel"` in Part 2 (already placed in Segment #1)!
+### MASTER_SHOW_PLAN FOR PART 2 (FOLLOW EACH SEGMENT'S SLIDE COUNT & WORD BUDGET):
+{json.dumps(p2_plan, ensure_ascii=False)}
 
 ### PART 1 ALREADY SCRIPTED (CONTINUE DIRECTLY FROM SEGMENT #{split_n}'S CLOSING LINE!):
 {json.dumps(part1_recap, ensure_ascii=False)}
@@ -4922,24 +5092,24 @@ LIVE GROUNDING DATA:
     is_casual_show = edition_slot in ("PINK_BULLETIN", "OWLS_BOX")
     if edition_slot == "PINK_BULLETIN":
       cast_lbl = "alternating NANDINI and SOHINI (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "CULINARY_LIFESTYLE", "TODAY'S PICKS", "50–65 second Highlights Teaser"
-      min_w, max_w = 115, 165
-      per_seg_min, per_seg_max = max(13, int(115 / max(1, n_segs))), max(19, int(148 / max(1, n_segs)))
+      bgm_default, hl_default, dur_lbl = "CULINARY_LIFESTYLE", "TODAY'S PICKS", "30–40 second Highlights Spark"
+      min_w, max_w = 65, 98
+      per_seg_min, per_seg_max = 7, 11
     elif edition_slot == "OWLS_BOX":
       cast_lbl = "rotating SHREYA, KOEL, MOHUA, and RIYA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "50–65 second Highlights Teaser"
-      min_w, max_w = 110, 160
-      per_seg_min, per_seg_max = max(15, int(108 / max(1, n_segs))), max(22, int(142 / max(1, n_segs)))
+      bgm_default, hl_default, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "28–38 second Highlights Spark"
+      min_w, max_w = 55, 88
+      per_seg_min, per_seg_max = 7, 12
     elif edition_slot == "EVENING":
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "EVENING HEADLINES", "1:20–1:30 Headlines Mini-Reel"
-      min_w, max_w = 180, 250
-      per_seg_min, per_seg_max = max(21, int(175 / max(1, n_segs))), max(28, int(225 / max(1, n_segs)))
+      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "EVENING HEADLINES", "30–40 second Headlines Spark"
+      min_w, max_w = 62, 95
+      per_seg_min, per_seg_max = 7, 12
     else:
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "TODAY'S HEADLINES", "1:20–1:30 Headlines Mini-Reel"
-      min_w, max_w = 180, 250
-      per_seg_min, per_seg_max = max(18, int(175 / max(1, n_segs))), max(25, int(225 / max(1, n_segs)))
+      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "TODAY'S HEADLINES", "35–45 second Headlines Spark"
+      min_w, max_w = 78, 118
+      per_seg_min, per_seg_max = 7, 11
 
     seg_briefs = []
     for s_i, st in enumerate(ordered_segments, start=1):
@@ -4962,7 +5132,7 @@ You are producing the **ZERO-DELAY {dur_lbl}** (`VisualBeat`) for **{show_name}*
 - **CAST:** {cast_lbl}.
 - **Turns 0 to {n_segs - 1} (ONE dedicated turn per segment in EXACT forward order 1..{n_segs} — {per_seg_min} to {per_seg_max} words EACH!):**
   - Turn `k` (`0`-indexed) MUST cover **ONLY** `segment_rank == k + 1` from `FINALIZED SEGMENTS` below so falling Card `0(k+1)` syncs 1:1 with audio (Turn 0 = Segment #1 at `0:00.0`, Turn 1 = Segment #2, ..., Turn {n_segs - 1} = Segment #{n_segs}).
-  - Write each turn as a crisp 2-part scroll-stopper: Part 1 lands the segment's raw human stake (Middle Class -> Fear, Investors -> Trap, Voters -> Revenge, Women -> Youth, Homemakers -> Feminism, Workers -> Pleasure, Students -> Money, Night Scrollers -> bold adult tension, Parents -> A Break — NEVER speak these labels aloud!); Part 2 leaves an unresolved sting so viewers stay for the full breakdown!
+  - **1-BREATH CURIOSITY SPARK ONLY (NO SPOILERS, ZERO OVERLAP WITH SLIDE 1!):** Fire ONE razor-sharp {per_seg_min}–{per_seg_max} word tension/question line per card—NEVER recite full summaries, exact bid/temp numbers, or answers that Slide 1 is about to reveal!
   - Tag EVERY turn with a distinct literal `sfx_cue` (`heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement`, `impact`, `whoosh` — NEVER repeat consecutive `sfx_cue`s, NEVER tag metaphors, NEVER tag `steam_engine` unless it's a train/metro story!).
 - **Turn {n_segs} (8–12 words, `sfx_cue: "whoosh"`):** Crisp launch straight into the post-headlines bumper (*"Full breakdown starts right now."*). ZERO "Save" ask here!
 

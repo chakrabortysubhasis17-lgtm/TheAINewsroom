@@ -228,12 +228,13 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   slot_u = (edition_slot or "MORNING").upper()
   common_rules = """
 ### UNIVERSAL PIPELINE RULES (STEP 2 + STEP 3A + STEP 4 + STEP 6):
-- **Zero-Delay 0:00.0 Mini-Reel Truth:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO *"Good morning"* / *"Let's check headlines"* throat-clearing; ~180–245w for News, ~110–160w for Pink/Owl's Box, ZERO "Save"). EVERY headline teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
+- **Compact Curiosity-Only 0:00.0 Mini-Reel:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO throat-clearing greetings; ~55–118w total, 7–12 word curiosity spark per card without spoiling Slide 1, ZERO "Save"). EVERY card teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
+- **Whole-Show Elastic Pacing (Anti-Stretch & Anti-Starvation):** Stories and show segments earn **1 to 5 slides** strictly based on real verified information density (ideal total runtime **8–12 mins**, hard ceiling **15:00**). Flag padded commentary slides on thin news AND flag crammed overflow on deep multi-thread stories. Clean punchy stops (`VISUAL_SFX_SNAP`) need ZERO forced verbal bridge!
 - **2x2 Bento Symmetry, Zero Filler & Honest Bridges:** `visual_stats` MUST have strictly 0, 2, or 4 rows (NEVER 3); ban dead filler (`STATUS: ONGOING`, `ACTION: Compare...`, `STATUS: Body with...`), truncated pills (`RAHU KAAL 7:30`), prompt-leak bridges (*"major West Bengal disaster twist"*, *"Moving forward to..."*), and forced false-causality links between unrelated stories.
 - **Kolkata Blade, Shelf-Life & Major-Break Law:** Reject butter-knife press-release titles, diluting `: 9 DEAD` tails (`DHAKA BURNS AGAIN` stands alone!), melodramatic clickbait (`MID-AIR TERROR?` for a safe landing), and recycled benchmark phrases (`ROBBED IN A CLICK` on a welfare hack -> demand `GOVERNMENT GOT LOOTED`). Allow cheeky `:P` emoticon highlights ONLY on genuine snubs/satire (`SISTERS SNUB NAQVI TOO :P` highlighting `:P`). Reject yesterday's cleared/expired threats with no blast (`KILL_AND_SWAP`). We do NOT have newspaper slots for routine follow-ups—`KILL_AND_SWAP` any follow-up (toll ticks, boreholes/cameras/water pumping, routine arrests/remands/bail, probe panels, statements) unless it is a **standalone major break ("news news")** such as a new disaster, enraged people taking revenge/mob retaliation, or an extraordinary reversal. Ensure every `sfx_cue` is literal (zero metaphors).
 - **Card-vs-Speech Separation & Zero AI Summary Slop:** On News detail slides, `card_takeaways` MUST be telegraphic 3–6 word forensic proof chips—NEVER full prose sentences that anchors read aloud verbatim! Reject corporate AI-slop phrasing (`"official claim cites"`, `"standard safety protocol"`, `"mirrored national unity standards"`, `"global attention shifts"`, `"lesson for all of us"`).
 - **Mandatory Pronunciation Accountability:** Inspect EVERY name in `copy_desk.pronunciation_watchlist` (e.g. `Naqvi`, `Pahalgam`, `Eisenkot`, Indian/Bengali/foreign surnames & towns). You MUST audit them in `pronunciation_audit` and supply clean Indian Edge-TTS phonetic respellings in `production_handoff_plan.episode_phonetic_overrides` so Edge-TTS NEVER says `"Nak-6"`, `"Pelgam"`, `"Icecote"`, or `"zero six thirty-seven"`!
-- **Save Checkpoint Lock:** Verbatim `"Save this reel, we have more."` appears EXACTLY ONCE, cleanly at the end of Story #1 / Segment #1's final beat — NEVER on Story #2's opening frame and NEVER bloated into a 15-word sentence!
+- **Follow CTA Lock:** Verbatim `"Follow The AI Newsroom, we have more."` appears EXACTLY ONCE as a clean standalone turn at the end of Story #1 / Segment #1's final beat — NEVER on Story #2's opening frame and NEVER mashed mid-sentence into Story #2!
 - **7-Layer Reel Titles & Highlights:** 2–5 razor-sharp words (max 38–44 chars), pocket/belly tension first, ZERO dry wire labels (`DEAL SIGNED`, `X & Y` textbook labels, `<Title> On Netflix`), ZERO nonsense typos (`CAFE PUFF`, `MOLIS`, `SFAVOURITE`, `KALIACHAH`), and **STRICTLY ZERO copy-pasted prompt benchmark titles**. `highlight_words` must exist verbatim in `screen_headline` on 1–2 action/shock/emoticon tokens (never flat city/helper words like `TEL AVIV`, `DHAKA`, `GOT`).
 - **Audio-Visual & Number Sync:** Every number on `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` MUST match `studied_research_brief` / live grounding AND be spoken aloud. No duplicate numbers or duplicate concepts across opener chips (`9 DEAD IN DHAKA` / `9 DEAD IN CLASHES`). Full institution names (`HIGH COURT`, `SUPREME COURT`, `ELECTION COMMISSION`, `BENGAL`).
 - **Plain Adult Kolkata English & Crutch Control:** Class-6 readable words with serious adult authority; natural contractions; 8-mark expressive punctuation (`...`, `—`, `?!`, `?`, `!`, `:`, `;`, `,`); NEVER announce irony (`"Wait, really?"`, `"Isn't that ironic?"`); NEVER spam `"Speaking of..."`, `"Wait..."`, or `"Hold on..."` (max 1 per episode); ZERO `"over chai"` / `"cup of chai"` / `"long time no see"`; ZERO Meta engagement bait (`"vote in comments"`, `"drop a comment"`); ZERO internal prompt leaks (`"1.5x"`, `"NO GENDER FILTERS"`, `"blueprint"`).
@@ -243,12 +244,12 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   if slot_u == "MORNING":
     slice_txt = """
 ### EDITION CHARTER — MORNING RISER (MORNING):
-- **Structure:** 8 deep 3-slide News stories (`ANANYA` solo Slide 1, `MEERA`+`ANANYA` Slides 2–3, Side A vs Side B + real history, `voice_accent: "INDIA"` ONLY) + Segment #9 (4-beat 12-Rashi + `rahu_kaal_ist`, `visual_stats: []`) + Segment #10 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C + 1-hr tour, say `"this morning"` NEVER `"tonight"`; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST; Beat 3 Markets: obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid synced to widget) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
+- **Structure:** 8 elastic News stories (1–5 slides each earned by verified density; conversational `ANANYA`+`MEERA` ping-pong from Slide 1, Side A vs Side B + real history, `voice_accent: "INDIA"` ONLY) + Segment #9 (compact 4-beat 12-Rashi + `rahu_kaal_ist`, `visual_stats: []`) + Segment #10 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C + 1-hr tour, say `"this morning"` NEVER `"tonight"`; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST; Beat 3 Markets: obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid synced to widget) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
 """
   elif slot_u == "EVENING":
     slice_txt = """
 ### EDITION CHARTER — QUICK EVENING BITES (EVENING):
-- **Structure:** 5 deep 3-slide News stories (`ANANYA` + `MEERA`, `INDIA` ONLY, Side A vs Side B + real history) + Segment #6 (Beat 1 Markets: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST) + Segment #7 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + tonight min & tomorrow max °C + 1-hr tour; Beat 2 20-Min Rotating Comfort Dinner; Beat 3 Tomorrow's 3-Point Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
+- **Structure:** 5 elastic News stories (1–5 slides each earned by verified density; `ANANYA` + `MEERA`, `INDIA` ONLY, Side A vs Side B + real history) + Segment #6 (Beat 1 Markets: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST) + Segment #7 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + tonight min & tomorrow max °C + 1-hr tour; Beat 2 20-Min Rotating Comfort Dinner; Beat 3 Tomorrow's 3-Point Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
 """
   elif slot_u == "PINK_BULLETIN":
     slice_txt = """
@@ -528,9 +529,8 @@ def run_copy_desk_audit(
   story_body_tokens: set[str] = set()
   story_body_text_parts: List[str] = []
 
-  expected_save_beat = (
-      "beat_01_3" if is_news else ("beat_01_2" if slot_u == "PINK_BULLETIN" else "beat_01_3")
-  )
+  s1_beats_cd = [b["beat_id"] for b in review_beats if int(b.get("story_rank", 0)) == 1]
+  expected_save_beat = s1_beats_cd[-1] if s1_beats_cd else ("beat_01_3" if is_news else "beat_01_2")
   _prompt_leak_re = re.compile(
       r"\b(?:1\.[0135]\s*x|NO\s+GENDER\s+FILTERS?|VOTE\s+IN\s+COMMENTS?|DROP\s+A\s+COMMENT|"
       r"CAST\s+YOUR\s+VOTE|TODAY'?S\s+BLUEPRINT|CUP\s+OF\s+CHAI|OVER\s+CHAI|LONG\s+TIME\s+NO\s+SEE)\b",
@@ -669,7 +669,7 @@ def run_copy_desk_audit(
     vs_list = [str(x).strip() for x in (b.get("visual_stats") or []) if str(x).strip()]
     if len(vs_list) in (1, 3) and bid not in ("beat_00_intro", "beat_99_outro"):
       _add("HARD_FLAG", "ASYMMETRIC_BENTO_GRID", bid, f"visual_stats has {len(vs_list)} tiles (must be 0, 2, or 4 to avoid an empty grid hole).")
-    if any(re.search(r"(?:STATUS\s*:\s*(?:ONGOING|BODY\s+WITH)|ACTION\s*:\s*COMPARE\s+AIRFARES|ONGOING\s+SITUATION\s+MONITOR|NEXT\s+MILESTONE\s+REMAINS)", x, re.I) for x in vs_list + [str(t) for t in (b.get("card_takeaways") or [])]):
+    if any(re.search(r"(?:STATUS\s*:\s*(?:ONGOING|BODY\s+WITH)|ACTION\s*:\s*COMPARE\s+AIRFARES|ONGOING\s+SITUATION\s+MONITOR|NEXT\s+MILESTONE\s+REMAINS|HITS\s*:\s*MULTIPLE\b|LEGACY\s*:\s*(?:ETERNAL|TIMELESS)\b)", x, re.I) for x in vs_list + [str(t) for t in (b.get("card_takeaways") or [])]):
       _add("HARD_FLAG", "DEAD_BENTO_FILLER", bid, "Dead filler tile/bullet detected — replace with concrete verified fact or drop.")
 
     hs_s = str(b.get("hero_stat") or "").strip()
@@ -736,8 +736,9 @@ def run_copy_desk_audit(
     if _irony_announce_re.search(spoken_joined):
       _add("SOFT_FLAG", "META_IRONY_PHRASE", bid, "Avoid announcing irony/sarcasm explicitly in dialogue.")
 
-    if re.search(r"\b(?:save|bookmark)\s+this\s+reel\b", spoken_joined, re.I):
-      save_hits.append((bid, spoken_joined))
+    if re.search(r"\b(?:follow\s+(?:the\s+ai\s+newsroom|this\s+page|us)|(?:save|bookmark)\s+this\s+reel)\b", spoken_joined, re.I):
+      if bid != "beat_99_outro":
+        save_hits.append((bid, spoken_joined))
     if re.search(r"\bspeaking\s+of\b", spoken_joined, re.I):
       speaking_of_hits.append(bid)
     for ln in spoken_lines:
@@ -800,17 +801,17 @@ def run_copy_desk_audit(
       _add("SOFT_FLAG", "CASUAL_RUPEE_GLYPH", bid, "Contains ₹ on casual show font (ensure Step 4 rupee fallback active).")
 
   # Episode-level checks
-  # A. Save CTA placement & brevity
+  # A. Direct Follow CTA placement & brevity
   if len(save_hits) == 0:
-    _add("SOFT_FLAG", "SAVE_CTA_MISSING", expected_save_beat, "Missing 'Save this reel, we have more.' checkpoint at end of Segment #1.")
+    _add("SOFT_FLAG", "FOLLOW_CTA_MISSING", expected_save_beat, "Missing 'Follow The AI Newsroom, we have more.' checkpoint at end of Segment #1.")
   elif len(save_hits) > 1:
-    _add("HARD_FLAG", "SAVE_CTA_DUPLICATED", save_hits[-1][0], f"Save CTA appeared {len(save_hits)} times across {[x[0] for x in save_hits]}.")
+    _add("HARD_FLAG", "FOLLOW_CTA_DUPLICATED", save_hits[-1][0], f"Follow/Save CTA appeared {len(save_hits)} times across {[x[0] for x in save_hits]}.")
   else:
     s_bid, s_txt = save_hits[0]
     if s_bid.startswith("beat_02_"):
-      _add("HARD_FLAG", "SAVE_CTA_WRONG_BEAT", s_bid, f"Save CTA spilled onto Story #2 ({s_bid}); must sit at end of Story #1 ({expected_save_beat}).")
-    elif re.search(r"if\s+you\s+are\s+busy|running\s+short\s+on\s+time|mid-rush\s+right\s+now", s_txt, re.I):
-      _add("SOFT_FLAG", "SAVE_CTA_BLOATED", s_bid, "Save CTA is overly wordy; shorten to 'Save this reel, we have more.'")
+      _add("HARD_FLAG", "FOLLOW_CTA_WRONG_BEAT", s_bid, f"Follow CTA spilled onto Story #2 ({s_bid}); must sit at end of Story #1 ({expected_save_beat}).")
+    elif re.search(r"if\s+you\s+are\s+busy|running\s+short\s+on\s+time|mid-rush\s+right\s+now|regarding\s+the", s_txt, re.I):
+      _add("SOFT_FLAG", "FOLLOW_CTA_BLOATED", s_bid, "Keep CTA crisp and standalone: 'Follow The AI Newsroom, we have more.'")
 
   # B. Transition crutch counts
   if len(speaking_of_hits) >= 2:
@@ -1755,8 +1756,8 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
 2. **FIX SCRIPT + STEP 3A VOICE DIRECTION TOGETHER:** For every patched beat, deliver clean display `line` AND minimal-touch Latin `tts_spoken_line` (no Bengali Unicode, no speaker prefixes, no `"haha"`), with `rate_pct` / `pitch_hz` strictly inside `VOICE_SAFE_BOUNDARIES`:
    {json.dumps({k: {"rate": [v[0], v[1]], "pitch": [v[2], v[3]]} for k, v in VOICE_SAFE_BOUNDARIES.items()})}
 3. **PRESERVE SEAMLESS BRIDGES:** Keep openings and closings flowing smoothly with `read_only_prev_beat_closing` and `read_only_next_beat_opening`.
-4. **OBEY CONSTITUTION RULES:** Exact 2–6 word 7-layer hook titles (zero benchmark leaks), verbatim `highlight_words`, verified numbers only, `"Save this reel, we have more."` ONLY at end of Story #1, all 4 Kolkata weather zones spoken if WEATHER, freehand home option if LADIES_GYM, `AMBIENT_NIGHT` on Owl's Box wrap.
-5. **KILL_AND_SWAP HANDLING:** If `RESERVE_BENCH_REPLACEMENT` is provided below for a killed fake-leak story, rebuild that story's 3 beats strictly from the verified replacement story (and set `swapped_reserve_rank` & `swapped_reserve_slug`). If no reserve story is available, reframe cleanly with strict attribution / Fact-Check Debunk framing.
+4. **OBEY CONSTITUTION RULES:** Exact 2–6 word 7-layer hook titles (zero benchmark leaks), verbatim `highlight_words`, verified numbers only, `"Follow The AI Newsroom, we have more."` ONLY as a standalone turn at end of Story #1, all 4 Kolkata weather zones spoken if WEATHER, freehand home option if LADIES_GYM, `AMBIENT_NIGHT` on Owl's Box wrap.
+5. **KILL_AND_SWAP HANDLING:** If `RESERVE_BENCH_REPLACEMENT` is provided below for a killed fake-leak story, rebuild that story's beats (1–5 slides earned by its verified density) strictly from the verified replacement story (and set `swapped_reserve_rank` & `swapped_reserve_slug`). If no reserve story is available, reframe cleanly with strict attribution / Fact-Check Debunk framing.
 
 ### STRICT MINIMAL-DIFF & ZERO-AMERICANIZATION LAW (NON-NEGOTIABLE!):
 - Change **ONLY** the exact broken fact, typo, missing Kolkata zone/Rashi, BGM/emotion, or legal framing cited in `CHIEF EDITOR BLOCKER TICKETS` below.

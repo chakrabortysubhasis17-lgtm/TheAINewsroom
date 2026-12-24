@@ -167,6 +167,40 @@
         "#SuvenduAdhikari",
         "#AkhileshYadav"
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#BenStokes",
+        "#KKR",
+        "#DTC",
+        "#Nvidia"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#BenStokes",
+        "#EdenGardens",
+        "#JensenHuang",
+        "#Nifty50"
+      ]
     }
   ],
   "OWLS": [
@@ -262,6 +296,23 @@
         "#BhavikaAhire",
         "#Darjeeling"
       ]
+    },
+    {
+      "date": "2026-12-22",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#kolkataweatherupdate",
+        "#webseries",
+        "#ott",
+        "#PrimeVideo",
+        "#JaideepAhlawat",
+        "#BarunSobti",
+        "#BenStokes",
+        "#SeanOswald"
+      ]
     }
   ],
   "PINK": [
@@ -324,6 +375,23 @@
         "#KohrraSeason2",
         "#Pinkathon2026",
         "#MilindSoman",
+        "#Frieren"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#ott",
+        "#moviereview",
+        "#webseries",
+        "#Dakshinapan",
+        "#Howrah",
+        "#TheGildedAge",
         "#Frieren"
       ]
     }

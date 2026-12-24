@@ -1171,5 +1171,197 @@
       "Kolkata Street-Style Egg Chicken Roll",
       "EGG CHICKEN ROLL"
     ]
+  },
+  {
+    "date": "2026-12-21",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "The city finally went quiet... time for honest scores and night snacks."
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Pushpak Viman",
+      "Netflix Dark Comedy",
+      "PUSHPAK VIMAN PURE CHAOS",
+      "Robert Pattinson Primetime",
+      "HBO Max",
+      "Primetime",
+      "PATTINSON'S PRIMETIME"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Defiance",
+      "The Infinity Key Progression Fantasy",
+      "DEFIANCE: PEAK LITRPG"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Creamy Mascarpone and Nduja Chicken Thighs",
+      "Mascarpone & Nduja Chicken",
+      "One-Pan Cast-Iron",
+      "CREAMY NDUJA CHICKEN",
+      "Sticky Toffee Pudding Winter Dessert",
+      "Sticky Toffee Pudding"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "STOP MIDNIGHT SCAMS!",
+      "BRAIN RESET NOW!",
+      "STOP MIDNIGHT SCROLLING!"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "SLEEP RESET NOW!"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Global Comedy, Drama & Award Contenders",
+      "Binge-Worthy vs. Week-to-Week Shows",
+      "Anime Movies & OVAs",
+      "Kabaddi, Wrestling, Boxing & Athletics",
+      "Soups, Stews & Light Comfort Bowls",
+      "Winter Chill & Cold-Hands/Feet Warmth",
+      "Scams, Fake Links & Cyber Awareness",
+      "Books, Essays, Music & Podcasts"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "MORNING",
+    "region": "WEATHER",
+    "subjects": [
+      "Deulti"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Handcrafted Festive Gifting",
+      "24K Gold Pods",
+      "Kolkata Bazaar Handcrafts",
+      "Local Gifting"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Sculptural Gold Chokers",
+      "Saree Styling",
+      "IVORY TANT",
+      "Winter Ethnic Layering",
+      "Smart Color Pairings"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "East African Baobab & Raw Honey Mask",
+      "Zuri Guest",
+      "Kolkata Kitchen Swap",
+      "Pure Narkel Tel & Modhu"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Strength Training for Women",
+      "Deadlifts & Squats"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Ginger Tulsi & Cinnamon Infusions"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Online Privacy & Cyber Safety",
+      "Safe Portrait Framing & Privacy"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "The Gilded Age Season 5",
+      "Period Biopic Gems",
+      "The Gilded Age S5"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Frieren: Beyond Journey's End",
+      "Cozy Anime Pick",
+      "FRIEREN SOOTHES YOUR SOUL"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Financial Independence Milestones",
+      "SUNITA'S RURAL HANDLOOM EMPIRE",
+      "Financial Freedom Roadmap",
+      "THREE STEPS TO INDEPENDENCE"
+    ]
+  },
+  {
+    "date": "2026-12-22",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Gifting Ideas for Loved Ones",
+      "Saree & Blouse Styling",
+      "Middle Eastern & African Rituals",
+      "Strength Training for Women",
+      "Herbal Teas & Infusions",
+      "Online Privacy & Cyber Safety",
+      "Period, Biopic & Inspiring True Stories",
+      "Financial Independence Milestones"
+    ]
   }
 ]

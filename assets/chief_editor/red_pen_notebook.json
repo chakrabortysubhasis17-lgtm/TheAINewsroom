@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21T12:31:15.148143+00:00",
+  "updated_at": "2026-12-22T07:42:05.568367+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -201,9 +201,9 @@
       "pillar": "TITLE_CARD_CRAFT",
       "mistake_seen": "beat_07_1: Number(s) ['10'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
       "correction_rule": "Remove the rating from the card_takeaways and keep it only in the visual_stats.",
-      "hit_count": 3,
+      "hit_count": 6,
       "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-22_PINK_BULLETIN",
       "status": "ACTIVE"
     },
     {
@@ -270,6 +270,105 @@
       "hit_count": 1,
       "first_seen": "2026-12-21_EVENING",
       "last_seen": "2026-12-21_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L025",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_02_1: hero_stat: '₹14 CRORE BID', card_takeaways: ['...Rs 14 crore...'], visual_stats: ['AUCTION PRICE: ₹14 Crore']",
+      "correction_rule": "Change visual_stats auction price label to 'TOP BID: Record Value' or similar non-numeric phrase while keeping spoken audio intact.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_OWLS_BOX",
+      "last_seen": "2026-12-22_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L026",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "L018: Rating moved to visual_stats only.",
+      "correction_rule": "L018: Rating moved to visual_stats only.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_OWLS_BOX",
+      "last_seen": "2026-12-22_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L027",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "L020: Outro poll card updated to choice-based format.",
+      "correction_rule": "L020: Outro poll card updated to choice-based format.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_OWLS_BOX",
+      "last_seen": "2026-12-22_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L028",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "L011: Save checkpoint locked to end of Story 1.",
+      "correction_rule": "L011: Save checkpoint locked to end of Story 1.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_OWLS_BOX",
+      "last_seen": "2026-12-22_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L029",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify that multi-zone Kolkata weather values align precisely with morning meteorological bulletins.",
+      "correction_rule": "Always verify that multi-zone Kolkata weather values align precisely with morning meteorological bulletins.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_MORNING",
+      "last_seen": "2026-12-22_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L030",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all financial figures for gold and silver match local Kolkata bullion market estimates.",
+      "correction_rule": "Ensure all financial figures for gold and silver match local Kolkata bullion market estimates.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_MORNING",
+      "last_seen": "2026-12-22_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L031",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_07_2: visual_stats has 3 tiles",
+      "correction_rule": "Add a 4th visual stat tile (e.g. 'GENRE: FANTASY SLICE-OF-LIFE') to beat_07_2 visual_stats so it totals exactly 4 tiles.",
+      "hit_count": 2,
+      "first_seen": "2026-12-22_PINK_BULLETIN",
+      "last_seen": "2026-12-22_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L032",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure bento grids maintain strict 0, 2, or 4 item symmetry.",
+      "correction_rule": "Always ensure bento grids maintain strict 0, 2, or 4 item symmetry.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_PINK_BULLETIN",
+      "last_seen": "2026-12-22_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L033",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Verify guest names and achievements against dossier records before final script lock.",
+      "correction_rule": "Verify guest names and achievements against dossier records before final script lock.",
+      "hit_count": 1,
+      "first_seen": "2026-12-22_PINK_BULLETIN",
+      "last_seen": "2026-12-22_PINK_BULLETIN",
       "status": "ACTIVE"
     }
   ]

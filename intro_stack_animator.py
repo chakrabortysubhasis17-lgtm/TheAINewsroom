@@ -8,6 +8,12 @@ import wave
 from pathlib import Path
 from typing import Optional
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from visual_3d_overlays import (
+    build_preset_3d_assets,
+    classify_3d_situation,
+    composite_3d_preset_on_frame,
+    is_image_right_heavy,
+)
 
 
 def _load_intro_font(size: int, kind: str = "pro_display"):
@@ -289,50 +295,74 @@ def _build_section_stamp_overlay(
     keep_case: bool = False,
     headline_title: str = "",
     highlight_words: Optional[list[str]] = None,
-) -> Image.Image:
-  """Renders the story's ACTUAL giant highlighted blade headline cleanly above the subtitle zone."""
+    title_placement: str = "TOP",
+    title_y_jitter: int = 0,
+) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
+  """
+  Renders randomized TOP or LEFT intro headline (never right) + lowered '01 / XX • Category' badge
+  balancing the reclaimed lower subtitle zone. Returns (overlay_rgba, forbidden_text_boxes).
+  """
   ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
   d = ImageDraw.Draw(ov)
 
-  # Seamless cinematic lower gradient scrim blending smoothly past the bottom HEADLINES ribbon
-  scrim_y1, scrim_y2 = 1040, 1740
+  # Top gradient scrim (supports TOP headlines & subtle peripheral top stack cleanly)
+  top_scrim_h = 560 if title_placement == "TOP" else 300
+  for ry in range(top_scrim_h):
+    prog = 1.0 - (ry / max(1, top_scrim_h))
+    alpha = int((218 if title_placement == "TOP" else 148) * (prog ** 1.18))
+    d.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
+
+  # Subtle left-side scrim ONLY when headline is placed on the left for right-heavy photos
+  if title_placement == "LEFT":
+    for rx in range(620):
+      prog = 1.0 - (rx / 620.0)
+      alpha = int(175 * (prog ** 1.25))
+      d.line([(rx, 460), (rx, 1280)], fill=(*scrim_rgb, alpha))
+
+  # Sleek lower scrim anchoring the lowered 01/XX badge, IntroCap subtitles & HEADLINES ribbon
+  scrim_y1, scrim_y2 = 1220, 1740
   for ry in range(scrim_y1, scrim_y2):
     prog = (ry - scrim_y1) / max(1, scrim_y2 - scrim_y1)
     alpha = int(min(238, 238 * (prog ** 1.15)))
     d.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
   d.rectangle([0, scrim_y2, canvas_w, canvas_h], fill=(*scrim_rgb, 238))
 
-  margin_x = 64
-  max_hl_w = canvas_w - margin_x - 128  # Safely clear of Facebook/Reels right-hand icon rail
+  margin_x = 56
+  max_hl_w = (540 if title_placement == "LEFT" else (canvas_w - margin_x - 118))
   raw_sec = re.sub(r"\s+", " ", str(section_label or "TOP STORY")).strip()
   sec_txt = raw_sec if keep_case else raw_sec.upper()
 
   raw_hl = re.sub(r"\s+", " ", str(headline_title or sec_txt)).strip()
   hl_disp = raw_hl if keep_case else raw_hl.upper()
-  hl_tr = 1.6 if keep_case else (2.2 if is_casual else 2.6)
-  f_sz = 72
+  hl_tr = 1.4 if keep_case else (2.0 if is_casual else 2.2)
+  f_sz = 68 if title_placement == "LEFT" else 80
   f_hl = _load_intro_font(f_sz, kind="casual_hand" if is_casual else "pro_display")
   hl_lines = _wrap_intro_headline(d, hl_disp, f_hl, max_hl_w, tracking=hl_tr)
-  while len(hl_lines) > 3 and f_sz > 48:
+  max_lines = 3 if title_placement == "LEFT" else 2
+  while len(hl_lines) > max_lines and f_sz > 50:
     f_sz -= 4
     f_hl = _load_intro_font(f_sz, kind="casual_hand" if is_casual else "pro_display")
     hl_lines = _wrap_intro_headline(d, hl_disp, f_hl, max_hl_w, tracking=hl_tr)
 
-  hl_lines = hl_lines[:3]
+  hl_lines = hl_lines[:max_lines]
   line_step = int(f_sz * 1.22)
-  bottom_anchor = 1340  # Stays cleanly above Zone-C ASS subtitles (MarginV=450)
-  hl_start_y = max(990, bottom_anchor - len(hl_lines) * line_step)
-  kicker_y = hl_start_y - 56
+  if title_placement == "LEFT":
+    hl_start_y = max(560, min(920, 690 + title_y_jitter))
+  else:
+    # Top headline sits cleanly below the quiet top notification band (y=218..430)
+    hl_start_y = max(218, min(300, 238 + title_y_jitter))
 
-  # Red/Accent pill + index kicker ('01 / 07  •  WEST BENGAL')
-  f_idx = _load_intro_font(25, kind="casual_hand" if is_casual else "pro_mono")
+  # Lowered '01 / XX • Category' badge sitting cleanly with 50px air above 2-line IntroCap subtitles
+  kicker_y = 1310
+  f_idx = _load_intro_font(28, kind="casual_hand" if is_casual else "pro_mono")
   idx_txt = f"{index_num:02d} / {total_num:02d}  •  {sec_txt}"
-  idx_tr = 2.2 if keep_case else 2.8
-  pw = min(max_hl_w, _spaced_text_width(d, idx_txt, f_idx, tracking=idx_tr) + 38)
-  d.rounded_rectangle([margin_x, kicker_y, margin_x + pw, kicker_y + 44], radius=10, fill=(*accent_rgb, 245))
+  idx_tr = 2.0 if keep_case else 2.4
+  pw = min(canvas_w - margin_x - 120, _spaced_text_width(d, idx_txt, f_idx, tracking=idx_tr) + 44)
+  d.rounded_rectangle([margin_x, kicker_y, margin_x + pw, kicker_y + 50], radius=25, fill=(*accent_rgb, 214), outline=(255, 255, 255, 165), width=2)
+  d.line([(margin_x + 24, kicker_y + 2), (margin_x + pw - 24, kicker_y + 2)], fill=(255, 255, 255, 130), width=1)
   ibb = d.textbbox((0, 0), idx_txt, font=f_idx)
-  iy = kicker_y + (44 - (ibb[3] - ibb[1])) // 2 - ibb[1]
-  _draw_spaced_text(d, (margin_x + 19, iy), idx_txt, f_idx, (255, 255, 255, 255), tracking=idx_tr)
+  iy = kicker_y + (50 - (ibb[3] - ibb[1])) // 2 - ibb[1]
+  _draw_spaced_text(d, (margin_x + 22, iy), idx_txt, f_idx, (255, 255, 255, 255), tracking=idx_tr)
 
   # Build normalized highlight token set (preserving ':P', '?!', etc.)
   _strip_c = ".,!?:;\"'…—–-"
@@ -347,6 +377,7 @@ def _build_section_stamp_overlay(
   trans_pad = 10.0
 
   cy = hl_start_y
+  max_hl_x2 = margin_x + 200
   for ln in hl_lines:
     words = ln.split()
     if not words:
@@ -360,6 +391,7 @@ def _build_section_stamp_overlay(
     cx = float(margin_x)
     for wi, ww in enumerate(w_ws):
       x_spans.append((cx, cx + ww))
+      max_hl_x2 = max(max_hl_x2, int(round(cx + ww)) + 20)
       if wi < len(words) - 1:
         cx += ww + sp_w + (trans_pad if flags[wi] != flags[wi + 1] else 0.0)
 
@@ -372,16 +404,20 @@ def _build_section_stamp_overlay(
           while r_end + 1 < len(words) and flags[r_end + 1]:
             r_end += 1
           run_txt = " ".join(words[i_w : r_end + 1])
-          if re.search(r"\b(scam|looted|war|blast|dead|burns|burning|murdered|fake|trap|avoid|bleeds|poison|danger|stop|banned|fire|crash|fraud)\b", run_txt, re.I):
-            p_fill, p_ink = (225, 29, 56, 255), (255, 255, 255, 255)
+          if re.search(r"\b(passes?\s+away|passed\s+away|dies?\s+at|died\s+at|obituary|mourns?|funeral|tragedy)\b", hl_disp, re.I):
+            p_fill, p_ink = (198, 214, 236, 235), (14, 22, 38, 255)
+          elif re.search(r"\b(scam|looted|war|blast|dead|burns|burning|murdered|fake|trap|avoid|bleeds|poison|danger|stop|banned|fire|crash|fraud|summoned|shut|closed)\b", run_txt, re.I):
+            p_fill, p_ink = (225, 29, 56, 240), (255, 255, 255, 255)
           elif re.search(r"\b(buy|save|savings|relief|win|won|fixed|free|safe|verify|1930|cure|glow|smart)\b", run_txt, re.I):
-            p_fill, p_ink = (26, 138, 224, 255), (255, 255, 255, 255)
+            p_fill, p_ink = (26, 138, 224, 240), (255, 255, 255, 255)
           else:
             p_fill, p_ink = hl_bg, hl_fg
           d.rounded_rectangle(
               [int(round(x_spans[i_w][0])) - 12, bbox[1] - 8, int(round(x_spans[r_end][1])) + 12, bbox[3] + 8],
-              radius=12,
+              radius=14,
               fill=p_fill,
+              outline=(255, 255, 255, 130),
+              width=1,
           )
           for k_m in range(i_w, r_end + 1):
             run_inks[k_m] = p_ink
@@ -394,11 +430,16 @@ def _build_section_stamp_overlay(
       if flags[wi]:
         _draw_spaced_text(d, (wx, cy), w, f_hl, run_inks.get(wi, hl_fg), tracking=hl_tr)
       else:
-        _draw_spaced_text(d, (wx + 3, cy + 4), w, f_hl, (4, 6, 14, 230), tracking=hl_tr)
+        for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2), (3, 4)):
+          _draw_spaced_text(d, (wx + ox, cy + oy), w, f_hl, (4, 6, 14, 235), tracking=hl_tr)
         _draw_spaced_text(d, (wx, cy), w, f_hl, (255, 255, 255, 255), tracking=hl_tr)
     cy += line_step
 
-  return ov
+  forbidden_boxes = [
+      (margin_x - 16, hl_start_y - 16, min(canvas_w, max_hl_x2 + 16), cy + 16),
+      (margin_x - 10, kicker_y - 12, margin_x + pw + 16, kicker_y + 62),
+  ]
+  return ov, forbidden_boxes
 
 
 def _safe_alpha_paste(canvas: Image.Image, overlay: Image.Image, x: int, y: int) -> None:
@@ -409,6 +450,79 @@ def _safe_alpha_paste(canvas: Image.Image, overlay: Image.Image, x: int, y: int)
   if sx2 <= sx1 or sy2 <= sy1:
     return
   canvas.alpha_composite(overlay.crop((sx1, sy1, sx2, sy2)), (max(0, x), max(0, y)))
+
+
+def _extract_frame_rms_envelope(audio_path: Optional[Path], total_frames: int, fps: int) -> list[float]:
+  """Extracts normalized 0..1 voice amplitude per frame for live pulsing equalizer bars."""
+  if not audio_path or not Path(audio_path).exists():
+    return [0.35 + 0.35 * abs(math.sin(i * 0.25)) for i in range(total_frames)]
+  try:
+    raw = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-i", str(audio_path), "-ac", "1", "-ar", "12000", "-f", "s16le", "-"]
+    )
+    samples = array.array("h")
+    samples.frombytes(raw)
+    spf = max(1, 12000 // max(1, fps))
+    vals = []
+    for f_i in range(total_frames):
+      chunk = samples[f_i * spf : (f_i + 1) * spf]
+      vals.append(((sum(s * s for s in chunk) / len(chunk)) ** 0.5) if chunk else 0.1)
+    peak = max(vals) if vals else 1.0
+    return [min(1.0, v / max(400.0, peak * 0.72)) for v in vals]
+  except Exception:
+    return [0.35 + 0.35 * abs(math.sin(i * 0.25)) for i in range(total_frames)]
+
+
+def _load_subtle_notif_font(size: int):
+  fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
+  for p in (
+      os.path.join(fonts_dir, "DMSans-Medium.ttf"),
+      os.path.join(fonts_dir, "Outfit-Medium.ttf"),
+      r"C:\Windows\Fonts\segoeui.ttf",
+  ):
+    if os.path.isfile(p):
+      return ImageFont.truetype(p, size)
+  return ImageFont.load_default()
+
+
+def _draw_subtle_intro_next_whisper(
+    frame_rgba: Image.Image,
+    next_label: str,
+    alpha_01: float,
+    canvas_w: int = 1080,
+) -> None:
+  """Low-contrast, eye-friendly top peripheral whisper (no bright white box, never clips right edge)."""
+  if not next_label or alpha_01 <= 0.03:
+    return
+  clean_next = re.sub(r"\s+", " ", str(next_label)).strip()
+  if len(clean_next) > 28:
+    clean_next = clean_next[:27].rsplit(" ", 1)[0] + "…"
+  txt = f"Up next  ·  {clean_next}"
+  f_n = _load_subtle_notif_font(18)
+  ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
+  d = ImageDraw.Draw(ov)
+  tw = int(round(d.textlength(txt, font=f_n)))
+  pw = min(460, tw + 34)
+  px2 = canvas_w - 44
+  px1 = px2 - pw
+  py1, py2 = 148, 180
+  bg_a = int(96 * alpha_01)
+  rim_a = int(58 * alpha_01)
+  txt_a = int(196 * alpha_01)
+  d.rounded_rectangle([px1, py1, px2, py2], radius=16, fill=(14, 20, 34, bg_a), outline=(210, 224, 245, rim_a), width=1)
+  bb = d.textbbox((0, 0), txt, font=f_n)
+  ty = py1 + ((py2 - py1) - (bb[3] - bb[1])) // 2 - bb[1]
+  d.text((px1 + 17, ty), txt, font=f_n, fill=(214, 224, 240, txt_a))
+  frame_rgba.alpha_composite(ov)
+
+
+def _build_glare_streak(canvas_w: int, canvas_h: int) -> Image.Image:
+  g = Image.new("RGBA", (220, canvas_h), (0, 0, 0, 0))
+  gd = ImageDraw.Draw(g)
+  for x in range(220):
+    a = int(68 * math.sin(math.pi * (x / 219.0)) ** 2)
+    gd.line([(x, 0), (x, canvas_h)], fill=(255, 255, 255, a))
+  return g.rotate(-16, resample=Image.Resampling.BILINEAR, expand=True)
 
 
 def render_stacked_intro_clip(
@@ -435,13 +549,7 @@ def render_stacked_intro_clip(
     explicit_drop_times: Optional[list[float]] = None,
     show_red_headlines_banner: bool = True,
 ) -> tuple[Path, list[float]]:
-  """
-  1:30 Headlines Mini-Reel Animator:
-  - Pins a bold RED-highlighted HEADLINES banner across the top of the entire intro.
-  - Drops each story's exact image + giant highlighted blade headline in FORWARD 1:1 sync with spoken turns.
-  - Caches settled stack layers so 90-second (2,700-frame) renders complete cleanly in ~15 seconds.
-  - Smoothly dissolves the final visible frame into Story #1's opener over the final 0.45s.
-  """
+  """2050s Hyper-Kinetic Headlines Mini-Reel: glare sweep, live EQ, progress bar, story dots, mid-card icon & NEXT UP peek."""
   valid_entries: list[tuple[Path, str, str, list[str]]] = []
   labels_in = section_labels or []
   titles_in = headline_titles or []
@@ -459,13 +567,13 @@ def render_stacked_intro_clip(
   slot_u = (edition_slot or "MORNING").upper()
   is_casual = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   if slot_u == "PINK_BULLETIN":
-    rim_rgb, accent_rgb = (255, 198, 224), (236, 72, 138)
+    rim_rgb, accent_rgb, mote_rgb = (255, 198, 224), (236, 72, 138), (255, 224, 168)
   elif slot_u == "OWLS_BOX":
-    rim_rgb, accent_rgb = (210, 178, 255), (252, 198, 38)
+    rim_rgb, accent_rgb, mote_rgb = (210, 178, 255), (252, 198, 38), (196, 152, 255)
   elif slot_u == "EVENING":
-    rim_rgb, accent_rgb = (255, 206, 184), (234, 88, 42)
+    rim_rgb, accent_rgb, mote_rgb = (255, 206, 184), (234, 88, 42), (255, 208, 112)
   else:
-    rim_rgb, accent_rgb = (196, 224, 255), (218, 34, 58)
+    rim_rgb, accent_rgb, mote_rgb = (196, 224, 255), (218, 34, 58), (255, 212, 71)
 
   stack_sequence = list(reversed(valid_entries)) if reverse_stack else list(valid_entries)
   total_slabs = len(stack_sequence)
@@ -473,13 +581,12 @@ def render_stacked_intro_clip(
   rng = random.Random(seed)
   bg_base = Image.open(base_bg_png).convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
 
-  # Reserve final 1.80s of beat_00_intro for the Post-Headlines Branded Bumper breather (zero logo hold at 0:00!)
   bumper_sec = 1.80 if duration_sec >= 8.0 else 0.0
   headlines_end_sec = max(1.0, duration_sec - bumper_sec)
   latest_drop = max(0.60, headlines_end_sec - 0.80)
   if explicit_drop_times and len(explicit_drop_times) >= 2:
     clean_ts = [round(max(0.0, min(latest_drop, float(t))), 3) for t in explicit_drop_times]
-    clean_ts[0] = 0.0  # Frame 1 = Card 01 immediately at 0:00.0!
+    clean_ts[0] = 0.0
     if len(clean_ts) >= total_slabs:
       drop_times_sec = clean_ts[:total_slabs]
     else:
@@ -502,6 +609,7 @@ def render_stacked_intro_clip(
       drop_times_sec[0] = 0.0
 
   red_banner_ov = _build_red_headlines_banner(canvas_w, canvas_h, edition_slot=slot_u) if show_red_headlines_banner else None
+  glare_img = _build_glare_streak(canvas_w, canvas_h)
 
   sign = rng.choice([-1.0, 1.0])
   cards_meta = []
@@ -525,20 +633,35 @@ def render_stacked_intro_clip(
     settled_slab = raw_slab.rotate(rest_angle, resample=Image.Resampling.BICUBIC, expand=True)
     dimmed_slab = _dim_slab(settled_slab, factor=0.52)
 
+    # Randomized headline placement: mostly TOP, or LEFT when photo is right-heavy (NEVER right!)
+    right_heavy = is_image_right_heavy(src_rgb)
+    title_place = "LEFT" if (right_heavy and idx > 0 and rng.random() < 0.62) else "TOP"
+    y_jit = rng.randint(-18, 28)
+
     spoken_num = (total_slabs - idx) if reverse_stack else (idx + 1)
     scrim_c = (40, 10, 28) if slot_u == "PINK_BULLETIN" else ((16, 10, 38) if slot_u == "OWLS_BOX" else (6, 10, 18))
-    stamp_ov = _build_section_stamp_overlay(
+    stamp_ov, forbidden_boxes = _build_section_stamp_overlay(
         canvas_w, canvas_h, spoken_num, total_slabs, sec_lbl,
         accent_rgb=accent_rgb, is_casual=is_casual, scrim_rgb=scrim_c,
         keep_case=(slot_u == "PINK_BULLETIN"),
         headline_title=hl_ttl, highlight_words=hl_w,
+        title_placement=title_place, title_y_jitter=y_jit,
     )
+    preset_key, _ = classify_3d_situation(hl_ttl, sec_lbl, "", "", slot_u=slot_u)
+    bg_fit_for_spots = _fit_cover(src_rgb, canvas_w, canvas_h, center_y_ratio=0.42)
+    icon_3d_assets = build_preset_3d_assets(
+        preset_key, bg_fit_for_spots, forbidden_boxes, seed=(seed or 42) + idx * 131
+    )
+    next_label_txt = stack_sequence[idx + 1][2] if (idx + 1 < total_slabs) else ""
 
     cards_meta.append({
         "raw": raw_slab,
         "settled": settled_slab,
         "dimmed": dimmed_slab,
         "stamp": stamp_ov,
+        "icon_3d": icon_3d_assets,
+        "next_label": next_label_txt,
+        "is_shock": bool(not is_casual and re.search(r"\b(blast|war|dead|shut|summoned|looted|scam|burns|fire|crash)\b", hl_ttl, re.I)),
         "slab_w": sw_use,
         "slab_h": sh_use,
         "rest_angle": rest_angle,
@@ -555,6 +678,7 @@ def render_stacked_intro_clip(
   )
 
   total_frames = max(1, int(round(duration_sec * fps)))
+  eq_env = _extract_frame_rms_envelope(intro_audio_path, total_frames, fps)
   bumper_frames = int(round(bumper_sec * fps)) if bumper_sec > 0.0 else 0
   handoff_frames = min(int(0.40 * fps), max(8, total_frames // 10))
   bumper_start_frame = max(1, total_frames - bumper_frames) if bumper_frames > 0 else max(1, total_frames - handoff_frames)
@@ -564,16 +688,18 @@ def render_stacked_intro_clip(
 
   bg_dimmed = ImageEnhance.Brightness(bg_base).enhance(0.45).convert("RGBA")
   dim_stack_before: list[Image.Image] = []
-  settled_frame_by_idx: list[Image.Image] = []
+  settled_photo_by_idx: list[Image.Image] = []  # Photo slab ONLY (stamp composites AFTER 3D icons so text is never blocked!)
   running_dim = bg_dimmed.copy()
   for idx, meta in enumerate(cards_meta):
     dim_stack_before.append(running_dim.copy())
     tx, ty = cx + meta["dx"], cy + meta["dy"]
     active_comp = running_dim.copy()
     _safe_alpha_paste(active_comp, meta["settled"], tx - meta["settled"].width // 2, ty - meta["settled"].height // 2)
-    active_comp = Image.alpha_composite(active_comp, meta["stamp"])
-    settled_frame_by_idx.append(active_comp.convert("RGB"))
+    settled_photo_by_idx.append(active_comp.convert("RGB"))
     _safe_alpha_paste(running_dim, meta["dimmed"], tx - meta["dimmed"].width // 2, ty - meta["dimmed"].height // 2)
+
+  motes = [(rng.randint(30, canvas_w - 30), rng.randint(180, 1480), rng.randint(3, 7), rng.uniform(0.6, 1.8)) for _ in range(12)]
+  white_flash = Image.new("RGB", (canvas_w, canvas_h), (242, 248, 255))
 
   cmd = [
       "ffmpeg", "-y",
@@ -584,12 +710,11 @@ def render_stacked_intro_clip(
       str(out_mp4),
   ]
   proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-  last_intro_rgb = settled_frame_by_idx[-1] if settled_frame_by_idx else bg_base
+  last_intro_rgb = settled_photo_by_idx[-1] if settled_photo_by_idx else bg_base
 
   try:
     for f in range(total_frames):
-      # Post-Headlines Branded Bumper (1.8s breather between Headlines and Story #1)
+      # Post-Headlines Branded Bumper (1.8s breather with luminous glass-flash handoff)
       if bumper_frames > 0 and f >= bumper_start_frame:
         bf = f - bumper_start_frame
         b_prog = min(1.0, bf / max(1, bumper_frames - 1))
@@ -598,10 +723,10 @@ def render_stacked_intro_clip(
         b_scaled = bg_base.resize((zw, zh), Image.Resampling.BILINEAR)
         bx, by = (zw - canvas_w) // 2, (zh - canvas_h) // 2
         bumper_rgb = b_scaled.crop((bx, by, bx + canvas_w, by + canvas_h))
-        fade_in_f = min(8, bumper_frames // 4)
-        if bf < fade_in_f:
-          a_in = (bf + 1) / max(1, fade_in_f)
-          out_rgb = Image.blend(last_intro_rgb, bumper_rgb, a_in)
+        if bf < 4:
+          out_rgb = Image.blend(last_intro_rgb, white_flash, 0.35 * (bf + 1) / 4.0)
+        elif bf < 10:
+          out_rgb = Image.blend(white_flash, bumper_rgb, (bf - 3) / 6.0)
         elif f >= handoff_start_frame:
           z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
           z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
@@ -624,13 +749,17 @@ def render_stacked_intro_clip(
 
       meta = cards_meta[top_active_idx]
       start_f = meta["drop_sec"] * fps
-      prog = 1.0 if (top_active_idx == 0 and f == 0) else min(1.0, (f - start_f) / drop_anim_frames)
+      next_f = (cards_meta[top_active_idx + 1]["drop_sec"] * fps) if (top_active_idx + 1 < total_slabs) else float(bumper_start_frame)
+      card_span_f = max(12.0, next_f - start_f)
+      rel_f = f - start_f
+      prog = 1.0 if (top_active_idx == 0 and f == 0) else min(1.0, rel_f / drop_anim_frames)
+
       if prog < 0.999:
         ease = 1.0 - (1.0 - prog) ** 4
-        y_fall = int(-38 * (1.0 - ease))
+        y_fall = int(-42 * (1.0 - ease))
         tx, ty = cx + meta["dx"], cy + meta["dy"] + y_fall
         cur_angle = meta["start_angle"] + (meta["rest_angle"] - meta["start_angle"]) * ease
-        scale = 1.12 - 0.12 * ease
+        scale = 1.13 - 0.13 * ease
         rot = meta["raw"].rotate(cur_angle, resample=Image.Resampling.BICUBIC, expand=True)
         sw, sh = max(2, int(rot.width * scale)), max(2, int(rot.height * scale))
         card_img = rot.resize((sw, sh), Image.Resampling.BILINEAR)
@@ -638,305 +767,76 @@ def render_stacked_intro_clip(
         _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
         frame = Image.alpha_composite(frame, meta["stamp"])
       else:
-        next_f = (cards_meta[top_active_idx + 1]["drop_sec"] * fps) if (top_active_idx + 1 < total_slabs) else float(bumper_start_frame)
-        hold_p = min(1.0, max(0.0, (f - (start_f + drop_anim_frames)) / max(1.0, next_f - (start_f + drop_anim_frames))))
-        hz = 1.0 + 0.016 * hold_p
+        hold_p = min(1.0, max(0.0, (rel_f - drop_anim_frames) / max(1.0, card_span_f - drop_anim_frames)))
+        # Dynamic 2-stage push-in + subtle horizontal pan + 3-frame breaking-shock micro-shake
+        hz = 1.0 + (0.022 * hold_p if hold_p < 0.45 else 0.010 + 0.042 * (hold_p - 0.45))
         zw, zh = int(canvas_w * hz), int(canvas_h * hz)
-        base_s = settled_frame_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
-        lx, ly = (zw - canvas_w) // 2, (zh - canvas_h) // 2
+        base_s = settled_photo_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
+        pan_dir = 1 if (top_active_idx % 2 == 0) else -1
+        pan_x = int(pan_dir * (zw - canvas_w) * 0.35 * hold_p)
+        shake_x = int((6 if (rel_f % 2 == 0) else -6) * (1.0 - (rel_f - drop_anim_frames) / 4.0)) if (meta["is_shock"] and 0 <= (rel_f - drop_anim_frames) < 4) else 0
+        lx = max(0, min(zw - canvas_w, (zw - canvas_w) // 2 + pan_x + shake_x))
+        ly = max(0, min(zh - canvas_h, (zh - canvas_h) // 2))
         frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
 
+        # 1. Diagonal glass light-sweep right after card lands (0.00s..0.38s post-drop)
+        if 0 <= (rel_f - drop_anim_frames) < 11:
+          gl_p = (rel_f - drop_anim_frames) / 10.0
+          gx = int(-320 + (canvas_w + 460) * gl_p)
+          _safe_alpha_paste(frame, glare_img, gx, -120)
+
+        # 2. Solid container-free 3D situational icons (composited BEHIND text stamp so text is NEVER blocked!)
+        if 0.14 <= hold_p <= 0.94:
+          ic_t = (hold_p - 0.14) / 0.80
+          fade_in_ic = min(1.0, ic_t / 0.12)
+          fade_out_ic = min(1.0, (1.0 - ic_t) / 0.14)
+          composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic))
+
+        # 3. Composite crisp headline + lowered 01/XX stamp ON TOP of photo & 3D icons
+        frame = Image.alpha_composite(frame, meta["stamp"])
+
+        # 4. Subtle low-contrast top whisper fading gently in place during final 1.25s (no clipping, no scroll)
+        rem_sec = (next_f - f) / float(fps)
+        if meta["next_label"] and 0.05 < rem_sec <= 1.25:
+          a_in = min(1.0, (1.25 - rem_sec) / 0.30)
+          a_out = min(1.0, (rem_sec - 0.05) / 0.30)
+          _draw_subtle_intro_next_whisper(frame, meta["next_label"], alpha_01=min(a_in, a_out), canvas_w=canvas_w)
+
+      # Live peripheral HUD: ambient bokeh motes + glassy bottom banner + live EQ bars + story dots + sweeping progress bar
       if red_banner_ov is not None:
         frame = Image.alpha_composite(frame, red_banner_ov)
+      hud_d = ImageDraw.Draw(frame)
+
+      for mx0, my0, mr, mspd in motes:
+        my_cur = int((my0 - f * mspd) % 1420) + 120
+        mx_cur = int(mx0 + 10 * math.sin(f * 0.04 + mr))
+        hud_d.ellipse([mx_cur - mr, my_cur - mr, mx_cur + mr, my_cur + mr], fill=(*mote_rgb, 62))
+
+      amp = eq_env[f] if f < len(eq_env) else 0.4
+      eq_x0, eq_mid_y = canvas_w - 118, 1571
+      for bi in range(4):
+        bh = int(8 + 26 * min(1.0, amp * (0.75 + 0.45 * abs(math.sin(f * 0.35 + bi * 1.3)))))
+        bx = eq_x0 + bi * 11
+        hud_d.rounded_rectangle([bx, eq_mid_y - bh // 2, bx + 6, eq_mid_y + bh // 2], radius=3, fill=(*accent_rgb, 238))
+
+      prog_ratio = min(1.0, f / max(1.0, float(bumper_start_frame)))
+      bar_x1, bar_x2, bar_y = 52, canvas_w - 52, 1608
+      hud_d.rounded_rectangle([bar_x1, bar_y, bar_x2, bar_y + 6], radius=3, fill=(255, 255, 255, 58))
+      fill_x2 = bar_x1 + max(10, int((bar_x2 - bar_x1) * prog_ratio))
+      hud_d.rounded_rectangle([bar_x1, bar_y, fill_x2, bar_y + 6], radius=3, fill=(*accent_rgb, 245))
+      dot_y, dot_gap, dot_x0 = 1626, 22, 52
+      for di in range(total_slabs):
+        dx_c = dot_x0 + di * dot_gap
+        is_cur = (di == top_active_idx)
+        is_done = (di < top_active_idx)
+        dr = 6 if is_cur else 4
+        d_col = (*accent_rgb, 255) if is_cur else ((255, 255, 255, 215) if is_done else (255, 255, 255, 78))
+        hud_d.ellipse([dx_c - dr, dot_y - dr, dx_c + dr, dot_y + dr], fill=d_col)
 
       rgb_out = frame.convert("RGB")
       if f == bumper_start_frame - 1:
         last_intro_rgb = rgb_out
       proc.stdin.write(rgb_out.tobytes())
-  finally:
-    proc.stdin.close()
-    proc.wait()
-
-  return out_mp4, drop_times_sec
-  bg_dimmed = ImageEnhance.Brightness(bg_base).enhance(0.45).convert("RGBA")
-  dim_stack_before: list[Image.Image] = []
-  settled_frame_by_idx: list[Image.Image] = []
-  running_dim = bg_dimmed.copy()
-  for idx, meta in enumerate(cards_meta):
-    dim_stack_before.append(running_dim.copy())
-    tx, ty = cx + meta["dx"], cy + meta["dy"]
-    active_comp = running_dim.copy()
-    _safe_alpha_paste(active_comp, meta["settled"], tx - meta["settled"].width // 2, ty - meta["settled"].height // 2)
-    active_comp = Image.alpha_composite(active_comp, meta["stamp"])
-    settled_frame_by_idx.append(active_comp.convert("RGB"))
-    _safe_alpha_paste(running_dim, meta["dimmed"], tx - meta["dimmed"].width // 2, ty - meta["dimmed"].height // 2)
-
-  cmd = [
-      "ffmpeg", "-y",
-      "-f", "rawvideo", "-vcodec", "rawvideo",
-      "-s", f"{canvas_w}x{canvas_h}", "-pix_fmt", "rgb24", "-r", str(fps),
-      "-i", "-",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-      str(out_mp4),
-  ]
-  proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-  last_intro_rgb = settled_frame_by_idx[-1] if settled_frame_by_idx else bg_base
-
-  try:
-    for f in range(total_frames):
-      top_active_idx = -1
-      for idx, meta in enumerate(cards_meta):
-        if f >= meta["drop_sec"] * fps:
-          top_active_idx = idx
-
-      if f >= handoff_start_frame:
-        # Smooth 0.45s dissolve from final Headlines frame cleanly into Story #1's opener
-        z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
-        z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
-        blended = Image.blend(last_intro_rgb, detail_target, z_ease)
-        proc.stdin.write(blended.tobytes())
-        continue
-
-      if top_active_idx < 0:
-        # Turn 0 opener screen before Headline #1 drops: subtle breathing zoom + bold RED HEADLINES banner
-        first_f = max(1.0, cards_meta[0]["drop_sec"] * fps)
-        bg_zoom = 1.0 + 0.024 * min(1.0, f / first_f)
-        zw, zh = int(canvas_w * bg_zoom), int(canvas_h * bg_zoom)
-        bg_scaled = bg_base.resize((zw, zh), Image.Resampling.BILINEAR)
-        bx, by = (zw - canvas_w) // 2, (zh - canvas_h) // 2
-        frame = bg_scaled.crop((bx, by, bx + canvas_w, by + canvas_h)).convert("RGBA")
-      else:
-        meta = cards_meta[top_active_idx]
-        start_f = meta["drop_sec"] * fps
-        prog = min(1.0, (f - start_f) / drop_anim_frames)
-        if prog < 0.999:
-          ease = 1.0 - (1.0 - prog) ** 4
-          y_fall = int(-38 * (1.0 - ease))
-          tx, ty = cx + meta["dx"], cy + meta["dy"] + y_fall
-          cur_angle = meta["start_angle"] + (meta["rest_angle"] - meta["start_angle"]) * ease
-          scale = 1.12 - 0.12 * ease
-          rot = meta["raw"].rotate(cur_angle, resample=Image.Resampling.BICUBIC, expand=True)
-          sw, sh = max(2, int(rot.width * scale)), max(2, int(rot.height * scale))
-          card_img = rot.resize((sw, sh), Image.Resampling.BILINEAR)
-          frame = dim_stack_before[top_active_idx].copy()
-          _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
-          frame = Image.alpha_composite(frame, meta["stamp"])
-        else:
-          # Gentle alive Ken-Burns micro-motion while each headline is being read
-          next_f = (cards_meta[top_active_idx + 1]["drop_sec"] * fps) if (top_active_idx + 1 < total_slabs) else float(handoff_start_frame)
-          hold_p = min(1.0, max(0.0, (f - (start_f + drop_anim_frames)) / max(1.0, next_f - (start_f + drop_anim_frames))))
-          hz = 1.0 + 0.016 * hold_p
-          zw, zh = int(canvas_w * hz), int(canvas_h * hz)
-          base_s = settled_frame_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
-          lx, ly = (zw - canvas_w) // 2, (zh - canvas_h) // 2
-          frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
-
-      if red_banner_ov is not None:
-        frame = Image.alpha_composite(frame, red_banner_ov)
-
-      rgb_out = frame.convert("RGB")
-      if f == handoff_start_frame - 1:
-        last_intro_rgb = rgb_out
-      proc.stdin.write(rgb_out.tobytes())
-  finally:
-    proc.stdin.close()
-    proc.wait()
-
-  return out_mp4, drop_times_sec
-  """
-  2050 Edge-Bleeding Spatial Intro:
-  1. Opens full-bleed on the obsidian embossed THE AI NEWSROOM stage (zero boxes/halftones).
-  2. Snaps oversized (1040x1460) luminous-rim glass slabs onto the stage so tilted corners slice
-     clean off the viewport edges, dimming underlying slabs by 42% so the active photo stays vivid.
-  3. Displays a kinetic bottom section stamp (WEST BENGAL / INDIA / WORLD / etc.) synced to each drop.
-  4. Lands Story #1 last on top already near full-screen (~1060x1520, ~0.8 deg) and dissolves into
-     Story #1's full-bleed opener over the final 0.45s with almost zero camera jump.
-  """
-  valid_pairs: list[tuple[Path, str]] = []
-  labels_in = section_labels or []
-  for idx, p in enumerate(ordered_story_images):
-    if p and Path(p).exists():
-      lbl = labels_in[idx] if idx < len(labels_in) and labels_in[idx] else f"SECTION {idx + 1}"
-      valid_pairs.append((Path(p), lbl))
-
-  if not valid_pairs:
-    raise ValueError("No valid story images provided for stacked intro.")
-
-  slot_u = (edition_slot or "MORNING").upper()
-  is_casual = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
-  if slot_u == "PINK_BULLETIN":
-    rim_rgb, accent_rgb = (255, 198, 224), (236, 72, 138)
-  elif slot_u == "OWLS_BOX":
-    rim_rgb, accent_rgb = (210, 178, 255), (252, 198, 38)
-  elif slot_u == "EVENING":
-    rim_rgb, accent_rgb = (255, 206, 184), (234, 88, 42)
-  else:
-    rim_rgb, accent_rgb = (196, 224, 255), (218, 34, 58)
-
-  story1_img_path = valid_pairs[0][0]
-  stack_sequence = list(reversed(valid_pairs)) if reverse_stack else list(valid_pairs)
-  story1_idx = len(stack_sequence) - 1 if reverse_stack else 0
-  total_slabs = len(stack_sequence)
-
-  rng = random.Random(seed)
-  bg_base = Image.open(base_bg_png).convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
-
-  drop_times_sec = extract_intro_section_drop_times(
-      intro_narration=intro_narration,
-      num_sections=total_slabs,
-      duration_sec=duration_sec,
-      intro_audio_path=intro_audio_path,
-      word_timings=word_timings,
-      min_start_sec=0.28,
-  )
-
-  sign = rng.choice([-1.0, 1.0])
-  cards_meta = []
-  for idx, (img_p, sec_lbl) in enumerate(stack_sequence):
-    if idx > 0:
-      sign = -sign if rng.random() < 0.85 else sign
-    is_s1 = (idx == story1_idx)
-
-    # Final Story #1 card lands almost full-bleed with minimal tilt so transition into Story #1 has almost zero movement
-    if is_s1:
-      sw_use, sh_use = 1064, 1520
-      rest_angle = round(sign * rng.uniform(0.5, 1.4), 2)
-      twist_delta = sign * rng.uniform(1.4, 2.4)
-      dx, dy = 0, 0
-    else:
-      sw_use, sh_use = card_w, card_h
-      rest_angle = round(sign * rng.uniform(3.8, 7.2), 2)
-      twist_delta = rng.choice([-1.0, 1.0]) * rng.uniform(2.2, 4.0)
-      dx = rng.randint(-18, 18)
-      dy = rng.randint(-16, 16)
-
-    src_rgb = Image.open(img_p).convert("RGB")
-    raw_slab = _prepare_glass_slab(src_rgb, slab_w=sw_use, slab_h=sh_use, rim_rgb=rim_rgb)
-    settled_slab = raw_slab.rotate(rest_angle, resample=Image.Resampling.BICUBIC, expand=True)
-    dimmed_slab = _dim_slab(settled_slab, factor=0.56)
-
-    # Display order number in spoken sequence (Story #1 = 01)
-    spoken_num = (total_slabs - idx) if reverse_stack else (idx + 1)
-    scrim_c = (40, 10, 28) if slot_u == "PINK_BULLETIN" else ((16, 10, 38) if slot_u == "OWLS_BOX" else (6, 10, 18))
-    stamp_ov = _build_section_stamp_overlay(
-        canvas_w, canvas_h, spoken_num, total_slabs, sec_lbl,
-        accent_rgb=accent_rgb, is_casual=is_casual, scrim_rgb=scrim_c, keep_case=(slot_u == "PINK_BULLETIN"),
-    )
-
-    cards_meta.append({
-        "raw": raw_slab,
-        "settled": settled_slab,
-        "dimmed": dimmed_slab,
-        "stamp": stamp_ov,
-        "slab_w": sw_use,
-        "slab_h": sh_use,
-        "rest_angle": rest_angle,
-        "start_angle": rest_angle + twist_delta,
-        "dx": dx,
-        "dy": dy,
-        "drop_sec": drop_times_sec[idx],
-    })
-
-  story1_full = _fit_cover(Image.open(story1_img_path).convert("RGB"), canvas_w, canvas_h, center_y_ratio=0.42)
-  detail_target = (
-      Image.open(story1_detail_preview_png).convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
-      if story1_detail_preview_png and Path(story1_detail_preview_png).exists()
-      else None
-  )
-
-  total_frames = max(1, int(round(duration_sec * fps)))
-  handoff_frames = min(int(0.45 * fps), max(8, total_frames // 6))
-  handoff_start_frame = max(1, total_frames - handoff_frames)
-  drop_anim_frames = max(5, int(0.18 * fps))  # crisp 0.18s whip-slam
-  cx, cy = canvas_w // 2, stage_center_y
-
-  cmd = [
-      "ffmpeg", "-y",
-      "-f", "rawvideo", "-vcodec", "rawvideo",
-      "-s", f"{canvas_w}x{canvas_h}", "-pix_fmt", "rgb24", "-r", str(fps),
-      "-i", "-",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-      str(out_mp4),
-  ]
-  proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-
-  try:
-    for f in range(total_frames):
-      # Subtle obsidian stage motion
-      bg_zoom = 1.0 + 0.025 * (f / max(1, total_frames - 1))
-      zw, zh = int(canvas_w * bg_zoom), int(canvas_h * bg_zoom)
-      bg_scaled = bg_base.resize((zw, zh), Image.Resampling.BILINEAR)
-      bx, by = (zw - canvas_w) // 2, (zh - canvas_h) // 2
-      bg_crop = bg_scaled.crop((bx, by, bx + canvas_w, by + canvas_h))
-
-      # Recede obsidian brand backdrop once first slab lands
-      first_drop_f = cards_meta[0]["drop_sec"] * fps
-      if f > first_drop_f:
-        dim_p = min(1.0, (f - first_drop_f) / max(1, drop_anim_frames))
-        bg_crop = ImageEnhance.Brightness(bg_crop).enhance(1.0 - 0.55 * dim_p)
-
-      frame = bg_crop.convert("RGBA")
-
-      # Find highest active slab index at frame f
-      top_active_idx = -1
-      for idx, meta in enumerate(cards_meta):
-        if f >= meta["drop_sec"] * fps:
-          top_active_idx = idx
-
-      # Draw stacked viewport-bleeding slabs (dimming slabs beneath the newest one)
-      for idx, meta in enumerate(cards_meta):
-        if idx > top_active_idx:
-          continue
-        if idx == story1_idx and f >= handoff_start_frame:
-          continue
-
-        start_f = meta["drop_sec"] * fps
-        prog = min(1.0, (f - start_f) / drop_anim_frames)
-        ease = 1.0 - (1.0 - prog) ** 4  # crisp whip ease_out_quart
-        y_fall = int(-34 * (1.0 - ease))
-        tx = cx + meta["dx"]
-        ty = cy + meta["dy"] + y_fall
-
-        if prog >= 0.999:
-          card_img = meta["settled"] if idx == top_active_idx else meta["dimmed"]
-        else:
-          cur_angle = meta["start_angle"] + (meta["rest_angle"] - meta["start_angle"]) * ease
-          scale = 1.12 - 0.12 * ease
-          rot = meta["raw"].rotate(cur_angle, resample=Image.Resampling.BICUBIC, expand=True)
-          sw, sh = max(2, int(rot.width * scale)), max(2, int(rot.height * scale))
-          card_img = rot.resize((sw, sh), Image.Resampling.BILINEAR)
-
-        _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
-
-      # Kinetic bottom section stamp for whichever slab is currently on top
-      if 0 <= top_active_idx < len(cards_meta) and f < handoff_start_frame:
-        frame = Image.alpha_composite(frame, cards_meta[top_active_idx]["stamp"])
-
-      # Final 0.45s: Story #1 is already near full-screen — gently straighten & dissolve into Beat #1
-      if f >= handoff_start_frame:
-        z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
-        z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
-
-        m0 = cards_meta[story1_idx]
-        cur_w = int(m0["slab_w"] + (canvas_w - m0["slab_w"]) * z_ease)
-        cur_h = int(m0["slab_h"] + (canvas_h - m0["slab_h"]) * z_ease)
-        cur_cx = int(cx + (canvas_w // 2 - cx) * z_ease)
-        cur_cy = int(cy + (canvas_h // 2 - cy) * z_ease)
-        cur_ang = m0["rest_angle"] * (1.0 - z_ease)
-
-        photo_scaled = story1_full.resize((cur_w, cur_h), Image.Resampling.BILINEAR)
-        if detail_target is not None:
-          detail_scaled = detail_target.resize((cur_w, cur_h), Image.Resampling.BILINEAR)
-          photo_scaled = Image.blend(photo_scaled, detail_scaled, z_ease)
-
-        if abs(cur_ang) > 0.12:
-          card_rgba = photo_scaled.convert("RGBA").rotate(cur_ang, resample=Image.Resampling.BICUBIC, expand=True)
-          _safe_alpha_paste(frame, card_rgba, cur_cx - card_rgba.width // 2, cur_cy - card_rgba.height // 2)
-        else:
-          frame.paste(photo_scaled, (cur_cx - cur_w // 2, cur_cy - cur_h // 2))
-
-      proc.stdin.write(frame.convert("RGB").tobytes())
   finally:
     proc.stdin.close()
     proc.wait()

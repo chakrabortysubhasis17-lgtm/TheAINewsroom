@@ -139,11 +139,11 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -
     bg_rgba, edge_rgba, accent_rgba = (10, 20, 42, 198), (186, 214, 255, 110), (225, 29, 56, 255)
     label_txt = "THE AI NEWSROOM  •  MORNING RISER"
 
-  f_hud = load_font(20, bold=True)
+  f_hud = load_font(19, bold=True)
   bb = draw.textbbox((0, 0), label_txt, font=f_hud)
   tw = bb[2] - bb[0]
-  pill_w = min(CANVAS_W - 96, tw + 74)
-  px1 = 48
+  pill_w = min(478, tw + 68)  # Leaves clean open air beside rightmost notification toast
+  px1 = 44
   px2 = px1 + pill_w
 
   draw.rounded_rectangle([px1, 2, px2, hud_h - 2], radius=22, fill=bg_rgba, outline=edge_rgba, width=1)
@@ -342,7 +342,7 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
       return True
     if key == "alarm" and not re.search(r"\b(morning|wake|alarm|emergency|alert|scare|warning)\b", text_low):
       return True
-    if key == "cheer" and re.search(r"\b(dead|died|killed|murder|tragedy|hospital|amputat|trapped|blast)\b", text_low):
+    if key in ("cheer", "chime", "sparkle") and re.search(r"\b(dead|died|passes?\s+away|killed|murder|tragedy|hospital|amputat|trapped|blast|fire|shut\s+down|closed)\b", text_low):
       return True
     if reg_up in ("FASHION", "SELFIE", "BEAUTY_WEATHER") and key in ("gunshot", "wardrum", "explosion"):
       return True
@@ -389,7 +389,7 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     if reg_up == "ASTROLOGY":
       return "bells", 0.44
     if reg_up == "WEATHER":
-      return "wind", 0.44
+      return "wind", 0.24
     if reg_up == "TRAVEL":
       return ("ocean" if any(w in text_low for w in ("river", "sea", "beach", "hooghly")) else "forest"), 0.44
     if reg_up == "LADIES_GYM":
@@ -558,6 +558,23 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     except Exception:
       pass
 
+  # Mix crisp micro-SFX synced to Step 4's animated floating situational icons (₹ ₹ ₹, ? ? ?, ! ! !, ★ ★ ★, ✦ ✦ ✦, ⏱)
+  icon_sfx_json = os.path.join("build", "floating_icon_sfx.json")
+  if os.path.isfile(icon_sfx_json):
+    try:
+      with open(icon_sfx_json, "r", encoding="utf-8") as isf:
+        for ev in (json.load(isf) or []):
+          _, ic_fn = resolve_key_to_file(str(ev.get("sfx_key") or ""))
+          arr = load_sfx(ic_fn) if ic_fn else None
+          if arr is not None and len(arr) > 0:
+            pos = max(0, int(float(ev.get("at_sec", 0.0)) * sr))
+            end = min(total_samples, pos + len(arr))
+            if end > pos:
+              mix[pos:end] += arr[: end - pos] * 0.30
+              placed += 1
+    except Exception:
+      pass
+
   if placed == 0:
     return False
 
@@ -604,92 +621,157 @@ def build_ticker_strip(headlines: list[str], out_png: str) -> int:
   return single_width
 
 
+def _smart_toast_case(raw_hl: str) -> str:
+  """Converts ALL-CAPS wire headlines to clean Title Case while preserving Indian/global acronyms."""
+  if not raw_hl.isupper():
+    return raw_hl
+  keep_caps = {
+      "PM", "CM", "MP", "MLA", "US", "UK", "UN", "EU", "UP", "WB", "AI", "ED", "CBI", "RBI",
+      "SEBI", "NSE", "BSE", "IMD", "ISRO", "IRCTC", "OTT", "BJP", "TMC", "DMK", "AAP", "KMC",
+      "CESC", "UPI", "GST", "FIR", "IPL", "ISL", "BCCI", "ICC", "IIT", "IIM", "AIIMS", "NDRF",
+      "NIA", "DGCA", "LPG", "GDP", "SIP", "IPO", "SPF", "PCOS",
+  }
+  small_words = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "over", "the", "to", "with"}
+  special_case = {"SPACEX": "SpaceX", "YOUTUBE": "YouTube", "IPHONE": "iPhone", "LITRPG": "LitRPG"}
+  out_toks = []
+  for idx_w, tok in enumerate(raw_hl.split()):
+    core = tok.strip(".,!?:;\"'()–—-")
+    cu = core.upper()
+    if cu in special_case:
+      out_toks.append(tok.replace(core, special_case[cu]))
+    elif cu in keep_caps:
+      out_toks.append(tok)
+    elif idx_w > 0 and core.lower() in small_words:
+      out_toks.append(tok.lower())
+    else:
+      out_toks.append(tok.capitalize())
+  return " ".join(out_toks)
+
+
 def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_mov: str) -> bool:
-  """Builds sleek 2050s top-right corner spatial notification toasts (488x68 RGBA, 5.5s on / 2.5s quiet)."""
+  """
+  Non-distracting, low-contrast peripheral notification stack:
+  - Stacks up to 3 slim muted items vertically at top-right (zero scroll/drop-down, zero bright white box).
+  - Gently fades in place (0.7s), holds calmly, then slowly vanishes one-by-one (0.9s).
+  """
   slot_u = (edition_slot or "").upper()
-  if slot_u not in ("MORNING", "EVENING"):
-    return False
   cleaned = []
   for h in (headlines or []):
     safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h or ""))
     safe_h = re.sub(r"\s+", " ", safe_h).strip()
     if len(safe_h) >= 12:
-      cleaned.append(safe_h)
+      cleaned.append(_smart_toast_case(safe_h))
   if not cleaned:
     return False
 
-  tw_box, th_box = 488, 68
+  stack_w = 496
+  slot_h = 34
+  slot_gap = 3
+  stack_h = slot_h * 3 + slot_gap * 2  # 108px total (y=148..256, zero overlap even at 1.055x zoom!)
   work_dir = os.path.join("build", "notif_toasts")
   os.makedirs(work_dir, exist_ok=True)
 
-  bg_rgba = (12, 24, 34, 218) if slot_u == "EVENING" else (10, 20, 42, 218)
-  dot_rgba = (234, 88, 42, 255) if slot_u == "EVENING" else (225, 29, 56, 255)
-  edge_rgba = (255, 206, 178, 125) if slot_u == "EVENING" else (186, 214, 255, 125)
-  f_tag = load_font(13, bold=True)
-  f_txt = load_font(17, bold=True)
+  # Muted, non-eye-catching smoked translucency & soft slate ink
+  if slot_u == "PINK_BULLETIN":
+    bg_rgb, dot_rgb = (36, 18, 32), (210, 148, 178)
+  elif slot_u == "OWLS_BOX":
+    bg_rgb, dot_rgb = (18, 16, 38), (178, 158, 224)
+  else:
+    bg_rgb, dot_rgb = (12, 18, 30), (138, 168, 206)
 
-  blank_png = os.path.abspath(os.path.join(work_dir, "blank.png"))
-  Image.new("RGBA", (tw_box, th_box), (0, 0, 0, 0)).save(blank_png)
-  gap_mov = os.path.abspath(os.path.join(work_dir, "gap.mov"))
-  subprocess.run(
-      [
-          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-          "-loop", "1", "-framerate", "30", "-t", "2.500", "-i", blank_png,
-          "-c:v", "png", "-pix_fmt", "rgba", gap_mov,
-      ],
-      check=True,
-  )
+  f_txt = load_font(16, bold=False)
 
-  part_movs = [gap_mov]
-  for idx, raw_hl in enumerate(cleaned[:14]):
-    img = Image.new("RGBA", (tw_box, th_box), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([1, 1, tw_box - 2, th_box - 2], radius=16, fill=bg_rgba, outline=edge_rgba, width=1)
-    d.line([(18, 2), (tw_box - 18, 2)], fill=(255, 255, 255, 80), width=1)
-    # Tiny glowing notification dot + micro FLASH header
-    d.ellipse([12, 10, 20, 18], fill=dot_rgba)
-    d.text((25, 6), "FLASH UPDATE", font=f_tag, fill=(250, 206, 72, 245))
+  def _render_single_row(txt: str) -> Image.Image:
+    row = Image.new("RGBA", (stack_w, slot_h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(row)
+    d.rounded_rectangle([1, 1, stack_w - 2, slot_h - 2], radius=14, fill=(*bg_rgb, 96), outline=(202, 216, 236, 46), width=1)
+    d.ellipse([13, (slot_h - 6) // 2, 19, (slot_h + 6) // 2], fill=(*dot_rgb, 175))
+    max_tw = stack_w - 42
+    disp = txt
+    if d.textlength(disp, font=f_txt) > max_tw:
+      ws = disp.split()
+      while len(ws) > 2 and d.textlength(" ".join(ws) + "…", font=f_txt) > max_tw:
+        ws.pop()
+      disp = " ".join(ws).rstrip(",;:-") + "…"
+    bb = d.textbbox((0, 0), disp, font=f_txt)
+    ty = (slot_h - (bb[3] - bb[1])) // 2 - bb[1]
+    d.text((28, ty), disp, font=f_txt, fill=(214, 224, 238, 186))
+    return row
 
-    # Clean 2-line sentence-case wrap so it reads like a crisp phone notification
-    disp_txt = raw_hl[0].upper() + raw_hl[1:].lower() if raw_hl.isupper() else raw_hl
-    words, lines, curr = disp_txt.split(), [], []
-    max_lw = tw_box - 30
-    for w in words:
-      test = " ".join(curr + [w])
-      if d.textlength(test, font=f_txt) <= max_lw:
-        curr.append(w)
+  def _compose_stack(slot_imgs: list[Image.Image | None], alphas: list[float]) -> Image.Image:
+    canvas = Image.new("RGBA", (stack_w, stack_h), (0, 0, 0, 0))
+    for si in range(3):
+      im_s = slot_imgs[si]
+      a_s = alphas[si]
+      if im_s is None or a_s <= 0.02:
+        continue
+      if a_s < 0.99:
+        r, g, b, a = im_s.split()
+        a = a.point(lambda p: int(p * a_s))
+        im_use = Image.merge("RGBA", (r, g, b, a))
       else:
-        if curr:
-          lines.append(" ".join(curr))
-        curr = [w]
-        if len(lines) >= 2:
-          break
-    if curr and len(lines) < 2:
-      lines.append(" ".join(curr))
-    if len(lines) == 2 and d.textlength(lines[1], font=f_txt) > max_lw:
-      ws2 = lines[1].split()
-      while len(ws2) > 1 and d.textlength(" ".join(ws2) + "...", font=f_txt) > max_lw:
-        ws2.pop()
-      lines[1] = " ".join(ws2).rstrip(",:-") + "..."
+        im_use = im_s
+      canvas.alpha_composite(im_use, (0, si * (slot_h + slot_gap)))
+    return canvas
 
-    ty = 23 if len(lines) == 2 else 30
-    for ln in lines[:2]:
-      d.text((14, ty), ln, font=f_txt, fill=(248, 251, 255, 252))
-      ty += 20
-
-    t_png = os.path.abspath(os.path.join(work_dir, f"toast_{idx:02d}.png"))
-    t_mov = os.path.abspath(os.path.join(work_dir, f"toast_{idx:02d}.mov"))
-    img.save(t_png)
+  def _write_hold(img_rgba: Image.Image, sec: float, tag: str) -> str:
+    p_png = os.path.abspath(os.path.join(work_dir, f"{tag}.png"))
+    p_mov = os.path.abspath(os.path.join(work_dir, f"{tag}.mov"))
+    img_rgba.save(p_png)
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-loop", "1", "-framerate", "30", "-t", "5.500", "-i", t_png,
-            "-vf", "format=rgba,fade=t=in:st=0:d=0.35:alpha=1,fade=t=out:st=5.15:d=0.35:alpha=1",
-            "-c:v", "png", "-pix_fmt", "rgba", t_mov,
-        ],
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", f"{sec:.3f}", "-i", p_png, "-c:v", "png", "-pix_fmt", "rgba", p_mov],
         check=True,
     )
-    part_movs.extend([t_mov, gap_mov])
+    return p_mov
+
+  def _write_fade(slot_imgs: list[Image.Image | None], a_from: list[float], a_to: list[float], n_frames: int, tag: str) -> str:
+    f_dir = os.path.join(work_dir, f"f_{tag}")
+    os.makedirs(f_dir, exist_ok=True)
+    for fi in range(n_frames):
+      t = (fi + 1) / float(n_frames)
+      ease = t * t * (3.0 - 2.0 * t)
+      cur_a = [a_from[k] + (a_to[k] - a_from[k]) * ease for k in range(3)]
+      _compose_stack(slot_imgs, cur_a).save(os.path.join(f_dir, f"fr_{fi:03d}.png"))
+    p_mov = os.path.abspath(os.path.join(work_dir, f"{tag}.mov"))
+    subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-framerate", "30", "-i", os.path.join(f_dir, "fr_%03d.png"), "-c:v", "png", "-pix_fmt", "rgba", p_mov],
+        check=True,
+    )
+    return p_mov
+
+  blank_img = Image.new("RGBA", (stack_w, stack_h), (0, 0, 0, 0))
+  gap_mov = _write_hold(blank_img, 3.2, "gap_quiet")
+  part_movs = [gap_mov]
+
+  # Group headlines into calm 3-item waves (stack up to 3 in place -> slowly vanish oldest to newest)
+  items_use = cleaned[:12]
+  for w_idx in range(0, len(items_use), 3):
+    grp = items_use[w_idx : w_idx + 3]
+    rows: list[Image.Image | None] = [_render_single_row(t) for t in grp] + [None] * (3 - len(grp))
+    pfx = f"w{w_idx // 3}"
+    # Slot 0 fades in -> holds
+    part_movs.append(_write_fade(rows, [0.0, 0.0, 0.0], [0.95, 0.0, 0.0], 21, f"{pfx}_in0"))
+    part_movs.append(_write_hold(_compose_stack(rows, [0.95, 0.0, 0.0]), 3.0, f"{pfx}_h0"))
+    if rows[1] is not None:
+      # Slot 1 fades in -> holds (Slot 0 softens subtly)
+      part_movs.append(_write_fade(rows, [0.95, 0.0, 0.0], [0.80, 0.95, 0.0], 21, f"{pfx}_in1"))
+      part_movs.append(_write_hold(_compose_stack(rows, [0.80, 0.95, 0.0]), 3.0, f"{pfx}_h1"))
+    if rows[2] is not None:
+      # Slot 2 fades in -> full 3-stack holds calmly
+      part_movs.append(_write_fade(rows, [0.80, 0.95, 0.0], [0.68, 0.82, 0.95], 21, f"{pfx}_in2"))
+      part_movs.append(_write_hold(_compose_stack(rows, [0.68, 0.82, 0.95]), 4.2, f"{pfx}_h2"))
+      # Slowly vanish Slot 0 -> Slot 1 -> Slot 2 in place
+      part_movs.append(_write_fade(rows, [0.68, 0.82, 0.95], [0.0, 0.82, 0.95], 27, f"{pfx}_out0"))
+      part_movs.append(_write_hold(_compose_stack(rows, [0.0, 0.82, 0.95]), 1.6, f"{pfx}_h3"))
+      part_movs.append(_write_fade(rows, [0.0, 0.82, 0.95], [0.0, 0.0, 0.95], 27, f"{pfx}_out1"))
+      part_movs.append(_write_hold(_compose_stack(rows, [0.0, 0.0, 0.95]), 1.6, f"{pfx}_h4"))
+      part_movs.append(_write_fade(rows, [0.0, 0.0, 0.95], [0.0, 0.0, 0.0], 27, f"{pfx}_out2"))
+    elif rows[1] is not None:
+      part_movs.append(_write_fade(rows, [0.80, 0.95, 0.0], [0.0, 0.95, 0.0], 27, f"{pfx}_out0"))
+      part_movs.append(_write_fade(rows, [0.0, 0.95, 0.0], [0.0, 0.0, 0.0], 27, f"{pfx}_out1"))
+    else:
+      part_movs.append(_write_fade(rows, [0.95, 0.0, 0.0], [0.0, 0.0, 0.0], 27, f"{pfx}_out0"))
+    part_movs.append(gap_mov)
 
   c_txt = os.path.join(work_dir, "concat_toasts.txt")
   with open(c_txt, "w", encoding="utf-8") as cf:
@@ -699,7 +781,7 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
       ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_txt, "-c", "copy", os.path.abspath(out_mov)],
       check=True,
   )
-  print(f"[Step 5A | Top-Right Notifications] Built {len(cleaned[:14])} spatial toast notifications -> {out_mov}", flush=True)
+  print(f"[Step 5A | Subtle 3-Stack Notifications] Built {len(items_use)} low-contrast fade items -> {out_mov}", flush=True)
   return os.path.isfile(out_mov) and os.path.getsize(out_mov) > 1000
 
 
@@ -731,7 +813,7 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
       return False
 
     dur = max(0.5, sp["duration"])
-    span_boost = "1.42" if sp["is_intro"] else "1.00"
+    span_boost = "1.20" if sp["is_intro"] else "1.00"
     print(f"[Step 5B | BGM {idx + 1}/{len(spans)}] Rendering {sp['mood']} ({dur:.1f}s, gain={span_boost}x)...", flush=True)
     fade_out_start = max(0.0, dur - 0.45)
     seg_wav = os.path.abspath(os.path.join(BGM_SEGMENTS_DIR, f"bgm_span_{idx:02d}.wav"))
@@ -829,7 +911,7 @@ def render_final_broadcast():
   last_v_tag = "[v_bar_done]" if notif_idx is not None else "[v_out]"
   notif_chain = (
       f"[{notif_idx}:v]format=rgba[nt_rgba];"
-      f"[v_bar_done][nt_rgba]overlay=x=548:y=148:shortest=1:enable='{after_intro}'[v_out];"
+      f"[v_bar_done][nt_rgba]overlay=x=540:y=148:shortest=1:enable='{after_intro}'[v_out];"
       if notif_idx is not None
       else ""
   )
@@ -861,10 +943,10 @@ def render_final_broadcast():
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.24" if slot_u == "PINK_BULLETIN" else ("0.26" if slot_u == "OWLS_BOX" else "0.34")
+    bgm_vol = "0.22" if slot_u == "PINK_BULLETIN" else ("0.24" if slot_u == "OWLS_BOX" else "0.24")
     audio_parts.append(
         f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
-        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.06:ratio=2.2:attack=18:release=115:makeup=1.1[bgm_ducked];"
+        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.04:ratio=3.0:attack=14:release=110:makeup=1.05[bgm_ducked];"
     )
     mix_inputs.append("[bgm_ducked]")
   else:

@@ -229,25 +229,25 @@ def _trim_pcm_breath_safe(
 ) -> "np.ndarray":
   """Removes Edge-TTS dead margins while preserving natural pre-speech inhales & soft final consonants."""
   if len(pcm) < int(PCM_SR * 0.06):
-    return pcm
+    return pcm, 0.0
   frame = int(PCM_SR * 0.005)  # 5ms RMS frames
   n_frames = len(pcm) // frame
   if n_frames < 4:
-    return pcm
+    return pcm, 0.0
   rms = np.sqrt(np.mean(pcm[: n_frames * frame].reshape(n_frames, frame) ** 2, axis=1) + 1e-12)
   start_thresh = 10 ** (-46.0 / 20.0)
   end_thresh = 10 ** (-48.0 / 20.0)
   act_start = np.where(rms >= start_thresh)[0]
   act_end = np.where(rms >= end_thresh)[0]
   if len(act_start) == 0 or len(act_end) == 0:
-    return pcm
+    return pcm, 0.0
 
   i0 = max(0, int(act_start[0]) * frame - int(PCM_SR * lead_cushion_ms / 1000.0))
   i1 = min(len(pcm), (int(act_end[-1]) + 1) * frame + int(PCM_SR * tail_cushion_ms / 1000.0))
   i0 = _snap_zero_crossing(pcm, i0)
   i1 = _snap_zero_crossing(pcm, i1)
   if i1 - i0 < int(PCM_SR * 0.04):
-    return pcm
+    return pcm, 0.0
   out = pcm[i0:i1].copy()
 
   fi = min(len(out) // 3, int(PCM_SR * fade_in_ms / 1000.0))
@@ -506,24 +506,24 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
   # Keep base offsets gentle so genuine voice models carry identity without metallic pitch-shifting!
   if slot == "PINK_BULLETIN":
     cast = {
-        "NANDINI": (v0, -1, -1 if distinct_2 else -2),
-        "SOHINI": (v1_in, +1, +1 if distinct_2 else +2),
+        "NANDINI": (v0, -2, -3 if distinct_2 else -4),
+        "SOHINI": (v1_in, +2, +3 if distinct_2 else +4),
         "ANCHOR": (v0, 0, -1),
     }
   elif slot == "OWLS_BOX":
     v3_in = next((v for v in in_voices if v not in (v0, v1_in, v2_in)), None) or v1_in
     cast = {
-        "SHREYA": (v0, 0, 0),
-        "KOEL": (v1_in, +1, +1),
-        "MOHUA": (v2_in, -1, 0),
-        "RIYA": (v3_in, 0, -2),
-        "DIDI": ("en-IN-NeerjaNeural" if "en-IN-NeerjaNeural" in in_voices else v1_in, -2, -2),
+        "SHREYA": (v0, +1, +1),
+        "KOEL": (v1_in, +2, +3),
+        "MOHUA": (v2_in, -2, -2),
+        "RIYA": (v3_in, -1, -4),
+        "DIDI": ("en-IN-NeerjaNeural" if "en-IN-NeerjaNeural" in in_voices else v1_in, -4, -4),
         "ANCHOR": (v0, 0, 0),
     }
   else:
     cast = {
-        "ANANYA": (v0, +1, +1 if distinct_2 else +2),
-        "MEERA": (v1_in, -1, -1 if distinct_2 else -2),
+        "ANANYA": (v0, +2, +3 if distinct_2 else +4),
+        "MEERA": (v1_in, -3, -4 if distinct_2 else -5),
         "ANCHOR": (v0, 0, 0),
     }
 
@@ -941,13 +941,46 @@ def apply_critical_tts_guard(text: str) -> str:
   # Strip leading zeros on clock times ('06:37 AM' -> '6:37 AM') so Edge-TTS never says 'zero six thirty-seven'
   spoken = re.sub(r"\b0([1-9]:\d{2})\b", r"\1", spoken)
   spoken = re.sub(r"\b0([1-9])\s*(AM|PM)\b", r"\1 \2", spoken, flags=re.I)
-  spoken = re.sub(r"\b(\d{1,2}):00\s*(AM|PM)\b", r"\1 \2", spoken, flags=re.I)
+  spoken = re.sub(r"\b(\d{1,2}):00\s*(A\.?M\.?|P\.?M\.?)\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*-\s*(hour|hr|minute|min|day|year|part|car|coach|month|week)s?\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
+
+  # Convert Indian 2-2-3 comma currency (e.g. ₹1,27,040 -> 'rupees 1 lakh 27 thousand 40') so Edge-TTS never spells digits!
+  def _inr_lakh_to_words(m: re.Match) -> str:
+    lakhs = int(m.group(1))
+    thou = int(m.group(2))
+    rem = int(m.group(3))
+    parts = [f"{lakhs} lakh"]
+    if thou:
+      parts.append(f"{thou} thousand")
+    if rem:
+      parts.append(str(rem))
+    return "rupees " + " ".join(parts)
+
+  def _inr_crore_to_words(m: re.Match) -> str:
+    cr = int(m.group(1))
+    lakhs = int(m.group(2))
+    thou = int(m.group(3))
+    rem = int(m.group(4))
+    parts = [f"{cr} crore"]
+    if lakhs:
+      parts.append(f"{lakhs} lakh")
+    if thou:
+      parts.append(f"{thou} thousand")
+    if rem:
+      parts.append(str(rem))
+    return "rupees " + " ".join(parts)
+
+  spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d{1,2}),(\d{2}),(\d{2}),(\d{3})(?!\d)", _inr_crore_to_words, spoken, flags=re.I)
+  spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d{1,2}),(\d{2}),(\d{3})(?!\d)", _inr_lakh_to_words, spoken, flags=re.I)
+  spoken = re.sub(r"\b(\d{1,2}),(\d{2}),(\d{3})(?!\d)", lambda m: _inr_lakh_to_words(m).replace("rupees ", "", 1), spoken)
   spoken = re.sub(r"₹\s*", "rupees ", spoken)
   spoken = re.sub(r"\bRs\.?\s*", "rupees ", spoken)
+  spoken = re.sub(r"\b4C'?s\b", "four C's", spoken, flags=re.I)
+  spoken = re.sub(r"\bChatGPT['’]s\b", "Chat G-P-T's", spoken, flags=re.I)
+  spoken = re.sub(r"\bChatGPT\b", "Chat G-P-T", spoken, flags=re.I)
   spoken = re.sub(r"\b(?:O[\s.-]+T[\s.-]+T|Oo[\s-]+Tea[\s-]+Tea)\b", "OTT", spoken, flags=re.I)
   # Collapse period-spaced acronyms ('U. S.', 'B. J. P.', 'T. M. C.', 'A. I.') -> tight hyphens ('U-S', 'B-J-P', 'T-M-C', 'A-I') so Edge-TTS never pauses
   spoken = re.sub(
@@ -965,7 +998,7 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(?:MLAs|M-L-As|M\.L\.As)\b", "M-L-Ays", spoken)
   spoken = re.sub(r"\b(?:MPs|M-Ps)\b", "M-Pees", spoken)
   _tight_acronyms = {
-      "US": "U-S", "UK": "U-K", "UN": "U-N", "EU": "E U", "AI": "A-I", "ED": "E-D",
+      "US": "U-S", "UK": "U-K", "UN": "U-N", "UP": "U-P", "EU": "E U", "AI": "A-I", "ED": "E-D",
       "DC": "D-C", "IT": "I-T", "PM": "P-M", "CM": "C-M", "MP": "M-P", "MLA": "M-L-A",
       "SUV": "S-U-V", "DMK": "D-M-K", "PMK": "P-M-K", "AIADMK": "A-I-A-D-M-K",
       "BJP": "B-J-P", "TMC": "T-M-C", "CPIM": "C-P-I-M", "CBI": "C-B-I", "RBI": "R-B-I",
@@ -985,7 +1018,7 @@ def apply_critical_tts_guard(text: str) -> str:
   _phonetic_fixes = (
       (r"\bI-T-T\b", "I-I-T"),
       (r"\bDalal\s+Street\b", "Duh-laal Street"),
-      (r"\bOwl['’]s\s+Box\b", "Aowlz Box"),
+      (r"\bOwl['’]s\s+Box\b", "Owls Box"),
       (r"\bBengal\b", "Beng-gaul"),
       (r"\bAlipore\b", "Ali-pore"),
       (r"\bBarrackpore\b", "Barrack-pore"),
@@ -1032,14 +1065,15 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bQazi\b", "Kaa-zee"),
       (r"\bU-S\s+A-I\b", "U-S, A-I"),
       (r"\bBrisha\b", "Bree-sho"),
-      (r"\bGangasagar\b", "Gang-ga-sa-gar"),
+      (r"\bGangasagar\b", "Gung-gaa Saa-gor"),
       (r"\bAkhilesh\b", "Uh-khee-laysh"),
-      (r"\bFrankie\s+Valli\b", "Frankie Val-ee"),
-      (r"\bValli\b", "Val-ee"),
-      (r"\bfalsetto\b", "fall-set-toe"),
+      (r"\bFrankie\s+Valli\b", "Frankie Vaa-lee"),
+      (r"\bValli\b", "Vaa-lee"),
+      (r"\bfalsetto\b", "faul-set-toe"),
       (r"\bKasundi\b", "Kaa-shoon-dee"),
       (r"\bSumit\b", "Soo-mit"),
       (r"\brevellers?\b", "reh-vel-ers"),
+      (r"\browers?\b", "roh-wers"),
   )
   # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
   spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
@@ -1529,15 +1563,14 @@ async def synthesize_dialogue_beat(
     return np.zeros(0, dtype=np.float32), []
 
   def _apply_subtle_mic_color(pcm_in: "np.ndarray", spk_name: str) -> "np.ndarray":
-    """Ultra-subtle mic warmth differentiation in PCM (never metallic, preserves real voice timbre)."""
+    """Distinct studio mic warmth per speaker so co-hosts separate effortlessly by ear."""
     if len(pcm_in) < 16:
       return pcm_in
-    # Subtle 1-pole tilt filter: slightly warmer for elder/grounded voices, gently crisper for younger voices
-    if spk_name in ("MEERA", "NANDINI", "DIDI"):
-      k = np.array([0.14, 0.72, 0.14], dtype=np.float32)
-      return (0.78 * pcm_in + 0.22 * np.convolve(pcm_in, k, mode="same")).astype(np.float32)
+    if spk_name in ("MEERA", "NANDINI", "DIDI", "RIYA"):
+      k = np.array([0.18, 0.64, 0.18], dtype=np.float32)
+      return (0.64 * pcm_in + 0.36 * np.convolve(pcm_in, k, mode="same")).astype(np.float32)
     if spk_name in ("ANANYA", "SOHINI", "KOEL"):
-      k = np.array([-0.06, 1.12, -0.06], dtype=np.float32)
+      k = np.array([-0.08, 1.16, -0.08], dtype=np.float32)
       return np.clip(np.convolve(pcm_in, k, mode="same"), -0.98, 0.98).astype(np.float32)
     return pcm_in
 
@@ -1565,8 +1598,10 @@ async def synthesize_dialogue_beat(
     voice_id = _VOICE_FALLBACK_CACHE.get(voice_id, voice_id)
 
     r_min, r_max, p_min, p_max = get_voice_boundary(spk, is_global_guest=is_pink_guest)
-    t_rate = max(r_min, min(r_max, int(turn.get("tts_rate_pct", base_r))))
-    t_pitch = max(p_min, min(p_max, int(turn.get("tts_pitch_hz", base_p))))
+    spk_p_bias = 0 if is_pink_guest else int(round(base_p * 0.55))
+    spk_r_bias = 0 if is_pink_guest else int(round(base_r * 0.45))
+    t_rate = max(r_min, min(r_max, int(turn.get("tts_rate_pct", base_r)) + spk_r_bias))
+    t_pitch = max(p_min, min(p_max, int(turn.get("tts_pitch_hz", base_p)) + spk_p_bias))
     t_pause_ms = float(turn.get("tts_pause_ms", 95))
 
     _own_spk_re = re.compile(rf"^{re.escape(spk)}\s*[,:.\-–—]\s*", re.I)
@@ -1727,9 +1762,9 @@ def write_ass_subtitles(
   slot_u = (edition_slot or "MORNING").upper()
   is_casual = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   font_name = "Outfit" if is_casual else "DM Sans"
-  font_size = 56 if is_casual else 55
-  letter_spacing = 0.8 if is_casual else 1.0
-  # Zone-C Safe Band (y~1440..1520, big crisp 56px captions below Bento & above FB bottom UI)
+  font_size = 60 if is_casual else 59
+  letter_spacing = 0.6 if is_casual else 0.8
+  # Zone-C Safe Band (y~1440..1525, big crisp 60px captions below Bento & above FB bottom UI)
   header = f"""[Script Info]
 Title: AI Newsroom Broadcast Subtitles
 ScriptType: v4.00+
@@ -1740,7 +1775,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: NewsCap,{font_name},{font_size},&H00FFFFFF,&H0000D7FF,&H00060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,3.6,2.2,1,46,126,{SUBTITLE_MARGIN_V},1
+Style: NewsCap,{font_name},{font_size},&H00FFFFFF,&H0000D7FF,&H00060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,3.8,2.4,1,44,118,{SUBTITLE_MARGIN_V},1
+Style: IntroCap,{font_name},{font_size + 2},&H00FFFFFF,&H0000D7FF,&H00060A14,&H00000000,-1,0,0,0,100,100,{letter_spacing},0,1,4.0,2.6,1,52,124,386,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -1779,8 +1815,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     _red_cap_re = re.compile(r"^(?:scam|looted|war|blast|dead|killed|fake|trap|avoid|bleeds|poison|danger|banned|fraud|heist|stop|fire|panic|wrong|riots?)$", re.I)
     _blue_cap_re = re.compile(r"^(?:buy|save|savings|relief|win|won|fixed|free|safe|verify|clean|1930|100|cure|glow|smart|freehand)$", re.I)
     styled_toks = []
-    for item in grp:
+    for wi_g, item in enumerate(grp):
       raw_tok = item["word"].replace("{", "(").replace("}", ")")
+      # Format stray unformatted 'rupees 4679.3' cleanly with commas in subtitles
+      if wi_g > 0 and grp[wi_g - 1]["word"].strip(".,").lower() == "rupees":
+        m_num = re.match(r"^(\d{4,6})(\.\d+)?([.,!?]*)$", raw_tok)
+        if m_num:
+          val_f = float(m_num.group(1) + (m_num.group(2) or ""))
+          raw_tok = (f"{val_f:,.1f}" if m_num.group(2) else f"{int(val_f):,}") + m_num.group(3)
       core_tok = raw_tok.strip(".,!?:;\"'—–-")
       if _red_cap_re.match(core_tok):
         styled_toks.append(f"{{\\c&H4834FF&}}{raw_tok}{{\\c&H00FFFFFF&}}")
@@ -1795,8 +1837,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     if spk and spk != "ANCHOR":
       c_hex = get_speaker_ass_color(spk)
       caption_text = f"{{\\c{c_hex}}}{spk.title()}:{{\\c&H00FFFFFF&}} {caption_text}"
+    cap_style = "IntroCap" if grp[0].get("beat_id") == "beat_00_intro" else "NewsCap"
     lines.append(
-        f"Dialogue: 0,{format_ass_time(start_t)},{format_ass_time(end_t)},NewsCap,,0,0,0,,{caption_text}"
+        f"Dialogue: 0,{format_ass_time(start_t)},{format_ass_time(end_t)},{cap_style},,0,0,0,,{caption_text}"
     )
 
   with open(out_ass_path, "w", encoding="utf-8") as f:
@@ -1993,6 +2036,53 @@ async def run_audio_pipeline():
       edition_slot=slot,
   )
   set_episode_phonetic_overrides(gate_result.get("episode_phonetic_overrides"))
+
+  # Story-Locked BGM + Scene-Matched Obituary/Solemn & Cozy Pacing Clamps (protects reruns & fresh runs alike)
+  _solemn_re = re.compile(r"\b(passes?\s+away|passed\s+away|dies?\s+at|died\s+at|obituary|death\s+toll|dead|killed|tragedy|trapped|mourns?|funeral|fire\s+safety|shut\s+down)\b", re.I)
+  _news_specials = {"ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS"}
+  story_bgm_lock: dict[int, str] = {}
+  story_is_solemn: dict[int, bool] = {}
+  for b_chk in beats:
+    rk_c = int(b_chk.get("story_rank", 0))
+    reg_c = str(b_chk.get("region", "")).upper()
+    if slot in ("MORNING", "EVENING") and 1 <= rk_c <= 8 and reg_c not in _news_specials:
+      blob_c = f"{b_chk.get('screen_headline', '')} {b_chk.get('narration', '')}"
+      if _solemn_re.search(blob_c):
+        story_is_solemn[rk_c] = True
+      if rk_c not in story_bgm_lock:
+        m0 = str(b_chk.get("bgm_mood") or "BREAKING_TENSION").upper()
+        story_bgm_lock[rk_c] = "BREAKING_TENSION" if m0 == "CULINARY_LIFESTYLE" else m0
+
+  for b_fix in beats:
+    rk_f = int(b_fix.get("story_rank", 0))
+    reg_f = str(b_fix.get("region", "")).upper()
+    if rk_f in story_bgm_lock and reg_f not in _news_specials:
+      b_fix["bgm_mood"] = "DARK_INVESTIGATIVE" if story_is_solemn.get(rk_f) else story_bgm_lock[rk_f]
+    if story_is_solemn.get(rk_f) and reg_f not in _news_specials:
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        t_f["tts_rate_pct"] = max(-10, min(-4, int(t_f.get("tts_rate_pct", -6))))
+        t_f["tts_pitch_hz"] = max(-7, min(-3, int(t_f.get("tts_pitch_hz", -4))))
+        t_f["tts_pause_ms"] = max(210, int(t_f.get("tts_pause_ms", 220)))
+        for ph_f in (t_f.get("tts_phrases") or []):
+          ph_f["rate_pct"] = max(-10, min(-4, int(ph_f.get("rate_pct", -6))))
+          ph_f["pitch_hz"] = max(-7, min(-3, int(ph_f.get("pitch_hz", -4))))
+    elif reg_f in ("WEATHER", "CULINARY", "REMEDY", "BEAUTY_WEATHER", "BEAUTY_GLOBAL"):
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        t_f["tts_rate_pct"] = max(-6, min(-1, int(t_f.get("tts_rate_pct", -3))))
+        t_f["tts_pitch_hz"] = max(-4, min(1, int(t_f.get("tts_pitch_hz", -1))))
+        for ph_f in (t_f.get("tts_phrases") or []):
+          ph_f["rate_pct"] = max(-6, min(-1, int(ph_f.get("rate_pct", -3))))
+    # Dynamically target Story #1's actual final beat (works for 1 to 5 elastic slides)
+    s1_beats = [b for b in beats if int(b.get("story_rank", 0)) == 1]
+    s1_last_bid = s1_beats[-1]["beat_id"] if s1_beats else "beat_01_3"
+    if b_fix.get("beat_id") == s1_last_bid:
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        ln_f = str(t_f.get("line") or "")
+        if re.search(r"\bsave\s+this\s+reel\b", ln_f, re.I):
+          t_f["line"] = "Follow The AI Newsroom, we have more."
+          t_f["tts_spoken_line"] = "Follow The AI Newsroom, we have more."
+          t_f["tts_phrases"] = []
+
   print(f"[Step 3] Synthesizing {len(beats)} expressive beats for {slot}...", flush=True)
   for idx, beat in enumerate(beats, start=1):
     t_beat = time.perf_counter()
@@ -2096,15 +2186,10 @@ async def run_audio_pipeline():
       "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY",
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
-  if slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    news_cap_sec = 880.0 if slot == "PINK_BULLETIN" else 850.0
-    special_cap_sec = 0.0
-    edition_max_sec = news_cap_sec
-  else:
-    special_caps = {"MORNING": 215.0, "EVENING": 215.0}
-    news_cap_sec = 545.0 if slot == "MORNING" else 400.0
-    special_cap_sec = special_caps.get(slot, 215.0)
-    edition_max_sec = news_cap_sec + special_cap_sec
+  # Whole-show unified 15:00 (900s) ceiling — never artificially squish News vs Utilities separately
+  news_cap_sec = 900.0
+  special_cap_sec = 0.0
+  edition_max_sec = 900.0
 
   def render_section_audio(section_beats: List[dict], tag: str, cap_sec: float) -> tuple[str, float]:
     sec_list = os.path.join(BUILD_DIR, f"concat_{tag}.txt")
@@ -2136,21 +2221,10 @@ async def run_audio_pipeline():
       fit_sec_mp3 = raw_sec_mp3
     return fit_sec_mp3, scale
 
-  if slot in ("PINK_BULLETIN", "OWLS_BOX"):
-    news_beats = list(timeline_beats)
-    special_beats = []
-    news_mp3, news_scale = render_section_audio(news_beats, "show", news_cap_sec)
-    special_mp3, special_scale = "", 1.0
-  else:
-    max_news_rank = 8 if slot == "MORNING" else 5
-    news_beats = [
-        b for b in timeline_beats
-        if b.get("beat_id") in ("beat_00_cold_open", "beat_00_intro")
-        or (1 <= int(b.get("story_rank", 0)) <= max_news_rank and str(b.get("region", "")).upper() not in special_regions)
-    ]
-    special_beats = [b for b in timeline_beats if b not in news_beats]
-    news_mp3, news_scale = render_section_audio(news_beats, "news", news_cap_sec)
-    special_mp3, special_scale = render_section_audio(special_beats, "special", special_cap_sec)
+  news_beats = list(timeline_beats)
+  special_beats = []
+  news_mp3, news_scale = render_section_audio(news_beats, "show", edition_max_sec)
+  special_mp3, special_scale = "", 1.0
 
   # Rescale timestamps per section and stitch master audio
   news_end_orig = news_beats[-1]["end_sec"] if news_beats else 0.0
