@@ -920,7 +920,7 @@ def set_episode_phonetic_overrides(overrides: dict[str, str] | None):
   if isinstance(overrides, dict):
     for k, v in overrides.items():
       ks, vs = str(k or "").strip(), str(v or "").strip()
-      if len(ks) >= 3 and len(vs) >= 3:
+      if len(ks) >= 2 and len(vs) >= 2:
         _EPISODE_PHONETIC_OVERRIDES[ks] = vs
 
 
@@ -946,6 +946,10 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
+  # Strip trailing '.0' on numbers ('₹2,266.0' -> '₹2,266') so Edge-TTS never says 'point zero'
+  spoken = re.sub(r"\b(\d[\d,]*)\.0\b", r"\1", spoken)
+  # Prevent 'MT' before ship names ('MT Al Taraf') being read as 'Metric Ton'
+  spoken = re.sub(r"\bMT\s+([A-Z])", r"M-T \1", spoken)
 
   # Convert Indian 2-2-3 comma currency (e.g. ₹1,27,040 -> 'rupees 1 lakh 27 thousand 40') so Edge-TTS never spells digits!
   def _inr_lakh_to_words(m: re.Match) -> str:
@@ -978,7 +982,7 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(\d{1,2}),(\d{2}),(\d{3})(?!\d)", lambda m: _inr_lakh_to_words(m).replace("rupees ", "", 1), spoken)
   spoken = re.sub(r"₹\s*", "rupees ", spoken)
   spoken = re.sub(r"\bRs\.?\s*", "rupees ", spoken)
-  spoken = re.sub(r"\b4C'?s\b", "four C's", spoken, flags=re.I)
+  spoken = re.sub(r"\b4C'?s\b", "four sees", spoken, flags=re.I)
   spoken = re.sub(r"\bChatGPT['’]s\b", "Chat G-P-T's", spoken, flags=re.I)
   spoken = re.sub(r"\bChatGPT\b", "Chat G-P-T", spoken, flags=re.I)
   spoken = re.sub(r"\b(?:O[\s.-]+T[\s.-]+T|Oo[\s-]+Tea[\s-]+Tea)\b", "OTT", spoken, flags=re.I)
@@ -1004,7 +1008,7 @@ def apply_critical_tts_guard(text: str) -> str:
       "BJP": "B-J-P", "TMC": "T-M-C", "CPIM": "C-P-I-M", "CBI": "C-B-I", "RBI": "R-B-I",
       "SEBI": "S-E-B-I", "NSE": "N-S-E", "BSE": "B-S-E", "FIR": "F-I-R", "STF": "S-T-F",
       "UPI": "U-P-I", "APK": "A-P-K", "SPF": "S-P-F", "BBC": "B-B-C", "IMD": "I-M-D",
-      "NDRF": "N-D-R-F", "NIA": "N-I-A", "ISRO": "Isro", "SBI": "S-B-I", "HDFC": "H-D-F-C",
+      "NDRF": "N-D-R-F", "BSF": "B-S-F", "BGB": "B-G-B", "NIA": "N-I-A", "ISRO": "Isro", "SBI": "S-B-I", "HDFC": "H-D-F-C",
       "ICICI": "I-C-I-C-I", "TCS": "T-C-S", "ITC": "I-T-C", "NTPC": "N-T-P-C", "ONGC": "O-N-G-C",
       "PMAY": "P-M-A-Y", "MHRC": "M-H-R-C", "ISL": "I-S-L", "ODI": "O-D-I",
       "IIT": "I-I-T", "IIM": "I-I-M", "AIIMS": "Aims", "GST": "G-S-T", "VIP": "V-I-P",
@@ -1020,7 +1024,20 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bDalal\s+Street\b", "Duh-laal Street"),
       (r"\bOwl['’]s\s+Box\b", "Owls Box"),
       (r"\bBengal\b", "Beng-gaul"),
-      (r"\bAlipore\b", "Ali-pore"),
+      (r"\bAlipore\b", "Aa-lee-pore"),
+      (r"\bBehala\b", "Beh-haa-laa"),
+      (r"\bBarabati\b", "Baa-raa-baa-tee"),
+      (r"\bBenapole\b", "Beh-naa-pole"),
+      (r"\bPetrapole\b", "Pet-raa-pole"),
+      (r"\bParganas\b", "Par-gaa-naas"),
+      (r"\bFlightRadar24\b", "Flight Ray-daar 24"),
+      (r"\bNicaragua\b", "Nika-raag-waa"),
+      (r"\bAl\s+Taraf\b", "Al Taa-raaf"),
+      (r"\bVaibhav\b", "Vai-bhav"),
+      (r"\bAdani\b", "Uh-daa-nee"),
+      (r"\bTawa\s+Pulao\b", "Tah-waa Poo-laao"),
+      (r"\bPulao\b", "Poo-laao"),
+      (r"\bRaita\b", "Rye-taa"),
       (r"\bBarrackpore\b", "Barrack-pore"),
       (r"\bMidnapore\b", "Midna-pore"),
       (r"\bSerampore\b", "Seram-pore"),
@@ -1078,7 +1095,7 @@ def apply_critical_tts_guard(text: str) -> str:
   # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
   spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
   if _EPISODE_PHONETIC_OVERRIDES:
-    for term_ep, rep_ep in _EPISODE_PHONETIC_OVERRIDES.items():
+    for term_ep, rep_ep in sorted(_EPISODE_PHONETIC_OVERRIDES.items(), key=lambda kv: len(kv[0]), reverse=True):
       spoken = re.sub(rf"\b{re.escape(term_ep)}\b", rep_ep, spoken, flags=re.I)
   for pat_ph, rep_ph in _phonetic_fixes:
     spoken = re.sub(pat_ph, rep_ph, spoken, flags=re.I)
@@ -1227,6 +1244,15 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
       if o_low == "makar" and "mark" in c_low:
         fixed_toks.append("Muk-kur")
         continue
+      # Block ALL-CAPS consonant scrambles ('Barabati' -> 'BRABT') & doubled-prefix glitches ('Vaibhav' -> 'Vee-vai-bhav')
+      if (o_span[0][:1].isupper() and c_alpha.isupper() and len(c_alpha) >= 4 and not o_span[0].isupper()):
+        print(f"     [Step 3A Guard] Blocked all-caps corruption '{o_join}' -> '{c_join}' in {label}.", flush=True)
+        fixed_toks.extend(o_span)
+        continue
+      if (len(o_alpha) >= 5 and re.match(r"^(?:vee|ree|dee|bee|tee)-", c_join.lower()) and o_low[:4] in c_low):
+        print(f"     [Step 3A Guard] Blocked prefix glitch '{o_join}' -> '{c_join}' in {label}.", flush=True)
+        fixed_toks.extend(o_span)
+        continue
 
     fixed_toks.extend(c_span)
 
@@ -1324,7 +1350,7 @@ You are reading the full flow of the show—direct it so it sounds like real Kol
 ### 2. DIRECT ACROSS ALL 4 LAYERS:
 - **a) Paragraph by Paragraph (`paragraph_arc`):** Read each beat as a whole dramatic/conversational unit and shape how energy rises, softens, or lands from Turn 0 to the final turn.
 - **b) Sentence by Sentence (`rate_pct`, `pitch_hz`, `pause_after_ms`):** Set the exact conversational intent, tempo, pitch, and handoff breath for every turn inside the speaker's voice boundary.
-- **c) Phrase by Phrase (`phrases`):** Whenever a turn has a genuine internal tonal pivot (e.g., bright setup -> grounded catch, warm question -> serious fact, multi-sentence mood shift, or stepped 3-Rashi list), split `tts_spoken_line` into **2 to 3 clean phrases** (`3+` words each; joining `phrases[].text` MUST reproduce `tts_spoken_line` word-for-word!). Leave `phrases: []` whenever a turn reads most naturally in one single continuous contour.
+- **c) Phrase by Phrase (`phrases`):** STRICTLY leave `phrases: []` on EVERY `beat_00_intro` turn and ANY turn shorter than 18 words (so short lines synthesize in one unbroken breath with zero mid-clause audio seams!). For turns with 18+ words, split into 2–3 phrases ONLY at real punctuation breaks (`.`, `?`, `!`, `—`, `;`, `...`) — NEVER split inside a prepositional phrase!
 - **d) Word by Word (`tts_spoken_line` + `word_accents`):**
   - Flag **0 to 2** emotionally loaded words per turn/phrase in `word_accents` (`PUNCH`, `HUSH`, or `LINGER`) for subtle local PCM sculpting.
   - Keep **strictly Latin English** (ZERO Bengali Unicode) and leave standard English words, Western names (`Arnold Dix`, `Trump`, `Burnham`, `Zelenskyy`), and digits verbatim.
@@ -1425,15 +1451,21 @@ SCRIPT PART {p_idx}/{len(parts)}:
 
           raw_phrases = dt.get("phrases") or []
           valid_p: list[dict] = []
-          if isinstance(raw_phrases, list) and 2 <= len(raw_phrases) <= 3:
+          turn_word_cnt = len(re.findall(r"[A-Za-z0-9]+", str(t.get("line") or "")))
+          allow_phrase_split = (bid != "beat_00_intro") and (turn_word_cnt >= 18)
+          if allow_phrase_split and isinstance(raw_phrases, list) and 2 <= len(raw_phrases) <= 3:
             all_ok = True
             prev_r, prev_p = None, None
-            for ph in raw_phrases:
+            for p_chk_i, ph in enumerate(raw_phrases):
               if not isinstance(ph, dict):
                 all_ok = False
                 break
               p_txt = str(ph.get("text") or "").strip()
-              if len(re.findall(r"[A-Za-z0-9]+", p_txt)) < 3:
+              if len(re.findall(r"[A-Za-z0-9]+", p_txt)) < 4:
+                all_ok = False
+                break
+              # Never allow mid-clause cuts (every non-final phrase MUST end at real punctuation!)
+              if p_chk_i < len(raw_phrases) - 1 and not re.search(r"[.?!;—…]\s*$", p_txt):
                 all_ok = False
                 break
               pr = max(r_min, min(r_max, int(ph.get("rate_pct", t["tts_rate_pct"]))))

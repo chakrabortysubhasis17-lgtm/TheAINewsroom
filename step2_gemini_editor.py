@@ -1633,6 +1633,20 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
     conn.execute("ALTER TABLE articles ADD COLUMN canonical_en TEXT DEFAULT ''")
   if "event_fingerprint" not in art_cols:
     conn.execute("ALTER TABLE articles ADD COLUMN event_fingerprint TEXT DEFAULT ''")
+  conn.execute("""
+      CREATE TABLE IF NOT EXISTS metric_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          recorded_at TEXT NOT NULL,
+          date_ist TEXT NOT NULL,
+          edition_slot TEXT NOT NULL,
+          domain TEXT NOT NULL,
+          metric_key TEXT NOT NULL,
+          value_num REAL NOT NULL,
+          unit TEXT DEFAULT '',
+          context_note TEXT DEFAULT ''
+      )
+  """)
+  conn.execute("CREATE INDEX IF NOT EXISTS idx_metric_hist_key ON metric_history(domain, metric_key, recorded_at)")
 
 
 class CanonicalFingerprintItem(BaseModel):
@@ -1879,6 +1893,263 @@ def fetch_recently_aired_stories(
   conn.close()
   return [dict(r) for r in rows]
 
+
+def detect_active_indian_festival_brief(now_ist: datetime) -> dict:
+  """Returns today's active Indian/Bengali festival cue (or FORCE_FESTIVAL override) for all 4 editions."""
+  forced = os.environ.get("FORCE_FESTIVAL", "").strip().upper()
+  md = (now_ist.month, now_ist.day)
+  ymd = now_ist.strftime("%Y-%m-%d")
+  # Fixed-date + 2026-2027 major Indian & Bengali festival windows
+  fixed_map = {
+      (12, 24): ("CHRISTMAS", "Christmas Eve"),
+      (12, 25): ("CHRISTMAS", "Christmas Day"),
+      (12, 31): ("NEW_YEAR", "New Year's Eve"),
+      (1, 1): ("NEW_YEAR", "New Year's Day"),
+      (1, 14): ("MAKAR_SANKRANTI", "Makar & Poush Sankranti"),
+      (1, 15): ("MAKAR_SANKRANTI", "Poush Sankranti"),
+      (1, 26): ("REPUBLIC_DAY", "Republic Day"),
+      (4, 14): ("POHELA_BOISHAKH", "Pohela Boishakh"),
+      (4, 15): ("POHELA_BOISHAKH", "Pohela Boishakh"),
+      (8, 15): ("INDEPENDENCE_DAY", "Independence Day"),
+      (10, 2): ("GANDHI_JAYANTI", "Gandhi Jayanti"),
+  }
+  lunar_map = {
+      "2026-01-23": ("SARASWATI_PUJA", "Saraswati Puja"),
+      "2026-03-03": ("HOLI", "Dol Jatra"),
+      "2026-03-04": ("HOLI", "Holi"),
+      "2026-03-20": ("EID", "Eid-ul-Fitr"),
+      "2026-03-21": ("EID", "Eid-ul-Fitr"),
+      "2026-05-27": ("EID", "Eid-ul-Adha"),
+      "2026-08-28": ("RAKSHA_BANDHAN", "Raksha Bandhan"),
+      "2026-09-04": ("JANMASHTAMI", "Janmashtami"),
+      "2026-09-14": ("GANESH_CHATURTHI", "Ganesh Chaturthi"),
+      "2026-10-17": ("DURGA_PUJA", "Maha Sashthi (Durga Puja)"),
+      "2026-10-18": ("DURGA_PUJA", "Maha Saptami (Durga Puja)"),
+      "2026-10-19": ("DURGA_PUJA", "Maha Ashtami (Durga Puja)"),
+      "2026-10-20": ("DURGA_PUJA", "Maha Navami (Durga Puja)"),
+      "2026-10-21": ("DURGA_PUJA", "Bijoya Dashami"),
+      "2026-11-08": ("DIWALI", "Kali Puja & Diwali"),
+      "2026-11-09": ("DIWALI", "Diwali"),
+      "2026-11-15": ("CHHATH_PUJA", "Chhath Puja"),
+      "2027-02-11": ("SARASWATI_PUJA", "Saraswati Puja"),
+      "2027-03-22": ("HOLI", "Dol Jatra & Holi"),
+      "2027-10-06": ("DURGA_PUJA", "Durga Puja"),
+      "2027-10-07": ("DURGA_PUJA", "Durga Puja"),
+      "2027-10-08": ("DURGA_PUJA", "Durga Puja"),
+      "2027-10-09": ("DURGA_PUJA", "Durga Puja"),
+      "2027-10-10": ("DURGA_PUJA", "Bijoya Dashami"),
+      "2027-10-29": ("DIWALI", "Kali Puja & Diwali"),
+  }
+  if forced in ("NONE", "OFF", "0", "FALSE"):
+    return {}
+  if forced:
+    return {"festival_key": forced, "festival_name": forced.replace("_", " ").title()}
+  hit = lunar_map.get(ymd) or fixed_map.get(md)
+  if hit:
+    return {"festival_key": hit[0], "festival_name": hit[1]}
+  return {}
+
+
+def _extract_current_metrics(live_grounding_data: dict) -> list[tuple[str, str, float, str]]:
+  """Extracts numeric (domain, metric_key, value_num, unit) rows from today's fetched grounding data."""
+  rows: list[tuple[str, str, float, str]] = []
+  w_map = (
+      live_grounding_data.get("kolkata_and_regional_weather")
+      or live_grounding_data.get("live_kolkata_and_india_weather")
+      or {}
+  )
+  for city, info in w_map.items():
+    if not isinstance(info, dict):
+      continue
+    if info.get("last_night_or_tonight_chill_min_c") is not None:
+      rows.append(("WEATHER", f"{city}::min_c", float(info["last_night_or_tonight_chill_min_c"]), "°C"))
+    if info.get("today_afternoon_warm_max_c") is not None:
+      rows.append(("WEATHER", f"{city}::max_c", float(info["today_afternoon_warm_max_c"]), "°C"))
+    if info.get("humidity_pct") is not None:
+      rows.append(("WEATHER", f"{city}::humidity_pct", float(info["humidity_pct"]), "%"))
+
+  b_map = live_grounding_data.get("bullion_rates_inr") or live_grounding_data.get("bullion_prices_inr") or {}
+  for bk, lbl, unit in (
+      ("gold_24k_10g_inr_est", "Kolkata 24K Gold (10g)", "₹"),
+      ("gold_22k_10g_inr_est", "Kolkata 22K Gold (10g)", "₹"),
+      ("silver_1kg_inr_est", "Kolkata Silver (1kg)", "₹"),
+      ("platinum_10g_inr_est", "Kolkata Platinum (10g)", "₹"),
+      ("diamond_1ct_base_inr", "Kolkata Diamond 1ct Base", "₹"),
+      ("usd_inr", "USD/INR", "₹"),
+  ):
+    if b_map.get(bk) is not None:
+      rows.append(("BULLION", lbl, float(b_map[bk]), unit))
+
+  nse = live_grounding_data.get("nse_gainers_losers") or live_grounding_data.get("market_closing_summary") or {}
+  for ik, q in (nse.get("indices") or {}).items():
+    if isinstance(q, dict) and q.get("price") is not None:
+      rows.append(("MARKETS", ik, float(q["price"]), "pts"))
+  for lst_k in ("top_gainers", "top_losers"):
+    for q in (nse.get(lst_k) or []):
+      if isinstance(q, dict) and q.get("symbol") and q.get("price") is not None:
+        rows.append(("MARKETS", str(q["symbol"]), float(q["price"]), "₹"))
+  return rows
+
+
+def build_verified_metric_deltas(live_grounding_data: dict, edition_slot: str, db_path: str = DB_PATH) -> dict:
+  """
+  Compares today's live weather, bullion & market figures against SQLite `metric_history`
+  (yesterday / last session / last changed date) + Yahoo `prev_close` fallback so EVERY
+  'rose / dropped / unchanged' statement is 100% verified.
+  """
+  today_ist = datetime.now(IST).strftime("%Y-%m-%d")
+  current_rows = _extract_current_metrics(live_grounding_data)
+  deltas: dict[str, dict] = {"WEATHER": {}, "BULLION": {}, "MARKETS": {}}
+  if not current_rows:
+    return deltas
+
+  conn = None
+  if os.path.isfile(db_path):
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    ensure_aired_history_table(conn)
+
+  # Pre-map Yahoo prev_close & change_pct for Day-1 market/bullion accuracy
+  nse = live_grounding_data.get("nse_gainers_losers") or live_grounding_data.get("market_closing_summary") or {}
+  yahoo_prev: dict[str, tuple[float, float]] = {}
+  for ik, q in (nse.get("indices") or {}).items():
+    if isinstance(q, dict) and q.get("prev_close") is not None:
+      yahoo_prev[ik] = (float(q["prev_close"]), float(q.get("change_pct") or 0.0))
+  for lst_k in ("top_gainers", "top_losers"):
+    for q in (nse.get(lst_k) or []):
+      if isinstance(q, dict) and q.get("symbol") and q.get("prev_close") is not None:
+        yahoo_prev[str(q["symbol"])] = (float(q["prev_close"]), float(q.get("change_pct") or 0.0))
+
+  b_map = live_grounding_data.get("bullion_rates_inr") or live_grounding_data.get("bullion_prices_inr") or {}
+  global_bullion_chg = {
+      "Kolkata 24K Gold (10g)": b_map.get("gold_global_change_pct"),
+      "Kolkata Silver (1kg)": b_map.get("silver_global_change_pct"),
+      "Kolkata Platinum (10g)": b_map.get("platinum_global_change_pct"),
+  }
+
+  for dom, mkey, cur_val, unit in current_rows:
+    prior_val, prior_date, last_changed_val, last_changed_date = None, "", None, ""
+    if conn is not None:
+      hist = conn.execute(
+          """
+          SELECT date_ist, edition_slot, value_num
+          FROM metric_history
+          WHERE domain = ? AND metric_key = ? AND date_ist < ?
+          ORDER BY date_ist DESC, id DESC
+          LIMIT 14
+          """,
+          (dom, mkey, today_ist),
+      ).fetchall()
+      if hist:
+        same_slot = next((r for r in hist if str(r["edition_slot"]).upper() == edition_slot.upper()), None)
+        ref = same_slot or hist[0]
+        prior_val = float(ref["value_num"])
+        prior_date = str(ref["date_ist"])
+        for r in hist:
+          if abs(float(r["value_num"]) - cur_val) > (0.05 if unit == "°C" else 0.5):
+            last_changed_val = float(r["value_num"])
+            last_changed_date = str(r["date_ist"])
+            break
+
+    entry: dict[str, Any] = {"today": round(cur_val, 2), "unit": unit}
+    if prior_val is not None:
+      diff = round(cur_val - prior_val, 2)
+      tol = 0.15 if unit == "°C" else (0.5 if unit in ("pts", "%") else 5.0)
+      if abs(diff) <= tol:
+        entry["trend"] = "UNCHANGED"
+        entry["summary"] = (
+            f"Unchanged vs {prior_date} ({prior_val:g}{unit})"
+            + (f"; last moved from {last_changed_val:g}{unit} on {last_changed_date}" if last_changed_val is not None else "")
+        )
+      else:
+        direction = "UP" if diff > 0 else "DOWN"
+        entry["trend"] = direction
+        entry["prior"] = round(prior_val, 2)
+        entry["prior_date"] = prior_date
+        entry["delta"] = diff
+        sign = "+" if diff > 0 else ""
+        entry["summary"] = f"{direction} {sign}{diff:g}{unit} vs {prior_date} ({prior_val:g}{unit} -> {cur_val:g}{unit})"
+    elif dom == "MARKETS" and mkey in yahoo_prev:
+      pv, cp = yahoo_prev[mkey]
+      diff = round(cur_val - pv, 2)
+      direction = "UNCHANGED" if abs(cp) < 0.05 else ("UP" if diff > 0 else "DOWN")
+      entry["trend"] = direction
+      entry["prior"] = round(pv, 2)
+      entry["delta"] = diff
+      entry["change_pct"] = cp
+      entry["summary"] = f"{direction} {diff:+g} ({cp:+.2f}%) vs previous close {pv:g}"
+    elif dom == "BULLION" and global_bullion_chg.get(mkey) is not None:
+      cp = float(global_bullion_chg[mkey])
+      entry["trend"] = "UNCHANGED" if abs(cp) < 0.08 else ("UP" if cp > 0 else "DOWN")
+      entry["global_change_pct"] = cp
+      entry["summary"] = f"First local snapshot (global cue {cp:+.2f}%); cite today's exact rate without inventing a rupee diff."
+    else:
+      entry["trend"] = "BASELINE_ONLY"
+      entry["summary"] = f"Today {cur_val:g}{unit} (no prior DB record yet — state exact figure only, NEVER guess 'warmer/colder/higher/lower'!)"
+
+    # Keep prompt compact: include all Bullion/Markets + key Weather stations (4 Kolkata zones + Darjeeling/Shimla/Delhi/Mumbai)
+    if dom != "WEATHER" or any(k in mkey for k in ("Kolkata -", "Darjeeling", "Shimla", "New Delhi", "Mumbai")):
+      deltas[dom][mkey] = entry
+
+  if conn is not None:
+    conn.close()
+  return deltas
+
+
+def record_metric_history(
+    edition_id: str,
+    edition_slot: str,
+    live_grounding_data: dict,
+    deep_research_dossier: Optional[dict] = None,
+    db_path: str = DB_PATH,
+) -> int:
+  """Persists today's live weather, bullion, markets & key news figures into SQLite `metric_history`."""
+  if not os.path.isfile(db_path):
+    return 0
+  now_ist = datetime.now(IST)
+  today_ist = now_ist.strftime("%Y-%m-%d")
+  now_iso = datetime.now(timezone.utc).isoformat()
+  rows = _extract_current_metrics(live_grounding_data)
+
+  conn = sqlite3.connect(db_path)
+  ensure_aired_history_table(conn)
+  # Replace same-day same-slot snapshot cleanly if rerun
+  conn.execute("DELETE FROM metric_history WHERE date_ist = ? AND edition_slot = ?", (today_ist, edition_slot))
+  saved = 0
+  for dom, mkey, val, unit in rows:
+    conn.execute(
+        """
+        INSERT INTO metric_history (recorded_at, date_ist, edition_slot, domain, metric_key, value_num, unit, context_note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (now_iso, today_ist, edition_slot, dom, mkey, val, unit, edition_id),
+    )
+    saved += 1
+
+  # Prune old metric snapshots beyond 45 days
+  cutoff = (now_ist - timedelta(days=45)).strftime("%Y-%m-%d")
+  conn.execute("DELETE FROM metric_history WHERE date_ist < ?", (cutoff,))
+  conn.commit()
+  conn.close()
+  print(f"[Step 2 | Metric History] Saved {saved} verified baseline metric(s) for {today_ist} ({edition_slot}).", flush=True)
+  return saved
+
+
+METRIC_DELTA_AND_DUAL_LENS_RULE = """
+### HISTORICAL METRIC TRUTH & "THINK FIRST, THEN TELL" DUAL-LENS RULE (MANDATORY ACROSS ALL 4 EDITIONS!):
+1. **ZERO GUESSED DELTAS (CHECK `verified_metric_deltas` FIRST!):**
+   - Whenever you mention ANY price, stock, index, gold/silver/platinum rate, temperature, or recurring figure, inspect `live_grounding_data.verified_metric_deltas` (or verified prior numbers inside the article dossier) FIRST.
+   - Only say *"rose"*, *"surged"*, *"dropped"*, *"dipped"*, *"colder"*, *"warmer"*, or *"unchanged"* when you have the **exact verified prior figure / date** (e.g. *"Alipore slipped 1.9°C from yesterday's 16.3°C to 14.4°C"*, *"24K gold is up ₹480 from yesterday"*, *"Nifty slipped 0.6% from its previous close"*).
+   - If a metric is marked `BASELINE_ONLY` with no prior record in the article, state today's exact figure cleanly — **NEVER invent a fake rise or drop!**
+2. **THINK FIRST, THEN TELL — CONTEXTUAL DUAL-LENS IMPACT (IS A RISE OR DIP GOOD OR BAD FOR *THAT* PLACE / PERSON?):**
+   - Never treat every rise as "good" or every drop as "bad" on autopilot. Always think about **who wins vs. who hurts** in that specific place or situation:
+     * *Freezing chill / snow in hill stations (Manali, Shimla, Darjeeling):* Tough on daily local life, pipes, and road commuters — **yet** a huge pull for winter tourists and hotels chasing snow!
+     * *Kolkata winter temperature dip (13°C–15°C):* Delightful festive weather for evening outings and comfort food — **yet** biting for early-morning commuters, seniors, and sensitive skin.
+     * *Gold / Silver price surge:* Great news for existing gold holders — **yet** squeezes wedding-shopping families (and a dip flips that exact balance!).
+     * *Stock / Market dip:* Hurts short-term traders — **yet** creates buy-on-dips windows for patient SIP investors.
+     * *Rupee dip / Fuel / Humidity shifts:* Always frame both sides cleanly in plain Kolkata common sense!
+3. **FESTIVAL AWARENESS (`active_indian_festival`):** If `live_grounding_data.active_indian_festival` is present (e.g. Christmas, Durga Puja, Diwali, Republic Day), weave a brief warm natural nod on upbeat/utility/lifestyle beats — **NEVER** add cheerful festival chatter inside tragic, fatal, or military hard-news stories!
+"""
 
 BENGALI_MOULD_AND_WEIGHTING_RULE = """
 ### LOCAL AVAILABILITY WEIGHTING (MANDATORY FOR BEAUTY, FASHION, REMEDIES, FOOD & LIFESTYLE SUGGESTIONS):
@@ -2463,7 +2734,7 @@ def call_gemini_structured(
     dead_keys: List[str] = []
     for idx, api_key in enumerate(active_keys, start=1):
       masked = f"{api_key[:10]}...{api_key[-4:]}" if len(api_key) > 14 else "***"
-      client = genai.Client(api_key=api_key)
+      client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=75_000))
       key_permanently_dead = False
 
       for model_name in MODEL_CANDIDATES:
@@ -2761,10 +3032,61 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
 
 
 def get_day_and_holiday_context(now_ist: datetime, edition_slot: str) -> dict:
-  """Explicit weekday/Saturday/Sunday holiday + NSE market-status context for Gemini articulation."""
+  """Explicit Indian public/NSE holiday + weekday/weekend context for Gemini articulation."""
   wd_idx = now_ist.weekday()  # 0=Mon .. 5=Sat, 6=Sun
   wd_name = now_ist.strftime("%A")
   slot_u = (edition_slot or "").upper()
+  ymd = now_ist.strftime("%Y-%m-%d")
+  md = (now_ist.month, now_ist.day)
+
+  # Fixed + 2026-2027 Indian NSE/BSE & Public Holidays
+  nse_holidays_fixed = {
+      (1, 26): "Republic Day",
+      (8, 15): "Independence Day",
+      (10, 2): "Gandhi Jayanti",
+      (12, 25): "Christmas",
+  }
+  nse_holidays_dated = {
+      "2026-03-03": "Holi",
+      "2026-04-03": "Good Friday",
+      "2026-04-14": "Ambedkar Jayanti",
+      "2026-05-01": "Maharashtra Day",
+      "2026-05-28": "Bakri Id",
+      "2026-06-26": "Muharram",
+      "2026-09-14": "Ganesh Chaturthi",
+      "2026-10-20": "Dussehra",
+      "2026-11-10": "Diwali Balipratipada",
+      "2026-11-24": "Guru Nanak Jayanti",
+      "2027-03-22": "Holi",
+      "2027-03-26": "Good Friday",
+      "2027-10-10": "Dussehra",
+      "2027-10-29": "Diwali",
+  }
+  pub_holiday_name = nse_holidays_dated.get(ymd) or nse_holidays_fixed.get(md, "")
+
+  if pub_holiday_name:
+    holiday_status = "PUBLIC_MARKET_HOLIDAY"
+    next_open_lbl = "Monday morning" if wd_idx in (4, 5, 6) else "the next trading morning"
+    audience_vibe = (
+        f"Today is {pub_holiday_name.upper()} ({wd_name}) — a festive public holiday across India! "
+        "Banks, government offices, and markets are closed, and Kolkata is in relaxed holiday/outing mood. "
+        "NEVER joke about bosses, managers, or shutting office laptops today!"
+    )
+    market_open_today = False
+    market_instruction = (
+        f"NSE, BSE & MCX ARE CLOSED TODAY FOR {pub_holiday_name.upper()}! Present a crisp holiday market recap "
+        f"using the previous session's closing levels — explicitly say markets are closed for {pub_holiday_name} "
+        f"and track these setups when trading resumes on {next_open_lbl}. NEVER say markets open at 9:15 AM today!"
+    )
+    return {
+        "today_date": f"{now_ist.day} {now_ist.strftime('%B %Y')}",
+        "today_weekday": wd_name,
+        "holiday_status": holiday_status,
+        "public_holiday_name": pub_holiday_name,
+        "audience_energy_and_holiday_rule": audience_vibe,
+        "nse_market_open_today": market_open_today,
+        "market_calendar_rule": market_instruction,
+    }
 
   if wd_idx == 6:
     holiday_status = "FULL_HOLIDAY_SUNDAY"
@@ -2958,6 +3280,9 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           (r"\bHC\b", "HIGH COURT"),
           (r"\bSC\b", "SUPREME COURT"),
           (r"\bEC\b", "ELECTION COMMISSION"),
+          (r"\bB\s+S\s+F\b", "BSF"),
+          (r"\bN\s+D\s+R\s+F\b", "NDRF"),
+          (r"\bC\s+B\s+I\b", "CBI"),
       )
       for pat, rep in typo_fixes:
         s = re.sub(pat, rep, s, flags=re.I)
@@ -2991,7 +3316,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       b["card_takeaways"] = filtered_tks or cleaned_tks[:2]
     if b.get("visual_stats"):
       _dead_bento_re = re.compile(
-          r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE)\b|"
+          r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE|SITUATION\s+FLUID|FLUID|DEVELOPING)\b|"
           r"ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN|"
           r"HITS\s*:\s*MULTIPLE\b|LEGACY\s*:\s*(?:ETERNAL|TIMELESS)\b|IMPACT\s*:\s*(?:HUGE|MASSIVE)\b)",
           re.I,
@@ -3146,14 +3471,25 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           now_mkt = datetime.now(IST)
           is_pre_915 = (now_mkt.hour < 9) or (now_mkt.hour == 9 and now_mkt.minute < 15)
           if not is_mkt_open:
-            open_lbl = "Markets are closed for the weekend, with Nifty resting at"
+            h_name = str(day_ctx_m.get("public_holiday_name") or "").strip()
+            open_lbl = (
+                f"Markets are closed for {h_name}, with Nifty resting at"
+                if h_name
+                else "Markets are closed for the weekend, with Nifty resting at"
+            )
           elif is_pre_915:
             open_lbl = "Ahead of the 9:15 AM opening bell, Nifty starts from"
           elif str(edition_slot).upper() == "MORNING" and (now_mkt.hour < 15 or (now_mkt.hour == 15 and now_mkt.minute < 30)):
             open_lbl = "In morning Dalal Street trade, Nifty sits near"
           else:
             open_lbl = "Dalal Street closed with Nifty at"
-          t0_line = f"{open_lbl} {nifty_str} points—so where's the smart money watching?"
+          nifty_chg = (idx_map.get("NIFTY_50") or {}).get("change_pct")
+          chg_clause = (
+              f", {'up' if float(nifty_chg) > 0 else 'down'} {abs(float(nifty_chg)):.2f}% from its previous close"
+              if (nifty_chg is not None and abs(float(nifty_chg)) >= 0.05)
+              else ""
+          )
+          t0_line = f"{open_lbl} {nifty_str} points{chg_clause}—so where's the smart money watching?"
           t1_parts = []
           if buys:
             b_zone_str = f"₹{float(buys[0]['buy_zone_inr']):,.1f}"
@@ -3813,6 +4149,13 @@ def generate_broadcast_package(edition_override: str = ""):
   special_instructions, live_grounding_data, expected_segments = build_edition_special_instructions(
       edition_slot, recently_aired=recently_aired_history
   )
+  live_grounding_data["verified_metric_deltas"] = build_verified_metric_deltas(
+      live_grounding_data, edition_slot=edition_slot
+  )
+  active_fest = detect_active_indian_festival_brief(datetime.now(IST))
+  if active_fest:
+    live_grounding_data["active_indian_festival"] = active_fest
+    print(f"[Step 2 | Festival Active] {active_fest['festival_name']} ({active_fest['festival_key']})", flush=True)
   compact_feed = [
       {
           "article_id": c["article_id"],
@@ -4333,6 +4676,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - **TRANSITION DISCIPLINE (`{trans_style}`):** Obey `{next_story_topic}` strictly on the final slide (NEVER invent false links, NEVER end mid-sentence, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{METRIC_DELTA_AND_DUAL_LENS_RULE}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
   - Whenever official numbers differ from ground reports, independent estimates, or analyst projections, present BOTH crisply for maximum credibility and drama: e.g., *"Official [PIB/RBI/ministry] numbers put it at [X], though ground reports / independent analysts warn it could climb/drop to [Y]."*
@@ -4611,6 +4955,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{METRIC_DELTA_AND_DUAL_LENS_RULE}
 
 ### 2. 1:30 STANDALONE "HEADLINES" MINI-REEL (`intro_beat` — 205–240 WORDS, {target_news_cnt + 2} TURNS, ~85–95 SECONDS!):
 - Think of `intro_beat` as a **self-contained 90-second viral reel inside the reel** that drives cold scrollers straight into Story #1!
@@ -4826,6 +5171,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{METRIC_DELTA_AND_DUAL_LENS_RULE}
 
 ### COMPACT CONVERSATIONAL DEPTH, ELASTIC SLIDES & CARD RULES:
 - **ELASTIC MASTER-PLANNED PACING:** Follow each segment's planned slide count (`1` to `4` slides) and `target_words` from `MASTER_SHOW_PLAN` below! Use **3 to 5 punchy turns per beat** (`~45–70` words per beat, banning empty agreement turns like `"Exactly."` / `"So true."`), synced `narration`, situational `sfx_cue`, **2–3 plain `card_takeaways`** (5–9 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!). Keep 100% of real recipes, drape/cut/stitch details, freehand home gym swaps, nutrients, and exact film/OTT/anime titles intact — cut ONLY repetition and throat-clearing.
@@ -5518,6 +5864,7 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
       t["article_id"] for t in package_data.get("ticker_items", []) if t.get("article_id")
   ]
   mark_edition_usage(edition_id, main_ids, ticker_ids, aired_story_records=aired_records)
+  record_metric_history(edition_id, edition_slot, live_grounding_data, deep_research_dossier)
   record_evergreen_history(package_data, edition_slot=edition_slot)
   if show_mode in ("PINK_F2F", "OWLS_ADDA"):
     record_blueprint_categories(live_grounding_data.get("todays_bone_blueprint") or {})

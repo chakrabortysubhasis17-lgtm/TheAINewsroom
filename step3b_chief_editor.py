@@ -171,7 +171,7 @@ _SAFE_PRONUNCIATION_PROPER_NOUNS = {
     "russian", "ukraine", "china", "chinese", "japan", "japanese", "korea", "korean", "america",
     "american", "britain", "british", "london", "paris", "france", "french", "germany", "german",
     "australia", "canada", "europe", "european", "trump", "biden", "putin", "starmer", "zelensky",
-    "netanyahu", "hasina", "yunus", "kohli", "virat", "rohit", "bumrah", "dhoni", "gill", "adani",
+    "netanyahu", "hasina", "yunus", "kohli", "virat", "rohit", "bumrah", "dhoni", "gill",
     "ambani", "tata", "reliance", "infosys", "wipro", "indigo", "google", "meta", "apple",
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     "january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december",
@@ -237,6 +237,7 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
 - **Follow CTA Lock:** Verbatim `"Follow The AI Newsroom, we have more."` appears EXACTLY ONCE as a clean standalone turn at the end of Story #1 / Segment #1's final beat — NEVER on Story #2's opening frame and NEVER mashed mid-sentence into Story #2!
 - **7-Layer Reel Titles & Highlights:** 2–5 razor-sharp words (max 38–44 chars), pocket/belly tension first, ZERO dry wire labels (`DEAL SIGNED`, `X & Y` textbook labels, `<Title> On Netflix`), ZERO nonsense typos (`CAFE PUFF`, `MOLIS`, `SFAVOURITE`, `KALIACHAH`), and **STRICTLY ZERO copy-pasted prompt benchmark titles**. `highlight_words` must exist verbatim in `screen_headline` on 1–2 action/shock/emoticon tokens (never flat city/helper words like `TEL AVIV`, `DHAKA`, `GOT`).
 - **Audio-Visual & Number Sync:** Every number on `hero_stat`, `screen_bullets`, `card_takeaways`, and `visual_stats` MUST match `studied_research_brief` / live grounding AND be spoken aloud. No duplicate numbers or duplicate concepts across opener chips (`9 DEAD IN DHAKA` / `9 DEAD IN CLASHES`). Full institution names (`HIGH COURT`, `SUPREME COURT`, `ELECTION COMMISSION`, `BENGAL`).
+- **Verified Metric Deltas & Dual-Lens Balance (All 4 Editions):** Cross-check EVERY "rose / surged / dropped / colder / warmer / unchanged" claim against `grounding.verified_metric_deltas` (or the story dossier). Flag fabricated comparisons when `trend == "BASELINE_ONLY"`, and verify weather/gold/market changes reflect realistic dual-lens human context (e.g., freezing Manali/Darjeeling is tough on locals yet a major tourist draw; higher gold helps holders yet hurts wedding buyers).
 - **Plain Adult Kolkata English & Crutch Control:** Class-6 readable words with serious adult authority; natural contractions; 8-mark expressive punctuation (`...`, `—`, `?!`, `?`, `!`, `:`, `;`, `,`); NEVER announce irony (`"Wait, really?"`, `"Isn't that ironic?"`); NEVER spam `"Speaking of..."`, `"Wait..."`, or `"Hold on..."` (max 1 per episode); ZERO `"over chai"` / `"cup of chai"` / `"long time no see"`; ZERO Meta engagement bait (`"vote in comments"`, `"drop a comment"`); ZERO internal prompt leaks (`"1.5x"`, `"NO GENDER FILTERS"`, `"blueprint"`).
 - **Step 3A 4-Layer Voice Direction Lock:** Every turn's `rate_pct` and `pitch_hz` MUST stay strictly inside that speaker's widened `VOICE_SAFE_BOUNDARIES` with real expressive contrast (never flat `0%/0Hz` autopilot!); intra-sentence phrase splits stay within `±4Hz` / `±6%`; `tts_spoken_line` stays strictly Latin English (zero Bengali Unicode, zero speaker-name prefixes, zero `"haha"`/`*laughs*`); tragic/fatal stories NEVER use `TRIUMPH_SPORTS`, `PROUD_TRIUMPHANT`, or `PLAYFUL_TEASING`.
 """
@@ -526,6 +527,7 @@ def run_copy_desk_audit(
   all_proper_nouns: dict[str, set[str]] = {}  # metaphone -> {spellings}
   pronunciation_watchlist: List[str] = []
   seen_pron_low: set[str] = set()
+  tts_step3a_diffs: List[dict] = []
   story_body_tokens: set[str] = set()
   story_body_text_parts: List[str] = []
 
@@ -692,26 +694,61 @@ def run_copy_desk_audit(
       if triple_dups:
         _add("HARD_FLAG", "SAME_FRAME_DUP_STAT", bid, f"Number(s) {sorted(triple_dups)} repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.")
 
-    # Collect unverified proper nouns, '-vi' traps & hyphenated compounds ('maker-checker') for mandatory pronunciation sign-off
-    for t_p in turns:
+    # Full Kolkata/Indian/Global Pronunciation Watchlist + Step 3A Corruption Radar
+    _en_safe_low = _SAFE_PRONUNCIATION_PROPER_NOUNS | {
+        "kolkata", "bengal", "bengali", "bangla", "saree", "sarees", "kurta", "kurti", "kurtis",
+        "dupatta", "palazzo", "lehenga", "biryani", "paneer", "masala", "haldi", "tulsi", "neem",
+        "amla", "ghee", "atta", "dal", "roti", "paratha", "idli", "dosa", "sambar", "chutney",
+        "cricket", "football", "hockey", "chess", "badminton", "metro", "rupee", "rupees",
+        "lakh", "lakhs", "crore", "crores", "newsroom", "watchlist", "reels", "netflix",
+        "hotstar", "hoichoi", "youtube", "ananya", "meera", "nandini", "shreya", "koel", "mohua", "riya",
+    }
+    for ti_p, t_p in enumerate(turns):
       ln_p = str(t_p.get("line") or "")
       tts_p = str(t_p.get("tts_spoken_line") or ln_p)
-      for raw_hc in re.findall(r"\b[a-z]{4,}-[a-z]{4,}\b", ln_p):
-        hc_low = raw_hc.lower()
-        if hc_low not in seen_pron_low and hc_low not in learned_ph_keys and raw_hc in tts_p:
-          seen_pron_low.add(hc_low)
-          pronunciation_watchlist.append(raw_hc)
-      for raw_pn in re.findall(r"\b[A-Z][a-z]{3,}\b", ln_p):
-        pn_low = raw_pn.lower()
-        if pn_low in seen_pron_low or pn_low in _SAFE_PRONUNCIATION_PROPER_NOUNS or pn_low in BASE_NEWSROOM_WORDS or pn_low in learned_ph_keys:
+
+      # 1. Catch Step 3A corruptions directly ('Barabati'->'BRABT', 'Vaibhav'->'Vee-vai-bhav')
+      ln_words = re.findall(r"[A-Za-z0-9'\-]+", ln_p)
+      tts_words = re.findall(r"[A-Za-z0-9'\-]+", tts_p)
+      ln_low_set = {w.lower() for w in ln_words}
+      for tw in tts_words:
+        tl = tw.lower()
+        if tl in ln_low_set:
           continue
-        if raw_pn not in tts_p and pn_low not in tts_p.lower():
+        if tw.isupper() and len(tw) >= 4 and tw not in ln_words:
+          _add("HARD_FLAG", "TTS_REWRITE_CORRUPTION", bid, f"Turn {ti_p} Step 3A corrupted a word into ALL-CAPS '{tw}' in tts_spoken_line.")
+        elif re.match(r"^(?:vee|ree|dee|bee|tee)-[a-z]{3,}", tl):
+          _add("HARD_FLAG", "TTS_REWRITE_CORRUPTION", bid, f"Turn {ti_p} Step 3A added stutter prefix '{tw}' in tts_spoken_line.")
+      if ln_p.strip() != tts_p.strip() and len(tts_step3a_diffs) < 25:
+        tts_step3a_diffs.append({"beat_id": bid, "turn": ti_p, "line": ln_p[:140], "tts": tts_p[:140]})
+
+      # 2. Catch spoken symbol/acronym/decimal traps left raw in tts_spoken_line
+      if re.search(r"\b\d[\d,]*\.0\b", tts_p):
+        _add("HARD_FLAG", "TTS_POINT_ZERO_TRAP", bid, f"Turn {ti_p} tts_spoken_line has trailing '.0' decimal (Edge-TTS reads 'point zero').")
+      if re.search(r"\bMT\s+[A-Z]", tts_p):
+        _add("HARD_FLAG", "TTS_ACRONYM_TRAP", bid, f"Turn {ti_p} has raw 'MT <Name>' (Edge-TTS reads 'Metric Ton' instead of 'M-T').")
+      if re.search(r"\b4C'?s\b", tts_p, re.I):
+        _add("HARD_FLAG", "TTS_ACRONYM_TRAP", bid, f"Turn {ti_p} has raw '4Cs' (Edge-TTS reads 'four C S' instead of 'four sees').")
+
+      # 3. Scan ALL non-English / Kolkata / Bengali / Indian / CamelCase / hyphenated terms (DO NOT skip BASE_NEWSROOM_WORDS!)
+      scan_tokens = (
+          re.findall(r"\b[a-z]{4,}-[a-z]{4,}\b", ln_p)
+          + re.findall(r"\b[A-Z][A-Za-z0-9]*[A-Z0-9][A-Za-z0-9]*\b", ln_p)  # CamelCase / digits like FlightRadar24
+          + re.findall(r"\b[A-Za-z]{4,}\b", ln_p)
+      )
+      for raw_tok in scan_tokens:
+        tl = raw_tok.lower()
+        if tl in seen_pron_low or tl in _en_safe_low or tl in learned_ph_keys:
           continue
-        is_roman_vi_trap = pn_low.endswith("vi") and len(pn_low) >= 4
-        is_unknown_en = bool(base_en_sp is not None and base_en_sp.unknown([pn_low]))
-        if is_roman_vi_trap or is_unknown_en:
-          seen_pron_low.add(pn_low)
-          pronunciation_watchlist.append(raw_pn)
+        if raw_tok.isupper() and len(raw_tok) <= 4:
+          continue
+        is_camel_or_digit = bool(re.search(r"[a-z][A-Z]|[A-Za-z]\d", raw_tok))
+        is_roman_vi_trap = tl.endswith("vi") and raw_tok[:1].isupper() and len(tl) >= 4
+        is_bengali_trap = bool(re.search(r"(?:pore|pole|ganj|bazar|pargana|pulao|raita|tawa|khichuri|bhorta|posto|aanchal|sankranti|poush)$", tl))
+        is_unknown_en = bool(base_en_sp is not None and base_en_sp.unknown([tl]))
+        if is_camel_or_digit or is_roman_vi_trap or is_bengali_trap or is_unknown_en:
+          seen_pron_low.add(tl)
+          pronunciation_watchlist.append(raw_tok)
 
     if bid.endswith("_1") and 1 <= rk <= 10:
       chips = [str(b.get("hero_stat") or "")] + [str(c) for c in (b.get("screen_bullets") or [])]
@@ -878,12 +915,13 @@ def run_copy_desk_audit(
       flush=True,
   )
   if pronunciation_watchlist:
-    print(f"[Step 3B | Pronunciation Watchlist] {len(pronunciation_watchlist)} proper noun(s) queued for Chief Editor: {pronunciation_watchlist[:14]}", flush=True)
+    print(f"[Step 3B | Pronunciation Watchlist] {len(pronunciation_watchlist)} Kolkata/Indian/foreign term(s) queued for Chief Editor: {pronunciation_watchlist[:20]}", flush=True)
   return {
       "hard_flag_count": hard_cnt,
       "soft_flag_count": soft_cnt,
       "flags": flags,
-      "pronunciation_watchlist": pronunciation_watchlist[:16],
+      "pronunciation_watchlist": pronunciation_watchlist[:36],
+      "tts_step3a_diffs": tts_step3a_diffs,
       "bone_categories": bone_cats,
   }
 
@@ -950,6 +988,8 @@ def _build_compact_dossier_for_review(dossier: dict) -> dict:
   g_snap = dossier.get("grounding_snapshot") or {}
   slim_grounding = {
       "day_and_holiday_context": g_snap.get("day_and_holiday_context"),
+      "active_indian_festival": g_snap.get("active_indian_festival"),
+      "verified_metric_deltas": g_snap.get("verified_metric_deltas"),
       "todays_bone_blueprint": (g_snap.get("todays_bone_blueprint") or {}).get("bone_categories"),
       "todays_20min_dinner_pick": g_snap.get("todays_20min_dinner_pick"),
       "upcoming_gold_occasion": g_snap.get("upcoming_gold_occasion"),
@@ -1424,24 +1464,37 @@ def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slo
       t["tts_pause_ms"] = max(35, min(420, int(t.get("tts_pause_ms", 110)) + p_bonus))
 
   _protected_phonetic_terms = {
-      "india", "indian", "kolkata", "bengal", "alipore", "barrackpore", "midnapore",
-      "serampore", "behrampore", "kidderpore", "cossipore", "kanya", "makar", "makara",
-      "delhi", "mumbai", "modi", "trump", "nifty", "sensex", "netflix", "prime", "youtube",
-      "anime", "frieren", "boroline", "sohini", "ananya", "meera", "nandini", "shreya",
+      "india", "indian", "kolkata", "delhi", "mumbai", "modi", "trump",
+      "nifty", "sensex", "netflix", "prime", "youtube", "ananya", "meera", "nandini", "shreya",
   }
   phonetics: dict[str, str] = {}
   for ph in (handoff.get("episode_phonetic_overrides") or []):
     term = str(ph.get("term") or "").strip()
     sp_ph = str(ph.get("spoken_phonetic") or "").strip()
     if (
-        len(term) >= 3
-        and len(sp_ph) >= 3
+        len(term) >= 2
+        and len(sp_ph) >= 2
         and term.lower() != sp_ph.lower()
         and term.lower() not in _protected_phonetic_terms
         and not re.search(r"[\u0980-\u09FF]", sp_ph)
-        and re.match(r"^[A-Z][A-Za-z0-9'\-\s]{2,36}$", term)
+        and re.match(r"^[A-Za-z0-9][A-Za-z0-9'\-\s]{1,36}$", term)
     ):
       phonetics[term] = sp_ph
+
+  # Bake approved Kolkata/Indian phonetic overrides directly into live turns & phrases too!
+  if phonetics:
+    ordered_ph = sorted(phonetics.items(), key=lambda kv: len(kv[0]), reverse=True)
+    for b in review_beats:
+      for t in (b.get("dialogue_turns") or []):
+        tts_cur = str(t.get("tts_spoken_line") or t.get("line") or "")
+        for k_ph, v_ph in ordered_ph:
+          tts_cur = re.sub(rf"\b{re.escape(k_ph)}\b", v_ph, tts_cur, flags=re.I)
+        t["tts_spoken_line"] = tts_cur
+        for p_item in (t.get("tts_phrases") or []):
+          pt_cur = str(p_item.get("text") or "")
+          for k_ph, v_ph in ordered_ph:
+            pt_cur = re.sub(rf"\b{re.escape(k_ph)}\b", v_ph, pt_cur, flags=re.I)
+          p_item["text"] = pt_cur
   return phonetics
 
 
@@ -1614,10 +1667,19 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
             review_retries[0] += 1
             print("[Step 3B | Gate Validator] APPROVED verdict missing production_handoff_plan; rotating...", flush=True)
             return False
-        if (copy_desk.get("pronunciation_watchlist") or []) and len(str(d.get("pronunciation_audit") or "").strip()) < 12:
+        wl_terms = copy_desk.get("pronunciation_watchlist") or []
+        ph_ov = (hp or {}).get("episode_phonetic_overrides") or []
+        if wl_terms and (
+            len(str(d.get("pronunciation_audit") or "").strip()) < 24
+            or (len(wl_terms) >= 3 and len(ph_ov) == 0)
+        ):
           if review_retries[0] < 2:
             review_retries[0] += 1
-            print("[Step 3B | Gate Validator] APPROVED verdict skipped pronunciation_audit; rotating...", flush=True)
+            print(
+                f"[Step 3B | Gate Validator] Chief Editor rubber-stamped {len(wl_terms)} pronunciation watchlist terms "
+                f"with {len(ph_ov)} overrides; forcing real Kolkata phonetic audit ({review_retries[0]}/2)...",
+                flush=True,
+            )
             return False
       return True
 

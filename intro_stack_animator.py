@@ -9,10 +9,18 @@ from pathlib import Path
 from typing import Optional
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 from visual_3d_overlays import (
+    build_festival_3d_scene,
     build_preset_3d_assets,
+    can_place_left_headline,
     classify_3d_situation,
     composite_3d_preset_on_frame,
-    is_image_right_heavy,
+    composite_festival_3d_on_frame,
+    detect_active_indian_festival,
+    detect_face_and_saliency_boxes,
+    is_festival_muted_for_beat,
+    pick_2050_text_anim_style,
+    pick_best_headline_zone,
+    render_2050_kinetic_fg_frame,
 )
 
 
@@ -297,38 +305,38 @@ def _build_section_stamp_overlay(
     highlight_words: Optional[list[str]] = None,
     title_placement: str = "TOP",
     title_y_jitter: int = 0,
-) -> tuple[Image.Image, list[tuple[int, int, int, int]]]:
+) -> tuple[Image.Image, Image.Image, list[tuple[int, int, int, int]]]:
   """
-  Renders randomized TOP or LEFT intro headline (never right) + lowered '01 / XX • Category' badge
-  balancing the reclaimed lower subtitle zone. Returns (overlay_rgba, forbidden_text_boxes).
+  Returns (scrim_ov, text_stamp_ov, forbidden_text_boxes) cleanly separated so 2050 kinetic typography
+  animates ONLY the text & badge without flashing the dark gradient scrims!
   """
-  ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
-  d = ImageDraw.Draw(ov)
+  scrim_ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+  sd = ImageDraw.Draw(scrim_ov)
 
-  # Top gradient scrim (supports TOP headlines & subtle peripheral top stack cleanly)
   top_scrim_h = 560 if title_placement == "TOP" else 300
   for ry in range(top_scrim_h):
     prog = 1.0 - (ry / max(1, top_scrim_h))
     alpha = int((218 if title_placement == "TOP" else 148) * (prog ** 1.18))
-    d.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
+    sd.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
 
-  # Subtle left-side scrim ONLY when headline is placed on the left for right-heavy photos
   if title_placement == "LEFT":
     for rx in range(620):
       prog = 1.0 - (rx / 620.0)
       alpha = int(175 * (prog ** 1.25))
-      d.line([(rx, 460), (rx, 1280)], fill=(*scrim_rgb, alpha))
+      sd.line([(rx, 460), (rx, 1280)], fill=(*scrim_rgb, alpha))
 
-  # Sleek lower scrim anchoring the lowered 01/XX badge, IntroCap subtitles & HEADLINES ribbon
   scrim_y1, scrim_y2 = 1220, 1740
   for ry in range(scrim_y1, scrim_y2):
     prog = (ry - scrim_y1) / max(1, scrim_y2 - scrim_y1)
     alpha = int(min(238, 238 * (prog ** 1.15)))
-    d.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
-  d.rectangle([0, scrim_y2, canvas_w, canvas_h], fill=(*scrim_rgb, 238))
+    sd.line([(0, ry), (canvas_w, ry)], fill=(*scrim_rgb, alpha))
+  sd.rectangle([0, scrim_y2, canvas_w, canvas_h], fill=(*scrim_rgb, 238))
+
+  ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+  d = ImageDraw.Draw(ov)
 
   margin_x = 56
-  max_hl_w = (540 if title_placement == "LEFT" else (canvas_w - margin_x - 118))
+  max_hl_w = (430 if title_placement == "LEFT" else (canvas_w - margin_x - 118))
   raw_sec = re.sub(r"\s+", " ", str(section_label or "TOP STORY")).strip()
   sec_txt = raw_sec if keep_case else raw_sec.upper()
 
@@ -348,6 +356,8 @@ def _build_section_stamp_overlay(
   line_step = int(f_sz * 1.22)
   if title_placement == "LEFT":
     hl_start_y = max(560, min(920, 690 + title_y_jitter))
+  elif title_placement == "CHIN_SHOULDER_BAND":
+    hl_start_y = max(690, min(840, 740 + title_y_jitter))
   else:
     # Top headline sits cleanly below the quiet top notification band (y=218..430)
     hl_start_y = max(218, min(300, 238 + title_y_jitter))
@@ -439,7 +449,7 @@ def _build_section_stamp_overlay(
       (margin_x - 16, hl_start_y - 16, min(canvas_w, max_hl_x2 + 16), cy + 16),
       (margin_x - 10, kicker_y - 12, margin_x + pw + 16, kicker_y + 62),
   ]
-  return ov, forbidden_boxes
+  return scrim_ov, ov, forbidden_boxes
 
 
 def _safe_alpha_paste(canvas: Image.Image, overlay: Image.Image, x: int, y: int) -> None:
@@ -506,9 +516,9 @@ def _draw_subtle_intro_next_whisper(
   px2 = canvas_w - 44
   px1 = px2 - pw
   py1, py2 = 148, 180
-  bg_a = int(96 * alpha_01)
-  rim_a = int(58 * alpha_01)
-  txt_a = int(196 * alpha_01)
+  bg_a = int(128 * alpha_01)
+  rim_a = int(76 * alpha_01)
+  txt_a = int(220 * alpha_01)
   d.rounded_rectangle([px1, py1, px2, py2], radius=16, fill=(14, 20, 34, bg_a), outline=(210, 224, 245, rim_a), width=1)
   bb = d.textbbox((0, 0), txt, font=f_n)
   ty = py1 + ((py2 - py1) - (bb[3] - bb[1])) // 2 - bb[1]
@@ -548,18 +558,24 @@ def render_stacked_intro_clip(
     headline_highlights: Optional[list[list[str]]] = None,
     explicit_drop_times: Optional[list[float]] = None,
     show_red_headlines_banner: bool = True,
+    section_regions: Optional[list[str]] = None,
+    scene_designs: Optional[list[dict]] = None,
 ) -> tuple[Path, list[float]]:
   """2050s Hyper-Kinetic Headlines Mini-Reel: glare sweep, live EQ, progress bar, story dots, mid-card icon & NEXT UP peek."""
-  valid_entries: list[tuple[Path, str, str, list[str]]] = []
+  valid_entries: list[tuple[Path, str, str, list[str], str, dict]] = []
   labels_in = section_labels or []
   titles_in = headline_titles or []
   hls_in = headline_highlights or []
+  regs_in = section_regions or []
+  des_in = scene_designs or []
   for idx, p in enumerate(ordered_story_images):
     if p and Path(p).exists():
       lbl = labels_in[idx] if idx < len(labels_in) and labels_in[idx] else f"SECTION {idx + 1}"
       ttl = titles_in[idx] if idx < len(titles_in) and titles_in[idx] else lbl
       hlw = list(hls_in[idx]) if idx < len(hls_in) and hls_in[idx] else []
-      valid_entries.append((Path(p), lbl, ttl, hlw))
+      reg_s = str(regs_in[idx]) if idx < len(regs_in) and regs_in[idx] else ""
+      des_d = dict(des_in[idx]) if idx < len(des_in) and isinstance(des_in[idx], dict) else {}
+      valid_entries.append((Path(p), lbl, ttl, hlw, reg_s, des_d))
 
   if not valid_entries:
     raise ValueError("No valid story images provided for stacked intro.")
@@ -610,10 +626,11 @@ def render_stacked_intro_clip(
 
   red_banner_ov = _build_red_headlines_banner(canvas_w, canvas_h, edition_slot=slot_u) if show_red_headlines_banner else None
   glare_img = _build_glare_streak(canvas_w, canvas_h)
+  fest_key_intro, _ = detect_active_indian_festival()
 
   sign = rng.choice([-1.0, 1.0])
   cards_meta = []
-  for idx, (img_p, sec_lbl, hl_ttl, hl_w) in enumerate(stack_sequence):
+  for idx, (img_p, sec_lbl, hl_ttl, hl_w, sec_reg, c_des) in enumerate(stack_sequence):
     if idx > 0:
       sign = -sign if rng.random() < 0.85 else sign
     is_last_slab = (idx == total_slabs - 1)
@@ -633,33 +650,54 @@ def render_stacked_intro_clip(
     settled_slab = raw_slab.rotate(rest_angle, resample=Image.Resampling.BICUBIC, expand=True)
     dimmed_slab = _dim_slab(settled_slab, factor=0.52)
 
-    # Randomized headline placement: mostly TOP, or LEFT when photo is right-heavy (NEVER right!)
-    right_heavy = is_image_right_heavy(src_rgb)
-    title_place = "LEFT" if (right_heavy and idx > 0 and rng.random() < 0.62) else "TOP"
-    y_jit = rng.randint(-18, 28)
+    # OpenCV face-safe intro headline placement honoring Gemini's design cues (mostly TOP, LEFT only if open, CHIN_SHOULDER if face fills top)
+    bg_fit_for_spots = _fit_cover(src_rgb, canvas_w, canvas_h, center_y_ratio=0.42)
+    face_boxes_intro = detect_face_and_saliency_boxes(bg_fit_for_spots)
+    pref_hz = str(c_des.get("headline_zone") or ("MID_LEFT" if (can_place_left_headline(bg_fit_for_spots) and idx > 0 and rng.random() < 0.50) else "TOP_WIDE"))
+    best_hz, _, _, _ = pick_best_headline_zone(bg_fit_for_spots, face_boxes_intro, preferred_zone=pref_hz, has_lower_content=True)
+    title_place = "LEFT" if best_hz == "MID_LEFT" else ("CHIN_SHOULDER_BAND" if best_hz == "CHIN_SHOULDER_BAND" else "TOP")
+    y_jit = rng.randint(-16, 22)
 
     spoken_num = (total_slabs - idx) if reverse_stack else (idx + 1)
     scrim_c = (40, 10, 28) if slot_u == "PINK_BULLETIN" else ((16, 10, 38) if slot_u == "OWLS_BOX" else (6, 10, 18))
-    stamp_ov, forbidden_boxes = _build_section_stamp_overlay(
+    scrim_ov, stamp_ov, forbidden_boxes = _build_section_stamp_overlay(
         canvas_w, canvas_h, spoken_num, total_slabs, sec_lbl,
         accent_rgb=accent_rgb, is_casual=is_casual, scrim_rgb=scrim_c,
         keep_case=(slot_u == "PINK_BULLETIN"),
         headline_title=hl_ttl, highlight_words=hl_w,
         title_placement=title_place, title_y_jitter=y_jit,
     )
-    preset_key, _ = classify_3d_situation(hl_ttl, sec_lbl, "", "", slot_u=slot_u)
-    bg_fit_for_spots = _fit_cover(src_rgb, canvas_w, canvas_h, center_y_ratio=0.42)
-    icon_3d_assets = build_preset_3d_assets(
-        preset_key, bg_fit_for_spots, forbidden_boxes, seed=(seed or 42) + idx * 131
+    preset_key, _ = classify_3d_situation(
+        hl_ttl, sec_lbl, "", sec_reg,
+        slot_u=slot_u, override_preset=str(c_des.get("emoticon_preset") or ""),
     )
+    icon_3d_assets = build_preset_3d_assets(
+        preset_key, bg_fit_for_spots, forbidden_boxes,
+        seed=(seed or 42) + idx * 131,
+        face_boxes=face_boxes_intro,
+        kinetic_level=str(c_des.get("kinetic_level") or "MAX_10X"),
+    )
+    fest_intro_scene = None
+    if fest_key_intro and not is_festival_muted_for_beat(hl_ttl, sec_lbl, preset_key=preset_key):
+      ff_boxes = list(forbidden_boxes)
+      if icon_3d_assets.get("anchor"):
+        ax_i, ay_i = icon_3d_assets["anchor"]
+        ff_boxes.append((ax_i - 18, ay_i - 18, ax_i + icon_3d_assets.get("w", 280) + 18, ay_i + icon_3d_assets.get("h", 220) + 18))
+      fest_intro_scene = build_festival_3d_scene(
+          fest_key_intro, bg_fit_for_spots, ff_boxes,
+          face_boxes=face_boxes_intro, seed=(seed or 42) + idx * 211, max_objects=2,
+      )
     next_label_txt = stack_sequence[idx + 1][2] if (idx + 1 < total_slabs) else ""
 
     cards_meta.append({
         "raw": raw_slab,
         "settled": settled_slab,
         "dimmed": dimmed_slab,
+        "scrim": scrim_ov,
         "stamp": stamp_ov,
+        "stamp_anim": pick_2050_text_anim_style((seed or 42) + idx * 19),
         "icon_3d": icon_3d_assets,
+        "fest_3d": fest_intro_scene,
         "next_label": next_label_txt,
         "is_shock": bool(not is_casual and re.search(r"\b(blast|war|dead|shut|summoned|looted|scam|burns|fire|crash)\b", hl_ttl, re.I)),
         "slab_w": sw_use,
@@ -729,8 +767,11 @@ def render_stacked_intro_clip(
           out_rgb = Image.blend(white_flash, bumper_rgb, (bf - 3) / 6.0)
         elif f >= handoff_start_frame:
           z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
-          z_ease = z_prog * z_prog * (3.0 - 2.0 * z_prog)
-          out_rgb = Image.blend(bumper_rgb, detail_target, z_ease)
+          dip_dark = Image.new("RGB", (canvas_w, canvas_h), (8, 12, 22))
+          if z_prog <= 0.5:
+            out_rgb = Image.blend(bumper_rgb, dip_dark, z_prog * 2.0)
+          else:
+            out_rgb = Image.blend(dip_dark, detail_target, (z_prog - 0.5) * 2.0)
         else:
           out_rgb = bumper_rgb
         proc.stdin.write(out_rgb.tobytes())
@@ -765,7 +806,7 @@ def render_stacked_intro_clip(
         card_img = rot.resize((sw, sh), Image.Resampling.BILINEAR)
         frame = dim_stack_before[top_active_idx].copy()
         _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
-        frame = Image.alpha_composite(frame, meta["stamp"])
+        frame = Image.alpha_composite(frame, meta["scrim"])
       else:
         hold_p = min(1.0, max(0.0, (rel_f - drop_anim_frames) / max(1.0, card_span_f - drop_anim_frames)))
         # Dynamic 2-stage push-in + subtle horizontal pan + 3-frame breaking-shock micro-shake
@@ -779,21 +820,31 @@ def render_stacked_intro_clip(
         ly = max(0, min(zh - canvas_h, (zh - canvas_h) // 2))
         frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
 
-        # 1. Diagonal glass light-sweep right after card lands (0.00s..0.38s post-drop)
+        # 1. Steady scrim + diagonal glass light-sweep right after card lands (0.00s..0.38s post-drop)
+        frame = Image.alpha_composite(frame, meta["scrim"])
         if 0 <= (rel_f - drop_anim_frames) < 11:
           gl_p = (rel_f - drop_anim_frames) / 10.0
           gx = int(-320 + (canvas_w + 460) * gl_p)
           _safe_alpha_paste(frame, glare_img, gx, -120)
 
-        # 2. Solid container-free 3D situational icons (composited BEHIND text stamp so text is NEVER blocked!)
-        if 0.14 <= hold_p <= 0.94:
-          ic_t = (hold_p - 0.14) / 0.80
-          fade_in_ic = min(1.0, ic_t / 0.12)
+        # 2. Large Multi-Object Festival 3D Props + 10x Kinetic Story Emoticons (strictly BEHIND text!)
+        if meta.get("fest_3d") and 0.04 <= hold_p <= 0.96:
+          ft_i = (hold_p - 0.04) / 0.92
+          a_fi = min(1.0, ft_i / 0.12, (1.0 - ft_i) / 0.12)
+          composite_festival_3d_on_frame(frame, meta["fest_3d"], ft_i, alpha_01=max(0.0, a_fi))
+        if 0.10 <= hold_p <= 0.95:
+          ic_t = (hold_p - 0.10) / 0.85
+          fade_in_ic = min(1.0, ic_t / 0.10)
           fade_out_ic = min(1.0, (1.0 - ic_t) / 0.14)
           composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic))
 
-        # 3. Composite crisp headline + lowered 01/XX stamp ON TOP of photo & 3D icons
-        frame = Image.alpha_composite(frame, meta["stamp"])
+        # 3. Randomized 2050 kinetic entrance on headline + lowered 01/XX badge ONLY (ZERO scrim flash!)
+        post_drop_f = rel_f - drop_anim_frames
+        if 0 <= post_drop_f < 9:
+          k_stamp = render_2050_kinetic_fg_frame(meta["stamp"], (post_drop_f + 1) / 9.0, style=meta.get("stamp_anim", "MASK_WIPE_UP"))
+          frame = Image.alpha_composite(frame, k_stamp)
+        else:
+          frame = Image.alpha_composite(frame, meta["stamp"])
 
         # 4. Subtle low-contrast top whisper fading gently in place during final 1.25s (no clipping, no scroll)
         rem_sec = (next_f - f) / float(fps)

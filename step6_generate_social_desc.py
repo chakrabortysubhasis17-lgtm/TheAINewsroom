@@ -634,7 +634,7 @@ BROADCAST DATA + DEEP MULTI-SOURCE RESEARCH BRIEFS:
     dead_keys: list[str] = []
     for idx, api_key in enumerate(active_keys, start=1):
       masked = f"{api_key[:10]}...{api_key[-4:]}" if len(api_key) > 14 else "***"
-      client = genai.Client(api_key=api_key)
+      client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=75_000))
       key_permanently_dead = False
 
       for model_name in MODEL_CANDIDATES:
