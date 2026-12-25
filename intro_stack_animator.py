@@ -7,7 +7,37 @@ import subprocess
 import wave
 from pathlib import Path
 from typing import Optional
+import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+try:
+  import cv2
+except Exception:
+  cv2 = None
+
+
+def _crop_rgba_bbox(im: Image.Image) -> tuple[Image.Image, int, int] | None:
+  bb = im.getbbox()
+  if not bb:
+    return None
+  return im.crop(bb), bb[0], bb[1]
+
+
+def _split_scrim_strips(scrim_ov: Image.Image, title_place: str) -> list[tuple[Image.Image, int, int]]:
+  """Splits full-canvas scrim into active bands so empty middle pixels aren't composited 995 times."""
+  w, h = scrim_ov.size
+  strips: list[tuple[Image.Image, int, int]] = []
+  top_h = 560 if title_place == "TOP" else 300
+  bands = [(0, 0, w, top_h), (0, 1220, w, h)]
+  if title_place == "LEFT":
+    bands.append((0, 460, min(w, 620), 1220))
+  for (x1, y1, x2, y2) in bands:
+    sub = scrim_ov.crop((x1, y1, x2, y2))
+    bb = sub.getbbox()
+    if bb:
+      strips.append((sub.crop(bb), x1 + bb[0], y1 + bb[1]))
+  return strips
+
 from visual_3d_overlays import (
     build_festival_3d_scene,
     build_preset_3d_assets,
@@ -17,6 +47,7 @@ from visual_3d_overlays import (
     composite_festival_3d_on_frame,
     detect_active_indian_festival,
     detect_face_and_saliency_boxes,
+    get_protected_boxes,
     is_festival_muted_for_beat,
     pick_2050_text_anim_style,
     pick_best_headline_zone,
@@ -625,6 +656,7 @@ def render_stacked_intro_clip(
       drop_times_sec[0] = 0.0
 
   red_banner_ov = _build_red_headlines_banner(canvas_w, canvas_h, edition_slot=slot_u) if show_red_headlines_banner else None
+  red_banner_crop = _crop_rgba_bbox(red_banner_ov) if red_banner_ov is not None else None
   glare_img = _build_glare_streak(canvas_w, canvas_h)
   fest_key_intro, _ = detect_active_indian_festival()
 
@@ -650,11 +682,17 @@ def render_stacked_intro_clip(
     settled_slab = raw_slab.rotate(rest_angle, resample=Image.Resampling.BICUBIC, expand=True)
     dimmed_slab = _dim_slab(settled_slab, factor=0.52)
 
-    # OpenCV face-safe intro headline placement honoring Gemini's design cues (mostly TOP, LEFT only if open, CHIN_SHOULDER if face fills top)
+    print(f"     [Intro Stack | Prep {idx + 1}/{total_slabs}] '{hl_ttl[:36]}' ({sec_reg or sec_lbl})...", flush=True)
+    # Vision + OpenCV face-safe intro headline placement honoring Gemini's design cues
+    v_layout_i = c_des.get("vision_layout") if isinstance(c_des.get("vision_layout"), dict) else {}
     bg_fit_for_spots = _fit_cover(src_rgb, canvas_w, canvas_h, center_y_ratio=0.42)
-    face_boxes_intro = detect_face_and_saliency_boxes(bg_fit_for_spots)
-    pref_hz = str(c_des.get("headline_zone") or ("MID_LEFT" if (can_place_left_headline(bg_fit_for_spots) and idx > 0 and rng.random() < 0.50) else "TOP_WIDE"))
-    best_hz, _, _, _ = pick_best_headline_zone(bg_fit_for_spots, face_boxes_intro, preferred_zone=pref_hz, has_lower_content=True)
+    face_boxes_intro, focal_objs_intro = get_protected_boxes(bg_fit_for_spots, v_layout_i, include_focal_objects=True)
+    print(f"       -> detected {len(face_boxes_intro)} face(s), {len(focal_objs_intro)} prop(s)", flush=True)
+    pref_hz = str(c_des.get("headline_zone") or ("MID_LEFT" if (can_place_left_headline(bg_fit_for_spots, vision_layout=v_layout_i) and idx > 0 and rng.random() < 0.50) else "TOP_WIDE"))
+    best_hz, _, _, _ = pick_best_headline_zone(
+        bg_fit_for_spots, face_boxes_intro, preferred_zone=pref_hz,
+        has_lower_content=True, vision_layout=v_layout_i,
+    )
     title_place = "LEFT" if best_hz == "MID_LEFT" else ("CHIN_SHOULDER_BAND" if best_hz == "CHIN_SHOULDER_BAND" else "TOP")
     y_jit = rng.randint(-16, 22)
 
@@ -671,21 +709,25 @@ def render_stacked_intro_clip(
         hl_ttl, sec_lbl, "", sec_reg,
         slot_u=slot_u, override_preset=str(c_des.get("emoticon_preset") or ""),
     )
+    intro_forb = list(forbidden_boxes) + list(focal_objs_intro)
     icon_3d_assets = build_preset_3d_assets(
-        preset_key, bg_fit_for_spots, forbidden_boxes,
+        preset_key, bg_fit_for_spots, intro_forb,
         seed=(seed or 42) + idx * 131,
         face_boxes=face_boxes_intro,
         kinetic_level=str(c_des.get("kinetic_level") or "MAX_10X"),
+        vision_layout=v_layout_i,
+        motion_override=str(c_des.get("motion_choreography") or "AUTO"),
     )
     fest_intro_scene = None
     if fest_key_intro and not is_festival_muted_for_beat(hl_ttl, sec_lbl, preset_key=preset_key):
-      ff_boxes = list(forbidden_boxes)
+      ff_boxes = list(intro_forb)
       if icon_3d_assets.get("anchor"):
         ax_i, ay_i = icon_3d_assets["anchor"]
         ff_boxes.append((ax_i - 18, ay_i - 18, ax_i + icon_3d_assets.get("w", 280) + 18, ay_i + icon_3d_assets.get("h", 220) + 18))
       fest_intro_scene = build_festival_3d_scene(
           fest_key_intro, bg_fit_for_spots, ff_boxes,
           face_boxes=face_boxes_intro, seed=(seed or 42) + idx * 211, max_objects=2,
+          vision_layout=v_layout_i,
       )
     next_label_txt = stack_sequence[idx + 1][2] if (idx + 1 < total_slabs) else ""
 
@@ -694,7 +736,9 @@ def render_stacked_intro_clip(
         "settled": settled_slab,
         "dimmed": dimmed_slab,
         "scrim": scrim_ov,
+        "scrim_strips": _split_scrim_strips(scrim_ov, title_place),
         "stamp": stamp_ov,
+        "stamp_crop": _crop_rgba_bbox(stamp_ov),
         "stamp_anim": pick_2050_text_anim_style((seed or 42) + idx * 19),
         "icon_3d": icon_3d_assets,
         "fest_3d": fest_intro_scene,
@@ -736,6 +780,7 @@ def render_stacked_intro_clip(
     settled_photo_by_idx.append(active_comp.convert("RGB"))
     _safe_alpha_paste(running_dim, meta["dimmed"], tx - meta["dimmed"].width // 2, ty - meta["dimmed"].height // 2)
 
+  settled_photo_np = [np.asarray(im, dtype=np.uint8) for im in settled_photo_by_idx] if cv2 is not None else []
   motes = [(rng.randint(30, canvas_w - 30), rng.randint(180, 1480), rng.randint(3, 7), rng.uniform(0.6, 1.8)) for _ in range(12)]
   white_flash = Image.new("RGB", (canvas_w, canvas_h), (242, 248, 255))
 
@@ -744,7 +789,7 @@ def render_stacked_intro_clip(
       "-f", "rawvideo", "-vcodec", "rawvideo",
       "-s", f"{canvas_w}x{canvas_h}", "-pix_fmt", "rgb24", "-r", str(fps),
       "-i", "-",
-      "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+      "-c:v", "libx264", "-preset", "superfast", "-crf", "18", "-pix_fmt", "yuv420p",
       str(out_mp4),
   ]
   proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -811,17 +856,29 @@ def render_stacked_intro_clip(
         hold_p = min(1.0, max(0.0, (rel_f - drop_anim_frames) / max(1.0, card_span_f - drop_anim_frames)))
         # Dynamic 2-stage push-in + subtle horizontal pan + 3-frame breaking-shock micro-shake
         hz = 1.0 + (0.022 * hold_p if hold_p < 0.45 else 0.010 + 0.042 * (hold_p - 0.45))
-        zw, zh = int(canvas_w * hz), int(canvas_h * hz)
-        base_s = settled_photo_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
         pan_dir = 1 if (top_active_idx % 2 == 0) else -1
-        pan_x = int(pan_dir * (zw - canvas_w) * 0.35 * hold_p)
         shake_x = int((6 if (rel_f % 2 == 0) else -6) * (1.0 - (rel_f - drop_anim_frames) / 4.0)) if (meta["is_shock"] and 0 <= (rel_f - drop_anim_frames) < 4) else 0
-        lx = max(0, min(zw - canvas_w, (zw - canvas_w) // 2 + pan_x + shake_x))
-        ly = max(0, min(zh - canvas_h, (zh - canvas_h) // 2))
-        frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
+        if cv2 is not None and settled_photo_np:
+          src_np = settled_photo_np[top_active_idx]
+          cw_c = max(2, int(round(canvas_w / hz)))
+          ch_c = max(2, int(round(canvas_h / hz)))
+          pan_max = max(0, canvas_w - cw_c)
+          cx_o = max(0, min(pan_max, pan_max // 2 + int(pan_dir * pan_max * 0.35 * hold_p) + int(round(shake_x / hz))))
+          cy_o = max(0, min(canvas_h - ch_c, (canvas_h - ch_c) // 2))
+          frame = Image.fromarray(
+              cv2.resize(src_np[cy_o : cy_o + ch_c, cx_o : cx_o + cw_c], (canvas_w, canvas_h), interpolation=cv2.INTER_LINEAR)
+          ).convert("RGBA")
+        else:
+          zw, zh = int(canvas_w * hz), int(canvas_h * hz)
+          base_s = settled_photo_by_idx[top_active_idx].resize((zw, zh), Image.Resampling.BILINEAR)
+          pan_x = int(pan_dir * (zw - canvas_w) * 0.35 * hold_p)
+          lx = max(0, min(zw - canvas_w, (zw - canvas_w) // 2 + pan_x + shake_x))
+          ly = max(0, min(zh - canvas_h, (zh - canvas_h) // 2))
+          frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
 
-        # 1. Steady scrim + diagonal glass light-sweep right after card lands (0.00s..0.38s post-drop)
-        frame = Image.alpha_composite(frame, meta["scrim"])
+        # 1. Steady scrim strips + diagonal glass light-sweep right after card lands
+        for s_im, sx_p, sy_p in meta["scrim_strips"]:
+          frame.alpha_composite(s_im, (sx_p, sy_p))
         if 0 <= (rel_f - drop_anim_frames) < 11:
           gl_p = (rel_f - drop_anim_frames) / 10.0
           gx = int(-320 + (canvas_w + 460) * gl_p)
@@ -839,12 +896,19 @@ def render_stacked_intro_clip(
           composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic))
 
         # 3. Randomized 2050 kinetic entrance on headline + lowered 01/XX badge ONLY (ZERO scrim flash!)
-        post_drop_f = rel_f - drop_anim_frames
+        post_drop_f = int(rel_f) - drop_anim_frames
         if 0 <= post_drop_f < 9:
           k_stamp = render_2050_kinetic_fg_frame(meta["stamp"], (post_drop_f + 1) / 9.0, style=meta.get("stamp_anim", "MASK_WIPE_UP"))
           frame = Image.alpha_composite(frame, k_stamp)
-        else:
-          frame = Image.alpha_composite(frame, meta["stamp"])
+        elif meta.get("stamp_crop"):
+          st_im, st_x, st_y = meta["stamp_crop"]
+          frame.alpha_composite(st_im, (st_x, st_y))
+        if post_drop_f == 0 or (post_drop_f > 0 and post_drop_f % 45 == 0):
+          print(
+              f"     [Intro Stack | Render] Slab {top_active_idx + 1}/{len(cards_meta)} "
+              f"({int(100 * hold_p)}%) | Total {f + 1}/{total_frames}...",
+              flush=True,
+          )
 
         # 4. Subtle low-contrast top whisper fading gently in place during final 1.25s (no clipping, no scroll)
         rem_sec = (next_f - f) / float(fps)
@@ -854,8 +918,9 @@ def render_stacked_intro_clip(
           _draw_subtle_intro_next_whisper(frame, meta["next_label"], alpha_01=min(a_in, a_out), canvas_w=canvas_w)
 
       # Live peripheral HUD: ambient bokeh motes + glassy bottom banner + live EQ bars + story dots + sweeping progress bar
-      if red_banner_ov is not None:
-        frame = Image.alpha_composite(frame, red_banner_ov)
+      if red_banner_crop is not None:
+        rb_im, rb_x, rb_y = red_banner_crop
+        frame.alpha_composite(rb_im, (rb_x, rb_y))
       hud_d = ImageDraw.Draw(frame)
 
       for mx0, my0, mr, mspd in motes:

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import sqlite3
 import sys
 import time
@@ -14,8 +15,14 @@ import warnings
 from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
 import feedparser
 import requests
+from requests.adapters import HTTPAdapter
 
 warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
+socket.setdefaulttimeout(12.0)
+
+_INGEST_HTTP = requests.Session()
+_INGEST_HTTP.mount("https://", HTTPAdapter(pool_connections=32, pool_maxsize=32))
+_INGEST_HTTP.mount("http://", HTTPAdapter(pool_connections=32, pool_maxsize=32))
 
 DB_PATH = "news_pipeline.db"
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -61,6 +68,11 @@ RSS_FEEDS = {
     ),
     "Indian Express": (
         "https://indianexpress.com/section/india/feed/",
+        "INDIA",
+        "en",
+    ),
+    "TOI Top Stories": (
+        "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
         "INDIA",
         "en",
     ),
@@ -633,6 +645,11 @@ RSS_FEEDS = {
     ),
     "GNews WB Dainik Statesman & DD Bangla": (
         "https://news.google.com/rss/search?q=(\"Dainik+Statesman\"+OR+\"DD+Bangla\")+when:1d&hl=bn&gl=IN&ceid=IN:bn",
+        "WEST_BENGAL",
+        "bn",
+    ),
+    "GNews WB TV & Digital Rescue": (
+        "https://news.google.com/rss/search?q=site:kolkatatvonline.in+OR+site:republicbangla.co.in+OR+site:jugasankha.com+when:1d&hl=bn&gl=IN&ceid=IN:bn",
         "WEST_BENGAL",
         "bn",
     ),
@@ -1647,6 +1664,12 @@ TOPIC_RSS_FEEDS = {
 # Format: "Source Name": (url, region, lang_code, min_chars)
 HTML_SCRAPE_SOURCES = {
     # --- West Bengal & Kolkata Major Bengali & English Dailies ---
+    "Anandabazar Front Page": (
+        "https://www.anandabazar.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
     "Anandabazar Kolkata": (
         "https://www.anandabazar.com/kolkata",
         "WEST_BENGAL",
@@ -1664,6 +1687,12 @@ HTML_SCRAPE_SOURCES = {
         "WEST_BENGAL",
         "bn",
         14,
+    ),
+    "Telegraph Front Page": (
+        "https://www.telegraphindia.com/",
+        "WEST_BENGAL",
+        "en",
+        20,
     ),
     "Telegraph Kolkata": (
         "https://www.telegraphindia.com/west-bengal/kolkata",
@@ -1683,8 +1712,26 @@ HTML_SCRAPE_SOURCES = {
         "bn",
         14,
     ),
+    "Ei Samay Front Page": (
+        "https://eisamay.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
     "Ei Samay Kolkata": (
         "https://eisamay.com/west-bengal-news/kolkata-news",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "Sangbad Pratidin Front Page": (
+        "https://www.sangbadpratidin.in/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "ABP Ananda Front Page": (
+        "https://bengali.abplive.com/",
         "WEST_BENGAL",
         "bn",
         14,
@@ -1714,25 +1761,31 @@ HTML_SCRAPE_SOURCES = {
         "bn",
         14,
     ),
-    "Aamader Malda": (
-        "https://aamadermalda.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
     "Manbhum Sambad": (
         "https://manbhumsambad.com/",
         "WEST_BENGAL",
         "bn",
         14,
     ),
-    "Bardhaman Barta": (
-        "https://bardhamanbarta.com/",
+    # --- West Bengal & Kolkata TV News Portals ---
+    "TV9 Bangla Front Page": (
+        "https://tv9bangla.com/",
         "WEST_BENGAL",
         "bn",
         14,
     ),
-    # --- West Bengal & Kolkata TV News Portals ---
+    "Zee 24 Ghanta Front Page": (
+        "https://www.zee24ghanta.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
+    "News18 Bangla Front Page": (
+        "https://bengali.news18.com/",
+        "WEST_BENGAL",
+        "bn",
+        14,
+    ),
     "TV9 Bangla Kolkata": (
         "https://tv9bangla.com/kolkata",
         "WEST_BENGAL",
@@ -1770,13 +1823,7 @@ HTML_SCRAPE_SOURCES = {
         14,
     ),
     "Republic Bangla": (
-        "https://bangla.republicworld.com/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Kolkata TV": (
-        "https://kolkatatvonline.in/",
+        "https://www.republicbangla.co.in/",
         "WEST_BENGAL",
         "bn",
         14,
@@ -1793,26 +1840,8 @@ HTML_SCRAPE_SOURCES = {
         "bn",
         14,
     ),
-    "News Time Bangla": (
-        "https://newstimebangla.com/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
     "High News Bangla": (
         "https://highnews.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Onkar News Bangla": (
-        "https://onkarnews.com/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Bangla Jago TV": (
-        "https://banglajagotv.com/",
         "WEST_BENGAL",
         "bn",
         14,
@@ -1837,31 +1866,13 @@ HTML_SCRAPE_SOURCES = {
         14,
     ),
     "Jugasankha": (
-        "https://dainikjugasankha.in/",
+        "https://jugasankha.com/",
         "WEST_BENGAL",
         "bn",
         14,
     ),
     "Kolkata 24x7": (
         "https://kolkata24x7.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Banglar Khabar": (
-        "https://banglarkhabar.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Ekdin": (
-        "https://ekdin-newspaper.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Kalantar": (
-        "https://kalantar.in/",
         "WEST_BENGAL",
         "bn",
         14,
@@ -1873,25 +1884,7 @@ HTML_SCRAPE_SOURCES = {
         14,
     ),
     "Ganadabi": (
-        "https://ganadabi.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Sukhabar": (
-        "https://sukhabar.in/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Arthik Lipi": (
-        "https://arthiklipi.com/",
-        "WEST_BENGAL",
-        "bn",
-        14,
-    ),
-    "Ajker Deshabrati": (
-        "https://deshabrati.org/",
+        "https://ganadabi.com/",
         "WEST_BENGAL",
         "bn",
         14,
@@ -1908,12 +1901,6 @@ HTML_SCRAPE_SOURCES = {
         "hi",
         16,
     ),
-    "Chhapte Chhapte": (
-        "https://chhaptechhapte.com/",
-        "WEST_BENGAL",
-        "hi",
-        16,
-    ),
     "Taaza TV Kolkata": (
         "https://taazatv.com/",
         "WEST_BENGAL",
@@ -1921,7 +1908,7 @@ HTML_SCRAPE_SOURCES = {
         16,
     ),
     "Akhbar-e-Mashriq": (
-        "https://akhbaremashriq.com/",
+        "https://akhbarmashriq.com/",
         "WEST_BENGAL",
         "ur",
         16,
@@ -2091,14 +2078,11 @@ def parse_single_rss(
   now_iso = datetime.now(timezone.utc).isoformat()
   items = []
   try:
-    resp = requests.get(feed_url, headers=HEADERS, timeout=timeout)
+    resp = _INGEST_HTTP.get(feed_url, headers=HEADERS, timeout=(4, timeout))
     resp.raise_for_status()
     feed = feedparser.parse(resp.content)
   except Exception:
-    try:
-      feed = feedparser.parse(feed_url)
-    except Exception:
-      feed = None
+    feed = None
 
   entries = getattr(feed, "entries", []) if feed else []
   now_utc = datetime.now(timezone.utc)
@@ -2745,68 +2729,90 @@ def fetch_google_trends_india(mode: str, limit: int = 18) -> list[dict]:
 
 
 def fetch_gdelt_news(mode: str) -> list[dict]:
-  """Queries GDELT 2.0 Doc API for global/South Asian breaking coverage beyond RSS."""
-  try:
-    from gdeltdoc import Filters, GdeltDoc
-  except ImportError:
-    print("[Step 1 | GDELT] Skipped (pip install gdeltdoc).", flush=True)
-    return []
-
-  # (label, keyword_or_list, country_fips_or_None, region, bucket, timespan, limit)
+  """Queries GDELT 2.0 DOC API directly with proper User-Agent, 6.5s pacing & 429 retry (zero silent RateLimitError)."""
   if mode == "NEWS":
     specs = [
-        ("GDELT Bengal", "Kolkata", "IN", "WEST_BENGAL", "NEWS", "24h", 10),
-        ("GDELT India", "India", "IN", "INDIA", "NEWS", "24h", 12),
-        ("GDELT World", "geopolitics", None, "WORLD", "NEWS", "24h", 10),
+        ("GDELT India & Bengal", "(Kolkata OR \"West Bengal\" OR India) sourcecountry:IN sourcelang:eng", "INDIA", "NEWS", "24h", 18),
+        ("GDELT World", "(geopolitics OR tariff OR economy OR summit OR conflict) sourcelang:eng", "WORLD", "NEWS", "24h", 12),
     ]
   elif mode == "PINK_BULLETIN":
     specs = [
-        ("GDELT Women Health", ["wellness", "skincare", "nutrition"], "IN", "INDIA", "WOMEN_HEALTH_MIND", "7d", 8),
-        ("GDELT Women Leaders", ["women", "entrepreneur"], "IN", "INDIA", "WOMEN_WINS", "7d", 8),
+        ("GDELT Women Health", "(wellness OR skincare OR nutrition) sourcecountry:IN sourcelang:eng", "INDIA", "WOMEN_HEALTH_MIND", "7d", 8),
+        ("GDELT Women Leaders", "(women entrepreneur OR women scientist) sourcecountry:IN sourcelang:eng", "INDIA", "WOMEN_WINS", "7d", 8),
     ]
   else:
     specs = [
-        ("GDELT Science Tech", ["cybersecurity", "ISRO", "space"], None, "WORLD", "NIGHT_TECH", "7d", 8),
-        ("GDELT Global Sports", ["cricket", "football"], "IN", "WORLD", "SPORTS", "48h", 8),
+        ("GDELT Science Tech", "(cybersecurity OR ISRO OR space) sourcelang:eng", "WORLD", "NIGHT_TECH", "7d", 8),
+        ("GDELT Global Sports", "(cricket OR football) sourcecountry:IN sourcelang:eng", "WORLD", "SPORTS", "48h", 8),
     ]
 
-  gd = GdeltDoc()
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
   seen: set[str] = set()
-  for idx_g, spec in enumerate(specs):
-    lbl = str(spec[0]) if spec else f"GDELT #{idx_g + 1}"
-    try:
-      lbl, kw, ctry, reg, bkt, tspan, lim = spec
-      if idx_g > 0:
-        time.sleep(5.5)
-      f_kwargs = {"keyword": kw, "timespan": tspan, "num_records": lim, "language": "English"}
-      if ctry:
-        f_kwargs["country"] = ctry
-      df = gd.article_search(Filters(**f_kwargs))
-      if df is None or df.empty:
+  gd_headers = {"User-Agent": "AINewsroomPulse/2.0 (Mozilla/5.0 compatible; research news aggregator)"}
+
+  for idx_g, (lbl, q_str, reg, bkt, tspan, lim) in enumerate(specs):
+    if idx_g > 0:
+      time.sleep(6.5)
+    params = {
+        "query": q_str,
+        "mode": "ArtList",
+        "maxrecords": str(lim),
+        "timespan": tspan,
+        "format": "json",
+        "sort": "DateDesc",
+    }
+    articles = []
+    for attempt in range(2):
+      try:
+        resp = _INGEST_HTTP.get(
+            "https://api.gdeltproject.org/api/v2/doc/doc",
+            params=params,
+            headers=gd_headers,
+            timeout=(5, 12),
+        )
+        if resp.status_code == 429:
+          if attempt == 0:
+            time.sleep(10.0)
+            continue
+          print(f"[Step 1 | {lbl}] Skipped (HTTP 429 after retry)", flush=True)
+          break
+        if resp.status_code != 200:
+          print(f"[Step 1 | {lbl}] Skipped (HTTP {resp.status_code})", flush=True)
+          break
+        txt = (resp.text or "").strip()
+        if not txt.startswith("{"):
+          if attempt == 0 and "limit" in txt.lower():
+            time.sleep(10.0)
+            continue
+          print(f"[Step 1 | {lbl}] Skipped ({txt[:70]})", flush=True)
+          break
+        articles = (resp.json() or {}).get("articles") or []
+        break
+      except Exception as exc:
+        print(f"[Step 1 | {lbl}] Skipped ({type(exc).__name__}: {str(exc)[:70]})", flush=True)
+        break
+
+    for row in articles:
+      url = str(row.get("url") or "").strip()
+      title = clean_text(str(row.get("title") or ""))
+      dom = str(row.get("domain") or lbl).strip()
+      if not url or url in seen or len(title) < 12:
         continue
-      for _, row in df.iterrows():
-        url = str(row.get("url") or "").strip()
-        title = clean_text(str(row.get("title") or ""))
-        dom = str(row.get("domain") or lbl).strip()
-        if not url or url in seen or len(title) < 12:
-          continue
-        seen.add(url)
-        out.append({
-            "article_id": make_id(url, title),
-            "source": f"{lbl} ({dom})"[:80],
-            "region": reg,
-            "lang": "en",
-            "bucket": bkt,
-            "title": title[:220],
-            "summary": f"GDELT indexed from {dom} ({row.get('sourcecountry', '')}).",
-            "url": url,
-            "published_at": now_iso,
-            "fetched_at": now_iso,
-        })
-    except Exception as exc:
-      print(f"[Step 1 | {lbl}] Skipped ({type(exc).__name__}: {str(exc)[:70]})", flush=True)
+      seen.add(url)
+      row_reg = "WEST_BENGAL" if (reg == "INDIA" and re.search(r"\b(kolkata|bengal|howrah|siliguri|asansol|mamata)\b", title, re.I)) else reg
+      out.append({
+          "article_id": make_id(url, title),
+          "source": f"{lbl} ({dom})"[:80],
+          "region": row_reg,
+          "lang": "en",
+          "bucket": bkt,
+          "title": title[:220],
+          "summary": f"GDELT indexed from {dom} ({row.get('sourcecountry', '')}).",
+          "url": url,
+          "published_at": now_iso,
+          "fetched_at": now_iso,
+      })
   print(f"[Step 1 | GDELT ({mode})] Captured {len(out)} articles.", flush=True)
   return out
 
@@ -2920,17 +2926,27 @@ def fetch_europe_pmc_studies(mode: str, blueprint: dict | None = None) -> list[d
 
 
 def fetch_arxiv_science(mode: str, limit: int = 8) -> list[dict]:
-  """Fetches fresh AI, space, astrophysics & tech preprints from arXiv's open Atom feed."""
+  """Fetches fresh AI, space & astrophysics preprints via fast rss.arxiv.org first, falling back to export API."""
   if mode == "PINK_BULLETIN":
     return []
   now_iso = datetime.now(timezone.utc).isoformat()
   bkt = "NEWS" if mode == "NEWS" else "NIGHT_CURIOSITY"
-  cat_q = "cat:cs.AI+OR+cat:astro-ph.EP+OR+cat:physics.pop-ph" if mode == "OWLS_BOX" else "cat:cs.AI+OR+cat:cs.CR+OR+cat:astro-ph"
+  rss_cats = "cs.AI+astro-ph.EP+physics.pop-ph" if mode == "OWLS_BOX" else "cs.AI+cs.CR+astro-ph"
+  api_cats = "cat:cs.AI+OR+cat:astro-ph.EP+OR+cat:physics.pop-ph" if mode == "OWLS_BOX" else "cat:cs.AI+OR+cat:cs.CR+OR+cat:astro-ph"
+  arxiv_hdrs = {"User-Agent": "AINewsroomPulse/2.0 (mailto:research@ainewsroom.local)"}
   out: list[dict] = []
-  try:
-    url = f"https://export.arxiv.org/api/query?search_query={cat_q}&sortBy=submittedDate&sortOrder=descending&max_results={limit}"
-    resp = requests.get(url, headers=HEADERS, timeout=10)
-    if resp.status_code == 200:
+
+  endpoints = [
+      (f"https://rss.arxiv.org/rss/{rss_cats}", (5, 10)),
+      (f"https://export.arxiv.org/api/query?search_query={api_cats}&sortBy=submittedDate&sortOrder=descending&max_results={limit}", (6, 22)),
+  ]
+  for ep_url, t_out in endpoints:
+    if out:
+      break
+    try:
+      resp = _INGEST_HTTP.get(ep_url, headers=arxiv_hdrs, timeout=t_out)
+      if resp.status_code != 200:
+        continue
       feed = feedparser.parse(resp.content)
       for entry in (feed.entries or [])[:limit]:
         title = clean_text(entry.get("title", ""))
@@ -2950,8 +2966,8 @@ def fetch_arxiv_science(mode: str, limit: int = 8) -> list[dict]:
             "published_at": now_iso,
             "fetched_at": now_iso,
         })
-  except Exception as exc:
-    print(f"[Step 1 | arXiv] Skipped ({str(exc)[:70]})", flush=True)
+    except Exception as exc:
+      print(f"[Step 1 | arXiv] Endpoint skipped ({str(exc)[:70]})", flush=True)
   print(f"[Step 1 | arXiv ({mode})] Captured {len(out)} preprints.", flush=True)
   return out
 
@@ -3537,21 +3553,31 @@ def run_ingestion(edition_slot: str = ""):
     last_off_dt = parse_published_dt(last_off_row[0]) if (last_off_row and last_off_row[0]) else None
     need_official = (last_off_dt is None) or ((datetime.now(timezone.utc) - last_off_dt).total_seconds() > 6 * 3600)
     if need_official:
-      print(f"[Step 1 | OFFICIAL METRICS] Refreshing {len(OFFICIAL_METRICS_FEEDS)} Gov/Central Bank endpoints...", flush=True)
+      total_off = len(OFFICIAL_METRICS_FEEDS)
+      print(f"[Step 1 | OFFICIAL METRICS] Refreshing {total_off} Gov/Central Bank endpoints (max 40s budget)...", flush=True)
       off_cnt = 0
-      with ThreadPoolExecutor(max_workers=24) as o_pool:
-        o_futs = {
-            o_pool.submit(parse_single_rss, name, url, region, lang, "OFFICIAL_METRICS", 168.0, False, 8): name
-            for name, (url, region, lang) in OFFICIAL_METRICS_FEEDS.items()
-        }
-        for fut in as_completed(o_futs):
+      off_done = 0
+      o_pool = ThreadPoolExecutor(max_workers=24)
+      o_futs = {
+          o_pool.submit(parse_single_rss, name, url, region, lang, "OFFICIAL_METRICS", 168.0, False, 6): name
+          for name, (url, region, lang) in OFFICIAL_METRICS_FEEDS.items()
+      }
+      try:
+        for fut in as_completed(o_futs, timeout=40):
+          off_done += 1
           try:
             res = fut.result() or []
             if res:
               all_fetched.extend(res[:8])
               off_cnt += len(res[:8])
-          except Exception as exc:
-            print(f"[Step 1 | Official Metrics Skip] {o_futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
+          except Exception:
+            pass
+          if off_done % 25 == 0 or off_done == total_off:
+            print(f"[Step 1 | OFFICIAL METRICS {off_done}/{total_off}] {off_cnt} releases captured...", flush=True)
+      except TimeoutError:
+        print(f"[Step 1 | OFFICIAL METRICS] Reached 40s cap at {off_done}/{total_off}; proceeding with {off_cnt} releases.", flush=True)
+      finally:
+        o_pool.shutdown(wait=False, cancel_futures=True)
       print(f"[Step 1 | OFFICIAL METRICS] Captured {off_cnt} official statistical & central-bank releases.", flush=True)
     else:
       print("[Step 1 | OFFICIAL METRICS] Fresh (<6h) official gov/central-bank metrics already cached in DB.", flush=True)

@@ -1372,5 +1372,105 @@
       "Tawa Pulao & Cucumber Mint Raita",
       "TAWA PULAO TONIGHT"
     ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Dungeon Crawler Carl",
+      "DUNGEON CRAWLER CARL: CHAOS?",
+      "Indian Indie Cinema",
+      "INDIE CINEMA'S QUIET RISE"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Fall in Love, You False Angels",
+      "MAPPA'S NEW FANTASY HIT"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Puchka-Style Chaat",
+      "Tamarind Base",
+      "MIDNIGHT CHAAT HACK",
+      "Flavor Tweaks",
+      "Chaat Enhancer",
+      "Roasted Cumin",
+      "FLAVOR TWEAKS THAT POP"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Phone Battery & Storage Performance",
+      "BepiColombo Spacecraft at Mercury",
+      "Grand Theft Auto 6 Music & Welsh Duo"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Throat Soothing & Winter Cough Comfort",
+      "GINGER & TULSI"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Indian Indie, Festival & Art-House Films",
+      "Late-Night Mood Matchers",
+      "System & Status-Screen LitRPG",
+      "Form, Slumps & Injury Returns",
+      "Street Food & Chaat Classics",
+      "Throat Soothing & Winter Cough Comfort",
+      "Phone Battery, Storage & Performance",
+      "Space, ISRO, Science & Why It Happens"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "MORNING",
+    "region": "WEATHER",
+    "subjects": [
+      "Chandannagar"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Too early for noise... just right for what moves your day."
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Alarm off, mind sharp... let's see what shifted overnight."
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What's so good about morning? Fresh start, zero fluff."
+    ]
   }
 ]

@@ -22,6 +22,7 @@ TICKER_PNG = os.path.join("build", "ticker_strip.png")
 TICKER_BADGE_PNG = os.path.join("build", "ticker_badge.png")
 TOP_HEADER_PNG = os.path.join("build", "top_header.png")
 TWINKLE_DOT_PNG = os.path.join("build", "live_twinkle_dot.png")
+TWINKLE_DOT_MOV = os.path.join("build", "live_twinkle_dot.mov")
 CHAPTER_FILL_PNG = os.path.join("build", "chapter_fill.png")
 CHAPTER_GRID_PNG = os.path.join("build", "chapter_grid.png")
 NOTIF_TOASTS_MOV = os.path.join("build", "notif_toasts.mov")
@@ -157,13 +158,33 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -
   return dot_x
 
 
-def build_twinkle_dot_png(out_png: str):
+def build_twinkle_dot_mov(out_mov: str):
+  """Pre-renders 75 frames (2.50s = exact 2 cycles at 0.8Hz) of the pulsing live dot in <0.05s, eliminating FFmpeg geq."""
+  import math
   size = 26
-  img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-  draw = ImageDraw.Draw(img)
+  base = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+  draw = ImageDraw.Draw(base)
   draw.ellipse([2, 2, size - 2, size - 2], fill=(255, 215, 190, 120))
   draw.ellipse([7, 7, size - 7, size - 7], fill=(255, 255, 255, 255))
-  img.save(out_png)
+  r_ch, g_ch, b_ch, a_ch = base.split()
+  proc = subprocess.Popen(
+      [
+          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+          "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{size}x{size}",
+          "-pix_fmt", "rgba", "-r", "30", "-i", "-",
+          "-c:v", "qtrle", "-pix_fmt", "argb", os.path.abspath(out_mov),
+      ],
+      stdin=subprocess.PIPE,
+      stderr=subprocess.DEVNULL,
+  )
+  try:
+    for fi in range(75):
+      scale = 0.55 + 0.45 * math.sin(2.0 * math.pi * 0.8 * (fi / 30.0))
+      fr = Image.merge("RGBA", (r_ch, g_ch, b_ch, a_ch.point(lambda p: int(p * scale))))
+      proc.stdin.write(fr.tobytes())
+  finally:
+    proc.stdin.close()
+    proc.wait()
 
 
 def build_ticker_badge_png(out_png: str, label: str = "HIGHLIGHTS", edition_slot: str = ""):
@@ -714,73 +735,57 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
       canvas.alpha_composite(im_use, (0, si * (slot_h + slot_gap)))
     return canvas
 
-  def _write_hold(img_rgba: Image.Image, sec: float, tag: str) -> str:
-    p_png = os.path.abspath(os.path.join(work_dir, f"{tag}.png"))
-    p_mov = os.path.abspath(os.path.join(work_dir, f"{tag}.mov"))
-    img_rgba.save(p_png)
-    subprocess.run(
-        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-t", f"{sec:.3f}", "-i", p_png, "-c:v", "png", "-pix_fmt", "rgba", p_mov],
-        check=True,
-    )
-    return p_mov
+  blank_bytes = Image.new("RGBA", (stack_w, stack_h), (0, 0, 0, 0)).tobytes()
+  proc = subprocess.Popen(
+      [
+          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+          "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{stack_w}x{stack_h}",
+          "-pix_fmt", "rgba", "-r", "30", "-i", "-",
+          "-c:v", "qtrle", "-pix_fmt", "argb", os.path.abspath(out_mov),
+      ],
+      stdin=subprocess.PIPE,
+      stderr=subprocess.DEVNULL,
+  )
 
-  def _write_fade(slot_imgs: list[Image.Image | None], a_from: list[float], a_to: list[float], n_frames: int, tag: str) -> str:
-    f_dir = os.path.join(work_dir, f"f_{tag}")
-    os.makedirs(f_dir, exist_ok=True)
+  def _pipe_hold(img_bytes: bytes, sec: float):
+    for _ in range(max(1, int(round(sec * 30)))):
+      proc.stdin.write(img_bytes)
+
+  def _pipe_fade(slot_imgs: list[Image.Image | None], a_from: list[float], a_to: list[float], n_frames: int):
     for fi in range(n_frames):
       t = (fi + 1) / float(n_frames)
       ease = t * t * (3.0 - 2.0 * t)
       cur_a = [a_from[k] + (a_to[k] - a_from[k]) * ease for k in range(3)]
-      _compose_stack(slot_imgs, cur_a).save(os.path.join(f_dir, f"fr_{fi:03d}.png"))
-    p_mov = os.path.abspath(os.path.join(work_dir, f"{tag}.mov"))
-    subprocess.run(
-        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-framerate", "30", "-i", os.path.join(f_dir, "fr_%03d.png"), "-c:v", "png", "-pix_fmt", "rgba", p_mov],
-        check=True,
-    )
-    return p_mov
+      proc.stdin.write(_compose_stack(slot_imgs, cur_a).tobytes())
 
-  blank_img = Image.new("RGBA", (stack_w, stack_h), (0, 0, 0, 0))
-  gap_mov = _write_hold(blank_img, 3.2, "gap_quiet")
-  part_movs = [gap_mov]
-
-  # Group headlines into calm 3-item waves (stack up to 3 in place -> slowly vanish oldest to newest)
   items_use = cleaned[:12]
-  for w_idx in range(0, len(items_use), 3):
-    grp = items_use[w_idx : w_idx + 3]
-    rows: list[Image.Image | None] = [_render_single_row(t) for t in grp] + [None] * (3 - len(grp))
-    pfx = f"w{w_idx // 3}"
-    # Slot 0 fades in -> holds
-    part_movs.append(_write_fade(rows, [0.0, 0.0, 0.0], [0.95, 0.0, 0.0], 21, f"{pfx}_in0"))
-    part_movs.append(_write_hold(_compose_stack(rows, [0.95, 0.0, 0.0]), 3.0, f"{pfx}_h0"))
-    if rows[1] is not None:
-      # Slot 1 fades in -> holds (Slot 0 softens subtly)
-      part_movs.append(_write_fade(rows, [0.95, 0.0, 0.0], [0.80, 0.95, 0.0], 21, f"{pfx}_in1"))
-      part_movs.append(_write_hold(_compose_stack(rows, [0.80, 0.95, 0.0]), 3.0, f"{pfx}_h1"))
-    if rows[2] is not None:
-      # Slot 2 fades in -> full 3-stack holds calmly
-      part_movs.append(_write_fade(rows, [0.80, 0.95, 0.0], [0.68, 0.82, 0.95], 21, f"{pfx}_in2"))
-      part_movs.append(_write_hold(_compose_stack(rows, [0.68, 0.82, 0.95]), 4.2, f"{pfx}_h2"))
-      # Slowly vanish Slot 0 -> Slot 1 -> Slot 2 in place
-      part_movs.append(_write_fade(rows, [0.68, 0.82, 0.95], [0.0, 0.82, 0.95], 27, f"{pfx}_out0"))
-      part_movs.append(_write_hold(_compose_stack(rows, [0.0, 0.82, 0.95]), 1.6, f"{pfx}_h3"))
-      part_movs.append(_write_fade(rows, [0.0, 0.82, 0.95], [0.0, 0.0, 0.95], 27, f"{pfx}_out1"))
-      part_movs.append(_write_hold(_compose_stack(rows, [0.0, 0.0, 0.95]), 1.6, f"{pfx}_h4"))
-      part_movs.append(_write_fade(rows, [0.0, 0.0, 0.95], [0.0, 0.0, 0.0], 27, f"{pfx}_out2"))
-    elif rows[1] is not None:
-      part_movs.append(_write_fade(rows, [0.80, 0.95, 0.0], [0.0, 0.95, 0.0], 27, f"{pfx}_out0"))
-      part_movs.append(_write_fade(rows, [0.0, 0.95, 0.0], [0.0, 0.0, 0.0], 27, f"{pfx}_out1"))
-    else:
-      part_movs.append(_write_fade(rows, [0.95, 0.0, 0.0], [0.0, 0.0, 0.0], 27, f"{pfx}_out0"))
-    part_movs.append(gap_mov)
-
-  c_txt = os.path.join(work_dir, "concat_toasts.txt")
-  with open(c_txt, "w", encoding="utf-8") as cf:
-    for pm in part_movs:
-      cf.write(f"file '{pm.replace(chr(92), '/')}'\n")
-  subprocess.run(
-      ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_txt, "-c", "copy", os.path.abspath(out_mov)],
-      check=True,
-  )
+  try:
+    _pipe_hold(blank_bytes, 3.2)
+    for w_idx in range(0, len(items_use), 3):
+      grp = items_use[w_idx : w_idx + 3]
+      rows: list[Image.Image | None] = [_render_single_row(t) for t in grp] + [None] * (3 - len(grp))
+      _pipe_fade(rows, [0.0, 0.0, 0.0], [0.95, 0.0, 0.0], 21)
+      _pipe_hold(_compose_stack(rows, [0.95, 0.0, 0.0]).tobytes(), 3.0)
+      if rows[1] is not None:
+        _pipe_fade(rows, [0.95, 0.0, 0.0], [0.80, 0.95, 0.0], 21)
+        _pipe_hold(_compose_stack(rows, [0.80, 0.95, 0.0]).tobytes(), 3.0)
+      if rows[2] is not None:
+        _pipe_fade(rows, [0.80, 0.95, 0.0], [0.68, 0.82, 0.95], 21)
+        _pipe_hold(_compose_stack(rows, [0.68, 0.82, 0.95]).tobytes(), 4.2)
+        _pipe_fade(rows, [0.68, 0.82, 0.95], [0.0, 0.82, 0.95], 27)
+        _pipe_hold(_compose_stack(rows, [0.0, 0.82, 0.95]).tobytes(), 1.6)
+        _pipe_fade(rows, [0.0, 0.82, 0.95], [0.0, 0.0, 0.95], 27)
+        _pipe_hold(_compose_stack(rows, [0.0, 0.0, 0.95]).tobytes(), 1.6)
+        _pipe_fade(rows, [0.0, 0.0, 0.95], [0.0, 0.0, 0.0], 27)
+      elif rows[1] is not None:
+        _pipe_fade(rows, [0.80, 0.95, 0.0], [0.0, 0.95, 0.0], 27)
+        _pipe_fade(rows, [0.0, 0.95, 0.0], [0.0, 0.0, 0.0], 27)
+      else:
+        _pipe_fade(rows, [0.95, 0.0, 0.0], [0.0, 0.0, 0.0], 27)
+      _pipe_hold(blank_bytes, 3.2)
+  finally:
+    proc.stdin.close()
+    proc.wait()
   print(f"[Step 5A | Subtle 3-Stack Notifications] Built {len(items_use)} low-contrast fade items -> {out_mov}", flush=True)
   return os.path.isfile(out_mov) and os.path.getsize(out_mov) > 1000
 
@@ -804,20 +809,20 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
     else:
       spans.append({"mood": mood, "duration": dur, "is_intro": is_intro_span})
 
-  seg_files = []
-  for idx, sp in enumerate(spans):
+  from concurrent.futures import ThreadPoolExecutor
+
+  def _render_bgm_span(pair: tuple[int, dict]) -> str:
+    idx, sp = pair
     src_mp3 = BGM_FILES[sp["mood"]]
     if not os.path.isfile(src_mp3):
       src_mp3 = BGM_FILES["BREAKING_TENSION"]
     if not os.path.isfile(src_mp3):
-      return False
-
+      return ""
     dur = max(0.5, sp["duration"])
     span_boost = "1.20" if sp["is_intro"] else "1.00"
     print(f"[Step 5B | BGM {idx + 1}/{len(spans)}] Rendering {sp['mood']} ({dur:.1f}s, gain={span_boost}x)...", flush=True)
     fade_out_start = max(0.0, dur - 0.45)
     seg_wav = os.path.abspath(os.path.join(BGM_SEGMENTS_DIR, f"bgm_span_{idx:02d}.wav"))
-
     af = (
         f"dynaudnorm=f=150:g=15,"
         f"volume={span_boost},"
@@ -835,7 +840,12 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
         ],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
-    seg_files.append(seg_wav)
+    return seg_wav
+
+  with ThreadPoolExecutor(max_workers=min(4, len(spans))) as bgm_pool:
+    seg_files = list(bgm_pool.map(_render_bgm_span, enumerate(spans)))
+  if any(not s for s in seg_files):
+    return False
 
   concat_txt = os.path.join("build", "concat_bgm.txt")
   with open(concat_txt, "w", encoding="utf-8") as cf:
@@ -885,20 +895,20 @@ def render_final_broadcast():
 
   print(f"Step 5A: 2050s Spatial Full-Bleed HUD + Top-Right Notifications for {edition_slot}...", flush=True)
   dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
-  build_twinkle_dot_png(TWINKLE_DOT_PNG)
+  build_twinkle_dot_mov(TWINKLE_DOT_MOV)
   has_notif = build_notification_ticker_mov(ticker_headlines, edition_slot, NOTIF_TOASTS_MOV)
   hud_y = 152
   bar_y = 138
 
-  # Inputs: 0=raw_mp4, 1=voice, 2=hud_pill, 3=twinkle_dot, 4=chap_fill, 5=chap_grid, [6=notif], [bgm], [sfx]
+  # Inputs: 0=raw_mp4, 1=voice, 2=hud_pill (0.55s fade -> repeat), 3=twinkle_dot.mov (no geq!), 4=chap_fill, 5=chap_grid
   cmd = [
       "ffmpeg", "-y", "-hide_banner", "-loglevel", "warning", "-stats",
       "-i", os.path.abspath(RAW_STUDIO_MP4),
       "-i", os.path.abspath(MASTER_AUDIO_MP3),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TOP_HEADER_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_FILL_PNG),
-      "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(CHAPTER_GRID_PNG),
+      "-loop", "1", "-framerate", "30", "-t", "0.55", "-i", os.path.abspath(TOP_HEADER_PNG),
+      "-stream_loop", "-1", "-t", dur_str, "-i", os.path.abspath(TWINKLE_DOT_MOV),
+      "-loop", "1", "-framerate", "30", "-t", "0.55", "-i", os.path.abspath(CHAPTER_FILL_PNG),
+      "-loop", "1", "-framerate", "30", "-t", "0.55", "-i", os.path.abspath(CHAPTER_GRID_PNG),
   ]
   voice_idx = 1
   next_idx = 6
@@ -918,14 +928,14 @@ def render_final_broadcast():
   video_chain = (
       f"[{voice_idx}:a]aformat=channel_layouts=stereo,asplit=2[vox_main][vox_sc];"
       f"[0:v]{sub_filter},drawbox=x=0:y={bar_y}:w=1080:h=6:color=#0F172A@0.55:t=fill:enable='{after_intro}'[v_sub];"
-      f"[2:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[hud_fade];"
-      f"[v_sub][hud_fade]overlay=x=0:y={hud_y}:shortest=1:enable='{after_intro}'[v_hud];"
-      f"[3:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(0.55+0.45*sin(2*PI*0.8*T))'[dot_pulse];"
+      f"[2:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1,setpts=PTS+{intro_end_str}/TB[hud_fade];"
+      f"[v_sub][hud_fade]overlay=x=0:y={hud_y}:eof_action=repeat:enable='{after_intro}'[v_hud];"
+      f"[3:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[dot_pulse];"
       f"[v_hud][dot_pulse]overlay=x={dot_x - 2}:y={hud_y + 11}:shortest=1:enable='{after_intro}'[v_dot];"
-      f"[4:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[cf_fade];"
-      f"[v_dot][cf_fade]overlay=x='-1080+1080*t/{dur_str}':y={bar_y}:shortest=1:enable='{after_intro}'[v_b2];"
-      f"[5:v]format=rgba,fade=t=in:st={intro_end_str}:d=0.45:alpha=1[cg_fade];"
-      f"[v_b2][cg_fade]overlay=x=0:y={bar_y}:shortest=1:enable='{after_intro}'{last_v_tag};"
+      f"[4:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1,setpts=PTS+{intro_end_str}/TB[cf_fade];"
+      f"[v_dot][cf_fade]overlay=x='-1080+1080*t/{dur_str}':y={bar_y}:eof_action=repeat:enable='{after_intro}'[v_b2];"
+      f"[5:v]format=rgba,fade=t=in:st=0:d=0.45:alpha=1,setpts=PTS+{intro_end_str}/TB[cg_fade];"
+      f"[v_b2][cg_fade]overlay=x=0:y={bar_y}:eof_action=repeat:enable='{after_intro}'{last_v_tag};"
       f"{notif_chain}"
   )
 

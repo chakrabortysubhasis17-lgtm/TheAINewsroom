@@ -218,6 +218,40 @@
         "#BarabatiStadium",
         "#AdaniEnterprises"
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#Chinakuri",
+        "#TuluMondal",
+        "#AirIndia",
+        "#Boeing"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#RubelSheikh",
+        "#NadiaEncounter",
+        "#BankOfIndia",
+        "#IshanKishan"
+      ]
     }
   ],
   "OWLS": [
@@ -329,6 +363,74 @@
         "#BarunSobti",
         "#BenStokes",
         "#SeanOswald"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#BengaliCinema",
+        "#anime",
+        "#bingewatch",
+        "#DungeonCrawlerCarl",
+        "#BepiColombo",
+        "#GrandTheftAuto6",
+        "#AnmolKharb"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#anime",
+        "#cricket",
+        "#bingewatch",
+        "#hoichoi",
+        "#DungeonCrawlerCarl",
+        "#TaikaWaititi",
+        "#AnmolKharb",
+        "#BepiColombo"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#anime",
+        "#cricket",
+        "#kolkataweatherupdate",
+        "#DungeonCrawlerCarl",
+        "#TaikaWaititi",
+        "#AnmolKharb",
+        "#BepiColombo"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#cricket",
+        "#bingewatch",
+        "#PrimeVideo",
+        "#DungeonCrawlerCarl",
+        "#TaikaWaititi",
+        "#BepiColombo",
+        "#GrandTheftAuto6"
       ]
     }
   ],

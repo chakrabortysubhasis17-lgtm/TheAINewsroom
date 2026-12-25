@@ -75,20 +75,23 @@ HELD_ACHIEVEMENT_PATH = os.path.join("assets", "pink_held_achievement.json")
 
 # Only true standalone breaking events ("news news") may bypass anti-repeat on an already-aired topic.
 MAJOR_BREAK_RE = re.compile(
-    r"\b("
+    r"(?:\b(?:"
     r"(?:new|another|second|fresh)\s+(?:[a-z]+\s+)?(?:"
     r"mine\s+(?:disaster|collapse|blast|explosion|cave-?in)|"
     r"disaster|blast|explosion|collapse|crash|quake"
     r")s?|"
+    r"encounter|police\s+firing|shot\s+dead|gunned\s+down|snatch\w*\s+(?:gun|weapon|pistol|revolver)|"
     r"revenge|avenge\w*|lynch\w*|ransack\w*|torched|arson|"
     r"set\s+(?:it\s+|offices?\s+|houses?\s+|vehicles?\s+)?(?:on\s+fire|ablaze)|"
     r"(?:mob|crowd|villagers?|families?|workers?)\s+(?:[a-z]+\s+)?(?:attack\w*|thrash\w*|torch\w*|storm\w*|ransack\w*)|"
     r"stormed\s+(?:the\s+)?(?:office|house|plant|hq|station|police|site|mine)|"
     r"escaped?\s+from\s+(?:jail|custody)|"
     r"war\s+(?:breaks?\s+out|declared)|assassina\w*|"
+    r"100%\s+tariff|tariff\s+war|extortion\s+threat|"
+    r"(?:hasina|ex[- ]pm|former\s+pm)\s+(?:return\w*|comeback|extradit\w*)|returning\s+to\s+(?:bangladesh|country|dhaka)|"
     r"(?:cm|pm|chief\s+minister|prime\s+minister|minister|owner|ceo|chairman)\s+resigns?|"
     r"death\s+penalty|life\s+sentence"
-    r")\b",
+    r")\b|এনকাউন্টার|পুলিশের\s+গুলি|অস্ত্র\s+ছিনিয়ে|দেশে\s+ফিরছি)",
     re.I,
 )
 
@@ -1647,6 +1650,7 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
       )
   """)
   conn.execute("CREATE INDEX IF NOT EXISTS idx_metric_hist_key ON metric_history(domain, metric_key, recorded_at)")
+  conn.execute("CREATE INDEX IF NOT EXISTS idx_articles_proc_src_fetch ON articles(processed, source, fetched_at DESC)")
 
 
 class CanonicalFingerprintItem(BaseModel):
@@ -2457,23 +2461,19 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     if row["headline"]:
       recently_aired_titles.append(row["headline"])
 
-  sources = [
-      row["source"]
-      for row in cur.execute("SELECT DISTINCT source FROM articles").fetchall()
-  ]
-  raw_candidates = []
-  for src in sources:
-    rows = cur.execute(
-        f"""
-            SELECT article_id, source, region, lang, {bucket_sel}, title, summary, url, published_at
-            FROM articles
-            WHERE processed = 0 AND source = ?
-            ORDER BY fetched_at DESC, rowid ASC
-            LIMIT 25
-        """,
-        (src,),
-    ).fetchall()
-    raw_candidates.extend([dict(r) for r in rows])
+  rows = cur.execute(
+      f"""
+          SELECT article_id, source, region, lang, bucket, title, summary, url, published_at
+          FROM (
+              SELECT article_id, source, region, lang, {bucket_sel}, title, summary, url, published_at,
+                     ROW_NUMBER() OVER (PARTITION BY source ORDER BY fetched_at DESC, rowid ASC) AS rn
+              FROM articles
+              WHERE processed = 0
+          )
+          WHERE rn <= 25
+      """
+  ).fetchall()
+  raw_candidates = [dict(r) for r in rows]
 
   conn.close()
 
@@ -2587,7 +2587,7 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
       if it["article_id"] in seen_ids:
         continue
       sk = it.get("source", "")
-      cap = (max_per_source + 1) if sk.startswith("GNews ") else max_per_source
+      cap = 6 if sk == "Anandabazar Front Page" else ((max_per_source + 1) if sk.startswith("GNews ") else max_per_source)
       if src_counts.get(sk, 0) < cap:
         picked.append(it)
         seen_ids.add(it["article_id"])
@@ -3289,7 +3289,10 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       return s
 
     if b.get("screen_headline"):
-      b["screen_headline"] = _clean_screen_text(b["screen_headline"])
+      hl_c = _clean_screen_text(b["screen_headline"])
+      if str(b.get("beat_region") or "").upper() in ("ASTROLOGY", "WEATHER", "BULLION", "MARKETS") or "RASHI" in hl_c.upper() or "MESH," in hl_c.upper():
+        hl_c = re.sub(r"\s*:\s*P\b", "", hl_c, flags=re.I).strip()
+      b["screen_headline"] = hl_c
     if b.get("hero_stat"):
       b["hero_stat"] = _clean_screen_text(b["hero_stat"])
     if b.get("screen_bullets"):
@@ -3418,16 +3421,19 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             "ITC": "ITC", "MARUTI": "Maruti Suzuki", "NTPC": "NTPC",
             "ONGC": "ONGC", "TITAN": "Titan", "WIPRO": "Wipro",
         }
+        def _fmt_px_clean(v: float) -> str:
+          return f"{v:,.0f}" if abs(v - round(v)) < 0.05 else f"{v:,.1f}"
+
         if buys:
           b0 = buys[0]
           b_disp = ticker_names.get(b0["symbol"], b0["symbol"])
           synced_rows.append(
-              f"BUY ON DIPS: {b_disp} ₹{float(b0['buy_zone_inr']):,.1f} (Tgt ₹{float(b0['near_term_target_inr']):,.1f})"
+              f"BUY ON DIPS: {b_disp} ₹{_fmt_px_clean(float(b0['buy_zone_inr']))} (Tgt ₹{_fmt_px_clean(float(b0['near_term_target_inr']))})"
           )
         if avoids:
           a0 = avoids[0]
           a_disp = ticker_names.get(a0["symbol"], a0["symbol"])
-          synced_rows.append(f"AVOID: {a_disp} (₹{float(a0['current_price_inr']):,.1f})")
+          synced_rows.append(f"AVOID: {a_disp} (₹{_fmt_px_clean(float(a0['current_price_inr']))})")
         if synced_rows:
           b["visual_stats"] = synced_rows[:4] if len(synced_rows) >= 4 else synced_rows[:2]
         nifty_p = (idx_map.get("NIFTY_50") or {}).get("price")
@@ -4164,6 +4170,7 @@ def generate_broadcast_package(edition_override: str = ""):
           "lang": c.get("lang", "en"),
           "age_hours": c.get("age_hours"),
           "sources": c["all_sources"],
+          "is_bengal_front_page": any(s == "Anandabazar Front Page" for s in (c.get("all_sources") or [c.get("source", "")])),
           "buzz_count": c["buzz_count"],
           "local_weight": c.get("local_weight", 1.0),
           "local_tier": c.get("local_tier", "STANDARD"),
@@ -4224,18 +4231,24 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 
 ### 1. FRONT-PAGE NEWSROOM COMPOSITE TRP & VIRALITY RANKING RULES (OUTLET-NEUTRAL & COMPACT):
 - **STRICT MEDIA-HOUSE NEUTRALITY (ZERO OUTLET BIAS):** Treat EVERY local, Indian, and global publisher equally—**NEVER favor or prioritize any specific newspaper, TV channel, or wire agency!** Score strictly on citizen impact, freshness, and multi-outlet convergence (`buzz_count`).
-- **Base Virality, Freshness & Follow-Up Decay (`base_virality_score`: 0–50 pts):**
-  - Give **42–50 pts** to genuinely **FRESH** breaking shocks: disasters/blasts, **high-eyeball fresh political flashpoints**, **everyday household/wallet shocks** (monthly electricity billing changes, milk/food/fuel hikes, Metro/rail disruptions, public-safety reports), **high-drama sports results** (Kolkata football — East Bengal / Mohun Bagan / ISL — India cricket, chess, major tournaments), **major consumer/aviation/business exclusives**, Supreme/High Court orders, and **global macro/tech shocks** (central-bank rate moves, Big Tech fines, AI cyber surges).
+- **Base Virality, Front-Page Shocks & Boring-PR Rejection (`base_virality_score`: 0–60 pts — STORY POWER IS KING!):**
+  - Give **50–60 pts** ONLY to genuinely **FRESH, HIGH-EMOTION, HIGH-STAKES** front-page shocks (check `is_bengal_front_page: true` leads first!): **police encounters / dramatic justice twists**, **Bangladesh/Bengal-border political shocks (Sheikh Hasina return, Dhaka unrest)**, **100% US tariffs / trade wars / fuel & rupee shocks**, **major disasters or blasts**, **viral Bollywood/celebrity crime or extortion**, **landmark Supreme Court / High Court verdicts**, **Kolkata Metro / CESC / daily commuter & wallet shocks**, **massive bank/UPI cyberattacks**, and **marquee sports drama**.
+  - On major Indian/Kolkata festival days (e.g. Dec 25 Christmas, Durga Puja, Pohela Boishakh), allow **at most 1** iconic local cultural pulse story (e.g. Kolkata's heritage Christmas bakeries / local traditions) in the lower half of the slate if genuinely trending on `Anandabazar Front Page`.
+  - **HARD LOW-TRP CEILING (MAX 15–22 PTS — NEVER WASTE MAIN SLOTS ON BORING WIRE FILLER!):**
+    * Routine state cabinet approvals, MoUs, foundation stones, or future promises (*"approved 4 new colleges"*, *"land pattas in 3 months"*) -> **max 18 pts** (ticker only!).
+    * Minor earthquakes/tremors (`< 5.5 magnitude`) with **zero damage and zero casualties** -> **max 18 pts**!
+    * Routine diplomatic praise or thank-you shoutouts (*"Trump thanks Air India for Boeing order"*) -> **max 20 pts**!
+    * Dry B2B corporate IPO filings (*"Quest Global files DRHP"*) -> **max 22 pts** unless it is a household consumer mega-brand!
   - **KOLKATA EMOTIONAL GRAVITY (WHAT MAKES A KOLKATAN STOP SCROLLING):** Rank highest for (a) **systemic betrayal & local pain** (hospital negligence, 9-hour Metro breakdowns, deadly adulterated food/liquor), (b) **moral defiance & pride** (turning down huge money on principle, refusing a trophy in protest), (c) **silent kitchen-table & SIP threats** (pesticides in daily food, global rate hikes hitting Indian mutual funds), and (d) **immediate Bengal-border tremors** (Bangladesh unrest, Ganga water treaty).
   - **EVENT SHELF-LIFE — EXPIRED THREATS ARE TRASH:** A bomb threat or abandoned-bag scare (*Park Street bag*, *threat mail*) is top priority **ONLY while live on that same day**. Once the day passes with no explosion and no arrest, **REJECT IT COMPLETELY** the next morning — yesterday's cleared scare is trash!
   - **NO NEWSPAPER FOLLOW-UP SLOTS (ONLY "NEWS NEWS" BREAKS):** We have 5–8 video slots, NOT a 20-page newspaper. Once an event has aired, **DO NOT pick follow-ups** — skip incremental death tolls, rescue methods (borehole, camera, drilling, pumping water), routine arrests/remands/bail, probe panels, statements, or court dates. Only pick an already-aired topic if a **standalone major break** hits that stops viewers cold on its own (e.g. *a new mine disaster*, *people taking revenge / mob retaliation*, *a major escape*, or a *dramatic reversal*).
   - **SLATE ORDERING — CARRYOVER SPORTS GOES LAST:** Slots #1–#2 belong to fresh, high-pain Kolkata/Bengal or national shocks. Yesterday's carryover sports debates (e.g. *Kohli & Gill — veterans outclassing youngsters*) belong strictly in the **FINAL hard-news slot** (and must extract the *debate/thesis answered*, never just yesterday's scorecard)!
-- **CRITICAL REGION PRIORITY HIERARCHY (`KOLKATA > WEST_BENGAL > INDIA > WORLD`):**
-  - **`KOLKATA` (Kolkata city & Greater Kolkata Metro — Alipore, Behala, Salt Lake, New Town, Dum Dum, Howrah, Park Street, Strand Road, Dakshineswar, Sealdah, Kolkata Metro, CESC, KMC, Kolkata Police, East Bengal / Mohun Bagan) = `region_weight: +45`** *(still set `region: "WEST_BENGAL"` for studio badge consistency, with the higher `+45` Kolkata weight!)*.
-  - **`WEST_BENGAL` (Rest of West Bengal districts — Asansol, Durgapur, Siliguri, Darjeeling, Malda, Purulia, Nadia, district news) = `region_weight: +35`** (`region: "WEST_BENGAL"`).
-  - **`INDIA` (National India, PM Modi/Ministers abroad, Indian bilateral deals, Indian Railways/Vande Bharat, Indian startups/defense AI, Indian sports) = `region_weight: +25`** (`region: "INDIA"` — NEVER demote to `WORLD`!).
-  - **`WORLD` (Major Global Crisis / Hormuz Oil / Central-Bank Rate Shock / Big Tech Fine / War) = `region_weight: +10`** (`region: "WORLD"` — US Congress/White House/UK Parliament stories are strictly `WORLD`, NEVER `INDIA`!).
-  - **`WORLD` (Other Foreign Domestic Politics) = `region_weight: +5`** (`region: "WORLD"`).
+- **BALANCED REGION PRIORITY HIERARCHY (`KOLKATA > WEST_BENGAL > INDIA > WORLD` — STRONG LOCAL EDGE WITHOUT LETTING BORING PR BEAT BIG NEWS!):**
+  - **`KOLKATA` (Kolkata city & Greater Kolkata Metro — Kolkata Metro lines, CESC, KMC, Kolkata Police, Park Street, Salt Lake, Howrah, East Bengal / Mohun Bagan) = `region_weight: +22`** *(set `region: "WEST_BENGAL"`)*.
+  - **`WEST_BENGAL` (Rest of West Bengal districts — Nadia, Asansol, Durgapur, Siliguri, Darjeeling, Malda, Birbhum, Murshidabad, Bangladesh-border shocks directly impacting Bengal) = `region_weight: +18`** (`region: "WEST_BENGAL"`).
+  - **`INDIA` (National India — Supreme Court verdicts, RBI/UPI shocks, viral Bollywood/celebrity crime, major defense/diplomacy, Indian sports) = `region_weight: +12`** (`region: "INDIA"`).
+  - **`WORLD` (Major Global Shock — 100% US tariffs, Hasina/Bangladesh crisis, war/bombings, oil/Fed shocks, Big Tech/AI crises) = `region_weight: +8`** (`region: "WORLD"` — US/Trump/UK stories are strictly `WORLD`!).
+  - **`WORLD` (Other Foreign Domestic Politics) = `region_weight: +3`** (`region: "WORLD"`).
 - **Archetype Weightage (`archetype_weight`: +8 to +10 pts):**
   - `HOUSEHOLD_HEALTH_CLIMATE` (`+10` — disasters/blasts, electricity/milk/fuel wallet shocks, Metro/aviation disruptions & major consumer/airline deals)
   - `POLITICAL_FLASHPOINT` (`+10` — FRESH eye-catching political flashpoints & decisive court orders ONLY; apply the Follow-Up Decay penalty to dragging battles and routine session-opening wrappers!)
@@ -4250,7 +4263,7 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
   - Once an article is pulled into a story's `related_news_items`, **DO NOT** give it a separate Top-{target_news_cnt} slot or repeat it in `ticker_items`. If a story has no genuinely related news in the feed, leave `related_news_items: []`—NEVER force unrelated stories together!
 - **Multi-Paper Repetition (`buzz_weight`: 0 to +16 pts):** `+4 pts` per additional outlet covering the same event.
 - **Exact Category Accuracy:** Assign the exact true `category` (`POLITICS`, `DISASTER`, `AVIATION`, `ECONOMY`, `CRIME`, `HEALTH`, `WORLD AFFAIRS`, `SPORTS`, `SCIENCE & TECH`, `DEFENSE`) — tag rail/Vande Bharat as `ECONOMY`, airline deals/outages as `AVIATION`, and NEVER tag a mine blast or airline outage as `HEALTH`!
-- **PURE WEIGHT-BASED MERIT (STRICTLY NO FORCED REGIONAL QUOTA!):** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ranked strictly by composite TRP score (`base_virality_score + region_weight + archetype_weight + buzz_weight`). The higher region weights (`Kolkata +45 > West Bengal +35 > India +25 > World +10/+5`) give local news a natural advantage—**NEVER force a weak Kolkata or West Bengal story into the slate just to hit a quota!** On days when Kolkata or West Bengal has no strong breaking news, it is 100% acceptable to have **0 Kolkata/WB stories** and fill all `{target_news_cnt}` slots with the strongest India & World stories.
+- **PURE WEIGHT-BASED MERIT (STRICTLY NO FORCED REGIONAL QUOTA!):** Return **EXACTLY {target_news_cnt} stories** in `top_5_stories` ranked strictly by composite TRP score (`base_virality_score + region_weight + archetype_weight + buzz_weight`). The balanced region weights (`Kolkata +22 > West Bengal +18 > India +12 > World +8/+3`) give local news a natural edge without letting boring PR outrank major breaking news—**NEVER force a weak Kolkata or West Bengal story into the slate just to hit a quota!** On days when Kolkata or West Bengal has no strong breaking news, it is 100% acceptable to have **0 Kolkata/WB stories** and fill all `{target_news_cnt}` slots with the strongest India & World stories.
 - **COHERENT CLUBBING ONLY:** Only club micro-stories that share a real unifying theme (e.g., two Kolkata football matches, or two household utility hikes, or all updates on one disaster/summit) — NEVER mash unrelated Supreme Court rulings onto a GST Parliament bill!
 - **STRICT LEADER DIVERSITY & ANTI-FILLER RULE:** Max 1 story per political leader unless two completely unrelated crises break simultaneously (hard cap: 2). Reject stale items (>24h old launches/events), quiet foreign obituaries, **routine "Parliament session opens / bills listed" wrappers** (unless a specific bill actually passed/notified today), and dry PR ceremonies whenever breaking Kolkata Metro/civic shocks, oil/central-bank moves, or major sports results exist in the pool. Story #1 MUST have an active shock verb and a named person, city, or institution.
 
@@ -4439,6 +4452,11 @@ CANDIDATE STORIES:
       r"iran|gaza|lebanon|syria|hormuz|japan|tokyo|europe|eu\s+fines|nato|venezuela|icc\s+seeks|serbia|australia|france|french|chile|congo)\b",
       re.I,
   )
+  front_page_ids = {
+      c["article_id"]
+      for c in candidates
+      if "Anandabazar Front Page" in (c.get("all_sources") or [c.get("source", "")])
+  }
   for brief in slate_data["top_5_stories"]:
     fatigue_pen = 0
     if show_mode == "NEWS":
@@ -4450,21 +4468,37 @@ CANDIDATE STORIES:
       orig_reg = str(brief.get("region") or "INDIA").upper()
       if _kol_city_re.search(b_blob):
         brief["region"] = "WEST_BENGAL"
-        brief["region_weight"] = 45
+        brief["region_weight"] = 22
       elif _wb_dist_re.search(b_blob):
         brief["region"] = "WEST_BENGAL"
-        brief["region_weight"] = 35
+        brief["region_weight"] = 18
       elif _world_only_re.search(b_blob) and not _in_strict_re.search(b_blob):
         brief["region"] = "WORLD"
-        brief["region_weight"] = 10 if int(brief.get("region_weight", 10)) >= 8 else 5
+        brief["region_weight"] = 8 if int(brief.get("region_weight", 8)) >= 6 else 3
       elif _in_strict_re.search(b_blob) or orig_reg == "INDIA":
         brief["region"] = "INDIA"
-        brief["region_weight"] = 25
+        brief["region_weight"] = 12
       else:
         brief["region"] = "WORLD"
-        brief["region_weight"] = 10 if int(brief.get("region_weight", 10)) >= 8 else 5
+        brief["region_weight"] = 8 if int(brief.get("region_weight", 8)) >= 6 else 3
 
-      # Deterministic multi-day fatigue penalty so ongoing stories never steal Rank #1 from fresh breaking news
+      # Boost genuine Bengal front-page shocks (encounters, Hasina/border, 100% tariffs, extortion)
+      src_aid_b = str(brief.get("source_article_id") or "").strip()
+      if src_aid_b in front_page_ids or "Anandabazar Front Page" in str(brief.get("source_name") or ""):
+        brief["region_weight"] += 6
+      if re.search(r"\b(encounter|police\s+firing|shot\s+dead|100%\s+tariff|extortion|sheikh\s+hasina)\b", b_blob, re.I):
+        brief["base_virality_score"] = min(60, int(brief.get("base_virality_score", 45)) + 6)
+
+      # Penalize dull cabinet PR, zero-damage minor quakes, diplomatic praise & dry B2B IPO filings
+      _boring_pr_re = re.compile(
+          r"\b(cabinet\s+approv|foundation\s+stone|patta|mou\s+signed|no\s+major\s+damage|no\s+casualties|"
+          r"magnitude\s+[234]\.\d|personally\s+thank|shout[\s-]?out|files?\s+(?:drhp|ipo\s+papers))\b",
+          re.I,
+      )
+      if _boring_pr_re.search(b_blob):
+        fatigue_pen += 24
+
+      # Deterministic multi-day fatigue penalty (additive so it never wipes out boring-PR penalty)
       b_slug_t = normalize_tokens(str(brief.get("category_slug") or ""))
       b_all_t = normalize_tokens(b_blob)
       prior_eds = {
@@ -4473,10 +4507,10 @@ CANDIDATE STORIES:
           if len(b_slug_t & a_ht) >= 2 or _fast_headlines_match(b_blob.lower(), b_all_t, a_hl, a_ht, threshold=0.45)
       }
       if len(prior_eds) >= 2:
-        fatigue_pen = 32
+        fatigue_pen += 32
         brief["is_major_update_to_aired"] = True
       elif len(prior_eds) == 1 or brief.get("is_major_update_to_aired"):
-        fatigue_pen = 18
+        fatigue_pen += 18
         brief["is_major_update_to_aired"] = True
     brief["trp_score"] = max(
         10,
@@ -4542,6 +4576,7 @@ CANDIDATE STORIES:
     clean_rels: List[dict] = []
     seen_rel_hls: set[str] = set()
     rel_ids = list(brief.get("related_article_ids") or [])
+    main_core_toks = normalize_tokens(f"{brief.get('category_slug', '')} {brief.get('flashpoint_summary', '')}")
     for rel in (brief.get("related_news_items") or [])[:3]:
       if not isinstance(rel, dict):
         continue
@@ -4550,6 +4585,9 @@ CANDIDATE STORIES:
       if not r_hl or r_hl.lower() in seen_rel_hls:
         continue
       if r_aid and (r_aid == own_id or r_aid in winner_primary_ids or r_aid in claimed_rel_ids):
+        continue
+      # Block random unrelated story mashups (e.g. Quest Global IPO + Bangladesh Chinese jets!)
+      if main_core_toks and len(main_core_toks & normalize_tokens(r_hl)) < 1:
         continue
       seen_rel_hls.add(r_hl.lower())
       clean_rels.append(rel)

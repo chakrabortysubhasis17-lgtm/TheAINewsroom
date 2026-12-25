@@ -1276,11 +1276,24 @@ def _load_json_safe(path: str, default: dict) -> dict:
 
 
 def _atomic_write_json(path: str, payload: dict):
-  os.makedirs(os.path.dirname(path), exist_ok=True)
+  parent = os.path.dirname(path)
+  if parent:
+    os.makedirs(parent, exist_ok=True)
   tmp_p = path + ".tmp"
   with open(tmp_p, "w", encoding="utf-8") as f:
     json.dump(payload, f, indent=2, ensure_ascii=False)
-  os.replace(tmp_p, path)
+  for attempt in range(8):
+    try:
+      os.replace(tmp_p, path)
+      return
+    except PermissionError:
+      time.sleep(0.2 * (attempt + 1))
+  with open(path, "w", encoding="utf-8") as f:
+    json.dump(payload, f, indent=2, ensure_ascii=False)
+  try:
+    os.remove(tmp_p)
+  except OSError:
+    pass
 
 
 def _load_notebook_prompt_slice(edition_slot: str) -> str:
@@ -1938,15 +1951,8 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
   _update_red_pen_notebook_and_glossary(edition_id, slot_u, audit_log, final_handoff, review_beats)
 
   if modified_anything:
-    tmp_pkg = PACKAGE_JSON + ".tmp"
-    with open(tmp_pkg, "w", encoding="utf-8") as pf:
-      json.dump(package, pf, indent=2, ensure_ascii=False)
-    os.replace(tmp_pkg, PACKAGE_JSON)
-
-    tmp_tts = TTS_CACHE_JSON + ".tmp"
-    with open(tmp_tts, "w", encoding="utf-8") as cf:
-      json.dump(tts_cache, cf, indent=2, ensure_ascii=False)
-    os.replace(tmp_tts, TTS_CACHE_JSON)
+    _atomic_write_json(PACKAGE_JSON, package)
+    _atomic_write_json(TTS_CACHE_JSON, tts_cache)
 
     _sync_aired_stories_db(package, edition_id)
     print(f"[Step 3B | Sync] Atomically updated {PACKAGE_JSON}, {TTS_CACHE_JSON} & DB aired_stories.", flush=True)

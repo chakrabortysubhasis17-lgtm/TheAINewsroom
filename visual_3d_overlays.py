@@ -4,13 +4,14 @@ import math
 import os
 import random
 import re
+import threading
 from typing import Optional
 from urllib.parse import quote
 
 _IST = timezone(timedelta(hours=5, minutes=30))
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 import requests
 
 try:
@@ -20,13 +21,42 @@ except Exception:
   cv2 = None
   CV2_AVAILABLE = False
 
+try:
+  import mediapipe as mp
+  MEDIAPIPE_AVAILABLE = True
+except Exception:
+  mp = None
+  MEDIAPIPE_AVAILABLE = False
+
+try:
+  from ultralytics import YOLO
+  YOLO_AVAILABLE = True
+except Exception:
+  YOLO = None
+  YOLO_AVAILABLE = False
+
 CANVAS_W = 1080
 CANVAS_H = 1920
 
 ICONS_CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icons_3d")
+MODELS_CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "models")
 _ICON_MEM_CACHE: dict[tuple[str, int], Image.Image] = {}
+_FAILED_ICON_KEYS: set[str] = set()
+_ICON_LOCK = threading.Lock()
+_LOCAL_DETECT_CACHE: dict[str, tuple[list[tuple[int, int, int, int]], list[tuple[int, int, int, int]]]] = {}
 _FACE_CASCADES: list = []
+_MP_FACE_DETECTOR = None
+_MP_MODE: str = ""
+_YOLO_POSE_MODEL = None
+_YOLO_OBJ_MODEL = None
+_DETECTORS_INIT_DONE: dict[str, bool] = {}
 _HTTP = requests.Session()
+
+# COCO object classes treated as hero focal props (kept clear of 3D emoticons & festival icons)
+_YOLO_FOCAL_PROP_CLASSES = {
+    2, 4, 5, 6, 8, 14, 15, 16, 24, 26, 28, 32, 38, 39, 40, 41,
+    45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 58, 63, 67, 73, 74,
+}
 
 # Verified Microsoft Fluent 3D Emoji paths: key -> (Folder Name, file_slug, has_default_skin_subdir)
 FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
@@ -50,6 +80,8 @@ FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
     "face_yummy": ("Face savoring food", "face_savoring_food", False),
     "face_winking_tongue": ("Winking face with tongue", "winking_face_with_tongue", False),
     "face_smirk": ("Smirking face", "smirking_face", False),
+    "face_relieved": ("Relieved face", "relieved_face", False),
+    "face_tears": ("Face holding back tears", "face_holding_back_tears", False),
     # Expressive 3D Objects & Symbols
     "chart_down": ("Chart decreasing", "chart_decreasing", False),
     "chart_up": ("Chart increasing", "chart_increasing", False),
@@ -78,10 +110,29 @@ FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
     "sparkles": ("Sparkles", "sparkles", False),
     "popcorn": ("Popcorn", "popcorn", False),
     "star": ("Star", "star", False),
+    "badminton": ("Badminton", "badminton", False),
+    "soccer_ball": ("Soccer ball", "soccer_ball", False),
+    "crown": ("Crown", "crown", False),
+    "battery": ("Battery", "battery", False),
+    "mobile_phone": ("Mobile phone", "mobile_phone", False),
+    "rocket": ("Rocket", "rocket", False),
+    "ringed_planet": ("Ringed planet", "ringed_planet", False),
+    "video_game": ("Video game", "video_game", False),
+    "headphone": ("Headphone", "headphone", False),
+    "crossed_swords": ("Crossed swords", "crossed_swords", False),
+    "crystal_ball": ("Crystal ball", "crystal_ball", False),
+    "clapper_board": ("Clapper board", "clapper_board", False),
+    "hot_beverage": ("Hot beverage", "hot_beverage", False),
+    "herb": ("Herb", "herb", False),
+    "honey_pot": ("Honey pot", "honey_pot", False),
+    "camera_flash": ("Camera with flash", "camera_with_flash", False),
+    "dress": ("Dress", "dress", False),
+    "luggage": ("Luggage", "luggage", False),
     "pot_food": ("Pot of food", "pot_of_food", False),
     "warning": ("Warning", "warning", False),
     # Indian & Global Festival 3D Objects
     "fest_santa": ("Santa Claus", "santa_claus", True),
+    "fest_snowman": ("Snowman", "snowman", False),
     "fest_xmas_tree": ("Christmas tree", "christmas_tree", False),
     "fest_gift": ("Wrapped gift", "wrapped_gift", False),
     "fest_bell": ("Bell", "bell", False),
@@ -96,13 +147,30 @@ FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
     "fest_palette": ("Artist palette", "artist_palette", False),
     "fest_books": ("Books", "books", False),
     "fest_ribbon": ("Ribbon", "ribbon", False),
+    "fest_deer": ("Deer", "deer", False),
+    "fest_sled": ("Sled", "sled", False),
+    "fest_glow_star": ("Glowing star", "glowing_star", False),
+    "fest_firecracker": ("Firecracker", "firecracker", False),
+    "fest_sparkler": ("Sparkler", "sparkler", False),
+    "fest_drum": ("Drum", "drum", False),
+    "fest_dancer": ("Woman dancing", "woman_dancing", True),
+    "fest_water_pistol": ("Water pistol", "water_pistol", False),
+    "fest_champagne": ("Bottle with popping cork", "bottle_with_popping_cork", False),
+    "fest_mosque": ("Mosque", "mosque", False),
+    "fest_music_notes": ("Musical notes", "musical_notes", False),
+    "fest_balloon": ("Balloon", "balloon", False),
+    "fest_confetti_ball": ("Confetti ball", "confetti_ball", False),
+    "fest_sunflower": ("Sunflower", "sunflower", False),
 }
 
 VALID_PRESETS = {
     "MONEY_IDEA", "PROFIT", "LOSS", "BULLION_GOLD", "BORDER_MILITARY", "COURT_BAN_LEGAL",
-    "TRAVEL_DISRUPT", "MARITIME_CRISIS", "SPORTS_COLLAPSE", "SPORTS_WIN", "TECH_AI",
+    "TRAVEL_DISRUPT", "MARITIME_CRISIS", "SPORTS_COLLAPSE", "SPORTS_WIN", "SPORTS_RACKET",
+    "SPORTS_FOOTBALL", "TECH_AI", "PHONE_TECH_HACK", "SPACE_COSMOS", "GAMING_MUSIC",
+    "FANTASY_CHAOS", "INDIE_CINEMA", "OTT_CINEMA", "ASTROLOGY_RASHI", "HERBAL_REMEDY",
     "WEATHER_COLD", "WEATHER_RAIN", "WEATHER_HOT", "TRAGEDY_SOLEMN", "ANGER_QUESTIONS",
-    "CHEEKY_SNUB", "FOOD_CULINARY", "OTT_CINEMA", "BEAUTY_GLOW", "URGENT_ALERT",
+    "CHEEKY_SNUB", "FOOD_CULINARY", "BEAUTY_GLOW", "SELFIE_CAMERA", "FASHION_STYLE",
+    "TRAVEL_ESCAPE", "HERO_TRIUMPH", "URGENT_ALERT",
 }
 
 VALID_ARROW_STYLES = {
@@ -127,29 +195,319 @@ def _get_face_cascades() -> list:
   return _FACE_CASCADES
 
 
-def detect_face_and_saliency_boxes(img_rgb: Image.Image) -> list[tuple[int, int, int, int]]:
-  """Detects faces/heads on a 1080x1920 RGB image via OpenCV Haar cascades (expanded slightly for hair & chin)."""
-  iw, ih = img_rgb.size
-  boxes: list[tuple[int, int, int, int]] = []
-  cascades = _get_face_cascades()
-  if cascades and CV2_AVAILABLE:
-    tw = 360
-    sc = iw / float(tw)
-    th = max(1, int(round(ih / sc)))
-    small = img_rgb.convert("L").resize((tw, th), Image.Resampling.BILINEAR)
-    gray_np = np.asarray(small, dtype=np.uint8)
-    for cc in cascades:
-      dets = cc.detectMultiScale(gray_np, scaleFactor=1.12, minNeighbors=4, minSize=(36, 36))
-      if len(dets) > 0:
-        for (fx, fy, fw, fh) in dets:
-          # Pad upward for forehead/hair and downward for mouth/chin clearance
-          x1 = max(0, int((fx - fw * 0.14) * sc))
-          y1 = max(0, int((fy - fh * 0.24) * sc))
-          x2 = min(iw, int((fx + fw * 1.14) * sc))
-          y2 = min(ih, int((fy + fh * 1.18) * sc))
-          boxes.append((x1, y1, x2, y2))
+def vision_rect_to_px(
+    box: dict | list | tuple | None,
+    canvas_w: int = CANVAS_W,
+    canvas_h: int = CANVAS_H,
+    pad_px: int = 0,
+) -> Optional[tuple[int, int, int, int]]:
+  """Converts a normalized 0..1000 Gemini Vision box ({x1,y1,x2,y2} or [x1,y1,x2,y2]) into pixel coordinates."""
+  if not box:
+    return None
+  try:
+    if isinstance(box, dict):
+      x1, y1, x2, y2 = float(box["x1"]), float(box["y1"]), float(box["x2"]), float(box["y2"])
+    elif isinstance(box, (list, tuple)) and len(box) == 4:
+      x1, y1, x2, y2 = [float(v) for v in box]
+    else:
+      return None
+  except Exception:
+    return None
+  if x2 <= x1 or y2 <= y1:
+    return None
+  if max(x2, y2) <= 1005.0 and max(x2, y2) > 1.0:
+    px1, py1 = int(round((x1 / 1000.0) * canvas_w)), int(round((y1 / 1000.0) * canvas_h))
+    px2, py2 = int(round((x2 / 1000.0) * canvas_w)), int(round((y2 / 1000.0) * canvas_h))
+  elif max(x2, y2) <= 1.05:
+    px1, py1, px2, py2 = int(round(x1 * canvas_w)), int(round(y1 * canvas_h)), int(round(x2 * canvas_w)), int(round(y2 * canvas_h))
+  else:
+    px1, py1, px2, py2 = int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2))
+  px1, py1 = max(0, px1 - pad_px), max(0, py1 - pad_px)
+  px2, py2 = min(canvas_w, px2 + pad_px), min(canvas_h, py2 + pad_px)
+  return (px1, py1, px2, py2) if (px2 > px1 + 12 and py2 > py1 + 12) else None
+
+
+def _get_mediapipe_face_detector():
+  """Lazily initializes MediaPipe Face Detection (supports both mp.solutions and modern mp.tasks API)."""
+  global _MP_FACE_DETECTOR, _MP_MODE
+  if _DETECTORS_INIT_DONE.get("mp"):
+    return _MP_FACE_DETECTOR, _MP_MODE
+  _DETECTORS_INIT_DONE["mp"] = True
+  if not MEDIAPIPE_AVAILABLE or mp is None:
+    return None, ""
+
+  # 1. Classic mp.solutions API (full-range model_selection=1 handles close-ups & mid-shots)
+  if hasattr(mp, "solutions") and hasattr(mp.solutions, "face_detection"):
+    try:
+      _MP_FACE_DETECTOR = mp.solutions.face_detection.FaceDetection(
+          model_selection=1, min_detection_confidence=0.40
+      )
+      _MP_MODE = "solutions"
+      return _MP_FACE_DETECTOR, _MP_MODE
+    except Exception:
+      pass
+
+  # 2. Modern MediaPipe Tasks API (auto-downloads lightweight 230KB BlazeFace .tflite once)
+  try:
+    from mediapipe.tasks import python as mp_py
+    from mediapipe.tasks.python import vision as mp_vis
+
+    os.makedirs(MODELS_CACHE_DIR, exist_ok=True)
+    model_path = os.path.join(MODELS_CACHE_DIR, "blaze_face_short_range.tflite")
+    if not (os.path.isfile(model_path) and os.path.getsize(model_path) > 50_000):
+      print("     [Detector] Downloading MediaPipe BlazeFace model...", flush=True)
+      url = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
+      r = _HTTP.get(url, timeout=(6, 15))
+      if r.status_code == 200 and len(r.content) > 50_000:
+        with open(model_path, "wb") as f:
+          f.write(r.content)
+    if os.path.isfile(model_path) and os.path.getsize(model_path) > 50_000:
+      opts = mp_vis.FaceDetectorOptions(
+          base_options=mp_py.BaseOptions(model_asset_path=model_path),
+          min_detection_confidence=0.38,
+      )
+      _MP_FACE_DETECTOR = mp_vis.FaceDetector.create_from_options(opts)
+      _MP_MODE = "tasks"
+  except Exception:
+    _MP_FACE_DETECTOR, _MP_MODE = None, ""
+  return _MP_FACE_DETECTOR, _MP_MODE
+
+
+def _get_yolo_models():
+  """Lazily loads Ultralytics YOLO11-pose (head keypoints) + YOLO11n (focal objects) into assets/models/."""
+  global _YOLO_POSE_MODEL, _YOLO_OBJ_MODEL
+  if _DETECTORS_INIT_DONE.get("yolo"):
+    return _YOLO_POSE_MODEL, _YOLO_OBJ_MODEL
+  _DETECTORS_INIT_DONE["yolo"] = True
+  if not YOLO_AVAILABLE or YOLO is None:
+    return None, None
+
+  os.makedirs(MODELS_CACHE_DIR, exist_ok=True)
+  for fname in ("yolo11n-pose.pt", "yolov8n-pose.pt"):
+    try:
+      print(f"     [Detector] Loading Ultralytics {fname}...", flush=True)
+      _YOLO_POSE_MODEL = YOLO(os.path.join(MODELS_CACHE_DIR, fname))
+      break
+    except Exception:
+      continue
+
+  for fname in ("yolo11n.pt", "yolov8n.pt"):
+    try:
+      print(f"     [Detector] Loading Ultralytics {fname}...", flush=True)
+      _YOLO_OBJ_MODEL = YOLO(os.path.join(MODELS_CACHE_DIR, fname))
+      break
+    except Exception:
+      continue
+  return _YOLO_POSE_MODEL, _YOLO_OBJ_MODEL
+
+
+def _merge_overlapping_boxes(
+    boxes: list[tuple[int, int, int, int]], iou_thresh: float = 0.35
+) -> list[tuple[int, int, int, int]]:
+  """Merges duplicate face detections across MediaPipe, YOLO-Pose, Haar & Vision without double-inflating."""
+  if len(boxes) <= 1:
+    return list(boxes)
+  merged: list[tuple[int, int, int, int]] = []
+  for b in boxes:
+    b_area = max(1, (b[2] - b[0]) * (b[3] - b[1]))
+    matched = False
+    for i, m in enumerate(merged):
+      ov = _overlap_area(b, m)
+      if ov <= 0:
+        continue
+      m_area = max(1, (m[2] - m[0]) * (m[3] - m[1]))
+      iou = ov / float(max(1, b_area + m_area - ov))
+      contain = ov / float(min(b_area, m_area))
+      if iou >= iou_thresh or contain >= 0.60:
+        merged[i] = (min(m[0], b[0]), min(m[1], b[1]), max(m[2], b[2]), max(m[3], b[3]))
+        matched = True
         break
-  return boxes
+    if not matched:
+      merged.append(b)
+  return merged
+
+
+def _run_local_mp_yolo_detectors(
+    img_rgb: Image.Image,
+) -> tuple[list[tuple[int, int, int, int]], list[tuple[int, int, int, int]]]:
+  """
+  Runs MediaPipe Face Detection + Ultralytics YOLO11-Pose (head keypoints for profiles/anime/groups)
+  + Ultralytics YOLO11n (focal props), cached per image fingerprint for zero duplicate compute.
+  """
+  iw, ih = img_rgb.size
+  fp = hashlib.md5(img_rgb.resize((32, 32), Image.Resampling.BILINEAR).tobytes()).hexdigest()
+  cache_key = f"{iw}x{ih}:{fp}"
+  if cache_key in _LOCAL_DETECT_CACHE:
+    return _LOCAL_DETECT_CACHE[cache_key]
+
+  tw = min(iw, 640)
+  sc = iw / float(tw)
+  th = max(1, int(round(ih / sc)))
+  small_rgb = img_rgb.resize((tw, th), Image.Resampling.BILINEAR)
+  rgb_np = np.asarray(small_rgb, dtype=np.uint8)
+
+  face_boxes: list[tuple[int, int, int, int]] = []
+  prop_boxes: list[tuple[int, int, int, int]] = []
+
+  # 1. MediaPipe Face Detection (sharp frontal & slight-angle faces)
+  mp_det, mp_mode = _get_mediapipe_face_detector()
+  if mp_det is not None:
+    try:
+      if mp_mode == "solutions":
+        res = mp_det.process(rgb_np)
+        for det in (getattr(res, "detections", None) or []):
+          bb = det.location_data.relative_bounding_box
+          fx, fy, fw, fh = bb.xmin * iw, bb.ymin * ih, bb.width * iw, bb.height * ih
+          if fw > 24 and fh > 24:
+            face_boxes.append((
+                max(0, int(fx - fw * 0.16)),
+                max(0, int(fy - fh * 0.34)),  # Generous forehead/hair clearance
+                min(iw, int(fx + fw * 1.16)),
+                min(ih, int(fy + fh * 1.18)),
+            ))
+      elif mp_mode == "tasks":
+        mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_np)
+        res = mp_det.detect(mp_img)
+        for det in (getattr(res, "detections", None) or []):
+          bb = det.bounding_box
+          fx, fy, fw, fh = bb.origin_x * sc, bb.origin_y * sc, bb.width * sc, bb.height * sc
+          if fw > 24 and fh > 24:
+            face_boxes.append((
+                max(0, int(fx - fw * 0.16)),
+                max(0, int(fy - fh * 0.34)),
+                min(iw, int(fx + fw * 1.16)),
+                min(ih, int(fy + fh * 1.18)),
+            ))
+    except Exception:
+      pass
+
+  # 2. Ultralytics YOLO11-Pose (catches 3/4 side profiles, dark portraits, stylized/anime & 4-person couches!)
+  yolo_pose, yolo_obj = _get_yolo_models()
+  if yolo_pose is not None:
+    try:
+      results = yolo_pose.predict(rgb_np, imgsz=640, conf=0.25, verbose=False)
+      for r in (results or []):
+        kpts_obj = getattr(r, "keypoints", None)
+        boxes_obj = getattr(r, "boxes", None)
+        if kpts_obj is None or kpts_obj.data is None or boxes_obj is None:
+          continue
+        kpts_all = kpts_obj.data.cpu().numpy()
+        xyxy_all = boxes_obj.xyxy.cpu().numpy()
+        for pi in range(len(kpts_all)):
+          kp = kpts_all[pi]  # shape (17, 3): [x, y, conf]
+          px1, py1, px2, py2 = [float(v) * sc for v in xyxy_all[pi][:4]]
+          pw, ph = max(1.0, px2 - px1), max(1.0, py2 - py1)
+
+          # COCO head keypoints: 0=nose, 1=L_eye, 2=R_eye, 3=L_ear, 4=R_ear; shoulders: 5=L_sh, 6=R_sh
+          head_pts = [(float(kp[k][0]) * sc, float(kp[k][1]) * sc) for k in range(5) if kp[k][2] >= 0.25 and (kp[k][0] > 1 or kp[k][1] > 1)]
+          sh_pts = [(float(kp[k][0]) * sc, float(kp[k][1]) * sc) for k in (5, 6) if kp[k][2] >= 0.25 and (kp[k][0] > 1 or kp[k][1] > 1)]
+
+          if head_pts:
+            xs = [p[0] for p in head_pts]
+            ys = [p[1] for p in head_pts]
+            hcx, hcy = (min(xs) + max(xs)) * 0.5, (min(ys) + max(ys)) * 0.5
+            span_x = max(xs) - min(xs)
+            sh_w = math.hypot(sh_pts[0][0] - sh_pts[1][0], sh_pts[0][1] - sh_pts[1][1]) if len(sh_pts) == 2 else 0.0
+            rad = max(span_x * 0.95, sh_w * 0.34, ph * 0.11, 52.0)
+            rad = min(rad, pw * 0.52, iw * 0.28)
+            face_boxes.append((
+                max(0, int(hcx - rad * 1.10)),
+                max(0, int(hcy - rad * 1.38)),  # Extra headroom for hair/crown
+                min(iw, int(hcx + rad * 1.10)),
+                min(ih, int(hcy + rad * 1.12)),
+            ))
+          elif ph > 140:
+            # Back-of-head / fully occluded face fallback (protects head top 22% cleanly)
+            face_boxes.append((
+                max(0, int(px1 + pw * 0.18)),
+                max(0, int(py1)),
+                min(iw, int(px2 - pw * 0.18)),
+                min(ih, int(py1 + min(ph * 0.24, pw * 0.85))),
+            ))
+    except Exception:
+      pass
+
+  # 3. Ultralytics YOLO11n Focal Object Protection (food plates, mugs, rackets, phones, boats, sports balls)
+  if yolo_obj is not None:
+    try:
+      o_res = yolo_obj.predict(rgb_np, imgsz=640, conf=0.35, verbose=False)
+      for r in (o_res or []):
+        if r.boxes is None:
+          continue
+        xyxy_o = r.boxes.xyxy.cpu().numpy()
+        cls_o = r.boxes.cls.cpu().numpy().astype(int)
+        for bi in range(len(cls_o)):
+          if int(cls_o[bi]) not in _YOLO_FOCAL_PROP_CLASSES:
+            continue
+          ox1, oy1, ox2, oy2 = [int(round(float(v) * sc)) for v in xyxy_o[bi][:4]]
+          area_ratio = ((ox2 - ox1) * (oy2 - oy1)) / float(max(1, iw * ih))
+          # Ignore giant background furniture (>38% of frame) so calm walls/tables stay usable
+          if 0.008 <= area_ratio <= 0.38:
+            prop_boxes.append((max(0, ox1 - 10), max(0, oy1 - 10), min(iw, ox2 + 10), min(ih, oy2 + 10)))
+    except Exception:
+      pass
+
+  # 4. OpenCV Haar fallback ONLY if neither MediaPipe nor YOLO found anything
+  if not face_boxes:
+    cascades = _get_face_cascades()
+    if cascades and CV2_AVAILABLE:
+      ctw = 360
+      csc = iw / float(ctw)
+      cth = max(1, int(round(ih / csc)))
+      gray_np = np.asarray(img_rgb.convert("L").resize((ctw, cth), Image.Resampling.BILINEAR), dtype=np.uint8)
+      for cc in cascades:
+        dets = cc.detectMultiScale(gray_np, scaleFactor=1.10, minNeighbors=4, minSize=(32, 32))
+        if len(dets) > 0:
+          for (fx, fy, fw, fh) in dets:
+            face_boxes.append((
+                max(0, int((fx - fw * 0.18) * csc)),
+                max(0, int((fy - fh * 0.28) * csc)),
+                min(iw, int((fx + fw * 1.18) * csc)),
+                min(ih, int((fy + fh * 1.22) * csc)),
+            ))
+          break
+
+  merged_faces = _merge_overlapping_boxes(face_boxes, iou_thresh=0.35)
+  merged_props = _merge_overlapping_boxes(prop_boxes, iou_thresh=0.45)[:4]
+  _LOCAL_DETECT_CACHE[cache_key] = (merged_faces, merged_props)
+  return merged_faces, merged_props
+
+
+def detect_face_and_saliency_boxes(img_rgb: Image.Image) -> list[tuple[int, int, int, int]]:
+  """Detects faces/heads on a 1080x1920 RGB image via MediaPipe + Ultralytics YOLO11-Pose (+ Haar fallback)."""
+  faces, _ = _run_local_mp_yolo_detectors(img_rgb)
+  return list(faces)
+
+
+def get_protected_boxes(
+    img_rgb: Image.Image,
+    vision_layout: Optional[dict] = None,
+    include_focal_objects: bool = True,
+) -> tuple[list[tuple[int, int, int, int]], list[tuple[int, int, int, int]]]:
+  """
+  Combines local MediaPipe + YOLO11-Pose + YOLO11-Objects with optional Gemini Vision detections
+  so real faces, 3/4 profiles, anime characters & hero props stay 100% unobstructed.
+  """
+  iw, ih = img_rgb.size
+  vl = vision_layout or {}
+  local_faces, local_props = _run_local_mp_yolo_detectors(img_rgb)
+
+  all_faces = list(local_faces)
+  for fb in (vl.get("face_boxes") or []):
+    px = vision_rect_to_px(fb, iw, ih, pad_px=16)
+    if px:
+      all_faces.append(px)
+  all_faces = _merge_overlapping_boxes(all_faces, iou_thresh=0.35)
+
+  focal_objs: list[tuple[int, int, int, int]] = []
+  if include_focal_objects:
+    focal_objs.extend(local_props)
+    for ob in (vl.get("focal_object_boxes") or []):
+      px = vision_rect_to_px(ob, iw, ih, pad_px=12)
+      if px:
+        focal_objs.append(px)
+    focal_objs = _merge_overlapping_boxes(focal_objs, iou_thresh=0.45)[:6]
+  return all_faces, focal_objs
 
 
 def _edge_complexity_map(img_rgb: Image.Image, sw: int = 135, sh: int = 240) -> np.ndarray:
@@ -174,48 +532,62 @@ def pick_best_headline_zone(
     has_lower_content: bool = True,
     canvas_w: int = CANVAS_W,
     canvas_h: int = CANVAS_H,
+    vision_layout: Optional[dict] = None,
 ) -> tuple[str, int, int, int]:
   """
-  Picks the cleanest non-face headline slot: returns (zone_name, start_x, start_y, max_w).
-  Honors Gemini's `preferred_zone` whenever it doesn't collide with a detected face; otherwise auto-shifts!
+  Returns (zone_name, start_x, start_y, max_w) strictly avoiding every detected face.
+  Prioritizes Gemini Vision's verified `open_headline_box` when clear of faces; else scores multi-height slots.
   """
   sw, sh = 135, 240
   sx, sy = canvas_w / float(sw), canvas_h / float(sh)
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
 
-  # Candidate slots: (zone_key, x, y, max_w, approx_h) — NEVER right-aligned!
+  alias_map = {
+      "TOP_HEADROOM": "TOP_WIDE",
+      "UPPER_LEFT_RAIL": "MID_LEFT",
+      "LOWER_CHIN_BAND": "CHIN_SHOULDER_BAND",
+  }
+  pref_u = alias_map.get(str(preferred_zone or "TOP_WIDE").upper(), str(preferred_zone or "TOP_WIDE").upper())
+
+  vl = vision_layout or {}
+  v_hl_px = vision_rect_to_px(vl.get("open_headline_box"), canvas_w, canvas_h, pad_px=0)
+  if v_hl_px is not None:
+    vx1, vy1, vx2, vy2 = v_hl_px
+    cx = max(44, min(140, vx1))
+    cy = max(276, min(860, vy1))
+    cmw = max(460, min(canvas_w - cx - 118, vx2 - cx))
+    cand_rect = (cx, cy, cx + cmw, min(1180, cy + 225))
+    if not any(_rect_overlaps(cand_rect, fb, pad=6) for fb in face_boxes):
+      z_tag = "MID_LEFT" if (cmw <= 560 and cy >= 440) else ("CHIN_SHOULDER_BAND" if cy >= 620 else "TOP_WIDE")
+      return z_tag, cx, cy, cmw
+
   slot_defs = [
-      ("TOP_WIDE", 44, 296, canvas_w - 44 - 118, 225),
-      ("TOP_LEFT", 44, 296, 560, 235),
-      ("MID_LEFT", 44, 620, 520, 230),
-      ("CHIN_SHOULDER_BAND", 44, 710, canvas_w - 44 - 122, 210),
+      ("TOP_WIDE", 44, 286, canvas_w - 44 - 118, 220),
+      ("TOP_LEFT", 44, 286, 480, 235),
+      ("MID_LEFT", 44, 680, 440, 240),
+      ("CHIN_SHOULDER_BAND", 44, 750, canvas_w - 44 - 122, 215),
+      ("CHIN_SHOULDER_BAND", 44, 860, canvas_w - 44 - 122, 205),
   ]
   if not has_lower_content:
-    slot_defs.append(("LOWER_OPEN", 44, 980, canvas_w - 44 - 122, 220))
+    slot_defs.append(("LOWER_OPEN", 44, 980, canvas_w - 44 - 122, 215))
 
-  pref_u = str(preferred_zone or "TOP_WIDE").upper()
-  best_choice = ("TOP_WIDE", 44, 296, canvas_w - 44 - 118)
+  best_choice = ("TOP_WIDE", 44, 286, canvas_w - 44 - 118)
   best_cost = 1e12
-
   for z_key, x, y, mw, ah in slot_defs:
     rect = (x, y, x + mw, y + ah)
     gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
     gx2, gy2 = min(sw, max(gx1 + 1, int((x + mw) / sx))), min(sh, max(gy1 + 1, int((y + ah) / sy)))
     edge_cost = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
-    # Massive penalty if headline touches detected eyes/face!
     face_pen = 0.0
     for fb in face_boxes:
       ov = _overlap_area(rect, fb)
       if ov > 0:
         fb_area = max(1, (fb[2] - fb[0]) * (fb[3] - fb[1]))
-        face_pen += 500.0 * (ov / float(fb_area)) + 140.0
-    pref_bonus = -14.0 if z_key == pref_u else 0.0
-    top_natural_bias = -6.0 if z_key == "TOP_WIDE" else 0.0
-    cost = edge_cost + face_pen + pref_bonus + top_natural_bias
+        face_pen += 650.0 * (ov / float(fb_area)) + 180.0
+    cost = edge_cost + face_pen + (-14.0 if z_key == pref_u else 0.0) + (-5.0 if z_key == "TOP_WIDE" else 0.0)
     if cost < best_cost:
       best_cost = cost
       best_choice = (z_key, x, y, mw)
-
   return best_choice
 
 
@@ -230,68 +602,86 @@ def pick_best_slab_rect(
     seed: int = 0,
     canvas_w: int = CANVAS_W,
     canvas_h: int = CANVAS_H,
+    vision_layout: Optional[dict] = None,
 ) -> tuple[int, int]:
-  """
-  Finds the cleanest blank-space (x, y) for a detail takeaway slab or widget:
-  - Hard ceiling at y + slab_h <= 1315 (65px+ clean air above 2-line ASS subtitles!)
-  - Strictly avoids headline, top HUD/3-stack notifications, right Reels rail & detected faces!
-  - Varies placement organically across calm pockets (upper sky, mid-open, lower-safe).
-  """
+  """Finds blank-space (x, y) with y + slab_h <= 1345 strictly avoiding faces (including chin/jaw) & headlines."""
+  min_y = 290
+  max_y = max(min_y, 1345 - slab_h)
+  max_x = max(44, (canvas_w - 118) - slab_w)
+
+  # Expand face boxes slightly downward so slabs NEVER clip lips, chin, or beard
+  padded_faces = [
+      (
+          max(0, fb[0] - 10),
+          max(0, fb[1] - 10),
+          min(canvas_w, fb[2] + 10),
+          min(canvas_h, fb[3] + int((fb[3] - fb[1]) * 0.16) + 14),
+      )
+      for fb in (face_boxes or [])
+  ]
+
+  vl = vision_layout or {}
+  v_slabs = [b for b in (vision_rect_to_px(r, canvas_w, canvas_h, 0) for r in (vl.get("open_slab_boxes") or [])) if b is not None]
+  if v_slabs:
+    ordered_vs = [v_slabs[(stage_idx + k) % len(v_slabs)] for k in range(len(v_slabs))]
+    for (vx1, vy1, vx2, vy2) in ordered_vs:
+      px = max(44, min(max_x, vx1))
+      py = max(min_y, min(max_y, vy1 + max(0, ((vy2 - vy1) - slab_h) // 2)))
+      rect = (px, py, px + slab_w, py + slab_h)
+      if not any(_rect_overlaps(rect, fb, pad=12) for fb in forbidden_boxes) and not any(
+          _rect_overlaps(rect, fbox, pad=10) for fbox in padded_faces
+      ):
+        return px, py
+
   sw, sh = 135, 240
   sx, sy = canvas_w / float(sw), canvas_h / float(sh)
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
-
-  min_y = 310
-  max_y = max(min_y, 1315 - slab_h)
-  max_x = max(44, (canvas_w - 118) - slab_w)
   pref_u = str(preferred_band or "AUTO").upper()
-
   rng = random.Random(seed + stage_idx * 97)
   best_pt = (44, max_y)
   best_cost = 1e12
 
-  step_y = 38
   x_cands = [44] if max_x <= 64 else [44, min(max_x, 44 + (max_x - 44) // 2), max_x]
-  for y in range(min_y, max_y + 1, step_y):
+  for y in range(min_y, max_y + 1, 24):
     for x in x_cands:
       rect = (x, y, x + slab_w, y + slab_h)
-      if any(_rect_overlaps(rect, fb, pad=14) for fb in forbidden_boxes):
+      forb_ov = sum(_overlap_area(rect, fb) for fb in forbidden_boxes)
+      if forb_ov > 0:
         continue
       gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
       gx2, gy2 = min(sw, max(gx1 + 1, int((x + slab_w) / sx))), min(sh, max(gy1 + 1, int((y + slab_h) / sy)))
       cost = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
-
-      for fbox in face_boxes:
+      # Hard-prioritize zero overlap with faces/eyes/chin (massive 25,000 penalty!)
+      for fbox in padded_faces:
         ov = _overlap_area(rect, fbox)
         if ov > 0:
           f_area = max(1, (fbox[2] - fbox[0]) * (fbox[3] - fbox[1]))
-          cost += 420.0 * (ov / float(f_area)) + 120.0
-
-      # Honor Gemini's preferred band gently (while allowing stage-to-stage variety)
-      if pref_u == "UPPER_SKY" and y < 740:
+          cost += 25000.0 + 18000.0 * (ov / float(f_area))
+      # Prefer lower torso/chest/foreground band over upper-face band on portraits
+      if padded_faces and y >= 960:
+        cost -= 18.0
+      if pref_u == "UPPER_SKY" and y < 720:
         cost -= 12.0
-      elif pref_u == "LOWER_SAFE" and y >= 920:
+      elif pref_u == "LOWER_SAFE" and y >= 900:
+        cost -= 14.0
+      elif pref_u == "MID_LEFT" and 520 <= y <= 940 and x <= 60:
         cost -= 10.0
-      elif pref_u == "MID_LEFT" and 540 <= y <= 940 and x <= 60:
-        cost -= 12.0
-      elif pref_u == "ALTERNATE_ZONES":
+      elif pref_u == "ALTERNATE_ZONES" and not padded_faces:
         want_upper = (stage_idx % 2 == 0)
-        if (want_upper and y < 780) or (not want_upper and y >= 860):
+        if (want_upper and y < 760) or (not want_upper and y >= 850):
           cost -= 10.0
-
-      cost += rng.uniform(0.0, 6.0)
+      cost += rng.uniform(0.0, 4.0)
       if cost < best_cost:
         best_cost = cost
         best_pt = (x, y)
-
   return best_pt
 
 
-def can_place_left_headline(img_rgb: Image.Image) -> bool:
+def can_place_left_headline(img_rgb: Image.Image, vision_layout: Optional[dict] = None) -> bool:
   """Permits LEFT intro title ONLY when left side has zero detected faces AND calm open space."""
-  faces = detect_face_and_saliency_boxes(img_rgb)
-  left_rect = (40, 520, 490, 1080)
-  if any(_rect_overlaps(left_rect, fb, pad=16) for fb in faces):
+  faces, _ = get_protected_boxes(img_rgb, vision_layout, include_focal_objects=False)
+  left_rect = (40, 500, 495, 1080)
+  if any(_rect_overlaps(left_rect, fb, pad=18) for fb in faces):
     return False
   small = img_rgb.convert("L").resize((180, 320), Image.Resampling.BILINEAR)
   arr = np.asarray(small.filter(ImageFilter.FIND_EDGES), dtype=np.float32)
@@ -321,6 +711,85 @@ def _add_soft_drop_shadow(rgba_img: Image.Image, offset: tuple[int, int] = (6, 1
   return out
 
 
+def _extract_vibrant_neon_rgb(rgba_img: Image.Image) -> tuple[int, int, int]:
+  """Extracts the icon's dominant colorful hue and pushes it into a bright 2050 neon accent."""
+  arr = np.asarray(rgba_img.resize((40, 40), Image.Resampling.BILINEAR), dtype=np.float32)
+  alpha = arr[:, :, 3]
+  rgb = arr[:, :, :3]
+  mx = np.max(rgb, axis=2)
+  mn = np.min(rgb, axis=2)
+  chroma = mx - mn
+  valid = (alpha > 140) & (chroma > 26)
+  if np.count_nonzero(valid) < 8:
+    return (88, 224, 255)  # Electric cyan fallback for monochrome/white icons
+  weights = (chroma[valid] ** 2) * (mx[valid] / 255.0 + 0.25)
+  mean_rgb = np.average(rgb[valid], axis=0, weights=weights)
+  # Stretch chroma to vibrant neon brightness
+  c_min, c_max = float(np.min(mean_rgb)), float(np.max(mean_rgb))
+  span = max(1.0, c_max - c_min)
+  boosted = np.clip(((mean_rgb - c_min) / span) * 205.0 + 50.0, 45, 255)
+  return (int(boosted[0]), int(boosted[1]), int(boosted[2]))
+
+
+def _stylize_modern_3d_icon(
+    rgba_img: Image.Image,
+    glow_rgb: Optional[tuple[int, int, int]] = None,
+    sat_boost: float = 1.44,
+    contrast_boost: float = 1.14,
+) -> Image.Image:
+  """
+  Upgrades any 3D emoji into a 2050 hyper-vibrant VisionOS/Pixar look (runs once per cached icon):
+  1. Vivid color saturation + crisp contrast pop
+  2. Top-left liquid-glass specular sheen masked to the icon silhouette
+  3. Dual-layer soft neon backglow + crisp luminous rim-light + floating elevation shadow
+  """
+  w, h = rgba_img.size
+  a_orig = rgba_img.getchannel("A")
+  rgb_im = rgba_img.convert("RGB")
+  rgb_im = ImageEnhance.Color(rgb_im).enhance(sat_boost)
+  rgb_im = ImageEnhance.Contrast(rgb_im).enhance(contrast_boost)
+  rgb_im = ImageEnhance.Brightness(rgb_im).enhance(1.05)
+  vivid = rgb_im.convert("RGBA")
+  vivid.putalpha(a_orig)
+
+  # Subtle top-left glossy specular glaze masked cleanly inside the icon alpha
+  yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+  u = xx / float(max(1, w - 1))
+  v = yy / float(max(1, h - 1))
+  glaze = np.exp(-(((u - 0.30) / 0.34) ** 2 + ((v - 0.24) / 0.24) ** 2))
+  glaze_a = np.clip(glaze * 64.0 * (np.asarray(a_orig, dtype=np.float32) / 255.0), 0, 255).astype(np.uint8)
+  glaze_arr = np.zeros((h, w, 4), dtype=np.uint8)
+  glaze_arr[:, :, :3] = 255
+  glaze_arr[:, :, 3] = glaze_a
+  vivid = Image.alpha_composite(vivid, Image.fromarray(glaze_arr))
+
+  neon_c = glow_rgb or _extract_vibrant_neon_rgb(vivid)
+  pad = 28
+  out = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+
+  # 1. Deep floating drop shadow
+  sh = Image.new("RGBA", out.size, (0, 0, 0, 0))
+  sh.paste(Image.new("RGBA", (w, h), (4, 8, 20, 140)), (pad + 5, pad + 11), a_orig.point(lambda p: int(p * 0.56)))
+  out = Image.alpha_composite(out, sh.filter(ImageFilter.GaussianBlur(11)))
+
+  # 2. Luminous neon backglow aura matching the icon's vivid hue
+  aura = Image.new("RGBA", out.size, (0, 0, 0, 0))
+  aura_mask = a_orig.filter(ImageFilter.MaxFilter(7)).point(lambda p: int(p * 0.52))
+  aura.paste(Image.new("RGBA", (w, h), (*neon_c, 255)), (pad, pad), aura_mask)
+  out = Image.alpha_composite(out, aura.filter(ImageFilter.GaussianBlur(13)))
+
+  # 3. Tight crisp pastel-neon rim edge separating the icon from dark/busy photos
+  rim_c = tuple(min(255, int(c * 0.55 + 115)) for c in neon_c)
+  rim = Image.new("RGBA", out.size, (0, 0, 0, 0))
+  rim_mask = a_orig.filter(ImageFilter.MaxFilter(5)).point(lambda p: int(p * 0.72))
+  rim.paste(Image.new("RGBA", (w, h), (*rim_c, 255)), (pad, pad), rim_mask)
+  out = Image.alpha_composite(out, rim.filter(ImageFilter.GaussianBlur(2)))
+
+  # 4. Crisp hyper-vibrant 3D icon on top
+  out.alpha_composite(vivid, (pad, pad))
+  return out
+
+
 def _load_bold_font(size: int):
   fonts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")
   for p in (
@@ -334,7 +803,8 @@ def _load_bold_font(size: int):
   return ImageFont.load_default()
 
 
-def _render_glossy_sphere_fallback(size: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int], glyph: str = "!") -> Image.Image:
+def _render_glossy_vector_star_orb(size: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int]) -> Image.Image:
+  """Pure geometric 2x-supersampled glossy 3D orb with vector 5-point star (ZERO missing-glyph '□' risk!)."""
   ss = size * 2
   yy, xx = np.mgrid[0:ss, 0:ss].astype(np.float32)
   cx, cy, rad = ss * 0.5, ss * 0.5, ss * 0.44
@@ -351,18 +821,31 @@ def _render_glossy_sphere_fallback(size: int, top_rgb: tuple[int, int, int], bot
     arr[:, :, ci] = np.clip(base + spec + rim, 0, 255).astype(np.uint8)
   edge_aa = np.clip((1.0 - np.sqrt(r2)) * 28.0, 0.0, 1.0)
   arr[:, :, 3] = np.where(inside, (edge_aa * 255.0).astype(np.uint8), 0)
-  orb = Image.fromarray(arr, mode="RGBA")
-  if glyph:
-    d = ImageDraw.Draw(orb)
-    fnt = _load_bold_font(int(ss * 0.52))
-    bb = d.textbbox((0, 0), glyph, font=fnt)
-    tx, ty = (ss - (bb[2] - bb[0])) // 2 - bb[0], (ss - (bb[3] - bb[1])) // 2 - bb[1]
-    d.text((tx + 3, ty + 6), glyph, font=fnt, fill=(8, 12, 24, 130))
-    d.text((tx, ty), glyph, font=fnt, fill=(255, 252, 244, 255))
+  orb = Image.fromarray(arr)
+  d = ImageDraw.Draw(orb)
+  r_out, r_in = ss * 0.24, ss * 0.105
+  pts_sh, pts_fg = [], []
+  for pi in range(10):
+    ang = math.radians(-90 + pi * 36)
+    rr = r_out if pi % 2 == 0 else r_in
+    px, py = cx + math.cos(ang) * rr, cy + math.sin(ang) * rr
+    pts_sh.append((px + 3, py + 6))
+    pts_fg.append((px, py))
+  d.polygon(pts_sh, fill=(8, 12, 24, 125))
+  d.polygon(pts_fg, fill=(255, 252, 238, 255))
   return _add_soft_drop_shadow(orb.resize((size, size), Image.Resampling.LANCZOS))
 
 
 def fetch_fluent_3d_icon(key: str, size: int = 200) -> Image.Image:
+  cache_k = (key, size)
+  cached = _ICON_MEM_CACHE.get(cache_k)
+  if cached is not None:
+    return cached
+  with _ICON_LOCK:
+    return _fetch_fluent_3d_icon_unlocked(key, size)
+
+
+def _fetch_fluent_3d_icon_unlocked(key: str, size: int = 200) -> Image.Image:
   cache_k = (key, size)
   if cache_k in _ICON_MEM_CACHE:
     return _ICON_MEM_CACHE[cache_k]
@@ -370,15 +853,23 @@ def fetch_fluent_3d_icon(key: str, size: int = 200) -> Image.Image:
   os.makedirs(ICONS_CACHE_DIR, exist_ok=True)
   local_png = os.path.join(ICONS_CACHE_DIR, f"{key}.png")
 
-  if not (os.path.isfile(local_png) and os.path.getsize(local_png) > 1500):
+  if key not in _FAILED_ICON_KEYS and not (os.path.isfile(local_png) and os.path.getsize(local_png) > 1500):
     spec = FLUENT_3D_CATALOG.get(key)
     if spec:
-      folder, slug, has_def = spec
+      print(f"     [3D Icon] Downloading '{key}'...", flush=True)
+      folder, slug, has_skin = spec
       enc_folder = quote(folder)
       rel_paths = (
-          [f"{enc_folder}/Default/3D/{slug}_3d_default.png", f"{enc_folder}/3D/{slug}_3d.png"]
-          if has_def
-          else [f"{enc_folder}/3D/{slug}_3d.png", f"{enc_folder}/Default/3D/{slug}_3d_default.png"]
+          [
+              f"{enc_folder}/Default/3D/{slug}_3d_default.png",
+              f"{enc_folder}/Light/3D/{slug}_3d_light.png",
+              f"{enc_folder}/3D/{slug}_3d.png",
+          ]
+          if has_skin
+          else [
+              f"{enc_folder}/3D/{slug}_3d.png",
+              f"{enc_folder}/Default/3D/{slug}_3d_default.png",
+          ]
       )
       bases = (
           "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/",
@@ -402,21 +893,31 @@ def fetch_fluent_3d_icon(key: str, size: int = 200) -> Image.Image:
   if os.path.isfile(local_png) and os.path.getsize(local_png) > 1500:
     try:
       raw = Image.open(local_png).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
-      final_im = _add_soft_drop_shadow(raw, offset=(5, 10), blur=11, alpha=130)
+      final_im = _stylize_modern_3d_icon(raw)
       _ICON_MEM_CACHE[cache_k] = final_im
       return final_im
     except Exception:
       pass
 
-  fb = _render_glossy_sphere_fallback(size, (255, 228, 120), (228, 158, 28), glyph="★")
+  _FAILED_ICON_KEYS.add(key)
+  fb = _render_glossy_vector_star_orb(size, (255, 228, 120), (228, 152, 24))
   _ICON_MEM_CACHE[cache_k] = fb
   return fb
 
 
 def render_glossy_rupee_coin(palette: str = "GOLD", size: int = 136) -> Image.Image:
   cache_k = (f"coin_{palette}", size)
-  if cache_k in _ICON_MEM_CACHE:
-    return _ICON_MEM_CACHE[cache_k]
+  cached = _ICON_MEM_CACHE.get(cache_k)
+  if cached is not None:
+    return cached
+  with _ICON_LOCK:
+    if cache_k in _ICON_MEM_CACHE:
+      return _ICON_MEM_CACHE[cache_k]
+    return _render_glossy_rupee_coin_unlocked(palette, size)
+
+
+def _render_glossy_rupee_coin_unlocked(palette: str = "GOLD", size: int = 136) -> Image.Image:
+  cache_k = (f"coin_{palette}", size)
 
   pal_map = {
       "GOLD": ((255, 244, 168), (224, 152, 18), (146, 88, 8), (255, 252, 225)),
@@ -446,7 +947,7 @@ def render_glossy_rupee_coin(palette: str = "GOLD", size: int = 136) -> Image.Im
   aa = np.clip((1.0 - r) * 32.0, 0.0, 1.0)
   arr[:, :, 3] = np.where(inside, (aa * 255.0).astype(np.uint8), 0)
 
-  coin = Image.fromarray(arr, mode="RGBA")
+  coin = Image.fromarray(arr)
   d = ImageDraw.Draw(coin)
   fnt = _load_bold_font(int(ss * 0.52))
   bb = d.textbbox((0, 0), "₹", font=fnt)
@@ -454,7 +955,13 @@ def render_glossy_rupee_coin(palette: str = "GOLD", size: int = 136) -> Image.Im
   d.text((tx + 4, ty + 6), "₹", font=fnt, fill=(*rim_c, 185))
   d.text((tx, ty), "₹", font=fnt, fill=(*ink_c, 255))
 
-  out = _add_soft_drop_shadow(coin.resize((size, size), Image.Resampling.LANCZOS), offset=(4, 9), blur=10, alpha=135)
+  glow_map = {"GOLD": (255, 212, 56), "GREEN": (46, 244, 142), "RED": (255, 68, 104)}
+  out = _stylize_modern_3d_icon(
+      coin.resize((size, size), Image.Resampling.LANCZOS),
+      glow_rgb=glow_map.get(palette.upper(), (255, 212, 56)),
+      sat_boost=1.22,
+      contrast_boost=1.10,
+  )
   _ICON_MEM_CACHE[cache_k] = out
   return out
 
@@ -494,12 +1001,12 @@ def _sample_quad_bezier(p0, p1, p2, n: int = 32) -> list[tuple[float, float]]:
 def pick_arrow_style_for_situation(preset_key: str, slot_u: str = "MORNING", seed: int = 0) -> str:
   k = str(preset_key or "").upper()
   if slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
-    return "SKETCH_MARKER" if (seed % 2 == 0) else "LOOP_SWOOP"
-  if k in ("LOSS", "PROFIT", "MONEY_IDEA", "BULLION_GOLD", "TECH_AI", "COURT_BAN_LEGAL"):
+    return ["SKETCH_MARKER", "LOOP_SWOOP", "ARC_EDITORIAL", "DOUBLE_CHEVRON"][seed % 4]
+  if k in ("LOSS", "PROFIT", "MONEY_IDEA", "BULLION_GOLD", "TECH_AI", "PHONE_TECH_HACK", "COURT_BAN_LEGAL"):
     return "ELBOW_HUD" if (seed % 2 == 0) else "DOUBLE_CHEVRON"
-  if k in ("TRAVEL_DISRUPT", "WEATHER_COLD", "WEATHER_RAIN", "WEATHER_HOT", "MARITIME_CRISIS"):
+  if k in ("TRAVEL_DISRUPT", "TRAVEL_ESCAPE", "WEATHER_COLD", "WEATHER_RAIN", "WEATHER_HOT", "MARITIME_CRISIS", "SPACE_COSMOS"):
     return "DOTTED_ROUTE"
-  if k in ("BORDER_MILITARY", "SPORTS_WIN", "SPORTS_COLLAPSE"):
+  if k in ("BORDER_MILITARY", "SPORTS_WIN", "SPORTS_COLLAPSE", "SPORTS_RACKET", "SPORTS_FOOTBALL"):
     return "LOOP_SWOOP" if (seed % 2 == 0) else "ARC_EDITORIAL"
   return ["LOOP_SWOOP", "ARC_EDITORIAL", "ELBOW_HUD", "DOUBLE_CHEVRON"][seed % 4]
 
@@ -510,33 +1017,61 @@ def build_arrow_geometry(
     face_boxes: list[tuple[int, int, int, int]],
     style: str = "LOOP_SWOOP",
     color_rgb: tuple[int, int, int] = (255, 214, 78),
+    forbidden_boxes: Optional[list[tuple[int, int, int, int]]] = None,
 ) -> dict:
-  """Plans tail -> tip Bezier path cleanly outside every detected face box."""
+  """Dynamically picks the cleanest open approach (BELOW->UP, ABOVE->DOWN, RIGHT->LEFT, LEFT->RIGHT) avoiding faces & headlines."""
   tx1, ty1, tx2, ty2 = target_box
   st = str(style or "LOOP_SWOOP").upper()
   if st not in VALID_ARROW_STYLES:
     st = "LOOP_SWOOP"
 
-  # Pick side (left vs right) furthest from any detected face
-  tip_y = (ty2 + 16) if point_up else (ty1 - 16)
-  left_tip_x = max(72, min(420, tx1 + int((tx2 - tx1) * 0.24)))
+  forb_list = list(forbidden_boxes or [])
+  left_tip_x = max(76, min(420, tx1 + int((tx2 - tx1) * 0.22)))
   right_tip_x = max(460, min(840, tx1 + int((tx2 - tx1) * 0.72)))
+  mid_y = (ty1 + ty2) // 2
 
-  def _face_dist(px: float, py: float) -> float:
-    if not face_boxes:
-      return 999.0
-    return min(math.hypot(px - (fb[0] + fb[2]) * 0.5, py - (fb[1] + fb[3]) * 0.5) for fb in face_boxes)
+  # Candidate approaches: (name, is_up, tip_x, tip_y, tail_x, tail_y, side_dir)
+  cands = []
+  # 1. From BELOW pointing UP (ideal when open space exists below slab, e.g. y < 1220)
+  if ty2 + 125 <= 1350:
+    by_tail = min(1345, ty2 + 205)
+    cands.append(("BELOW_L", True, left_tip_x, ty2 + 16, max(72, left_tip_x - 85), by_tail, -1.0))
+    cands.append(("BELOW_R", True, right_tip_x, ty2 + 16, min(880, right_tip_x + 85), by_tail, 1.0))
+  # 2. From ABOVE pointing DOWN (only wins if clear of headline & faces)
+  if ty1 - 125 >= 275:
+    ay_tail = max(280, ty1 - 195)
+    cands.append(("ABOVE_L", False, left_tip_x, ty1 - 16, max(72, left_tip_x - 85), ay_tail, -1.0))
+    cands.append(("ABOVE_R", False, right_tip_x, ty1 - 16, min(880, right_tip_x + 85), ay_tail, 1.0))
+  # 3. From RIGHT pointing LEFT (great for compact single-line slabs!)
+  if tx2 + 150 <= 935:
+    cands.append(("RIGHT", True, tx2 + 16, mid_y, min(925, tx2 + 195), min(1320, mid_y + 95), 1.0))
+  # 4. From LEFT pointing RIGHT
+  if tx1 - 150 >= 44:
+    cands.append(("LEFT", True, tx1 - 16, mid_y, max(54, tx1 - 195), min(1320, mid_y + 95), -1.0))
 
-  use_left = _face_dist(left_tip_x, tip_y + (120 if point_up else -120)) >= _face_dist(right_tip_x, tip_y + (120 if point_up else -120))
-  tip_x = left_tip_x if use_left else right_tip_x
-  side_dir = -1.0 if use_left else 1.0
+  if not cands:
+    cands.append(("FALLBACK", True, left_tip_x, min(1290, ty2 + 14), max(72, left_tip_x - 75), min(1345, ty2 + 165), -1.0))
 
-  if point_up:
-    tail_y = min(1210, tip_y + 215)
-    tail_x = max(76, min(860, tip_x + int(side_dir * 95)))
-  else:
-    tail_y = max(295, tip_y - 205)
-    tail_x = max(76, min(860, tip_x + int(side_dir * 95)))
+  def _score_cand(c):
+    _, is_u, tpx, tpy, tlx, tly, _ = c
+    bx1, by1 = min(tpx, tlx) - 24, min(tpy, tly) - 24
+    bx2, by2 = max(tpx, tlx) + 24, max(tpy, tly) + 24
+    path_rect = (int(bx1), int(by1), int(bx2), int(by2))
+    pen = 0.0
+    for fb in face_boxes:
+      ov = _overlap_area(path_rect, fb)
+      if ov > 0:
+        pen += 800.0 + ov * 0.02
+    for hb in forb_list:
+      ov = _overlap_area(path_rect, hb)
+      if ov > 0:
+        pen += 1200.0 + ov * 0.03  # Never shoot through the headline!
+    if is_u == point_up:
+      pen -= 10.0
+    return pen
+
+  best = min(cands, key=_score_cand)
+  _, point_up, tip_x, tip_y, tail_x, tail_y, side_dir = best
 
   # Build polyline path per style
   if st == "LOOP_SWOOP":
@@ -600,9 +1135,18 @@ def draw_animated_vector_arrow(
 
   pulse = math.sin(t_norm * 5.0 * math.pi)
   nudge_y = int(6 * pulse) if draw_p >= 0.99 else 0
-  shifted = [(p[0], p[1] + nudge_y) for p in vis_pts]
+  shifted_raw = [(p[0], p[1] + nudge_y) for p in vis_pts]
+  fw, fh = frame_rgba.size
+  pad_bb = 68
+  bx1 = max(0, int(min(p[0] for p in shifted_raw)) - pad_bb)
+  by1 = max(0, int(min(p[1] for p in shifted_raw)) - pad_bb)
+  bx2 = min(fw, int(max(p[0] for p in shifted_raw)) + pad_bb)
+  by2 = min(fh, int(max(p[1] for p in shifted_raw)) + pad_bb)
+  if bx2 <= bx1 + 4 or by2 <= by1 + 4:
+    return
+  shifted = [(x - bx1, y - by1) for x, y in shifted_raw]
 
-  ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
+  ov = Image.new("RGBA", (bx2 - bx1, by2 - by1), (0, 0, 0, 0))
   d = ImageDraw.Draw(ov)
 
   sh_a = int(130 * alpha_01)
@@ -611,7 +1155,6 @@ def draw_animated_vector_arrow(
   core_a = int(215 * alpha_01)
 
   if st == "DOUBLE_CHEVRON":
-    # Sleek glowing double chevron pointers pulsing smoothly along the arc
     tip = shifted[-1]
     prev = shifted[-min(len(shifted), 4)]
     ang = math.atan2(tip[1] - prev[1], tip[0] - prev[0])
@@ -625,18 +1168,16 @@ def draw_animated_vector_arrow(
         d.line([(cx + 3, cy + 5), (p_w[0] + 3, p_w[1] + 5)], fill=(4, 8, 18, int(ca * 0.55)), width=12, joint="curve")
         d.line([(cx, cy), p_w], fill=(*col, ca), width=9, joint="curve")
         d.line([(cx, cy), p_w], fill=(255, 252, 236, int(ca * 0.85)), width=3, joint="curve")
-    frame_rgba.alpha_composite(ov)
+    frame_rgba.alpha_composite(ov, (bx1, by1))
     return
 
   if st == "DOTTED_ROUTE":
-    # Animated marching dots along the curve + crisp arrowhead
     phase_off = int(t_norm * 18) % 3
     for pi, (px, py) in enumerate(shifted[:-2]):
       if (pi + phase_off) % 3 == 0:
         d.ellipse([px - 6, py - 4, px + 8, py + 10], fill=(4, 8, 18, sh_a))
         d.ellipse([px - 5, py - 5, px + 5, py + 5], fill=(*col, main_a))
   else:
-    # Dark cast shadow + luminous glow + smooth white-hot core stroke
     sh_pts = [(x + 4, y + 6) for x, y in shifted]
     d.line(sh_pts, fill=(4, 8, 18, sh_a), width=14, joint="curve")
     d.line(shifted, fill=(*col, glow_a), width=16, joint="curve")
@@ -651,7 +1192,6 @@ def draw_animated_vector_arrow(
       d.ellipse([ox - pr, oy - pr, ox + pr, oy + pr], outline=(*col, int(main_a * 0.6)), width=3)
       d.ellipse([ox - 7, oy - 7, ox + 7, oy + 7], fill=(255, 252, 238, main_a))
 
-  # Crisp open V-chevron arrowhead aligned cleanly to the curve's tangent
   if len(shifted) >= 2:
     tip = shifted[-1]
     prev = shifted[-min(len(shifted), 4)]
@@ -666,7 +1206,7 @@ def draw_animated_vector_arrow(
       d.line([tip, w_pt], fill=(*col, main_a), width=8, joint="curve")
       d.line([tip, w_pt], fill=(255, 252, 238, core_a), width=3, joint="curve")
 
-  frame_rgba.alpha_composite(ov)
+  frame_rgba.alpha_composite(ov, (bx1, by1))
 
 
 # Backward-compatible wrappers (so legacy callers never break)
@@ -700,14 +1240,20 @@ def classify_3d_situation(
     slot_u: str = "MORNING",
     override_preset: str = "",
 ) -> tuple[str, str]:
-  """Honors Gemini's `override_preset` when valid; falls back to accurate 16-scenario classifier."""
+  """Honors Gemini's `override_preset` when valid; falls back to accurate 31-scenario classifier."""
   sfx_by_preset = {
       "CHEEKY_SNUB": "disappointed", "SPORTS_COLLAPSE": "disappointed", "SPORTS_WIN": "cheer",
+      "SPORTS_RACKET": "cheer", "SPORTS_FOOTBALL": "cheer",
       "BULLION_GOLD": "coin", "LOSS": "alert", "PROFIT": "coin", "MONEY_IDEA": "coin",
       "TRAGEDY_SOLEMN": "heartbeat", "TRAVEL_DISRUPT": "screech", "MARITIME_CRISIS": "heartbeat",
       "BORDER_MILITARY": "wardrum", "COURT_BAN_LEGAL": "slam", "ANGER_QUESTIONS": "gasp",
-      "TECH_AI": "interface", "WEATHER_RAIN": "rain", "WEATHER_HOT": "wind", "WEATHER_COLD": "wind",
-      "FOOD_CULINARY": "cooking", "OTT_CINEMA": "sparkle", "BEAUTY_GLOW": "sparkle", "URGENT_ALERT": "slam",
+      "TECH_AI": "interface", "PHONE_TECH_HACK": "interface", "SPACE_COSMOS": "whoosh",
+      "GAMING_MUSIC": "levelup", "FANTASY_CHAOS": "sparkle", "INDIE_CINEMA": "chime",
+      "OTT_CINEMA": "sparkle", "ASTROLOGY_RASHI": "bells", "HERBAL_REMEDY": "heartwarm",
+      "WEATHER_RAIN": "rain", "WEATHER_HOT": "wind", "WEATHER_COLD": "wind",
+      "FOOD_CULINARY": "cooking", "BEAUTY_GLOW": "sparkle", "SELFIE_CAMERA": "sparkle",
+      "FASHION_STYLE": "sparkle", "TRAVEL_ESCAPE": "wind", "HERO_TRIUMPH": "achievement",
+      "URGENT_ALERT": "slam",
   }
   ov_u = str(override_preset or "").strip().upper()
   if ov_u in VALID_PRESETS:
@@ -722,14 +1268,29 @@ def classify_3d_situation(
   if ":P" in hl.upper() or re.search(r"\b(snub|snubs|snubbed|troll|trolled|roast)\b", hl, re.I):
     return "CHEEKY_SNUB", "disappointed"
 
+  if re.search(r"\b(badminton|shuttle|sindhu|lakshya|satwik|chirag|tennis|table\s+tennis|racket)\b", blob, re.I):
+    return "SPORTS_RACKET", "cheer"
+  if re.search(r"\b(ronaldo|messi|mbappe|football|soccer|mohun\s+bagan|east\s+bengal|isl|derby|premier\s+league|ucl|fifa|goal|striker)\b", blob, re.I):
+    return "SPORTS_FOOTBALL", "cheer"
   is_sports = (
       reg == "SPORTS_OTT"
-      or bool(re.search(r"\b(cricket|ipl|wpl|kkr|rcb|csk|bcci|icc|odi|t20|test\s+match|wicket|century|innings|cuttack|barabati|eden\s+gardens|stokes|kohli|rohit|bumrah|gill|mandhana|mohun\s+bagan|east\s+bengal|isl|derby|football|chess|gukesh)\b", blob, re.I))
+      or bool(re.search(r"\b(cricket|ipl|wpl|kkr|rcb|csk|bcci|icc|odi|t20|test\s+match|wicket|century|innings|cuttack|barabati|eden\s+gardens|stokes|kohli|rohit|bumrah|gill|mandhana|chess|gukesh)\b", blob, re.I))
   )
   if is_sports:
     if re.search(r"\b(collapse|collapsed|all\s+out|defeat|lost|thrashing|shock|crash\s+out|slump|bowled\s+out|duck|disappoint)\b", blob, re.I):
       return "SPORTS_COLLAPSE", "disappointed"
     return "SPORTS_WIN", "cheer"
+
+  if re.search(r"\b(spacecraft|mercury|bepicolombo|isro|nasa|esa|jaxa|orbit|planet|rocket|satellite|moon|mars|asteroid|cosmos|galaxy|telescope)\b", blob, re.I):
+    return "SPACE_COSMOS", "whoosh"
+  if re.search(r"\b(gta\s*6|gta|video\s+game|gaming|esports|playstation|xbox|soundtrack|music\s+score|album|concert|spotify|duo\s+scores)\b", blob, re.I):
+    return "GAMING_MUSIC", "levelup"
+  if re.search(r"\b(battery|storage|smartphone|phone\s+slow|phone\s+hack|charging|android|iphone|cache|app\s+drain)\b", blob, re.I):
+    return "PHONE_TECH_HACK", "interface"
+  if reg == "ASTROLOGY" or re.search(r"\b(rashi|rashifal|zodiac|panchang|rahu\s+kaal|mesh|brisha|karkat|singha|kanya|makar)\b", blob, re.I):
+    return "ASTROLOGY_RASHI", "bells"
+  if reg == "REMEDY" or re.search(r"\b(remedy|throat|cough|gargle|ajwain|tulsi|ginger|honey|mulethi|kadha|acidity|bloat|sleep\s+reset)\b", blob, re.I):
+    return "HERBAL_REMEDY", "heartwarm"
 
   if reg == "BULLION" or re.search(r"\b(gold\s+rate|gold,\s*silver|silver\s+rate|platinum|diamond|bullion|jewellery|24k|22k|gold\s+window|gold\s+surges)\b", blob, re.I):
     return "BULLION_GOLD", "coin"
@@ -747,27 +1308,21 @@ def classify_3d_situation(
 
   if re.search(r"\b(bus\s+crash|lives\s+lost|death\s+toll|passes?\s+away|passed\s+away|died\s+at|obituary|funeral|mourns?|fatal|tragedy|miners?\s+trapped|bodies\s+recovered)\b", blob, re.I):
     return "TRAGEDY_SOLEMN", "heartbeat"
-
   if re.search(r"\b(flights?\s+cancel|cancelled|airport|fog\s+grounds|indigo|air\s+india|dgca|runway|metro\s+halt|train\s+cancel|freight\s+suspended|stranded)\b", blob, re.I):
     return "TRAVEL_DISRUPT", "screech"
-
   if re.search(r"\b(tanker|tankers|oil\s+ship|vessel|strait\s+of\s+hormuz|missing\s+at\s+sea|maritime|naval|cargo\s+ship)\b", blob, re.I):
     return "MARITIME_CRISIS", "heartbeat"
-
   if re.search(r"\b(bunkers?|benapole|border|bsf|bgb|troops|army|military|airstrike|missile|war|invasion|shelling|ceasefire|security\s+alert)\b", blob, re.I):
     return "BORDER_MILITARY", "wardrum"
-
   if re.search(r"\b(banned|ban\b|supreme\s+court|high\s+court|verdict|jailed|prison|jail\s+term|law\b|bill\s+passed|arrested|summoned|legal|probe|court\s+order)\b", blob, re.I):
     return "COURT_BAN_LEGAL", "slam"
-
   if (
       "?!" in hl
       or re.search(r"\b(no\s+answers?|who\s+is\s+to\s+blame|outrage|fury|protest|burning|scandal|accountability|murdered|justice\?|actually\?)\b", blob, re.I)
       or ("?" in hl and re.search(r"\b(fail|wrong|trap|poison|burns|shut|crisis|why)\b", blob, re.I))
   ):
     return "ANGER_QUESTIONS", "gasp"
-
-  if re.search(r"\b(chatgpt|openai|nvidia|meta\s+glasses|smart\s+glasses|artificial\s+intelligence|\bai\b|cyber|apk|upi\s+scam|chip|tech|isro|spacex|rocket|software|data\s+risk)\b", blob, re.I):
+  if re.search(r"\b(chatgpt|openai|nvidia|meta\s+glasses|smart\s+glasses|artificial\s+intelligence|\bai\b|cyber|apk|upi\s+scam|chip|tech|software|data\s+risk)\b", blob, re.I):
     return "TECH_AI", "interface"
 
   if reg == "WEATHER" or re.search(r"\b(weather|chill|cold\s+wave|fog|mist|rain|monsoon|cyclone|heatwave|temperature|°c)\b", blob, re.I):
@@ -777,13 +1332,25 @@ def classify_3d_situation(
       return "WEATHER_HOT", "wind"
     return "WEATHER_COLD", "wind"
 
-  if reg in ("CULINARY", "EATING_HABITS") or re.search(r"\b(dinner|kitchen|recipe|roll|khichuri|pulao|soup|food|eating|nutrition|snack)\b", blob, re.I):
+  if reg in ("CULINARY", "EATING_HABITS") or re.search(r"\b(dinner|kitchen|recipe|roll|khichuri|pulao|chaat|soup|food|eating|nutrition|snack)\b", blob, re.I):
     return "FOOD_CULINARY", "cooking"
 
-  if reg in ("OTT", "ANIME") or re.search(r"\b(ott|cinema|anime|film|movie|web\s+series|netflix|hoichoi|prime\s+video|rating|/10)\b", blob, re.I):
+  if reg == "ANIME" or re.search(r"\b(litrpg|isekai|dungeon|cultivation|xianxia|anime|manga|magic\s+system|fantasy\s+chaos|solo\s+leveling|frieren)\b", blob, re.I):
+    return "FANTASY_CHAOS", "sparkle"
+  if reg == "OTT" or re.search(r"\b(ott|cinema|film|movie|web\s+series|netflix|hoichoi|prime\s+video|rating|/10)\b", blob, re.I):
+    if re.search(r"\b(indie|drama|emotional|art[\s-]house|bengali\s+cinema|malayalam|slice[\s-]of[\s-]life|review)\b", blob, re.I):
+      return "INDIE_CINEMA", "chime"
     return "OTT_CINEMA", "sparkle"
 
-  if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "ASTROLOGY", "WOMEN_WINS", "REMEDY", "LADIES_GYM") or slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
+  if reg == "SELFIE":
+    return "SELFIE_CAMERA", "sparkle"
+  if reg == "FASHION":
+    return "FASHION_STYLE", "sparkle"
+  if reg == "TRAVEL":
+    return "TRAVEL_ESCAPE", "wind"
+  if reg in ("WOMEN_WINS", "COMEBACK", "LADIES_GYM"):
+    return "HERO_TRIUMPH", "achievement"
+  if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") or slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
     return "BEAUTY_GLOW", "sparkle"
 
   return "URGENT_ALERT", "slam"
@@ -799,54 +1366,81 @@ def find_safe_icon_spots(
     canvas_w: int = CANVAS_W,
     canvas_h: int = CANVAS_H,
     face_boxes: Optional[list[tuple[int, int, int, int]]] = None,
+    vision_layout: Optional[dict] = None,
+    relax_props: bool = False,
 ) -> list[tuple[int, int]]:
-  """Finds calm blank-space coordinates strictly avoiding HUD, text, subtitles, Reels buttons & OpenCV faces."""
+  """Finds blank-space spots avoiding HUD, text, subtitles, Reels buttons, faces & optional focal props."""
+  v_faces, v_objs = get_protected_boxes(bg_rgb, vision_layout, include_focal_objects=not relax_props)
+  all_faces = list(face_boxes) if face_boxes is not None else v_faces
+  for vf in v_faces:
+    if vf not in all_faces:
+      all_faces.append(vf)
+
+  pad_block = 2 if relax_props else 4
+  pad_pick = 6 if relax_props else 8
+  extra_blocks = [] if relax_props else v_objs
+
+  hard_blocks = list(forbidden_boxes) + all_faces + extra_blocks + [
+      (0, 0, canvas_w, 240),
+      (0, 1320, canvas_w, canvas_h),
+      (944, 0, canvas_w, canvas_h),
+      (0, 0, 16, canvas_h),
+  ]
+  picked: list[tuple[int, int]] = []
+  picked_boxes: list[tuple[int, int, int, int]] = []
+  max_x = max(24, 944 - icon_w)
+  max_y = max(248, 1310 - icon_h)
+
+  # 1. Prioritize Gemini Vision's verified open_emoticon_boxes first
+  vl = vision_layout or {}
+  v_spots = [b for b in (vision_rect_to_px(r, canvas_w, canvas_h, 0) for r in (vl.get("open_emoticon_boxes") or [])) if b is not None]
+  if v_spots:
+    rng_v = random.Random(seed + 37)
+    rng_v.shuffle(v_spots)
+    for (vx1, vy1, vx2, vy2) in v_spots:
+      cx = max(24, min(max_x, vx1 + max(0, ((vx2 - vx1) - icon_w) // 2)))
+      cy = max(248, min(max_y, vy1 + max(0, ((vy2 - vy1) - icon_h) // 2)))
+      cbox = (cx, cy, cx + icon_w, cy + icon_h)
+      if any(_rect_overlaps(cbox, fb, pad=pad_block) for fb in hard_blocks):
+        continue
+      if any(_rect_overlaps(cbox, pb, pad=pad_pick) for pb in picked_boxes):
+        continue
+      picked.append((cx, cy))
+      picked_boxes.append(cbox)
+      if len(picked) >= count:
+        return picked
+
+  # 2. Finer saliency grid search strictly outside faces & text blocks
   sw, sh = 135, 240
   sx, sy = canvas_w / float(sw), canvas_h / float(sh)
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
-  detected_faces = list(face_boxes) if face_boxes is not None else detect_face_and_saliency_boxes(bg_rgb)
-
-  hard_blocks = list(forbidden_boxes) + detected_faces + [
-      (0, 0, canvas_w, 252),
-      (0, 1275, canvas_w, canvas_h),
-      (210, 1140, 870, 1300),
-      (928, 0, canvas_w, canvas_h),
-      (0, 0, 24, canvas_h),
-  ]
-  soft_center_face = (320, 410, 760, 890)
-
+  soft_center_face = (320, 420, 760, 880)
   rng = random.Random(seed)
   candidates: list[tuple[float, int, int]] = []
-  max_x = max(32, 924 - icon_w)
-  max_y = max(258, 1270 - icon_h)
 
-  for y in range(256, max_y + 1, 48):
-    for x in range(28, max_x + 1, 44):
+  for y in range(248, max_y + 1, 36):
+    for x in range(24, max_x + 1, 34):
       cand_box = (x, y, x + icon_w, y + icon_h)
-      if any(_rect_overlaps(cand_box, fb, pad=10) for fb in hard_blocks):
+      if any(_rect_overlaps(cand_box, fb, pad=pad_block) for fb in hard_blocks):
         continue
       gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
       gx2, gy2 = min(sw, max(gx1 + 1, int((x + icon_w) / sx))), min(sh, max(gy1 + 1, int((y + icon_h) / sy)))
       score = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
-      if not detected_faces and _rect_overlaps(cand_box, soft_center_face, pad=0):
+      if not all_faces and _rect_overlaps(cand_box, soft_center_face, pad=0):
         score += 80.0
       candidates.append((score + rng.uniform(0.0, 12.0), x, y))
 
   candidates.sort(key=lambda item: item[0])
-  picked: list[tuple[int, int]] = []
-  picked_boxes: list[tuple[int, int, int, int]] = []
-
   for score, cx, cy in candidates:
-    if count > 1 and len(picked) >= 4 and score > 90.0:
+    if count > 1 and len(picked) >= 4 and score > 140.0:
       break
     cbox = (cx, cy, cx + icon_w, cy + icon_h)
-    if any(_rect_overlaps(cbox, pb, pad=18) for pb in picked_boxes):
+    if any(_rect_overlaps(cbox, pb, pad=pad_pick) for pb in picked_boxes):
       continue
     picked.append((cx, cy))
     picked_boxes.append(cbox)
     if len(picked) >= count:
       break
-
   return picked
 
 
@@ -857,6 +1451,8 @@ def build_preset_3d_assets(
     seed: int = 0,
     face_boxes: Optional[list[tuple[int, int, int, int]]] = None,
     kinetic_level: str = "MAX_10X",
+    vision_layout: Optional[dict] = None,
+    motion_override: str = "",
 ) -> dict:
   rng = random.Random(seed)
   key = str(preset_key or "URGENT_ALERT").upper()
@@ -867,93 +1463,110 @@ def build_preset_3d_assets(
     qu_lg = fetch_fluent_3d_icon("quest_red", 168)
     f_ang = fetch_fluent_3d_icon("face_angry", 162)
     f_thk = fetch_fluent_3d_icon("face_thinking", 162)
-    spots = find_safe_icon_spots(bg_rgb, forbidden_boxes, icon_w=178, icon_h=178, count=7, seed=seed, face_boxes=face_boxes)
+    spots = find_safe_icon_spots(
+        bg_rgb, forbidden_boxes, icon_w=178, icon_h=178, count=7, seed=seed,
+        face_boxes=face_boxes, vision_layout=vision_layout,
+    )
+    if not spots:
+      spots = find_safe_icon_spots(
+          bg_rgb, face_boxes or [], icon_w=160, icon_h=160, count=4, seed=seed + 19,
+          face_boxes=face_boxes, vision_layout=vision_layout, relax_props=True,
+      )
     items = []
     for idx, (sx, sy) in enumerate(spots):
-      if idx == 0:
-        sp, knd = f_ang, "EXCL"
-      elif idx == 1:
-        sp, knd = f_thk, "QUES"
-      elif idx % 2 == 0:
-        sp, knd = ex_lg, "EXCL"
-      else:
-        sp, knd = qu_lg, "QUES"
-      rot = rng.uniform(-16.0, 16.0)
+      sp, knd = (f_ang, "EXCL") if idx == 0 else ((f_thk, "QUES") if idx == 1 else ((ex_lg, "EXCL") if idx % 2 == 0 else (qu_lg, "QUES")))
       items.append({
           "kind": knd,
-          "img": sp.rotate(rot, resample=Image.Resampling.BICUBIC, expand=True),
+          "img": sp.rotate(rng.uniform(-16.0, 16.0), resample=Image.Resampling.BICUBIC, expand=True),
           "x": sx, "y": sy, "delay": round(idx * 0.055, 3),
       })
-    return {"preset": key, "kinetic": kin, "scatter_items": items}
+    return {"preset": key, "kinetic": kin, "choreography": "FURY_SCATTER", "scatter_items": items}
 
   if key == "MONEY_IDEA":
-    coin = render_glossy_rupee_coin("GOLD", 126)
-    sprites = [coin, coin, coin, fetch_fluent_3d_icon("face_cool", 142), fetch_fluent_3d_icon("bulb", 130)]
-    cw, ch = 316, 230
+    coin = render_glossy_rupee_coin("GOLD", 124)
+    sprites, cw, ch, choreo = [coin, coin, coin, fetch_fluent_3d_icon("face_cool", 140), fetch_fluent_3d_icon("bulb", 130)], 310, 228, "MONEY_CLINK"
   elif key == "PROFIT":
-    coin = render_glossy_rupee_coin("GREEN", 126)
-    sprites = [coin, coin, coin, fetch_fluent_3d_icon("face_money", 146), fetch_fluent_3d_icon("chart_up", 132)]
-    cw, ch = 316, 240
+    coin = render_glossy_rupee_coin("GREEN", 124)
+    sprites, cw, ch, choreo = [coin, coin, coin, fetch_fluent_3d_icon("face_money", 144), fetch_fluent_3d_icon("chart_up", 130)], 310, 236, "COIN_FOUNTAIN"
   elif key == "LOSS":
-    coin = render_glossy_rupee_coin("RED", 126)
-    sprites = [coin, coin, coin, fetch_fluent_3d_icon("face_grimace", 146), fetch_fluent_3d_icon("chart_down", 132)]
-    cw, ch = 316, 240
+    coin = render_glossy_rupee_coin("RED", 124)
+    sprites, cw, ch, choreo = [coin, coin, coin, fetch_fluent_3d_icon("face_grimace", 144), fetch_fluent_3d_icon("chart_down", 130)], 310, 236, "COIN_TUMBLE"
   elif key == "BULLION_GOLD":
-    sprites = [render_glossy_rupee_coin("GOLD", 134), fetch_fluent_3d_icon("gem", 164), fetch_fluent_3d_icon("face_star", 148)]
-    cw, ch = 296, 228
+    sprites, cw, ch, choreo = [render_glossy_rupee_coin("GOLD", 132), fetch_fluent_3d_icon("gem", 164), fetch_fluent_3d_icon("face_star", 146)], 294, 226, "SHUTTER_FLASH_BURST"
   elif key == "BORDER_MILITARY":
-    sprites = [fetch_fluent_3d_icon("siren", 180), fetch_fluent_3d_icon("shield", 162), fetch_fluent_3d_icon("face_tense", 146)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("siren", 180), fetch_fluent_3d_icon("shield", 160), fetch_fluent_3d_icon("face_tense", 146)], 298, 226, "STROBE_BEACON"
   elif key == "COURT_BAN_LEGAL":
-    sprites = [fetch_fluent_3d_icon("scales", 180), fetch_fluent_3d_icon("prohibited", 160), fetch_fluent_3d_icon("face_shocked", 146)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("scales", 178), fetch_fluent_3d_icon("prohibited", 160), fetch_fluent_3d_icon("face_shocked", 146)], 298, 226, "STAMP_SLAM_SHOCKWAVE"
   elif key == "TRAVEL_DISRUPT":
-    sprites = [fetch_fluent_3d_icon("plane", 178), fetch_fluent_3d_icon("prohibited", 150), fetch_fluent_3d_icon("face_weary", 150)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("plane", 178), fetch_fluent_3d_icon("prohibited", 150), fetch_fluent_3d_icon("face_weary", 148)], 298, 226, "STALL_RECOIL"
   elif key == "MARITIME_CRISIS":
-    sprites = [fetch_fluent_3d_icon("ship", 180), fetch_fluent_3d_icon("sos", 150), fetch_fluent_3d_icon("face_anxious", 150)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("ship", 180), fetch_fluent_3d_icon("sos", 150), fetch_fluent_3d_icon("face_anxious", 148)], 298, 226, "WAVE_PITCH_RADAR"
   elif key == "SPORTS_COLLAPSE":
-    sprites = [fetch_fluent_3d_icon("cricket", 184), fetch_fluent_3d_icon("face_scream", 164)]
-    cw, ch = 282, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("cricket", 182), fetch_fluent_3d_icon("face_scream", 164)], 280, 222, "COLLAPSE_SHOCK"
   elif key == "SPORTS_WIN":
-    sprites = [fetch_fluent_3d_icon("trophy", 184), fetch_fluent_3d_icon("fire", 148), fetch_fluent_3d_icon("face_party", 152)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("trophy", 182), fetch_fluent_3d_icon("fire", 148), fetch_fluent_3d_icon("face_party", 152)], 298, 226, "CONFETTI_FOUNTAIN"
+  elif key == "SPORTS_RACKET":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("badminton", 182), fetch_fluent_3d_icon("trophy", 148), fetch_fluent_3d_icon("face_party", 150)], 298, 226, "PARABOLIC_SMASH_TRAIL"
+  elif key == "SPORTS_FOOTBALL":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("soccer_ball", 174), fetch_fluent_3d_icon("fire", 150), fetch_fluent_3d_icon("face_party", 150)], 298, 226, "PARABOLIC_SMASH_TRAIL"
+  elif key == "SPACE_COSMOS":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("rocket", 180), fetch_fluent_3d_icon("ringed_planet", 162), fetch_fluent_3d_icon("face_star", 144)], 300, 230, "ORBIT_SLINGSHOT"
+  elif key == "GAMING_MUSIC":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("video_game", 178), fetch_fluent_3d_icon("headphone", 156), fetch_fluent_3d_icon("face_mindblown", 148)], 300, 228, "BASS_BOUNCE_EQ"
+  elif key == "PHONE_TECH_HACK":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("battery", 174), fetch_fluent_3d_icon("mobile_phone", 156), fetch_fluent_3d_icon("face_cool", 144)], 300, 228, "CHARGE_SURGE"
   elif key == "TECH_AI":
-    sprites = [fetch_fluent_3d_icon("robot", 178), fetch_fluent_3d_icon("bolt", 150), fetch_fluent_3d_icon("face_mindblown", 152)]
-    cw, ch = 300, 228
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("robot", 178), fetch_fluent_3d_icon("bolt", 150), fetch_fluent_3d_icon("face_mindblown", 150)], 298, 226, "CHARGE_SURGE"
+  elif key == "FANTASY_CHAOS":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("crossed_swords", 176), fetch_fluent_3d_icon("crystal_ball", 158), fetch_fluent_3d_icon("face_mindblown", 146)], 298, 228, "PORTAL_SWIRL"
+  elif key == "INDIE_CINEMA":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("clapper_board", 180), fetch_fluent_3d_icon("star", 144), fetch_fluent_3d_icon("face_tears", 150)], 298, 226, "SPOTLIGHT_CLAP"
+  elif key == "OTT_CINEMA":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("popcorn", 178), fetch_fluent_3d_icon("star", 146), fetch_fluent_3d_icon("face_star", 152)], 298, 226, "SPOTLIGHT_CLAP"
+  elif key == "ASTROLOGY_RASHI":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("crystal_ball", 180), fetch_fluent_3d_icon("fest_crescent", 148), fetch_fluent_3d_icon("sparkles", 136)], 296, 226, "ZODIAC_ORBIT"
+  elif key == "HERBAL_REMEDY":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("hot_beverage", 180), fetch_fluent_3d_icon("herb", 146), fetch_fluent_3d_icon("face_relieved", 148)], 296, 226, "RISING_STEAM_WISPS"
+  elif key == "FOOD_CULINARY":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("pot_food", 182), fetch_fluent_3d_icon("sparkles", 128), fetch_fluent_3d_icon("face_yummy", 154)], 292, 224, "RISING_STEAM_WISPS"
   elif key == "WEATHER_COLD":
-    sprites = [fetch_fluent_3d_icon("face_cold", 180), fetch_fluent_3d_icon("snowflake", 162), fetch_fluent_3d_icon("snowflake", 64)]
-    cw, ch = 280, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("face_cold", 180), fetch_fluent_3d_icon("snowflake", 162), fetch_fluent_3d_icon("snowflake", 64)], 280, 224, "SHIVER_SNOWFALL"
   elif key == "WEATHER_RAIN":
-    sprites = [fetch_fluent_3d_icon("cloud_rain", 188), fetch_fluent_3d_icon("face_weary", 152)]
-    cw, ch = 278, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("cloud_rain", 188), fetch_fluent_3d_icon("face_weary", 152)], 278, 224, "TWIN_BANTER_PINGPONG"
   elif key == "WEATHER_HOT":
-    sprites = [fetch_fluent_3d_icon("face_hot", 180), fetch_fluent_3d_icon("sun", 162)]
-    cw, ch = 278, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("face_hot", 180), fetch_fluent_3d_icon("sun", 162)], 278, 224, "SHUTTER_FLASH_BURST"
   elif key == "TRAGEDY_SOLEMN":
-    sprites = [fetch_fluent_3d_icon("candle", 180), fetch_fluent_3d_icon("folded_hands", 160)]
-    cw, ch = 268, 222
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("candle", 180), fetch_fluent_3d_icon("folded_hands", 160)], 268, 222, "CANDLE_HALO"
     kin = "SERENE"
   elif key == "CHEEKY_SNUB":
-    sprites = [fetch_fluent_3d_icon("face_winking_tongue", 182), fetch_fluent_3d_icon("face_smirk", 152)]
-    cw, ch = 274, 218
-  elif key == "FOOD_CULINARY":
-    sprites = [fetch_fluent_3d_icon("pot_food", 182), fetch_fluent_3d_icon("face_yummy", 158)]
-    cw, ch = 278, 222
-  elif key == "OTT_CINEMA":
-    sprites = [fetch_fluent_3d_icon("popcorn", 178), fetch_fluent_3d_icon("star", 146), fetch_fluent_3d_icon("face_star", 154)]
-    cw, ch = 300, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("face_winking_tongue", 182), fetch_fluent_3d_icon("face_smirk", 154)], 274, 218, "TWIN_BANTER_PINGPONG"
+  elif key == "SELFIE_CAMERA":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("camera_flash", 182), fetch_fluent_3d_icon("sparkles", 146), fetch_fluent_3d_icon("face_star", 150)], 296, 224, "SHUTTER_FLASH_BURST"
+  elif key == "FASHION_STYLE":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("dress", 180), fetch_fluent_3d_icon("gem", 146), fetch_fluent_3d_icon("face_love", 150)], 296, 224, "SHUTTER_FLASH_BURST"
+  elif key == "TRAVEL_ESCAPE":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("luggage", 174), fetch_fluent_3d_icon("train", 162), fetch_fluent_3d_icon("face_cool", 146)], 298, 226, "PARABOLIC_SMASH_TRAIL"
+  elif key == "HERO_TRIUMPH":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("crown", 176), fetch_fluent_3d_icon("trophy", 158), fetch_fluent_3d_icon("face_party", 152)], 298, 226, "CONFETTI_FOUNTAIN"
   elif key == "BEAUTY_GLOW":
-    sprites = [fetch_fluent_3d_icon("sparkles", 184), fetch_fluent_3d_icon("face_love", 158)]
-    cw, ch = 278, 222
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("sparkles", 184), fetch_fluent_3d_icon("face_love", 158)], 278, 222, "TWIN_BANTER_PINGPONG"
   else:
-    sprites = [fetch_fluent_3d_icon("warning", 180), fetch_fluent_3d_icon("excl_red", 160), fetch_fluent_3d_icon("face_shocked", 150)]
-    cw, ch = 296, 224
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("warning", 180), fetch_fluent_3d_icon("excl_red", 160), fetch_fluent_3d_icon("face_shocked", 150)], 296, 224, "STROBE_BEACON"
 
-  spots = find_safe_icon_spots(bg_rgb, forbidden_boxes, icon_w=cw, icon_h=ch, count=1, seed=seed, face_boxes=face_boxes)
-  anchor = spots[0] if spots else None
-  return {"preset": key, "kinetic": kin, "sprites": sprites, "anchor": anchor, "w": cw, "h": ch}
+  if motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
+    choreo = str(motion_override).upper()
+
+  spots = find_safe_icon_spots(
+      bg_rgb, forbidden_boxes, icon_w=cw, icon_h=ch, count=1, seed=seed,
+      face_boxes=face_boxes, vision_layout=vision_layout,
+  )
+  if not spots:
+    spots = find_safe_icon_spots(
+        bg_rgb, face_boxes or [], icon_w=cw, icon_h=ch, count=1, seed=seed + 19,
+        face_boxes=face_boxes, vision_layout=vision_layout, relax_props=True,
+    )
+  anchor = spots[0] if spots else (36, 1080)
+  return {"preset": key, "kinetic": kin, "choreography": choreo, "sprites": sprites, "anchor": anchor, "w": cw, "h": ch}
 
 
 def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, alpha_scale: float = 1.0) -> None:
@@ -1000,33 +1613,151 @@ def _transform_sprite(sp: Image.Image, sx: float, sy: float, angle: float = 0.0)
   return out
 
 
+_PRISM_2050_PALETTE = (
+    (64, 232, 255),   # Electric Cyan
+    (255, 86, 178),   # Hyper Magenta
+    (255, 218, 68),   # Solar Gold
+    (96, 252, 168),   # Neon Mint
+    (184, 118, 255),  # Vivid Violet
+)
+
+
 def _draw_ring_burst(frame_rgba: Image.Image, cx: int, cy: int, prog: float, rgb: tuple[int, int, int], max_r: int = 120, alpha_01: float = 1.0):
+  """Dual-tone 2050 glowing neon shockwave ring using fast localized crop blur."""
   p = prog % 1.0
-  r = max(8, int(22 + (max_r - 22) * p))
-  a = int(165 * (1.0 - p) * alpha_01)
-  if a <= 4:
+  r = max(10, int(22 + (max_r - 22) * p))
+  a = int(195 * (1.0 - p) * alpha_01)
+  if a <= 6:
     return
-  ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
-  ImageDraw.Draw(ov).ellipse([cx - r, cy - r, cx + r, cy + r], outline=(*rgb, a), width=max(2, int(6 * (1.0 - p))))
-  frame_rgba.alpha_composite(ov)
+  pad = r + 24
+  box_s = pad * 2
+  # Outer neon bloom on compact local tile (15x faster than full-canvas blur!)
+  glow = Image.new("RGBA", (box_s, box_s), (0, 0, 0, 0))
+  gd = ImageDraw.Draw(glow)
+  w_outer = max(4, int(12 * (1.0 - p)))
+  gd.ellipse([pad - r, pad - r, pad + r, pad + r], outline=(*rgb, int(a * 0.85)), width=w_outer)
+  r2 = max(6, int(r * 0.78))
+  comp_c = (min(255, 255 - rgb[0] // 2 + 80), min(255, rgb[2] // 2 + 120), min(255, rgb[1] // 2 + 120))
+  gd.ellipse([pad - r2, pad - r2, pad + r2, pad + r2], outline=(*comp_c, int(a * 0.55)), width=max(2, w_outer // 2))
+  glow = glow.filter(ImageFilter.GaussianBlur(6))
+  # Razor-sharp luminous core ring
+  cd = ImageDraw.Draw(glow)
+  cd.ellipse([pad - r, pad - r, pad + r, pad + r], outline=(255, 252, 245, int(a * 0.90)), width=max(2, int(3 * (1.0 - p))))
+  _paste_with_alpha(frame_rgba, glow, cx - pad, cy - pad, 1.0)
 
 
 def _draw_sparkle_particles(frame_rgba: Image.Image, cx: int, cy: int, t_c: float, rgb: tuple[int, int, int], count: int = 7, alpha_01: float = 1.0):
-  ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
-  d = ImageDraw.Draw(ov)
+  """Prismatic multi-hue 2050 4-point sparkles drawn on a fast compact local tile."""
+  half = 185
+  tile = Image.new("RGBA", (half * 2, half * 2), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
   for pi in range(count):
     ang = (pi / float(count)) * 2.0 * math.pi + t_c * 2.4
-    p_loc = (t_c * 2.6 + pi * 0.19) % 1.0
-    dist = 34 + 108 * p_loc
-    px = int(cx + math.cos(ang) * dist)
-    py = int(cy + math.sin(ang) * dist - 28 * p_loc)
-    rad = max(2, int(11 * math.sin(math.pi * p_loc)))
-    pa = int(230 * math.sin(math.pi * p_loc) * alpha_01)
-    if pa > 8:
-      star = [(px, py - rad), (px + rad // 3, py - rad // 3), (px + rad, py), (px + rad // 3, py + rad // 3),
-              (px, py + rad), (px - rad // 3, py + rad // 3), (px - rad, py), (px - rad // 3, py - rad // 3)]
-      d.polygon(star, fill=(*rgb, pa))
-  frame_rgba.alpha_composite(ov)
+    p_loc = (t_c * 2.5 + pi * 0.19) % 1.0
+    dist = 36 + 116 * p_loc
+    px = int(half + math.cos(ang) * dist)
+    py = int(half + math.sin(ang) * dist - 26 * p_loc)
+    rad = max(3, int(13 * math.sin(math.pi * p_loc)))
+    pa = int(240 * math.sin(math.pi * p_loc) * alpha_01)
+    if pa <= 8:
+      continue
+    col = rgb if (pi % 3 == 0) else _PRISM_2050_PALETTE[(pi + int(t_c * 4)) % len(_PRISM_2050_PALETTE)]
+    hr = rad + 4
+    d.ellipse([px - hr, py - hr, px + hr, py + hr], fill=(*col, int(pa * 0.35)))
+    star = [(px, py - rad), (px + rad // 3, py - rad // 3), (px + rad, py), (px + rad // 3, py + rad // 3),
+            (px, py + rad), (px - rad // 3, py + rad // 3), (px - rad, py), (px - rad // 3, py - rad // 3)]
+    d.polygon(star, fill=(*col, pa))
+    cr = max(2, rad // 2)
+    core = [(px, py - cr), (px + cr // 3, py - cr // 3), (px + cr, py), (px + cr // 3, py + cr // 3),
+            (px, py + cr), (px - cr // 3, py + cr // 3), (px - cr, py), (px - cr // 3, py - cr // 3)]
+    d.polygon(core, fill=(255, 255, 252, int(pa * 0.92)))
+  _paste_with_alpha(frame_rgba, tile, cx - half, cy - half, 1.0)
+
+
+def _draw_cluster_neon_backlight(frame_rgba: Image.Image, cx: int, cy: int, t_c: float, preset_key: str, alpha_01: float = 1.0):
+  """Cached dual-tone ambient neon backlight (computes GaussianBlur ONCE per preset instead of per frame!)."""
+  if preset_key == "TRAGEDY_SOLEMN" or alpha_01 <= 0.05:
+    return
+  cache_k = (f"backlight_{preset_key}", 320)
+  base_glow = _ICON_MEM_CACHE.get(cache_k)
+  if base_glow is None:
+    palette_by_key = {
+        "PROFIT": ((38, 245, 148), (255, 218, 72)),
+        "LOSS": ((255, 58, 96), (255, 142, 54)),
+        "BORDER_MILITARY": ((255, 48, 78), (52, 148, 255)),
+        "COURT_BAN_LEGAL": ((255, 62, 92), (255, 208, 74)),
+        "SPACE_COSMOS": ((68, 224, 255), (174, 96, 255)),
+        "GAMING_MUSIC": ((188, 78, 255), (56, 236, 255)),
+        "FANTASY_CHAOS": ((212, 82, 255), (255, 198, 68)),
+        "PHONE_TECH_HACK": ((48, 242, 212), (76, 152, 255)),
+        "TECH_AI": ((56, 228, 255), (156, 102, 255)),
+        "BEAUTY_GLOW": ((255, 96, 178), (255, 216, 118)),
+        "FASHION_STYLE": ((255, 78, 162), (186, 112, 255)),
+        "SELFIE_CAMERA": ((255, 198, 82), (255, 96, 172)),
+        "ASTROLOGY_RASHI": ((176, 102, 255), (255, 212, 68)),
+        "WEATHER_COLD": ((72, 224, 255), (146, 184, 255)),
+        "FOOD_CULINARY": ((255, 156, 56), (255, 222, 88)),
+        "HERBAL_REMEDY": ((82, 236, 156), (255, 216, 108)),
+    }
+    c1, c2 = palette_by_key.get(preset_key, ((64, 224, 255), (255, 96, 178)))
+    box_s, mid, rad = 320, 160, 116
+    ov = Image.new("RGBA", (box_s, box_s), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    od.ellipse([mid - rad - 18, mid - rad + 8, mid + rad - 18, mid + rad + 8], fill=(*c1, 66))
+    od.ellipse([mid - int(rad * 0.85) + 24, mid - int(rad * 0.85) - 10, mid + int(rad * 0.85) + 24, mid + int(rad * 0.85) - 10], fill=(*c2, 54))
+    base_glow = ov.filter(ImageFilter.GaussianBlur(28))
+    _ICON_MEM_CACHE[cache_k] = base_glow
+  pulse = 0.72 + 0.28 * math.sin(t_c * 9.0)
+  _paste_with_alpha(frame_rgba, base_glow, cx - 160, cy - 160, alpha_scale=pulse * alpha_01)
+
+
+def _draw_confetti_fountain(frame_rgba: Image.Image, cx: int, cy: int, t_c: float, alpha_01: float = 1.0):
+  cols = [(255, 214, 56), (255, 82, 138), (68, 224, 255), (104, 244, 148), (192, 128, 255)]
+  half_x, half_y = 175, 220
+  tile = Image.new("RGBA", (half_x * 2, half_y * 2), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
+  for ci in range(14):
+    p = (t_c * 1.9 + ci * 0.09) % 1.0
+    px = int(half_x + math.cos(ci * 1.7) * 145.0 * p)
+    py = int(half_y + (-185.0 - (ci % 4) * 28.0) * p + 220.0 * (p ** 2))
+    ca = int(235 * math.sin(math.pi * p) * alpha_01)
+    if ca > 8:
+      wr, hr = (12, 6) if (ci % 2 == 0) else (8, 12)
+      d.rounded_rectangle([px - wr // 2, py - hr // 2, px + wr // 2, py + hr // 2], radius=2, fill=(*cols[ci % len(cols)], ca))
+  _paste_with_alpha(frame_rgba, tile, cx - half_x, cy - half_y, 1.0)
+
+
+def _draw_steam_wisps(frame_rgba: Image.Image, cx: int, cy: int, t_c: float, alpha_01: float = 1.0):
+  w_t, h_t = 180, 220
+  tile = Image.new("RGBA", (w_t, h_t), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
+  for wi in range(3):
+    p = (t_c * 1.6 + wi * 0.33) % 1.0
+    pts = [
+        (w_t // 2 + (wi - 1) * 26 + int(16 * math.sin((k / 9.0) * 5.0 + t_c * 10.0 + wi)),
+         h_t - 12 - int(18 + 115 * p + (k / 9.0) * 52))
+        for k in range(10)
+    ]
+    wa = int(125 * math.sin(math.pi * p) * alpha_01)
+    if wa > 6:
+      d.line(pts, fill=(242, 248, 255, wa), width=7, joint="curve")
+  _paste_with_alpha(frame_rgba, tile.filter(ImageFilter.GaussianBlur(4)), cx - w_t // 2, cy - h_t + 12, 1.0)
+
+
+def _draw_starburst_flash(frame_rgba: Image.Image, cx: int, cy: int, prog: float, rgb: tuple[int, int, int], alpha_01: float = 1.0):
+  p = prog % 1.0
+  flash = math.sin(math.pi * min(1.0, p / 0.35)) if p < 0.35 else 0.0
+  if flash <= 0.04:
+    return
+  rad, fa = int(35 + 95 * flash), int(210 * flash * alpha_01)
+  half = rad + 20
+  tile = Image.new("RGBA", (half * 2, half * 2), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
+  for ai in range(8):
+    ang = ai * (math.pi / 4.0)
+    d.line([(half, half), (half + math.cos(ang) * rad, half + math.sin(ang) * rad)], fill=(*rgb, fa), width=5)
+  d.ellipse([half - 24, half - 24, half + 24, half + 24], fill=(255, 255, 248, fa))
+  _paste_with_alpha(frame_rgba, tile.filter(ImageFilter.GaussianBlur(3)), cx - half, cy - half, 1.0)
 
 
 def composite_3d_preset_on_frame(
@@ -1035,13 +1766,14 @@ def composite_3d_preset_on_frame(
     t_norm: float,
     alpha_01: float = 1.0,
 ) -> None:
-  """10x Kinetic 3D Emoticon Choreography (elastic squash/stretch, particles, beacon flares, shockwaves)."""
+  """12 Dynamic 24fps Kinetic 3D Physics Choreographies (strictly behind text & face-safe)."""
   if not assets or alpha_01 <= 0.02:
     return
   t_c = max(0.0, min(1.0, float(t_norm)))
   key = assets.get("preset", "")
+  choreo = str(assets.get("choreography") or "").upper()
   kin = assets.get("kinetic", "MAX_10X")
-  amp = 0.45 if kin == "SERENE" else (0.75 if kin == "DYNAMIC" else 1.0)
+  amp = 0.45 if kin == "SERENE" else (0.78 if kin == "DYNAMIC" else 1.0)
 
   if key == "ANGER_QUESTIONS":
     for idx, it in enumerate(assets.get("scatter_items") or []):
@@ -1076,6 +1808,127 @@ def composite_3d_preset_on_frame(
   ax, ay = anchor
   beat_phase = t_c * 3.0
   sx_e, sy_e = _spring_squash_scale(t_c)
+  _draw_cluster_neon_backlight(frame_rgba, ax + assets.get("w", 280) // 2, ay + assets.get("h", 220) // 2, t_c, key, alpha_01)
+
+  if choreo == "ORBIT_SLINGSHOT" and len(sprites) >= 3:
+    rocket, planet, face = sprites[:3]
+    orb_a = t_c * 3.0 * math.pi
+    rk_p = (t_c * 1.8) % 1.0
+    rk_x, rk_y = ax - 24 + int(175 * rk_p), ay + 122 - int(118 * rk_p)
+    _draw_sparkle_particles(frame_rgba, rk_x + 48, rk_y + 115, t_c, (112, 224, 255), 8, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(planet, sx_e, sy_e, 14.0 * math.sin(orb_a)), ax + 112 + int(42 * math.cos(orb_a)), ay + 48 + int(22 * math.sin(orb_a)), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(rocket, sx_e, sy_e, -12.0 + 8.0 * math.sin(t_c * 18.0)), rk_x, rk_y, alpha_01 * (math.sin(math.pi * rk_p) ** 0.35))
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax + 104, ay + 82, alpha_01)
+    return
+
+  if choreo == "BASS_BOUNCE_EQ" and len(sprites) >= 3:
+    s0, s1, face = sprites[:3]
+    cyc = (beat_phase * 1.5) % 1.0
+    thump = math.sin(min(1.0, cyc / 0.22) * math.pi) if cyc < 0.22 else (0.75 * math.sin(min(1.0, (cyc - 0.26) / 0.20) * math.pi) if 0.26 <= cyc < 0.46 else 0.0)
+    _draw_ring_burst(frame_rgba, ax + 145, ay + 105, beat_phase * 1.5, (164, 96, 255), 140, alpha_01)
+    _draw_ring_burst(frame_rgba, ax + 145, ay + 105, beat_phase * 1.5 + 0.35, (64, 224, 255), 115, alpha_01 * 0.85)
+    _paste_with_alpha(frame_rgba, _transform_sprite(s0, sx_e * (1.0 + 0.22 * thump), sy_e * (1.0 - 0.14 * thump), 12.0 * math.sin(beat_phase * 2 * math.pi)), ax, ay + 10 - int(20 * thump), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(s1, sx_e * (1.0 + 0.18 * thump), sy_e * (1.0 + 0.18 * thump), -14.0 * thump), ax + 118, ay - 6 - int(14 * thump), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e * (1.0 + 0.10 * thump), sy_e * (1.0 + 0.10 * thump), 0.0), ax + 82, ay + 78 - int(10 * thump), alpha_01)
+    return
+
+  if choreo == "CHARGE_SURGE" and len(sprites) >= 3:
+    p0, p1, p2 = sprites[0], sprites[1], sprites[-1]
+    surge = abs(math.sin(beat_phase * math.pi * 1.3))
+    _draw_ring_burst(frame_rgba, ax + 142, ay + 102, t_c * 3.8, (72, 238, 255), 130, alpha_01)
+    _draw_sparkle_particles(frame_rgba, ax + 142, ay + 95, t_c, (124, 255, 198), 8, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p0, sx_e * (0.96 + 0.18 * surge), sy_e * (0.96 + 0.18 * surge), 8.0 * math.sin(t_c * 24.0)), ax, ay + 14 - int(18 * surge), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p1, sx_e, sy_e, -14.0 * math.sin(t_c * 20.0)), ax + 118, ay - 4 - int(14 * surge), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p2, sx_e, sy_e, 6.0 * math.sin(beat_phase * 2 * math.pi)), ax + 88, ay + 76, alpha_01)
+    return
+
+  if choreo == "PORTAL_SWIRL" and len(sprites) >= 3:
+    swords, orb, face = sprites[:3]
+    swirl_a = t_c * 2.8 * math.pi
+    _draw_ring_burst(frame_rgba, ax + 145, ay + 105, t_c * 3.2, (192, 92, 255), 145, alpha_01)
+    _draw_ring_burst(frame_rgba, ax + 145, ay + 105, t_c * 3.2 + 0.5, (255, 206, 86), 115, alpha_01)
+    _draw_sparkle_particles(frame_rgba, ax + 145, ay + 105, t_c, (226, 152, 255), 9, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(orb, sx_e * (1.0 + 0.12 * math.sin(swirl_a)), sy_e * (1.0 + 0.12 * math.sin(swirl_a)), 0.0), ax + 110, ay + 6, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(swords, sx_e, sy_e, 24.0 * math.sin(swirl_a)), ax + int(18 * math.cos(swirl_a)), ay + 18 + int(18 * math.sin(swirl_a)), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e, sy_e, -10.0 * math.sin(swirl_a)), ax + 82, ay + 78, alpha_01)
+    return
+
+  if choreo == "SPOTLIGHT_CLAP" and len(sprites) >= 3:
+    hero, star, face = sprites[:3]
+    cyc = beat_phase % 1.0
+    clap_ang = -24.0 * math.sin(min(1.0, cyc / 0.25) * math.pi) if cyc < 0.25 else 0.0
+    _draw_starburst_flash(frame_rgba, ax + 195, ay + 55, beat_phase, (255, 224, 112), alpha_01 * 0.85)
+    _draw_sparkle_particles(frame_rgba, ax + 145, ay + 95, t_c, (255, 226, 128), 7, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(hero, sx_e, sy_e, clap_ang), ax, ay + 14 - int(18 * abs(math.sin(cyc * math.pi))), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(star, sx_e, sy_e, t_c * 180.0), ax + 124, ay - 8, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e, sy_e, 8.0 * math.sin(beat_phase * 2 * math.pi)), ax + 90, ay + 76, alpha_01)
+    return
+
+  if choreo == "ZODIAC_ORBIT" and len(sprites) >= 3:
+    orb, moon, spk = sprites[:3]
+    ang = t_c * 2.4 * math.pi
+    _draw_ring_burst(frame_rgba, ax + 115, ay + 105, t_c * 2.0, (252, 206, 78), 135, alpha_01 * 0.8)
+    _draw_sparkle_particles(frame_rgba, ax + 115, ay + 105, t_c, (255, 228, 128), 8, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(orb, sx_e * (1.0 + 0.08 * math.sin(ang)), sy_e * (1.0 + 0.08 * math.sin(ang)), 0.0), ax + 24, ay + 24, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(moon, sx_e, sy_e, 14.0 * math.sin(ang)), ax + 88 + int(68 * math.cos(ang)), ay + 48 + int(42 * math.sin(ang)), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(spk, sx_e, sy_e, -18.0 * math.cos(ang)), ax + 88 - int(62 * math.cos(ang)), ay + 48 - int(38 * math.sin(ang)), alpha_01)
+    return
+
+  if choreo == "RISING_STEAM_WISPS" and len(sprites) >= 3:
+    vessel, accent_p, face = sprites[:3]
+    bob = int(12 * math.sin(beat_phase * 2.0 * math.pi))
+    _draw_steam_wisps(frame_rgba, ax + 92, ay + 36, t_c, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(vessel, sx_e, sy_e, 6.0 * math.sin(beat_phase * math.pi)), ax, ay + 28 + bob // 2, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(accent_p, sx_e, sy_e, -14.0 * math.sin(beat_phase * 2 * math.pi)), ax + 124, ay - 6 - bob // 2, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax + 96, ay + 74 - bob // 2, alpha_01)
+    return
+
+  if choreo == "PARABOLIC_SMASH_TRAIL" and len(sprites) >= 3:
+    ball, sub, face = sprites[:3]
+    cyc = beat_phase % 1.0
+    for gi in (3, 2, 1):
+      gp = max(0.0, cyc - gi * 0.055)
+      arc_h = 4.0 * gp * (1.0 - gp)
+      _paste_with_alpha(frame_rgba, _transform_sprite(ball, 0.85, 0.85, gp * 260.0), ax - 18 + int(85 * gp), ay + 76 - int(96 * arc_h), alpha_01 * (0.28 / gi))
+    arc_cur = 4.0 * cyc * (1.0 - cyc)
+    bx, by = ax - 18 + int(85 * cyc), ay + 76 - int(96 * arc_cur)
+    land_sq = 1.18 if (cyc < 0.08 or cyc > 0.92) else 1.0
+    if cyc < 0.15:
+      _draw_ring_burst(frame_rgba, bx + 85, by + 110, cyc / 0.15, (255, 214, 72), 115, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sub, sx_e, sy_e, 10.0 * math.sin(beat_phase * 2 * math.pi)), ax + 122, ay - 6, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(ball, sx_e * land_sq, sy_e / land_sq, cyc * 260.0), bx, by, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(face, sx_e, sy_e, -8.0 * math.sin(beat_phase * math.pi)), ax + 98, ay + 82 - int(16 * arc_cur), alpha_01)
+    return
+
+  if choreo == "SHUTTER_FLASH_BURST" and len(sprites) >= 2:
+    s0, s1 = sprites[0], sprites[1]
+    s2 = sprites[2] if len(sprites) >= 3 else None
+    _draw_starburst_flash(frame_rgba, ax + 108, ay + 68, beat_phase, (255, 248, 210), alpha_01)
+    _draw_sparkle_particles(frame_rgba, ax + 140, ay + 100, t_c, (255, 224, 128), 8, alpha_01)
+    hop = abs(math.sin(beat_phase * math.pi))
+    _paste_with_alpha(frame_rgba, _transform_sprite(s0, sx_e * (0.96 + 0.14 * hop), sy_e * (0.96 + 0.14 * hop), -10.0 * hop), ax, ay + 12 - int(16 * hop), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(s1, sx_e, sy_e, 18.0 * math.sin(beat_phase * 2 * math.pi)), ax + 122, ay - 4, alpha_01)
+    if s2 is not None:
+      _paste_with_alpha(frame_rgba, _transform_sprite(s2, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax + 92, ay + 78 - int(12 * hop), alpha_01)
+    return
+
+  if choreo == "CONFETTI_FOUNTAIN" and len(sprites) >= 3:
+    p0, p1, p2 = sprites[:3]
+    hop = abs(math.sin(beat_phase * math.pi))
+    _draw_confetti_fountain(frame_rgba, ax + 145, ay + 105, t_c, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p0, sx_e * (0.96 + 0.18 * hop), sy_e * (0.96 + 0.18 * hop), 10.0 * math.sin(beat_phase * 2 * math.pi)), ax, ay + 14 - int(28 * hop), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p1, sx_e, sy_e, -16.0 * math.sin(beat_phase * 2 * math.pi)), ax + 122, ay - 6 - int(18 * hop), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(p2, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax + 90, ay + 76 - int(14 * hop), alpha_01)
+    return
+
+  if choreo == "TWIN_BANTER_PINGPONG" and len(sprites) >= 2:
+    s0, s1 = sprites[0], sprites[1]
+    turn0, turn1 = max(0.0, math.sin(beat_phase * math.pi)), max(0.0, -math.sin(beat_phase * math.pi))
+    if key in ("BEAUTY_GLOW", "CHEEKY_SNUB"):
+      _draw_sparkle_particles(frame_rgba, ax + 135, ay + 100, t_c, (255, 224, 158), 6, alpha_01 * 0.85)
+    _paste_with_alpha(frame_rgba, _transform_sprite(s0, sx_e * (0.96 + 0.18 * turn0), sy_e * (0.96 + 0.18 * turn0), 14.0 * turn0), ax + int(14 * turn0), ay + 18 - int(24 * turn0), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(s1, sx_e * (0.96 + 0.18 * turn1), sy_e * (0.96 + 0.18 * turn1), -14.0 * turn1), ax + 104 - int(14 * turn1), ay + 34 - int(24 * turn1), alpha_01)
+    return
 
   if key == "MONEY_IDEA":
     c0, c1, c2, face, bulb = sprites[:5]
@@ -1218,11 +2071,13 @@ def composite_3d_preset_on_frame(
   elif key == "TRAGEDY_SOLEMN":
     candle, hands = sprites[:2]
     flicker = 0.96 + 0.06 * math.sin(t_c * 14.0)
-    # Warm gentle candle glow halo (serene, respectful)
-    ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
-    hr = int(68 * flicker)
-    ImageDraw.Draw(ov).ellipse([ax + 90 - hr, ay + 55 - hr, ax + 90 + hr, ay + 55 + hr], fill=(255, 206, 118, int(52 * alpha_01)))
-    frame_rgba.alpha_composite(ov.filter(ImageFilter.GaussianBlur(18)))
+    halo_base = _ICON_MEM_CACHE.get(("solemn_candle_halo", 240))
+    if halo_base is None:
+      ht = Image.new("RGBA", (240, 240), (0, 0, 0, 0))
+      ImageDraw.Draw(ht).ellipse([52, 52, 188, 188], fill=(255, 206, 118, 62))
+      halo_base = ht.filter(ImageFilter.GaussianBlur(18))
+      _ICON_MEM_CACHE[("solemn_candle_halo", 240)] = halo_base
+    _paste_with_alpha(frame_rgba, halo_base, ax + 90 - 120, ay + 55 - 120, alpha_scale=flicker * alpha_01)
     _paste_with_alpha(frame_rgba, _transform_sprite(candle, flicker, flicker, 0.0), ax + 6, ay + 10, alpha_01)
     _paste_with_alpha(frame_rgba, hands, ax + 102, ay + 36, alpha_01)
 
@@ -1346,7 +2201,7 @@ def render_waving_indian_flag_3d(size: int = 230) -> Image.Image:
         arr[yy, xx, 2] = int(min(255, base[2] * shade))
         arr[yy, xx, 3] = 255
 
-  img = Image.fromarray(arr, mode="RGBA")
+  img = Image.fromarray(arr)
   d = ImageDraw.Draw(img)
   # Crisp Ashoka Chakra in center white band
   cx = pad + w // 2
@@ -1368,6 +2223,30 @@ def render_waving_indian_flag_3d(size: int = 230) -> Image.Image:
   return out
 
 
+def _pick_open_sky_corridor_y(
+    face_boxes: list[tuple[int, int, int, int]],
+    forbidden_boxes: list[tuple[int, int, int, int]],
+    band_h: int = 165,
+) -> int:
+  """Finds the cleanest horizontal corridor (top headroom or lower foreground) for running reindeer, soaring kites & rockets."""
+  cands = (210, 260, 1140, 1190, 320, 1080)
+  best_y, best_pen = 225, 1e12
+  for y in cands:
+    band = (40, y, 930, y + band_h)
+    pen = 0.0
+    for fb in (face_boxes or []):
+      ov = _overlap_area(band, fb)
+      if ov > 0:
+        pen += 12000.0 + ov * 0.1
+    for hb in (forbidden_boxes or []):
+      ov = _overlap_area(band, hb)
+      if ov > 0:
+        pen += 300.0 + ov * 0.005
+    if pen < best_pen:
+      best_pen, best_y = pen, y
+  return best_y
+
+
 def build_festival_3d_scene(
     festival_key: str,
     bg_rgb: Image.Image,
@@ -1375,102 +2254,162 @@ def build_festival_3d_scene(
     face_boxes: Optional[list[tuple[int, int, int, int]]] = None,
     seed: int = 0,
     max_objects: int = 3,
+    vision_layout: Optional[dict] = None,
 ) -> dict:
-  """Builds 2-3 large (215-248px) animated 3D festival objects placed across distinct calm open pockets."""
+  """
+  Builds lively theatrical 3D festival props + dynamic moving sky-runners across all Indian & global occasions:
+  - Christmas: Dancing Santa, Swinging Twinkling Tree, Ringing Bell, Hopping Gift + Running Reindeer & Sleigh!
+  - Diwali: Flickering Diya, Bursting Rocket, Sparkling Fireworks!
+  - Durga Puja: Dancing Dhak Drum, Swinging Temple Bell, Swaying Hibiscus/Lotus!
+  - Holi: Pichkari Color Splash, Dancing Party Poppers, Rainbow Rings!
+  - New Year: Popping Champagne, Bursting Fireworks, Confetti Ball!
+  - Republic/Independence Day: Waving 3D Tricolor Flag + Flying Tricolor Ribbon Dash!
+  - Eid: Swinging Glowing Lantern, Crescent Moon, Twinkling Stars!
+  - Makar Sankranti: Soaring Kite across sky + Radiant Sun!
+  """
   fkey = str(festival_key or "").upper()
   if not fkey:
     return {}
 
+  runner_spec = None
   if fkey == "CHRISTMAS":
     specs = [
-        ("fest_santa", 232, "BOUNCE"),
-        ("fest_xmas_tree", 242, "SWAY"),
-        ("fest_bell", 210, "RING"),
-        ("fest_gift", 216, "HOP"),
+        ("fest_santa", 214, "DANCE_GROOVE"),
+        ("fest_xmas_tree", 224, "SWING_TREE_TWINKLE"),
+        ("fest_bell", 192, "PENDULUM_CLINK"),
+        ("fest_gift", 196, "HOP"),
+        ("fest_snowman", 204, "DANCE_GROOVE"),
     ]
+    runner_spec = ("GALLOP_DASH", "fest_deer", "fest_sled", 156, (255, 224, 112))
     particles = ("SNOW_GOLD", (255, 232, 148))
   elif fkey == "NEW_YEAR":
     specs = [
-        ("fest_popper", 232, "POP_BURST"),
-        ("fest_fireworks", 244, "PULSE_SPIN"),
-        ("sparkles", 212, "SWAY"),
+        ("fest_champagne", 216, "POP_BURST"),
+        ("fest_fireworks", 224, "ROCKET_BURST"),
+        ("fest_confetti_ball", 206, "DANCE_GROOVE"),
+        ("fest_popper", 208, "POP_BURST"),
     ]
+    runner_spec = ("ROCKET_STREAK", "fest_fireworks", "fest_sparkler", 150, (255, 214, 72))
     particles = ("CONFETTI", (255, 218, 86))
   elif fkey in ("REPUBLIC_DAY", "INDEPENDENCE_DAY", "GANDHI_JAYANTI"):
     specs = [
-        ("INDIA_FLAG", 246, "WAVE"),
-        ("sparkles", 206, "SWAY"),
-        ("fest_fireworks", 224, "PULSE_SPIN"),
+        ("INDIA_FLAG", 232, "WAVE"),
+        ("fest_drum", 204, "DANCE_GROOVE"),
+        ("fest_fireworks", 212, "ROCKET_BURST"),
     ]
+    runner_spec = ("TRICOLOR_FLYBY", "fest_balloon", "sparkles", 142, (255, 153, 51))
     particles = ("TRICOLOR", (255, 153, 51))
   elif fkey == "DURGA_PUJA":
     specs = [
-        ("fest_diya", 236, "GLOW_BOB"),
-        ("fest_hibiscus", 224, "SWAY"),
-        ("fest_bell", 216, "RING"),
+        ("fest_drum", 214, "DANCE_GROOVE"),
+        ("fest_diya", 216, "GLOW_BOB"),
+        ("fest_hibiscus", 206, "SWING_TREE_TWINKLE"),
+        ("fest_bell", 202, "PENDULUM_CLINK"),
     ]
+    runner_spec = ("PETAL_GLIDE", "fest_lotus", "fest_hibiscus", 140, (255, 192, 86))
     particles = ("EMBERS", (255, 198, 88))
   elif fkey == "DIWALI":
     specs = [
-        ("fest_diya", 238, "GLOW_BOB"),
-        ("fest_fireworks", 244, "PULSE_SPIN"),
-        ("sparkles", 214, "SWAY"),
+        ("fest_diya", 218, "GLOW_BOB"),
+        ("fest_firecracker", 212, "ROCKET_BURST"),
+        ("fest_fireworks", 224, "ROCKET_BURST"),
+        ("fest_sparkler", 204, "DANCE_GROOVE"),
     ]
+    runner_spec = ("ROCKET_STREAK", "fest_firecracker", "fest_sparkler", 148, (255, 196, 68))
     particles = ("EMBERS", (255, 214, 92))
   elif fkey == "HOLI":
     specs = [
-        ("fest_palette", 230, "SWAY"),
-        ("face_party", 226, "BOUNCE"),
-        ("fest_popper", 222, "POP_BURST"),
+        ("fest_water_pistol", 212, "HOLI_SPLASH_ARC"),
+        ("fest_palette", 210, "DANCE_GROOVE"),
+        ("fest_popper", 206, "POP_BURST"),
+        ("fest_dancer", 210, "DANCE_GROOVE"),
     ]
+    runner_spec = ("HOLI_SPLASH_DASH", "fest_water_pistol", "fest_confetti_ball", 146, (255, 76, 178))
     particles = ("HOLI_RINGS", (248, 72, 168))
   elif fkey == "EID":
     specs = [
-        ("fest_crescent", 232, "SWAY"),
-        ("fest_lantern", 234, "GLOW_BOB"),
-        ("sparkles", 210, "PULSE_SPIN"),
+        ("fest_lantern", 218, "SWING_LANTERN_GLOW"),
+        ("fest_crescent", 214, "GLOW_BOB"),
+        ("fest_mosque", 212, "GLOW_BOB"),
+        ("fest_glow_star", 198, "PULSE_SPIN"),
     ]
+    runner_spec = ("LANTERN_DRIFT", "fest_lantern", "fest_glow_star", 142, (255, 224, 128))
     particles = ("EMBERS", (255, 226, 134))
   elif fkey == "SARASWATI_PUJA":
     specs = [
-        ("fest_lotus", 232, "SWAY"),
-        ("fest_books", 224, "BOUNCE"),
-        ("fest_diya", 220, "GLOW_BOB"),
+        ("fest_lotus", 214, "SWING_TREE_TWINKLE"),
+        ("fest_music_notes", 206, "DANCE_GROOVE"),
+        ("fest_books", 208, "HOP"),
+        ("fest_diya", 204, "GLOW_BOB"),
     ]
+    runner_spec = ("PETAL_GLIDE", "fest_music_notes", "fest_sunflower", 138, (255, 218, 78))
     particles = ("EMBERS", (255, 224, 96))
   elif fkey == "MAKAR_SANKRANTI":
     specs = [
-        ("fest_kite", 238, "WAVE"),
-        ("sun", 222, "PULSE_SPIN"),
-        ("sparkles", 206, "SWAY"),
+        ("fest_kite", 220, "KITE_SOAR"),
+        ("sun", 208, "PULSE_SPIN"),
+        ("fest_drum", 202, "DANCE_GROOVE"),
     ]
+    runner_spec = ("KITE_SOAR_DASH", "fest_kite", "fest_glow_star", 154, (255, 206, 86))
     particles = ("CONFETTI", (255, 206, 86))
   else:
     specs = [
-        ("fest_diya", 232, "GLOW_BOB"),
-        ("fest_lotus", 224, "SWAY"),
-        ("sparkles", 210, "PULSE_SPIN"),
+        ("fest_diya", 214, "GLOW_BOB"),
+        ("fest_drum", 206, "DANCE_GROOVE"),
+        ("fest_lotus", 208, "SWING_TREE_TWINKLE"),
+        ("fest_sunflower", 202, "SWAY"),
     ]
+    runner_spec = ("PETAL_GLIDE", "fest_balloon", "sparkles", 138, (255, 218, 108))
     particles = ("EMBERS", (255, 218, 108))
 
   rng = random.Random(seed + 709)
   pool_specs = list(specs)
   rng.shuffle(pool_specs)
   chosen_specs = pool_specs[:max(1, min(3, max_objects))]
+
+  # Try normal size first, then graceful compact 172px fallback with relax_props=True so festive props always fit!
   spots = find_safe_icon_spots(
-      bg_rgb, forbidden_boxes, icon_w=236, icon_h=236,
+      bg_rgb, forbidden_boxes, icon_w=212, icon_h=212,
       count=len(chosen_specs), seed=seed + 911, face_boxes=face_boxes,
+      vision_layout=vision_layout,
   )
+  size_scale = 1.0
+  if not spots:
+    spots = find_safe_icon_spots(
+        bg_rgb, forbidden_boxes, icon_w=172, icon_h=172,
+        count=min(2, len(chosen_specs)), seed=seed + 977, face_boxes=face_boxes,
+        vision_layout=vision_layout, relax_props=True,
+    )
+    size_scale = 0.82
+
   objects = []
   for idx, (sx, sy) in enumerate(spots):
     ik, isz, motion = chosen_specs[idx]
-    im = render_waving_indian_flag_3d(isz) if ik == "INDIA_FLAG" else fetch_fluent_3d_icon(ik, isz)
-    objects.append({"img": im, "x": sx, "y": sy, "motion": motion, "phase": idx * 0.27})
+    use_sz = max(136, int(isz * size_scale))
+    im = render_waving_indian_flag_3d(use_sz) if ik == "INDIA_FLAG" else fetch_fluent_3d_icon(ik, use_sz)
+    objects.append({"img": im, "x": sx, "y": sy, "motion": motion, "phase": idx * 0.31})
+
+  # Build dynamic sky-runner (e.g. Running Reindeer + Sleigh, Soaring Kite, Shooting Diwali Rocket)
+  sky_runner = None
+  if runner_spec is not None:
+    r_mot, r_lead_k, r_trail_k, r_sz, r_col = runner_spec
+    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=160)
+    lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz)
+    trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz * 0.88)) if r_trail_k else None
+    sky_runner = {
+        "motion": r_mot,
+        "lead_img": lead_im,
+        "trail_img": trail_im,
+        "y": ry,
+        "color": r_col,
+        "dir": 1 if (seed % 2 == 0) else -1,
+    }
 
   sm_snow = fetch_fluent_3d_icon("snowflake", 56) if particles[0] == "SNOW_GOLD" else None
   return {
       "festival_key": fkey,
       "objects": objects,
+      "sky_runner": sky_runner,
       "particle_kind": particles[0],
       "particle_rgb": particles[1],
       "snow_sprite": sm_snow,
@@ -1483,7 +2422,7 @@ def composite_festival_3d_on_frame(
     t_norm: float,
     alpha_01: float = 1.0,
 ) -> None:
-  """Composites multiple large 3D festival objects & ambient particles (always behind text, face-safe)."""
+  """Composites theatrical animated 3D festival objects (dancing Santa, running reindeer, swinging twinkling tree, etc.)."""
   if not fest_scene or alpha_01 <= 0.02:
     return
   t_c = max(0.0, min(1.0, float(t_norm)))
@@ -1491,17 +2430,20 @@ def composite_festival_3d_on_frame(
   p_kind = fest_scene.get("particle_kind", "EMBERS")
   p_rgb = fest_scene.get("particle_rgb", (255, 224, 112))
 
-  # 1. Ambient festival particles across calm upper/edge pockets
+  # 1. Ambient festival particles across calm pockets
   if p_kind == "SNOW_GOLD":
     sm_fl = fest_scene.get("snow_sprite")
-    ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(ov)
+    bokeh_dot = _ICON_MEM_CACHE.get(("gold_bokeh_dot", 36))
+    if bokeh_dot is None:
+      bd_im = Image.new("RGBA", (36, 36), (0, 0, 0, 0))
+      ImageDraw.Draw(bd_im).ellipse([8, 8, 28, 28], fill=(255, 226, 134, 115))
+      bokeh_dot = bd_im.filter(ImageFilter.GaussianBlur(4))
+      _ICON_MEM_CACHE[("gold_bokeh_dot", 36)] = bokeh_dot
     for bi in range(8):
       bx = 70 + (bi * 124) % 860
       by = 250 + ((bi * 173 + int(t_c * 140)) % 960)
-      ba = int(95 * (0.45 + 0.55 * abs(math.sin(t_c * 9.0 + bi))) * alpha_01)
-      od.ellipse([bx - 10, by - 10, bx + 10, by + 10], fill=(255, 226, 134, ba))
-    frame_rgba.alpha_composite(ov.filter(ImageFilter.GaussianBlur(4)))
+      b_scale = (0.45 + 0.55 * abs(math.sin(t_c * 9.0 + bi))) * alpha_01
+      _paste_with_alpha(frame_rgba, bokeh_dot, bx - 18, by - 18, b_scale)
     if sm_fl is not None:
       for si in range(6):
         fp = (t_c * 1.35 + si * 0.19) % 1.0
@@ -1511,15 +2453,14 @@ def composite_festival_3d_on_frame(
         _paste_with_alpha(frame_rgba, fl_r, fx, fy, alpha_01 * 0.85 * math.sin(math.pi * fp))
   elif p_kind == "TRICOLOR":
     tri_cols = [(255, 153, 51), (255, 255, 255), (19, 136, 8)]
-    ov = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
-    od = ImageDraw.Draw(ov)
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
     for ci in range(12):
       fp = (t_c * 1.4 + ci * 0.11) % 1.0
       fx = 55 + ((ci * 83) % 860) + int(22 * math.sin(fp * 7.0 + ci))
       fy = 230 + int(960 * fp)
       ca = int(200 * math.sin(math.pi * fp) * alpha_01)
-      od.rounded_rectangle([fx, fy, fx + 14, fy + 7], radius=3, fill=(*tri_cols[ci % 3], ca))
-    frame_rgba.alpha_composite(ov)
+      if ca > 4:
+        od.rounded_rectangle([fx, fy, fx + 14, fy + 7], radius=3, fill=(*tri_cols[ci % 3], ca))
   elif p_kind == "HOLI_RINGS":
     holi_cols = [(248, 62, 164), (255, 212, 46), (42, 214, 248), (64, 226, 122)]
     for hi, obj in enumerate(fest_scene.get("objects") or []):
@@ -1544,43 +2485,165 @@ def composite_festival_3d_on_frame(
           alpha_01=alpha_01 * 0.85,
       )
 
-  # 2. Large animated 3D festival objects in their calm pockets
+  # 2. Dynamic Sky-Runner (Running Reindeer + Sleigh, Soaring Kite, Diwali Rocket, Holi Splash Dash!)
+  runner = fest_scene.get("sky_runner")
+  if runner is not None:
+    lead_im = runner["lead_img"]
+    trail_im = runner.get("trail_img")
+    r_mot = runner["motion"]
+    r_y = int(runner["y"])
+    r_col = runner["color"]
+    r_dir = int(runner.get("dir", 1))
+    # Flip sprite horizontally if running left->right so reindeer/rocket faces direction of travel
+    if r_dir > 0 and r_mot in ("GALLOP_DASH", "HOLI_SPLASH_DASH"):
+      lead_im = lead_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+      if trail_im is not None:
+        trail_im = trail_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+
+    prog_r = (t_c * 1.15) % 1.0
+    fade_r = math.sin(math.pi * prog_r) ** 0.35
+    x_span = 980
+    rx = int(-110 + x_span * prog_r) if r_dir > 0 else int(980 - x_span * prog_r)
+
+    if r_mot == "GALLOP_DASH":
+      # Bounding reindeer gallop arc + trailing Santa sleigh + glowing golden stardust trail
+      gallop = abs(math.sin(t_c * 16.0))
+      ry_cur = r_y - int(32 * gallop)
+      tilt = (-12.0 + 22.0 * gallop) * r_dir
+      _draw_sparkle_particles(frame_rgba, rx - r_dir * 75, ry_cur + 72, t_c, r_col, 7, alpha_01 * fade_r)
+      if trail_im is not None:
+        sleigh_bob = int(12 * math.sin(t_c * 14.0 - 0.8))
+        tr_t = _transform_sprite(trail_im, 1.0, 1.0, 6.0 * math.sin(t_c * 12.0))
+        _paste_with_alpha(frame_rgba, tr_t, rx - r_dir * 138, r_y + 12 + sleigh_bob, alpha_01 * fade_r * 0.96)
+      # Ghost speed afterimage behind galloping reindeer
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 0.92, 0.92, tilt * 0.7), rx - r_dir * 26, ry_cur + 8, alpha_01 * fade_r * 0.28)
+      ld_t = _transform_sprite(lead_im, 1.0 + 0.08 * gallop, 1.0 - 0.05 * gallop, tilt)
+      _paste_with_alpha(frame_rgba, ld_t, rx, ry_cur, alpha_01 * fade_r)
+    elif r_mot == "ROCKET_STREAK":
+      # Diagonal rocket streak rising & popping into a bright neon shockwave ring!
+      rk_x = int(140 + 680 * prog_r) if r_dir > 0 else int(820 - 680 * prog_r)
+      rk_y = int(r_y + 90 - 150 * prog_r)
+      if prog_r > 0.72:
+        _draw_ring_burst(frame_rgba, rk_x + 70, rk_y + 70, (prog_r - 0.72) / 0.28, r_col, 145, alpha_01)
+        _draw_sparkle_particles(frame_rgba, rk_x + 70, rk_y + 70, t_c, (255, 112, 186), 9, alpha_01)
+      else:
+        _draw_sparkle_particles(frame_rgba, rk_x + 40, rk_y + 95, t_c, r_col, 6, alpha_01 * fade_r)
+        _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.0, 1.0, -24.0 * r_dir), rk_x, rk_y, alpha_01 * fade_r)
+    elif r_mot == "KITE_SOAR_DASH":
+      # Swooping Makar Sankranti kite darting across the sky
+      ky = r_y + int(48 * math.sin(prog_r * 3.0 * math.pi))
+      kang = 24.0 * math.cos(prog_r * 3.0 * math.pi)
+      _draw_sparkle_particles(frame_rgba, rx - r_dir * 40, ky + 85, t_c, r_col, 6, alpha_01 * fade_r)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.05, 1.05, kang), rx, ky, alpha_01 * fade_r)
+    else:
+      # Smooth festive glide (Holi splash / Durga Puja petal / Eid lantern / Tricolor flyby)
+      gy = r_y + int(24 * math.sin(prog_r * 2.5 * math.pi))
+      _draw_sparkle_particles(frame_rgba, rx + 50, gy + 65, t_c, r_col, 6, alpha_01 * fade_r)
+      if r_mot == "HOLI_SPLASH_DASH":
+        _draw_ring_burst(frame_rgba, rx + r_dir * 65, gy + 55, t_c * 3.5, _PRISM_2050_PALETTE[int(t_c * 8) % len(_PRISM_2050_PALETTE)], 115, alpha_01 * fade_r)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.0, 1.0, 14.0 * math.sin(t_c * 12.0)), rx, gy, alpha_01 * fade_r)
+
+  # 3. Large theatrical 3D festival objects in their calm pockets
   for obj in (fest_scene.get("objects") or []):
     sp = obj["img"]
-    ph = t_c * 3.0 + obj["phase"]
+    ph = t_c * 3.2 + obj["phase"]
     mot = obj["motion"]
     dx, dy, ang, sc_x, sc_y = 0, 0, 0.0, sx_e, sy_e
-    if mot == "BOUNCE":
+    cx_o, cy_o = obj["x"] + sp.width // 2, obj["y"] + sp.height // 2
+
+    if mot == "DANCE_GROOVE":
+      # Joyful Dancing Santa / Snowman / Dhak Drum: hip-sway + double-hop + squash-and-stretch + sparkles!
+      groove = math.sin(ph * 2.0 * math.pi)
+      hop = abs(math.sin(ph * 2.0 * math.pi))
+      dx = int(26 * groove)
+      dy = int(-34 * hop)
+      ang = 18.0 * groove
+      sc_x = sx_e * (1.0 - 0.10 * hop + 0.08 * (1.0 - hop))
+      sc_y = sy_e * (1.0 + 0.14 * hop - 0.06 * (1.0 - hop))
+      _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o + dy, t_c, p_rgb, 5, alpha_01 * 0.85)
+    elif mot == "SWING_TREE_TWINKLE":
+      # Swinging Christmas Tree / Hibiscus / Lotus: wide joyful pendulum swing + twinkling colored fairy-lights!
+      sw = math.sin(ph * 1.8 * math.pi)
+      ang = 22.0 * sw
+      dx = int(18 * sw)
+      dy = int(-8 * abs(sw))
+      sp_t = _transform_sprite(sp, sx_e * (1.0 + 0.05 * abs(sw)), sy_e * (1.0 + 0.05 * abs(sw)), ang)
+      px_o = obj["x"] + (sp.width - sp_t.width) // 2 + dx
+      py_o = obj["y"] + (sp.height - sp_t.height) // 2 + dy
+      _paste_with_alpha(frame_rgba, sp_t, px_o, py_o, alpha_01)
+      # Pulsing multi-color fairy lights twinkling directly over the swinging tree
+      tw_ov = Image.new("RGBA", (220, 220), (0, 0, 0, 0))
+      td = ImageDraw.Draw(tw_ov)
+      bulb_pts = ((110, 48), (86, 88), (134, 92), (74, 134), (114, 128), (146, 138))
+      for bi_l, (bx_l, by_l) in enumerate(bulb_pts):
+        glow_on = max(0.0, math.sin(t_c * 14.0 + bi_l * 1.4))
+        if glow_on > 0.25:
+          bc = _PRISM_2050_PALETTE[(bi_l + int(t_c * 4)) % len(_PRISM_2050_PALETTE)]
+          td.ellipse([bx_l - 10, by_l - 10, bx_l + 10, by_l + 10], fill=(*bc, int(155 * glow_on * alpha_01)))
+          td.ellipse([bx_l - 4, by_l - 4, bx_l + 4, by_l + 4], fill=(255, 255, 245, int(235 * glow_on * alpha_01)))
+      _paste_with_alpha(frame_rgba, tw_ov, cx_o + dx - 110, cy_o + dy - 110, 1.0)
+      continue
+    elif mot == "ROCKET_BURST":
+      cyc = ph % 1.0
+      rise = math.sin(math.pi * min(1.0, cyc / 0.65)) if cyc < 0.65 else 0.0
+      dy = int(-38 * rise)
+      sc_x = sx_e * (0.92 + 0.24 * rise)
+      sc_y = sy_e * (0.92 + 0.24 * rise)
+      ang = 16.0 * math.sin(ph * 2.0 * math.pi)
+      if cyc >= 0.45:
+        _draw_ring_burst(frame_rgba, cx_o, cy_o + dy, (cyc - 0.45) / 0.55, p_rgb, 135, alpha_01)
+    elif mot == "HOLI_SPLASH_ARC":
+      sw = math.sin(ph * 2.0 * math.pi)
+      ang = 24.0 * sw
+      dx = int(16 * sw)
+      dy = int(-16 * abs(sw))
+      _draw_ring_burst(frame_rgba, cx_o + dx, cy_o + dy, t_c * 3.0, _PRISM_2050_PALETTE[int(t_c * 9) % len(_PRISM_2050_PALETTE)], 130, alpha_01)
+    elif mot == "SWING_LANTERN_GLOW":
+      sw = math.sin(ph * 1.6 * math.pi)
+      ang = 24.0 * sw
+      dx = int(16 * sw)
+      _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o, t_c, (255, 224, 128), 5, alpha_01 * 0.8)
+    elif mot == "KITE_SOAR":
+      dx = int(28 * math.sin(ph * 2.0 * math.pi))
+      dy = int(24 * math.sin(ph * 4.0 * math.pi))
+      ang = 22.0 * math.cos(ph * 2.0 * math.pi)
+    elif mot == "BOUNCE":
       hop = abs(math.sin(ph * math.pi))
       dy = int(-28 * hop)
       sc_x, sc_y = sx_e * (1.0 - 0.07 * hop), sy_e * (1.0 + 0.11 * hop)
       ang = 8.0 * math.sin(ph * 2.0 * math.pi)
-    elif mot == "RING":
-      ang = 24.0 * math.sin(ph * 2.0 * math.pi)
-      dy = int(-8 * abs(math.sin(ph * math.pi)))
+    elif mot in ("RING", "PENDULUM_CLINK"):
+      ang = 30.0 * math.sin(ph * 2.0 * math.pi)
+      dx = int(16 * math.sin(ph * 2.0 * math.pi))
+      dy = int(-12 * abs(math.sin(ph * math.pi)))
+      if abs(math.sin(ph * 2.0 * math.pi)) > 0.85:
+        _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o + dy, t_c, (255, 232, 138), 5, alpha_01 * 0.85)
     elif mot == "SWAY":
-      ang = 12.0 * math.sin(ph * 2.0 * math.pi)
-      dy = int(12 * math.sin(ph * math.pi))
+      ang = 16.0 * math.sin(ph * 2.0 * math.pi)
+      dy = int(14 * math.sin(ph * math.pi))
     elif mot == "HOP":
       hop = abs(math.sin(ph * math.pi))
-      dy = int(-34 * hop)
-      ang = 14.0 * math.sin(ph * math.pi)
+      dy = int(-38 * hop)
+      ang = 16.0 * math.sin(ph * math.pi)
+      if hop > 0.8:
+        _draw_sparkle_particles(frame_rgba, cx_o, cy_o + dy, t_c, p_rgb, 5, alpha_01 * 0.85)
     elif mot == "WAVE":
-      ang = 10.0 * math.sin(ph * 2.0 * math.pi)
-      dx = int(10 * math.cos(ph * 2.0 * math.pi))
-      dy = int(10 * math.sin(ph * 2.0 * math.pi))
+      ang = 12.0 * math.sin(ph * 2.0 * math.pi)
+      dx = int(12 * math.cos(ph * 2.0 * math.pi))
+      dy = int(12 * math.sin(ph * 2.0 * math.pi))
     elif mot == "POP_BURST":
       pop = abs(math.sin(ph * math.pi))
-      sc_x, sc_y = sx_e * (0.94 + 0.18 * pop), sy_e * (0.94 + 0.18 * pop)
-      ang = -14.0 * math.sin(ph * math.pi)
+      sc_x, sc_y = sx_e * (0.94 + 0.22 * pop), sy_e * (0.94 + 0.22 * pop)
+      ang = -16.0 * math.sin(ph * math.pi)
+      _draw_confetti_fountain(frame_rgba, cx_o, cy_o - 20, t_c, alpha_01 * 0.85)
     elif mot == "PULSE_SPIN":
       pop = abs(math.sin(ph * math.pi))
-      sc_x, sc_y = sx_e * (0.92 + 0.18 * pop), sy_e * (0.92 + 0.18 * pop)
-      ang = 18.0 * math.sin(ph * 2.0 * math.pi)
+      sc_x, sc_y = sx_e * (0.92 + 0.20 * pop), sy_e * (0.92 + 0.20 * pop)
+      ang = 20.0 * math.sin(ph * 2.0 * math.pi)
     elif mot == "GLOW_BOB":
       dy = int(14 * math.sin(ph * 2.0 * math.pi))
-      sc_x = sx_e * (0.97 + 0.07 * math.sin(t_c * 14.0))
-      sc_y = sy_e * (0.97 + 0.07 * math.sin(t_c * 14.0))
+      sc_x = sx_e * (0.97 + 0.08 * math.sin(t_c * 14.0))
+      sc_y = sy_e * (0.97 + 0.08 * math.sin(t_c * 14.0))
 
     sp_t = _transform_sprite(sp, sc_x, sc_y, ang)
     _paste_with_alpha(

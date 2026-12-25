@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-24T14:39:25.884970+00:00",
+  "updated_at": "2026-12-25T04:39:28.910552+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -377,9 +377,9 @@
       "pillar": "FACTUAL_TRUTH",
       "mistake_seen": "beat_02_2: Number(s) ['50'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
       "correction_rule": "Remove '50' from card_takeaways and keep it only in hero_stat and visual_stats.",
-      "hit_count": 3,
+      "hit_count": 4,
       "first_seen": "2026-12-24_EVENING",
-      "last_seen": "2026-12-24_EVENING",
+      "last_seen": "2026-12-25_OWLS_BOX",
       "status": "ACTIVE"
     },
     {
@@ -402,6 +402,50 @@
       "hit_count": 1,
       "first_seen": "2026-12-24_EVENING",
       "last_seen": "2026-12-24_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L037",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always distribute metrics across hero_stat, card_takeaways, and visual_stats to avoid single-frame numerical duplication.",
+      "correction_rule": "Always distribute metrics across hero_stat, card_takeaways, and visual_stats to avoid single-frame numerical duplication.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_OWLS_BOX",
+      "last_seen": "2026-12-25_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L038",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always synchronize regional Bengali weather station names with precise morning temperature figures.",
+      "correction_rule": "Always synchronize regional Bengali weather station names with precise morning temperature figures.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_MORNING",
+      "last_seen": "2026-12-25_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L039",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Keep emergency helpline numbers prominent across financial and safety segments.",
+      "correction_rule": "Keep emergency helpline numbers prominent across financial and safety segments.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_MORNING",
+      "last_seen": "2026-12-25_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L040",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict zonal weather breakdown for all four Kolkata districts.",
+      "correction_rule": "Maintain strict zonal weather breakdown for all four Kolkata districts.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_MORNING",
+      "last_seen": "2026-12-25_MORNING",
       "status": "ACTIVE"
     }
   ]
