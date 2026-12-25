@@ -112,7 +112,7 @@ EDITION_CONFIG = {
         "news_count": 8,
         "word_min": 1150,
         "word_max": 1850,
-        "bonus_label": "Compact 35s Headlines Teaser + Elastic 1-5 Slide Deep Top 8 News + Crisp 12-Rashi + Weather, Occasion Gold & Dalal Street",
+        "bonus_label": "Compact 35s Headlines Teaser + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 8 News from Metrics, History & Ground Reality + 12-Rashi, Weather, Gold & Dalal Street",
     },
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
@@ -121,7 +121,7 @@ EDITION_CONFIG = {
         "news_count": 8,
         "word_min": 1100,
         "word_max": 1800,
-        "bonus_label": "Compact 35s Highlights Teaser + Elastic 2-Sister Afternoon Gathering (Nandini & Sohini + Optional Global Guest) across 8 pillars",
+        "bonus_label": "Compact 35s Highlights Teaser + Comforting, Intimate 2-Sister Safe Space for Girls (Nandini & Sohini + Optional Global Guest) across 8 pillars",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
@@ -130,7 +130,7 @@ EDITION_CONFIG = {
         "news_count": 5,
         "word_min": 950,
         "word_max": 1650,
-        "bonus_label": "Compact 35s Headlines Teaser + Elastic 1-5 Slide Top 5 News + Closing Bell & Gold + Weather, 20-Min Dinner & Watchlist",
+        "bonus_label": "Compact 35s Headlines Teaser + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 5 News from Metrics, History & Current Reality + Closing Bell, Gold, Weather & Dinner",
     },
     "OWLS_BOX": {
         "show_name": "OWL'S BOX",
@@ -139,7 +139,7 @@ EDITION_CONFIG = {
         "news_count": 6,
         "word_min": 1000,
         "word_max": 1700,
-        "bonus_label": "Compact 35s Highlights Teaser + Elastic 4-Friend After-Work Hangout (Shreya, Koel, Mohua & Riya — No Global Guest) across 6 pillars",
+        "bonus_label": "Compact 35s Highlights Teaser + Comforting, Relaxing Shared Hostel-Room Unwind of 5 Kindergarten Best Friends (Shreya, Koel, Mohua, Riya & Puja) across 6 pillars",
     },
 }
 
@@ -1261,9 +1261,9 @@ class MasterShowPlan(BaseModel):
 class DialogueTurn(BaseModel):
   speaker: str = Field(
       description=(
-          "Speaker uppercase first name: 'ANANYA' or 'MEERA' (Morning/Evening News); "
-          "'NANDINI', 'SOHINI', or today's international female guest name (Pink Bulletin ONLY); "
-          "'SHREYA', 'KOEL', 'MOHUA', 'RIYA', or 'DIDI' (Owl's Box — NO international guests)."
+          "Speaker uppercase first name: 'ANANYA' or 'MEERA' (Morning/Evening News — 2 expert data analysts); "
+          "'NANDINI', 'SOHINI', or today's international female guest name (Pink Bulletin — 2 sisters); "
+          "'SHREYA', 'KOEL', 'MOHUA', 'RIYA', 'PUJA', or 'DIDI' (Owl's Box — 4-5 kindergarten best friends living in the same hostel room, NO international guests)."
       )
   )
   voice_accent: str = Field(
@@ -2518,11 +2518,11 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
       "EVENING": {"NEWS"},
       "PINK_BULLETIN": {
           "WOMEN_WINS", "BEAUTY_FASHION", "OTT_ANIME", "WOMEN_FITNESS", "WOMEN_NUTRITION",
-          "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING", "NEWS",
+          "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
       },
       "OWLS_BOX": {
           "OTT_ANIME", "LITRPG_SFF", "SPORTS", "TRAVEL", "WOMEN_WINS",
-          "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY", "NEWS",
+          "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY",
       },
   }.get(edition_slot, {"NEWS"})
   max_age_hr = 336.0 if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
@@ -2655,10 +2655,31 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     for bkt in active_topic_buckets:
       bkt_items = [c for c in deduped if c.get("bucket") == bkt]
       topic_pool.extend(_pick_diverse_pool(bkt_items, limit=per_bkt_limit, max_per_source=2))
-    wb_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WEST_BENGAL"], 15, 2)
-    india_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "INDIA"], 15, 2)
-    world_pool = _pick_diverse_pool([c for c in deduped if c.get("bucket") == "NEWS" and c["region"] == "WORLD"], 8, 2)
-    selected_pool = topic_pool + wb_pool + india_pool + world_pool
+    _show_hardnews_ban_re = re.compile(
+        r"\b(high\s+court|supreme\s+court|divorce\s+decree|termination\s+petition|domestic\s+cruelty|"
+        r"acquisition\s+deal|stock\s+buyback|murder|rape|arrested|fir\b|chargesheet|bjp|tmc|parliament|"
+        r"ipl\b|bcci|kohli|virat|rohit\s+sharma|bumrah|encounter|airstrike|tariff\s+war)\b",
+        re.I,
+    )
+    topic_pool = [c for c in topic_pool if not _show_hardnews_ban_re.search(f"{c.get('title', '')} {c.get('summary', '')}")]
+    if edition_slot == "PINK_BULLETIN":
+      _pink_male_or_offtheme_re = re.compile(
+          r"\b((?:a\s+|this\s+|young\s+|old\s+|elderly\s+)?(?:man|guy|boy|father|dad|husband|brother|grandfather|uncle)\s+"
+          r"(?:who\s+)?(?:rescues?|rescued|saves?|saved|adopts?|adopted|feeds?|fed|builds?|built|walks?|walked|helps?|helped|wins?|won|finds?|found|carries?|carried)|"
+          r"(?:stray\s+)?(?:dog|puppy|cat|kitten|animal|pet)\s+rescue|rescues?\s+(?:a\s+)?(?:stray\s+)?(?:dog|puppy|cat|kitten|animal)|"
+          r"rescued\s+(?:a\s+)?(?:stray\s+)?(?:dog|puppy|cat|kitten|animal)|man\s+and\s+his\b)\b",
+          re.I,
+      )
+      _pink_woman_in_title_re = re.compile(r"\b(woman|women|girl|girls|mother|mom|sister|female|bride|wife|daughter|actress|ladies|lady)\b", re.I)
+      topic_pool = [
+          c for c in topic_pool
+          if not (
+              _pink_male_or_offtheme_re.search(f"{c.get('title', '')} {c.get('summary', '')}")
+              and not _pink_woman_in_title_re.search(str(c.get("title") or ""))
+          )
+      ]
+    wb_pool, india_pool, world_pool = [], [], []
+    selected_pool = topic_pool
     enrich_list = [c for c in selected_pool if "news.google.com/" not in str(c.get("url", ""))][:24]
   else:
     wb_pool = _pick_diverse_pool([c for c in deduped if c["region"] == "WEST_BENGAL"], limit=35, max_per_source=3)
@@ -2878,7 +2899,107 @@ def get_1hr_weekend_tour_picks(now_ist: datetime) -> dict:
       {"name": "Chandannagar & Bandel", "drive": "~1 hr via GT Road / Howrah local", "vibe": "French Strand morning walk, heritage church & winter bakery treats"},
       {"name": "Bawali & Diamond Harbour Loop", "drive": "~1 hr from South Kolkata", "vibe": "Restored heritage Rajbari brunch & breezy winter riverfront drive"},
       {"name": "Banabithi / Ghatakpukur Eco-Retreat", "drive": "~1 hr via Basanti Highway", "vibe": "Green village resort day-outing without overnight hotel costs"},
+      {"name": "Serampore (Danish Tavern & Strand)", "drive": "~55 mins via Howrah local / GT Rd", "vibe": "Restored Danish riverside heritage, quiet morning coffee & Hooghly ferry views"},
+      {"name": "Barrackpore Gandhi Ghat & Mangal Pandey Park", "drive": "~50 mins via BT Road / Sealdah local", "vibe": "Historic cantonment trees, riverfront promenade & Dada Boudi lunch stop"},
+      {"name": "Itachuna Rajbari (Khanyan)", "drive": "~1.5 hrs via Durgapur Expy", "vibe": "Classic Bengali zamindar mansion courtyards, traditional thali & lush lawns"},
+      {"name": "Chintamoni Kar Bird Sanctuary (Narendrapur)", "drive": "~45 mins from South Kolkata", "vibe": "Quiet shaded orchard trails, winter migratory birds & zero-traffic nature walk"},
+      {"name": "Bhangar / East Kolkata Wetlands Walk", "drive": "~40 mins via EM Bypass", "vibe": "Early morning misty bheri lakes, birdwatching & peaceful countryside air"},
+      {"name": "Falta Riverfront & Bose Garden", "drive": "~1.2 hrs via Diamond Harbour Rd", "vibe": "Wide breezy Hooghly bend, quiet picnic spots & sunset river views"},
+      {"name": "Chinsurah & Hooghly Imambara", "drive": "~1.1 hrs via Howrah local / Delhi Rd", "vibe": "Clocktower river views, historic Dutch cemetery & serene ghat stairs"},
+      {"name": "Piyali Island (Sundarbans Edge)", "drive": "~1.5 hrs via Baruipur-Canning Rd", "vibe": "Calm mangrove creek, wooden bridge & rustic mud-cottage day escape"},
+      {"name": "Machranga Dwip (Taki River Island)", "drive": "~1.6 hrs via Basanti Hwy + boat", "vibe": "Short boat hop onto a quiet green island on the Ichamati river"},
+      {"name": "Parmadan / Bibhutibhushan Deer Sanctuary", "drive": "~1.8 hrs via NH12 / Bongaon route", "vibe": "Spotted deer forest trail beside the Ichamati river with picnic meadows"},
+      {"name": "Bagnan & Kolaghat Riverside Drive", "drive": "~1.3 hrs via Kona Expy / NH16", "vibe": "Smooth highway drive, Rupnarayan riverside breeze & famous Sher-e-Punjab dhaba lunch"},
+      {"name": "Andul Rajbari & Santragachi Jheel", "drive": "~45 mins via Vidyasagar Setu", "vibe": "Winter migratory whistling ducks at the lake plus historic crumbling Rajbari"},
+      {"name": "Dhanyakuria Heritage Castles", "drive": "~1.5 hrs via Barasat-Basirhat Rd", "vibe": "European-style rural zamindar mansions & quiet Bengal village lanes"},
+      {"name": "Naihati & Halisahar Heritage Trail", "drive": "~1.1 hrs via Sealdah main line", "vibe": "Bankim Chandra's ancestral museum, Ramprasad Bhita & peaceful Ganga ghats"},
+      {"name": "Baruipur Guava Orchards & Rajbari", "drive": "~55 mins from South Kolkata", "vibe": "Green village orchards, fresh winter fruit & historic South 24 Parganas courtyards"},
+      {"name": "Tribeni & Bansberia Hanseswari Temple", "drive": "~1.4 hrs via Bandel-Kalyani route", "vibe": "Rare 13-spire lotus terracotta temple & quiet three-river ghat confluence"},
+      {"name": "Kalyani Picnic Garden & Lake Park", "drive": "~1.2 hrs via Kalyani Expy", "vibe": "Wide tree-lined avenues, calm lakefront walks & easy family brunch drive"},
+      {"name": "Guptipara Terracotta Temples & Gupo Sandesh", "drive": "~1.8 hrs via Bandel-Katwa line", "vibe": "17th-century Bengal terracotta temples & Bengal's original birthplace of Gupo Sandesh"},
+      {"name": "Shantipur & Phulia Handloom Village", "drive": "~1.9 hrs via NH12 / Sealdah local", "vibe": "Live tant-saree weaver looms, factory-rate Jamdani shopping & quiet town charm"},
+      {"name": "Diamond Harbour Lighthouse & Chingrikhali Fort", "drive": "~1.4 hrs via DH Road", "vibe": "Old riverfront fort ruins, fresh Hilsa/bhetki lunch & cool estuary wind"},
+      {"name": "Babur Haat Fishery & Country Retreat", "drive": "~1.3 hrs via Basanti Highway", "vibe": "Fresh bheri fish fry, tranquil pondside gazebos & unhurried afternoon naps"},
+      {"name": "Belur Math & Dakshineswar Ferry Loop", "drive": "~45 mins via Hooghly river ferry", "vibe": "Serene river crossing between iconic heritage ghats with breezy winter views"},
+      {"name": "Budge Budge Komagata Maru Memorial & Riverfront", "drive": "~55 mins from Behala/South Kolkata", "vibe": "Quiet riverside park, historic memorial & golden-hour Hooghly breeze"},
+      # --- Detailed Expanded List (31 to 105) ---
+      {"name": "Bishnupur Terracotta & Baluchari Trail", "drive": "~3.2 hrs via Arambagh / Howrah-Rupasi Bangla train", "vibe": "Ancient Malla-era Rasmancha terracotta temples, classical Dhrupad heritage & live Baluchari silk weaver lanes"},
+      {"name": "Antpur Radha Govindjiu Temple & Ramakrishna Math", "drive": "~1.4 hrs via Durgapur Expy / Jangipara Rd", "vibe": "Intricate 18th-century epic-scene terracotta carvings, monastic courtyard serenity & quiet rural Bengal fields"},
+      {"name": "Amta & Melia Rajbari (Damodar Riverbank)", "drive": "~1.3 hrs via Kona Expy / Howrah-Amta local", "vibe": "Sleepy Damodar riverside embankments, crumbling zamindar ruins & fresh winter date-palm jaggery"},
+      {"name": "Mahishadal Rajbari & Geonkhali Confluence", "drive": "~2.1 hrs via NH16 / Mecheda-Tamluk route", "vibe": "Grand colonial-era palace museum with antique cannons & quiet triple-river sunset view across Hooghly-Rupnarayan"},
+      {"name": "Noorpur & Burul Hooghly River Bend", "drive": "~1.3 hrs from Behala via Bakrahat-Budge Budge Rd", "vibe": "Unspoiled wide Hooghly river curve, quiet country ferry crossings & peaceful grassy picnic lawns"},
+      {"name": "Pujali & Achipur (India's Oldest Chinese Temple)", "drive": "~1 hr from South Kolkata via Budge Budge Trunk Rd", "vibe": "18th-century vermilion Chinese temple, Tong Achew's historic tomb, sugar mill ruins & tranquil riverside walk"},
+      {"name": "Khardaha Shyamsundar Temple & Rashmancha Ghats", "drive": "~55 mins via BT Road / Sealdah main line", "vibe": "Historic 16th-century Vaishnava temple complex, stepped Ganga bathing ghats & traditional rabri-sweet shops"},
+      {"name": "Panihati Chida-Dahi Ghat & Girish Bhavan", "drive": "~45 mins via BT Road / Sodepur route", "vibe": "Historic Sri Chaitanya Mahaprabhu festival ghat, peeling riverside colonial mansions & cool evening breeze"},
+      {"name": "Tamluk Bargabhima Temple & Rupnarayan Ghat", "drive": "~1.8 hrs via NH16 / Kolaghat-Mecheda Rd", "vibe": "Ancient terracotta-style Shakti Peetha heritage, peaceful Rupnarayan riverbank & quiet historic town walk"},
+      {"name": "Dhamakhali & Sandeshkhali Mangrove Gateway", "drive": "~1.8 hrs via Basanti Highway / Malancha", "vibe": "Bustling gateway to Sundarbans creeks, fresh river mud-crabs & misty winter country-boat rides"},
+      {"name": "Jharkhali Tiger Rescue & Mangrove Canopy Park", "drive": "~2.4 hrs via Baruipur-Canning-Basanti Rd", "vibe": "Elevated wooden mangrove boardwalk, crocodile & rescue tiger enclosures & wide Herobhanga river breeze"},
+      {"name": "Kaikhali Island (Matla Estuary Retreat)", "drive": "~2.1 hrs via Baruipur-Jaynagar-Kultali route", "vibe": "Isolated ashram island retreat, wide windswept Matla estuary views & zero-crowd winter silence"},
+      {"name": "Jaynagar Moa Trail & Baharu Zamindar Heritage", "drive": "~1.2 hrs via Baruipur / Sealdah South local", "vibe": "Authentic winter Kanakchur Khoi & Nolen Gur Moa tasting paired with crumbling 19th-century zamindar mansions"},
+      {"name": "Gobardanga Rajbari & Jamuna Riverfront", "drive": "~1.6 hrs via Jessore Rd / Sealdah-Bongaon line", "vibe": "Terracotta-adorned ancestral palace, quiet tree-lined Jamuna riverbanks & unhurried rural Bengal charm"},
+      {"name": "Chandraketugarh Archaeological Ruins (Berachampa)", "drive": "~1.3 hrs via Barasat-Basirhat Rd", "vibe": "2,000-year-old Mauryan-Gupta excavated mounds, local terracotta artifact museum & lush green village lanes"},
+      {"name": "Tarakeswar Temple & Champadanga Winter Fields", "drive": "~1.4 hrs via Durgapur Expy / Howrah-Tarakeswar local", "vibe": "Sacred heritage Shiva shrine, vast golden mustard & potato fields & fresh farm-gate winter vegetables"},
+      {"name": "Kamarpukur & Jayrambati Spiritual Village Loop", "drive": "~2.3 hrs via Arambagh-Goghat route", "vibe": "Serene mud-thatched birthplaces of Sri Ramakrishna & Sarada Devi, sacred Haldarpukur pond & simple bhog lunch"},
+      {"name": "Purbasthali (Chupi Char Oxbow Bird Sanctuary)", "drive": "~2.5 hrs via Bandel-Katwa line / STKK Rd", "vibe": "Quiet wooden boat rides amidst thousands of winter migratory birds, blooming lotus beds & mango orchards"},
+      {"name": "Ambika Kalna (108 Shiva Temples & Rajbari)", "drive": "~2.1 hrs via Bandel-Katwa line / STKK Rd", "vibe": "Geometric concentric white-and-black Shiva shrines, intricate Pratapeswar terracotta temple & quiet town streets"},
+      {"name": "Mayapur & Nabadwip Heritage Ferry Crossing", "drive": "~2.5 hrs via NH12 / Krishnanagar-Swarupganj", "vibe": "Grand temple architecture, Bhagirathi-Jalangi river confluence boat rides & soulful evening sandhya aarti"},
+      {"name": "Bethuadahari Wildlife Sanctuary & Deer Forest", "drive": "~2.6 hrs via NH12 (Krishnanagar-Bethuadahari)", "vibe": "Dense shaded sal and teak forest trails, free-roaming spotted deer herds & peaceful winter picnic groves"},
+      {"name": "Krishnanagar Rajbari & Ghurni Clay Doll Studios", "drive": "~2.2 hrs via NH12 / Sealdah-Krishnanagar local", "vibe": "Royal Durga courtyard, world-famous lifelike clay artisan workshops & authentic Sarpuria-Sarbhaja sweets"},
+      {"name": "Garchumuk Deer Park & 58 Gate Barrage", "drive": "~1.4 hrs via NH16 / Uluberia-Shyampur Rd", "vibe": "Scenic Damodar-Hooghly 58-lock canal barrage, shaded riverside deer park & breezy family picnic lawns"},
+      {"name": "Subhasgram & Harinavi Heritage Village Walk", "drive": "~50 mins from South Kolkata via Baruipur-Sonarpur", "vibe": "Netaji Subhas Chandra Bose's ancestral Kodalia home museum, centuries-old terracotta temples & quiet lotus ponds"},
+      {"name": "Boral & Rajpur Ancient Temple Trail", "drive": "~40 mins via Garia / Kamalgazi Bypass", "vibe": "Ancient Tripurasundari terracotta temple, mossy zamindar lanes & green peri-urban Bengal outskirts"},
+      {"name": "Dankuni & Chanditala Country Orchards", "drive": "~50 mins via Nivedita Setu / Durgapur Expy", "vibe": "Quiet bamboo groves, rustic pondside garden cafés & a zero-fatigue afternoon countryside drive"},
+      {"name": "Uluberia & Shyamnagar Hooghly River Ghats", "drive": "~1 hr via Kona Expy / Howrah-Kharagpur local", "vibe": "Breezy Hooghly ferry crossings, historic Mullick Bagh palace ruins & quiet sunset river walks"},
+      {"name": "Konnagar Abanindranath Tagore Garden House", "drive": "~45 mins via GT Road / Howrah main line", "vibe": "Peaceful riverside heritage garden retreat where Tagore painted & tranquil Hooghly boat views"},
+      {"name": "Uttarpara Joykrishna Public Library & Ghat", "drive": "~40 mins via Bally Bridge / GT Road", "vibe": "19th-century neo-classical riverfront library, old terracotta temples & calm morning Ganga breeze"},
+      {"name": "Joka & Bakrahat Country Farm Stays", "drive": "~35 mins from Behala via Diamond Harbour Rd", "vibe": "Lush green plant nurseries, rustic pondside farm lunches & a zero-traffic Sunday family escape"},
+      {"name": "Bakkhali & Fraserganj Windmill Sea Beach", "drive": "~3.2 hrs via Diamond Harbour-Namkhana bridge", "vibe": "Wide firm driveable sandy beach, scuttling red crabs, Dutch windmill ruins & Casuarina forest walk"},
+      {"name": "Henry Island Mangrove & Watchtower Beach", "drive": "~3.3 hrs via Namkhana-Bakkhali coastal route", "vibe": "Quiet secluded coastal stretch, brackish fishery ponds & panoramic mangrove canopy watchtower views"},
+      {"name": "Mousuni Island Coastal Tent & Mud Camp", "drive": "~3 hrs via Namkhana + country boat ferry", "vibe": "Rustic eco-cottages right on the Bay of Bengal estuary with crisp sea breeze and sunset bonfires"},
+      {"name": "Gangasagar (Sagar Island Ocean Confluence)", "drive": "~3.2 hrs via Kakdwip Harwood Point vessel ferry", "vibe": "Sacred Ganga-Bay of Bengal confluence, Kapil Muni ashram & wide uncrowded winter coastal sands"},
+      {"name": "Mandarmani Coastal Drive & Beach Shacks", "drive": "~3.5 hrs via NH16 / Kolaghat-Contai-Chawlkhola", "vibe": "Long flat golden coastline, breezy seaside cafés & relaxing oceanfront pomfret-and-crab lunch"},
+      {"name": "Tajpur & Shankarpur Red Crab Coastline", "drive": "~3.6 hrs via NH16 / Contai-Digha highway", "vibe": "Casuarina-fringed quiet beaches, active wooden trawler fishing harbor & fresh coastal seafood platters"},
+      {"name": "Digha & Udaipur Border Casuarina Beach", "drive": "~3.8 hrs via NH16 / Howrah-Digha Tamralipta Express", "vibe": "Classic tiled sea promenade, marine aquarium & breezy winter morning walks along the Odisha border"},
+      {"name": "Shantiniketan & Sonajhuri Khoai Forest Haat", "drive": "~3.2 hrs via Durgapur Expy / Bolpur train", "vibe": "Tagore's open-air Visva-Bharati campus, Baul folk songs under red-soil sal trees & Saturday handicraft haat"},
+      {"name": "Garh Panchkot & Panchet Dam Foothills", "drive": "~4.2 hrs via Durgapur Expy / Asansol-Barakar", "vibe": "Crumbling stone palace ruins at the base of Panchkot Hill & panoramic reservoir sunset views"},
+      {"name": "Baranti Lake & Muradi Hill Sunset Point", "drive": "~4.3 hrs via Asansol / Santaldih-Raghunathpur", "vibe": "Tranquil red-earth reservoir framed by low hills, clear starry night skies & quiet Santhal village walks"},
+      {"name": "Susunia Hill & Dhara Natural Spring Trail", "drive": "~3.8 hrs via Durgapur-Bankura-Chhatna route", "vibe": "Gentle rocky hill climb, 4th-century King Chandravarman rock inscriptions & natural mineral spring water"},
+      {"name": "Mukutmanipur Dam & Bonpukuria Deer Park", "drive": "~4.3 hrs via Bankura-Khatra highway", "vibe": "Massive earthen dam across Kangsabati-Kumari rivers, boat rides to deer park island & hillock views"},
+      {"name": "Durgapur Barrage & Deul Forest Park", "drive": "~3 hrs via NH19 (Durgapur Expy) / Kanksa", "vibe": "Ancient Ichai Ghosh brick temple hidden inside dense sal forest beside the wide sandy Ajay river"},
+      {"name": "Bardhaman Curzon Gate & Golapbag Gardens", "drive": "~1.8 hrs via NH19 / Howrah-Bardhaman fast local", "vibe": "Grand royal Vijay Toran arch, botanical university gardens & authentic Sitabhog-Mihidana sweet tasting"},
+      {"name": "Bardhaman 108 Shiva Temples (Nababhat)", "drive": "~1.9 hrs via NH19 / Bardhaman-Suri Rd", "vibe": "Peaceful twin symmetrical rows of 18th-century white Shiva shrines beside serene lotus-filled ponds"},
+      {"name": "Guskara & Ausgram Red-Soil Forest Edge", "drive": "~2.4 hrs via Bardhaman-Bolpur highway", "vibe": "Red laterite sal forest drives, quiet tribal hamlets & rustic winter outdoor family picnics"},
+      {"name": "Ilambazar & Joydeb Kenduli (Ajay Riverbank)", "drive": "~3 hrs via Panagarh-Moregram Hwy", "vibe": "Intricate terracotta Radha-Binod temple, Baul ashram heritage & wide golden sandy Ajay riverbed"},
+      {"name": "Tarapith & Nalhati Basalt Hill Temple", "drive": "~4 hrs via Rampurhat train / Panagarh-Moregram Hwy", "vibe": "Sacred Shakti Peetha shrines, hilltop volcanic basalt rock views & rural Birbhum temple charm"},
+      {"name": "Bakreshwar Hot Springs & Nil Nirjan Dam", "drive": "~3.8 hrs via Panagarh-Dubrajpur route", "vibe": "Natural geothermal sulfur hot springs, ancient temple tanks & nearby tranquil reservoir dam"},
+      {"name": "Massanjore Dam & Tilpara Barrage", "drive": "~4.2 hrs via Suri-Dumka border highway", "vibe": "Hill-ringed Mayurakshi reservoir, speed-boat rides & scenic Jharkhand-Bengal border hills"},
+      {"name": "Hazarduari & Murshidabad Nawab Heritage Loop", "drive": "~4.2 hrs via NH12 / Sealdah-Lalgola train", "vibe": "Thousand-door Nawab palace museum, Katra Masjid, tonga horse-cart rides & Bhagirathi river breeze"},
+      {"name": "Azimganj & Jiaganj Sheherwali Jain Temples", "drive": "~4.3 hrs via NH12 / Murshidabad river ferry", "vibe": "Ornate marble-and-terracotta merchant mansions, silver-altar Jain temples & peaceful riverfront ghats"},
+      {"name": "Plassey (Palashi) Battlefield & Mango Groves", "drive": "~3.1 hrs via NH12 (Krishnanagar-Baharampur)", "vibe": "Historic 1757 obelisk monument, vast green mango orchards & quiet rural Nadia countryside"},
+      {"name": "Ballavpur Wildlife Sanctuary (Shantiniketan Deer Park)", "drive": "~3.3 hrs via Bolpur-Prantik route", "vibe": "Shaded red-soil forest trails with blackbucks, spotted deer herds & winter migratory waterbirds"},
+      {"name": "Kankalitala & Kopai River Winding Bend", "drive": "~3.3 hrs via Bolpur-Labpur road", "vibe": "Quiet riverside Shakti Peetha shrine, winding Kopai stream & peaceful afternoon countryside walks"},
+      {"name": "Hetampur Rajbari & Dubrajpur Mama-Bhagne Hills", "drive": "~3.6 hrs via Panagarh-Illambazar-Dubrajpur", "vibe": "European-style dome palace courtyard & giant natural balancing granite boulders"},
+      {"name": "Maithon Dam & Kalyaneshwari Border Temple", "drive": "~4 hrs via NH19 / Asansol-Barakar", "vibe": "Island-dotted Barakar lake boating, dramatic sunset dam views & historic border shrine"},
+      {"name": "Joypur Forest & Bishnupur Eco-Corridor", "drive": "~3.1 hrs via Arambagh-Kotulpur-Bishnupur Rd", "vibe": "Dense towering sal forest highway corridor, wooden watchtowers & spotted deer sightings from the car"},
+      {"name": "Sabang Mat-Weaving Villages & Moyna Garh", "drive": "~2.2 hrs via NH16 / Balichak-Sabang Rd", "vibe": "Traditional Madurkathi grass-mat artisans at work & ancient double-moat surrounded island fort"},
+      {"name": "Pingla Patachitra Scroll-Art Village (Naya)", "drive": "~2 hrs via NH16 / Debra-Balichak exit", "vibe": "Colorful traditional scroll-painting artists singing folk stories in vibrant mural-painted courtyards"},
+      {"name": "Ghatal & Daspur Terracotta Village Loop", "drive": "~2.1 hrs via NH16 / Panskura-Ghatal Rd", "vibe": "Hidden countryside terracotta temples, Rupnarayan-Shilabati tributaries & quiet rural Bengal life"},
+      {"name": "Jhargram Raj Palace & Chilkigarh Kanak Durga", "drive": "~3.2 hrs via NH16 / Kharagpur-Lodhasuli", "vibe": "Forest-fringed royal heritage palace, ancient sacred grove & medicinal plant trail beside Dulung river"},
+      {"name": "Kharagpur IIT Campus & Hijli Eco-Park", "drive": "~2.2 hrs via NH16 (Kona Expy-Kolaghat)", "vibe": "Historic Hijli detention museum, lush tree-lined campus avenues & peaceful deer-and-nature park"},
+      {"name": "Gopegarh Heritage Park (Medinipur)", "drive": "~2.4 hrs via NH16 / Medinipur town", "vibe": "Ancient fort ruins overlooking the Kangsabati river valley & shaded hilltop winter picnic spots"},
+      {"name": "Pathra 34 Terracotta Temples (Kangsabati Bank)", "drive": "~2.4 hrs via NH16 / Medinipur-Pathra Rd", "vibe": "Cluster of 34 restored riverfront brick temples saved by local heritage conservationists"},
+      {"name": "Chandrakona & Ramjibanpur Heritage Towns", "drive": "~2.5 hrs via Arambagh / Garhbeta Rd", "vibe": "Forgotten medieval fort gates, traditional brass-and-bell-metal workshops & quiet temple ponds"},
+      {"name": "Gongoni (Grand Canyon of Bengal, Garhbeta)", "drive": "~3 hrs via NH16 / Salboni-Garhbeta route", "vibe": "Dramatic red-laterite canyon cliffs carved by the Shilabati river glowing crimson at sunset"},
+      {"name": "Belpahari Foothills & Gadrasini Forest Trail", "drive": "~3.8 hrs via Jhargram-Binpur-Belpahari", "vibe": "Forest-clad rocky hills, tribal stone-carving villages & crisp winter mountain air"},
+      {"name": "Khandarani Lake & Jhilli Pakhiralay", "drive": "~3.7 hrs via Jhargram-Jamboni-Chilkigarh", "vibe": "Secluded forest-rimmed lake, winter migratory whistling ducks & peaceful Sal-forest trails"},
+      {"name": "Canning Matla Riverfront & Port Canning Ruins", "drive": "~1.3 hrs via Baruipur-Canning local / Basanti Rd", "vibe": "Wide tidal Matla river promenade, 19th-century British port remnants & fresh Sundarbans fish market"},
+      {"name": "Gosaba Hamilton Bungalow & Beacon Bungalow", "drive": "~2.4 hrs via Basanti-Gadkhali motorized ferry", "vibe": "Historic wooden colonial bungalows, Rabindranath Tagore's rural cooperative model & quiet island walk"},
+      {"name": "Bishnupur (South 24 Parganas) & Amtala Country Drive", "drive": "~45 mins from Behala via Diamond Harbour Rd", "vibe": "Quick green countryside loop, sprawling ornamental plant nurseries & quiet pondside tea stops"},
+      {"name": "Maheshtala & Batanagar Riverside Promenade", "drive": "~35 mins from Behala via Budge Budge Trunk Rd", "vibe": "Modern landscaped Hooghly riverwalk, cool sunset breeze & a zero-travel family evening outing"},
+      {"name": "Rajarhat Eco Park & Swapno Bhor", "drive": "~55 mins via EM Bypass / New Town Major Arterial Rd", "vibe": "Seven Wonders replicas, lakeside shikara boating, cycling tracks & sprawling winter picnic lawns"},
+      {"name": "Alipore Zoological Gardens & National Library Heritage", "drive": "~25 mins from Behala via Diamond Harbour Rd", "vibe": "Classic winter family zoo walk, historic Belvedere colonial grounds & iconic South Kolkata street treats"},
   ]
+
   idx = now_ist.timetuple().tm_yday % len(spots)
   wd = now_ist.strftime("%A")
   is_near_weekend = now_ist.weekday() in (3, 4, 5, 6)  # Thu–Sun
@@ -2906,7 +3027,201 @@ def get_daily_comfort_dinner(now_ist: datetime) -> dict:
       {"dish": "Chilli Garlic Mushroom & Veg Fried Rice", "highlight": "Kolkata Tangra-style wok-tossed mushrooms with spring onions and smoky soy-pepper rice"},
       {"dish": "Rajma Masala (Pressure-Cooker Express) & Jeera Rice", "highlight": "Rich North Indian kidney-bean curry with ginger juliennes and steaming cumin rice"},
       {"dish": "Doi Begun & Soft Luchi / Roti", "highlight": "Pan-seared eggplant folded into spiced mustard-yogurt gravy with roasted cumin finish"},
+      {"dish": "Dhaba-Style Dimer Torka & Warm Roti", "highlight": "Smoky green-moong torka folded with scrambled egg, butter, garlic and kasuri methi"},
+      {"dish": "Palong-Masoor Dal Soup & Garlic Toast", "highlight": "Silky red-lentil and winter spinach soup tempered with ghee-garlic and crisp toasted bread"},
+      {"dish": "Cholar Dal & Flaky Tawa Paratha", "highlight": "Sweet-spiced Bengali Bengal-gram dal with fried coconut bits and warm soft parathas"},
+      {"dish": "Soya Keema Matar & Soft Phulka", "highlight": "High-protein minced soya chunks simmered with green peas and garam masala in 18 minutes"},
+      {"dish": "Begun Pora (Smoky Roasted Brinjal) & Hot Rice-Dal", "highlight": "Char-roasted eggplant mashed with raw mustard oil, chopped onion, green chilli and coriander"},
+      {"dish": "Quick Tangra Egg Hakka Noodles", "highlight": "High-flame wok noodles tossed with shredded cabbage, spring onion, pepper and fluffy egg strips"},
+      {"dish": "Doi Maach (Express Curd Fish) & Steamed Rice", "highlight": "Light whisked-yogurt and ginger-bayleaf fish curry simmered cleanly in under 20 minutes"},
+      {"dish": "Besan-Palak Cheela & Mint-Curd Dip", "highlight": "Crisp savory gram-flour and spinach crepes cooked in 10 minutes with cooling green chutney"},
+      {"dish": "Phulkopi-Aloo Dalna & Ghee Rice", "highlight": "Golden pan-seared winter cauliflower and potato curry finished with roasted cumin-garam masala"},
+      {"dish": "Peyajkoli Posto & Masoor Dal", "highlight": "Sweet winter onion-stalks and crisp potatoes tossed with creamy poppy-seed paste"},
+      {"dish": "Lemon-Pepper Pan Chicken & Sautéed Veggies", "highlight": "Juicy Gondhoraj-lime and black-pepper skillet chicken with buttered beans and carrots"},
+      {"dish": "Moong Dal & Oats Chilla with Tomato Chutney", "highlight": "Protein-packed golden lentil-oat pancakes paired with sweet-tangy roasted tomato chutney"},
+      {"dish": "Quick Shorshe Paneer (Mustard-Gravy Paneer) & Rice", "highlight": "Soft paneer simmered in gentle yellow-mustard, poppy-seed and green-chilli Bengali gravy"},
+      {"dish": "Lau-Bori Ghonto & Soft Rotis", "highlight": "Light comforting bottle-gourd stew topped with crunchy fried lentil dumplings and cumin tadka"},
+      {"dish": "Aloo-Matar Pulao & Boondi Raita", "highlight": "One-pot fragrant basmati rice pressure-cooked with baby potatoes, sweet peas and whole spices"},
+      {"dish": "Butter Garlic Prawns (Chingri) & Herbed Rice", "highlight": "Quick 12-minute pan-seared prawns tossed in garlic butter, chilli flakes and lime over warm rice"},
+      # --- Detailed Expanded List (31 to 205) ---
+      {"dish": "Shorshe Ilish & Steamed Gobindobhog Rice", "highlight": "Fresh monsoon hilsa steaks simmered in pungent yellow-and-black mustard paste, slit green chillies and raw mustard oil over fragrant short-grain rice"},
+      {"dish": "Chingri Malai Curry & Basanti Pulao", "highlight": "Jumbo tiger prawns gently poached in sweet coconut-milk, ginger and whole-garam-masala gravy alongside saffron-tinted cashew-raisin pulao"},
+      {"dish": "Kosha Mangsho & Hot Puffy Luchi", "highlight": "Slow-caramelized dark Bengali mutton cooked for hours with browned onions, yogurt, ginger-garlic and whole spices paired with golden fried luchis"},
+      {"dish": "Murgir Patla Jhol (Light Sunday Chicken Curry) & Rice", "highlight": "Home-style runny potato-and-chicken broth scented with crushed cardamom, cinnamon, ginger and bay leaf for an effortless Sunday lunch"},
+      {"dish": "Traditional Bengali Shukto & Steamed Rice", "highlight": "Classic bitter-sweet starter medley of bitter gourd, raw banana, sweet potato and drumsticks in creamy milk-poppy gravy tempered with radhuni and ghee"},
+      {"dish": "Dhokar Dalna (Spiced Lentil Cake Curry) & Ghee Bhat", "highlight": "Pan-fried spiced chana-dal diamonds infused with ginger and nigella seeds, simmered in rich cumin-hing-tomato gravy with golden potato cubes"},
+      {"dish": "Chhanar Dalna (Cottage Cheese Kofta Curry) & Tawa Roti", "highlight": "Melt-in-the-mouth homemade paneer dumplings fried golden and simmered in mildly sweet ginger-cardamom-potato gravy finished with pure ghee"},
+      {"dish": "Potoler Dolma (Stuffed Pointed Gourd) & Jeera Pulao", "highlight": "Scooped-out parwal shells packed with spiced paneer or minced-prawn filling, seared golden and braised in creamy tomato-cashew-garam masala sauce"},
+      {"dish": "Mochar Ghonto (Banana Blossom Curry) & Steamed Rice", "highlight": "Finely hand-chopped banana flower slow-cooked with diced potatoes, grated coconut, roasted peanuts, whole garam masala and a dollop of ghee"},
+      {"dish": "Echor Chingri (Raw Jackfruit & Prawn Curry) & Hot Rice", "highlight": "Meaty young jackfruit cubes and sweet river prawns braised together in rich onion-ginger-cumin masala that rivals mutton in texture"},
+      {"dish": "Dab Chingri (Tender Coconut Prawns) & Plain Rice", "highlight": "Mustard-and-coconut-cream marinated prawns slow-baked inside a sealed green tender coconut until infused with smoky sweet coconut aroma"},
+      {"dish": "Kolkata Bhetki Paturi & Steamed Gobindobhog Rice", "highlight": "Boneless Kolkata bhetki fillets coated in sharp mustard-coconut-green chilli paste, wrapped in greased banana leaves and pan-steamed to perfection"},
+      {"dish": "Kolkata Bhetki Fish Fry & Sharp Kasundi", "highlight": "Crisp breadcrumb-coated bhetki fillet marinated in fresh coriander, mint, ginger-garlic and lime juice, served hot with pungent Bengali mustard sauce"},
+      {"dish": "Fish Kabiraji (Lacy Egg-Net Cutlet) & Onion Salad", "highlight": "Juicy herb-spiced fish cutlet dipped in frothy beaten egg and fried inside a crispy, airy golden egg-web with sliced onions and kasundi"},
+      {"dish": "Macher Matha Diye Moong Dal & Jhuri Aloo Bhaja", "highlight": "Dry-roasted yellow moong dal simmered with crisp fried rohu fish head, bay leaf, ginger and whole garam masala alongside ultra-thin potato fries"},
+      {"dish": "Macher Matha Diye Bandhakopir Ghonto & Hot Rice", "highlight": "Sweet winter cabbage slow-braised with crumbled crisp rohu fish head, diced potatoes, green peas, roasted cumin and fresh coriander"},
+      {"dish": "Pabda Macher Tel Jhal & Steamed Rice", "highlight": "Delicate butter-soft river catfish simmered in a light nigella-seed, turmeric, tomato and slit green-chilli broth finished with raw mustard oil"},
+      {"dish": "Parshe Macher Shorshe Jhal & Plain Rice", "highlight": "Fresh river mullet fish cooked quickly in a sharp yellow-mustard, ripe tomato and fresh coriander leaf gravy ready in 15 minutes"},
+      {"dish": "Tangra Macher Aloo-Begun Jhol & Steamed Rice", "highlight": "Light rustic catfish curry simmered with tender purple brinjal wedges, potato fingers, kalonji tadka and plenty of fresh green chillies"},
+      {"dish": "Koi Macher Tel Koi & Hot Steamed Rice", "highlight": "Climbing perch braised in rich mustard-oil, ginger-cumin paste, Kashmiri chilli and whole green chillies for a bold winter lunch"},
+      {"dish": "Chitol Macher Muitha & Fragrant Ghee Rice", "highlight": "Hand-rolled spiced featherback fish-paste dumplings boiled and simmered in thick aromatic onion-ginger-garam masala gravy"},
+      {"dish": "Dimer Devil (Kolkata Egg Chop) & Mustard-Tomato Dip", "highlight": "Hard-boiled egg halves wrapped in spiced mashed potato and keema crust, crumb-coated and deep-fried crisp for rainy evening tea"},
+      {"dish": "Kolkata Mughlai Paratha & Sada Aloor Tarkari", "highlight": "Crispy envelope-folded pan-fried paratha stuffed with beaten egg, chopped onion, green chilli and spiced keema served with light potato curry"},
+      {"dish": "Radhaballabhi & Coconut-Studded Cholar Dal", "highlight": "Flaky urad-dal and fennel stuffed fried flatbreads paired with sweet-spiced Bengal gram dal topped with golden fried coconut bits"},
+      {"dish": "Hing-er Kochuri & Nigella-Spiced Aloor Torkari", "highlight": "Asafoetida-scented crisp puffy kachoris served steaming hot with a simple, tangy nigella-seed and green-chilli white potato curry"},
+      {"dish": "Biulir Dal (Fennel Urad Dal) & Creamy Aloo Posto", "highlight": "Smooth, velvety white urad dal tempered with crushed fennel seeds and ginger, paired with classic nutty poppy-seed sautéed potatoes"},
+      {"dish": "Tetor Dal (Bitter Gourd Moong Dal) & Steamed Rice", "highlight": "Refreshing light yellow moong dal simmered with crisp fried bitter gourd slices, ginger and radhuni tadka for hot afternoons"},
+      {"dish": "Kancha Aam-er Tok Dal & Crispy Aloo Bhaja", "highlight": "Tangy summer red-lentil soup soured with green mango slices and mustard-seed tadka, served with golden matchstick potato fries"},
+      {"dish": "Tetuler Tok Dal (Tamarind Lentils) & Begun Bhaja", "highlight": "Sweet-and-sour tamarind-infused masoor dal tempered with panch phoron and dried red chillies alongside thick pan-fried brinjal rounds"},
+      {"dish": "Jhuri Aloo Bhaja, Ghee-Bhat & Musur Dal", "highlight": "Ultra-thin crispy fried potato straws tossed with roasted peanuts and curry leaves over steaming rice, pure ghee and comforting red lentils"},
+      {"dish": "Kumro Phuler Bora (Pumpkin Blossom Fritters) & Dal-Rice", "highlight": "Delicate golden pumpkin flowers dipped in crisp poppy-seed and rice-flour batter and pan-fried crunchy in mustard oil"},
+      {"dish": "Postor Bora (Crispy Poppy Seed Patties) & Masoor Dal", "highlight": "Crunchy outside, soft inside spiced poppy-seed and green-chilli patties fried golden in mustard oil to elevate simple dal-rice"},
+      {"dish": "Crispy Beguni & Muri-Cha (Rainy Evening Platter)", "highlight": "Thinly sliced purple brinjal dipped in airy nigella-and-poppy besan batter, fried golden crisp and served with puffed rice and hot tea"},
+      {"dish": "Kolkata Street-Style Aloo Kabli Chaat", "highlight": "Diced boiled potatoes tossed with black chickpeas, tangy tamarind water, roasted cumin-chilli bhaja moshla, chopped onion and fresh coriander"},
+      {"dish": "Ghugni Chaat (Spiced Yellow Peas) & Gondhoraj Lime", "highlight": "Slow-simmered dried white peas topped with crunchy raw onion, coriander, tamarind pulp, green chilli and a squeeze of fragrant lime"},
+      {"dish": "Chirer Pulao (Bengali Flattened Rice Pilaf)", "highlight": "Light fluffy poha tossed with pure ghee, roasted cashews, golden raisins, sweet winter peas, carrots and mild whole garam masala"},
+      {"dish": "Jhal Suji (Savory Vegetable Semolina Upma)", "highlight": "Dry-roasted semolina cooked with mustard seeds, curry leaves, diced winter veggies and crunchy peanuts for a 15-minute breakfast"},
+      {"dish": "Gola Ruti (Quick Kolkata Egg-Flour Crepe)", "highlight": "Ten-minute savory batter crepe whisked with egg, finely chopped onion, green chilli and coriander, pan-toasted soft with butter"},
+      {"dish": "Dimer Mamlet Curry (Omelette Curry) & Steamed Rice", "highlight": "Fluffy folded masala omelette squares simmered in a quick, comforting spicy onion-tomato-potato gravy when short on groceries"},
+      {"dish": "Dim Aloo Soya Keema Kosha & Steamed Rice", "highlight": "Rich dry-spiced curd-marinated minced soya, golden potato and boiled egg masala finished with kasuri methi, black pepper and ghee"},
+      {"dish": "Gondhoraj Chicken & Steamed Gobindobhog Rice", "highlight": "Fragrant white yogurt-and-green-chilli chicken curry infused with fresh zest and juice of aromatic Bengali Gondhoraj kaffir lime"},
+      {"dish": "Goalondo Steamer Chicken Curry & Hot Rice", "highlight": "Rustic river-boatman style mustard-oil chicken curry cooked simply with sliced onion, crushed garlic, whole red chillies and potatoes"},
+      {"dish": "Dakbunglow Chicken / Mutton & Flaky Tawa Roti", "highlight": "Colonial rest-house style rich spiced meat curry topped with pan-fried boiled eggs, roasted potatoes and aromatic garam masala"},
+      {"dish": "Kolkata Chicken Chaap & Roomali / Lachha Paratha", "highlight": "Slow-cooked nutty poppy-seed, cashew, yogurt and saffron chicken leg quarters braised in rich aromatic gravy"},
+      {"dish": "Kolkata Chicken Rezala & Ghee Paratha", "highlight": "Velvety white yogurt-and-cashew gravy scented with kewra water, white pepper, cardamom and whole dried red chillies"},
+      {"dish": "Kolkata Mutton Biryani (with Golden Aloo & Egg)", "highlight": "Subtly spiced fragrant long-grain rice layered with tender meat, saffron-tinted potato, boiled egg, rose water and pure ghee"},
+      {"dish": "Tangra Chilli Chicken & Smoky Egg Fried Rice", "highlight": "Kolkata Indo-Chinese crispy battered chicken tossed in fiery soy-garlic-green-chilli sauce alongside high-flame wok fried rice"},
+      {"dish": "Kolkata Street-Style Mixed Hakka Chowmein", "highlight": "High-flame wok-tossed noodles loaded with tender shredded chicken, juicy prawns, fluffy egg strips, cabbage and white pepper"},
+      {"dish": "Panchmishali Torkari (Five-Spice Mixed Veg) & Roti", "highlight": "Rustic everyday Bengali medley of sweet pumpkin, potato, brinjal, radish and leafy greens tempered with aromatic panch phoron"},
+      {"dish": "Kumro Chokka (Pumpkin & Black Chickpea Curry) & Luchi", "highlight": "Sweet-spiced red pumpkin cubes braised with boiled kala chana, ginger and panch phoron for a classic Bengali breakfast"},
+      {"dish": "Potol Posto (Pointed Gourd in Poppy Paste) & Rice", "highlight": "Pan-browned parwal halves coated in creamy white poppy-seed and green-chilli paste drizzled with pungent raw mustard oil"},
+      {"dish": "Jhinge Aloo Posto & Hot Masoor Dal", "highlight": "Juicy summer ridge gourd and crisp potato cubes simmered in comforting nutty posto paste alongside steaming red-lentil soup"},
+      {"dish": "Pepe-Chingri Ghonto (Raw Papaya & Prawn Stew)", "highlight": "Lightly spiced shredded green papaya slow-cooked with tiny sweet prawns, ginger and freshly roasted cumin powder"},
+      {"dish": "Kochur Loti Chingri (Taro Stolons with Prawns)", "highlight": "Tender taro stems braised in pungent mustard-garlic-green chilli paste with small river prawns until rich and oil-glazed"},
+      {"dish": "Pui Shaak-Kumro-Chingri Chorchori & Steamed Rice", "highlight": "Crisp Malabar spinach stems and sweet red pumpkin slow-cooked in mustard oil with tiny shrimp and panch phoron"},
+      {"dish": "Palong Shaaker Ghonto (Winter Spinach Medley) & Rice", "highlight": "Fresh winter spinach slow-cooked with crunchy fried bori, purple brinjal, white radish and sweet baby potatoes"},
+      {"dish": "Lal Shaak Bhaja (Red Amaranth Stir-Fry) & Dal-Rice", "highlight": "Vibrant ruby-red leafy greens stir-fried quickly with crushed garlic cloves, dried red chilli and crunchy roasted peanuts"},
+      {"dish": "Kolmi Shaak Bhaja (Water Spinach Stir-Fry) & Hot Rice", "highlight": "Crisp water spinach leaves tossed on high heat with garlic, nigella seeds and slit green chillies in under 8 minutes"},
+      {"dish": "Lau Chingri (Bottle Gourd with Prawns) & Steamed Rice", "highlight": "Delicate, naturally sweet bottle gourd simmered with small prawns, grated ginger, roasted cumin and fresh coriander leaves"},
+      {"dish": "Bandhakopir Dalna (Winter Cabbage & Pea Curry) & Roti", "highlight": "Sweet new-season cabbage braised with green peas, ripe tomatoes, ginger and roasted garam masala for a cozy dinner"},
+      {"dish": "Enchorer Dalna (Raw Jackfruit & Potato Curry) & Ghee Rice", "highlight": "Hearty vegetarian jackfruit curry spiced like traditional meat with bay leaf, cinnamon, cardamom, ginger and pure ghee"},
+      {"dish": "Ol-er Dalna (Elephant Foot Yam Curry) & Steamed Rice", "highlight": "Velvety yam cubes pan-fried golden and simmered in aromatic ginger-cumin gravy finished with a bright squeeze of lime"},
+      {"dish": "Kanchkolar Kofta Curry (Raw Banana Dumplings) & Rice", "highlight": "Spiced green plantain and potato koftas fried golden and simmered in a comforting tomato-ginger-garam masala gravy"},
+      {"dish": "Macher Dim-er Bora (Crispy Fish Roe Fritters) & Dal", "highlight": "Crunchy onion, ginger and green-chilli spiced fish-roe patties fried golden in mustard oil to pair with hot dal-rice"},
+      {"dish": "Macher Dim-er Torkari (Fish Roe & Potato Curry)", "highlight": "Crumbled spiced fish roe braised with diced golden potatoes in rich onion-garlic-tomato masala and garam masala"},
+      {"dish": "Loitta Macher Jhuri (Spiced Bombay Duck Scramble)", "highlight": "Soft, melt-in-the-mouth loitta fish slow-cooked dry with caramelized onions, garlic, ginger, red chilli and fresh coriander"},
+      {"dish": "Chuno Macher Chorchori (Small River Fish Medley)", "highlight": "Crispy tiny river fish tossed with julienned potatoes, brinjal, sharp mustard paste and fresh coriander leaves"},
+      {"dish": "Mourala Macher Peyaj-Tomato Jhal & Steamed Rice", "highlight": "Crisp fried river carplets simmered in a tangy onion, ripe tomato and green-chilli mustard broth"},
+      {"dish": "Katla Kalia (Rich Festive Carp Curry) & Ghee Rice", "highlight": "Thick celebratory catla steaks braised in rich caramelized onion, yogurt, golden raisin and whole garam masala gravy"},
+      {"dish": "Pomfret Shorshe Jhal & Hot Steamed Rice", "highlight": "Whole pan-seared silver pomfret simmered in sharp yellow-and-black mustard paste with slit green chillies and mustard oil"},
+      {"dish": "Chhanar Payesh (Cottage Cheese Kheer)", "highlight": "Delicate crumbled fresh paneer simmered in slow-thickened cardamom, saffron and pistachio milk for a light sweet finish"},
+      {"dish": "Nolen Gurer Payesh (Date-Palm Jaggery Rice Pudding)", "highlight": "Fragrant gobindobhog rice slow-cooked in creamy milk and melted winter liquid date-palm jaggery with cashews and raisins"},
+      {"dish": "Patishapta Pitha (Stuffed Winter Rice Crepes)", "highlight": "Thin lacy rice-and-semolina crepes rolled around a warm caramelized coconut, khoya and date-palm jaggery filling"},
+      {"dish": "Warm Rosogolla / Chhanar Jilipi (Sweet Finish)", "highlight": "Spongy syrup-soaked Bengali cottage cheese treats served warm to complete a comforting traditional meal"},
+      {"dish": "Earthen-Pot Mishti Doi & Warm Pantua", "highlight": "Caramelized terracotta-pot sweet yogurt paired with soft, syrup-soaked khoya-stuffed fried dumplings"},
+      {"dish": "Ilish Macher Matha Diye Kochu Shaak & Rice", "highlight": "Velvety taro stems slow-cooked with crisp fried hilsa fish head, boiled black chickpeas and fiery green chillies"},
+      {"dish": "Bhapa Ilish (Tiffin-Box Steamed Mustard Hilsa)", "highlight": "Fresh hilsa steaks steamed inside a sealed stainless-steel box with mustard paste, yogurt, grated coconut and mustard oil"},
+      {"dish": "Ilish Macher Tel Jhol (Kalonji Hilsa Broth) & Rice", "highlight": "Light fragrant monsoon hilsa curry tempered simply with nigella seeds, slit green chillies, turmeric and raw mustard oil"},
+      {"dish": "Ilish Beguner Jhol & Hot Steamed Rice", "highlight": "Classic Bengali hilsa stew simmered with tender purple brinjal wedges, kalonji and green chillies in a light golden broth"},
+      {"dish": "Chingri Macher Bora (Crispy Prawn Fritters) & Masoor Dal", "highlight": "Crunchy hand-chopped prawn patties mixed with onion, ginger, green chilli and rice flour, fried golden in mustard oil"},
+      {"dish": "Kucho Chingri Chorchori (Tiny Shrimp & Potato Fry)", "highlight": "Sweet tiny river prawns tossed with matchstick potatoes, sliced onions, ripe tomatoes and pungent mustard oil"},
+      {"dish": "Bagda Chingri Posto (Tiger Prawns in Poppy Gravy)", "highlight": "Juicy tiger prawns simmered in creamy white poppy-seed and green-chilli paste finished with a drizzle of mustard oil"},
+      {"dish": "Chingri Paturi (Banana-Leaf Steamed Prawns) & Rice", "highlight": "Marinated prawns coated in sharp mustard-coconut paste, wrapped in banana leaf parcels and pan-steamed juicy"},
+      {"dish": "Bhetki Macher Kalia & Fragrant Jeera Rice", "highlight": "Thick boneless Kolkata bhetki fillets braised in rich onion-ginger-yogurt-garam masala gravy with golden raisins"},
+      {"dish": "Kolkata Bhetki Butter Fry & Mint-Kasundi Dip", "highlight": "Crisp crumb-coated juicy bhetki fillet fried golden in butter and herbs, served hot with tangy mustard-mint sauce"},
+      {"dish": "Bhetki Fish Roll (Stuffed Crumb-Fried Fillet)", "highlight": "Crispy golden fried bhetki fillet rolled around a spicy shrimp, ginger and fresh herb filling for special occasions"},
+      {"dish": "Rui Posto (Rohu Fish in Poppy-Seed Gravy) & Rice", "highlight": "Pan-fried rohu steaks simmered in a mild, nutty white poppy-seed and yogurt gravy scented with green chillies"},
+      {"dish": "Rui Macher Jhal (Mustard-Tomato Rohu Curry)", "highlight": "Everyday spicy rohu fish curry cooked with freshly ground mustard paste, ripe tomatoes and chopped coriander"},
+      {"dish": "Katla Macher Doi Kalia & Steamed Gobindobhog Rice", "highlight": "Rich yogurt-and-cashew spiced catla steaks infused with whole green cardamom, cinnamon, cloves and ghee"},
+      {"dish": "Aar Macher Jhol (River Catfish & Potato Curry)", "highlight": "Meaty, boneless-feel river catfish simmered in a rustic onion-garlic-potato gravy finished with roasted cumin"},
+      {"dish": "Chitol Macher Peti Kalia & Ghee Bhat", "highlight": "Tender belly cuts of featherback fish braised in rich festive caramelized onion, ginger and whole garam masala gravy"},
+      {"dish": "Magur Macher Jhol (Light Walking-Catfish Stew)", "highlight": "Wholesome, lightly spiced ginger-cumin-raw papaya fish broth prized in Bengali homes for light, nourishing meals"},
+      {"dish": "Shol Macher Mulo Diye Jhol (Murrel & Radish Stew)", "highlight": "Winter river murrel cooked with sweet white radish wedges, kalonji tempering and fresh coriander leaves"},
+      {"dish": "Bata Macher Shorshe Jhal & Hot Steamed Rice", "highlight": "Crisp fried river bata fish simmered in a sharp yellow-mustard, turmeric and slit green-chilli broth"},
+      {"dish": "Topshe Fry (Crispy Mango Fish) & Sharp Kasundi", "highlight": "Whole delicate topshe fish dipped in airy turmeric-besan batter and fried ultra-crisp for festive starters"},
+      {"dish": "Kankrar Jhal (Spicy Bengali Crab Curry) & Steamed Rice", "highlight": "Fresh river crabs simmered in fiery onion-garlic-ginger gravy finished with roasted garam masala and mustard oil"},
+      {"dish": "Kacha Aam Diye Macher Tok (Tangy Raw Mango Fish)", "highlight": "Sweet-and-sour summer fish broth soured with tart green mango slices and tempered with mustard seeds"},
+      {"dish": "Tetul Diye Macher Tok (Tamarind Sour Fish Stew)", "highlight": "Tangy palate-cleansing small-fish stew soured with ripe tamarind pulp and tempered with panch phoron"},
+      {"dish": "Shukto Diye Macher Jhol (Bitter-Sweet Fish Stew)", "highlight": "Traditional heritage fish broth cooked with bitter gourd, ridge gourd, raw banana and aromatic radhuni"},
+      {"dish": "Niramish Mangsho (No-Onion-Garlic Bengali Mutton)", "highlight": "Temple-style slow-cooked goat meat braised with ginger paste, whisked yogurt, asafoetida and whole garam masala"},
+      {"dish": "Kochi Pathar Jhol (Light Sunday Mutton Broth) & Rice", "highlight": "Classic runny Bengali goat curry with large golden potatoes eaten with steaming rice every Sunday afternoon"},
+      {"dish": "Keema Matar Ghugni & Hot Puffy Luchi", "highlight": "Spiced minced mutton slow-cooked with dried yellow peas and topped with ginger juliennes, chopped onion and lime"},
+      {"dish": "Mutton Kabiraji Cutlet & Onion-Kasundi Salad", "highlight": "Herb-spiced minced mutton cutlet dipped in beaten egg and fried inside a crispy lacy golden egg-net"},
+      {"dish": "Mutton Pantheras (Stuffed Crumb-Fried Crepe)", "highlight": "Savory thin pancake stuffed with spicy minced mutton, rolled tight, crumb-coated and fried golden crisp"},
+      {"dish": "Chicken Pantheras & Tangy Kasundi Dip", "highlight": "Crispy breadcrumb-coated crepe parcel filled with juicy peppery minced chicken and caramelized onions"},
+      {"dish": "Chicken Kabiraji & Crisp Cucumber-Onion Salad", "highlight": "Juicy herb-spiced chicken cutlet wrapped in an airy, crunchy golden fried egg-web"},
+      {"dish": "Kolkata Chicken Stew with Poached Egg & Butter Bun", "highlight": "Clear aromatic black-pepper and butter chicken vegetable broth topped with a soft poached egg and toasted bun"},
+      {"dish": "Doi Chicken (Bengali Yogurt Chicken Curry) & Paratha", "highlight": "Tender chicken braised in tangy whisked curd, ginger, green chilli, crushed black pepper and whole spices"},
+      {"dish": "Kacha Lonka Murgi (Green Chilli Coriander Chicken)", "highlight": "Vibrant green-herb chicken curry blended with fresh coriander, mint leaves, green chillies and yogurt"},
+      {"dish": "Aam Kasundi Chicken & Steamed Rice", "highlight": "Tangy mango-mustard marinated chicken simmered into a zesty golden gravy finished with slit green chillies"},
+      {"dish": "Posto Chicken (Poppy-Seed Chicken Curry) & Tawa Roti", "highlight": "Creamy white poppy-seed and green-chilli chicken curry finished with a pungent drizzle of raw mustard oil"},
+      {"dish": "Peyaj Posto (Caramelized Onion & Poppy Seed Fry)", "highlight": "Sweet sliced onions stir-fried golden with crunchy poppy-seed paste, nigella seeds and slit green chillies"},
+      {"dish": "Bori Posto (Lentil Dumplings in Poppy Paste) & Dal", "highlight": "Crisp fried biuli-dal bori tossed in rich creamy poppy-seed and mustard oil paste for a crunchy side dish"},
+      {"dish": "Jhinge Posto (Ridge Gourd in Poppy Paste) & Dal-Rice", "highlight": "Soft sweet ridge gourd simmered in nutty white posto paste with kalonji and green chillies"},
+      {"dish": "Dherosh Posto (Okra in Poppy-Seed Masala) & Roti", "highlight": "Pan-seared ladyfingers coated in thick spiced poppy-seed and turmeric paste without any sliminess"},
+      {"dish": "Begun Posto (Brinjal in Mustard-Poppy Gravy)", "highlight": "Golden pan-fried eggplant slices simmered in a rich poppy-seed and yellow-mustard sauce"},
+      {"dish": "Soyabean Posto & Hot Steamed Rice", "highlight": "Juicy protein-rich soya chunks cooked in creamy Bengali poppy-seed and green-chilli gravy"},
+      {"dish": "Aloo-Phulkopi-Motor Dalna (Winter Trio Curry)", "highlight": "Golden cauliflower florets, baby potatoes and sweet green peas braised in roasted cumin-garam masala gravy"},
+      {"dish": "Aloo-Potol-er Dalna (Pointed Gourd & Potato Curry)", "highlight": "Everyday Bengali comfort curry of golden fried parwal and potatoes simmered in ginger-cumin sauce"},
+      {"dish": "Aloo-Dherosh-er Jhol (Light Okra & Potato Stew)", "highlight": "Quick light turmeric-and-kalonji broth with tender okra and potato wedges for an easy weekday lunch"},
+      {"dish": "Aloo-Jhinge-Bori-er Jhol & Hot Steamed Rice", "highlight": "Cooling summer ridge-gourd and potato stew studded with crisp sun-dried lentil dumplings"},
+      {"dish": "Aloo-Kumro-r Chokka & Soft Tawa Phulka", "highlight": "Sweet-and-savory red pumpkin and potato stir-fry tempered with panch phoron and dried red chillies"},
+      {"dish": "Kacha Kolar Dalna (Green Banana & Potato Curry)", "highlight": "Firm raw plantain cubes and potatoes braised in comforting ginger-asafoetida-cumin gravy"},
+      {"dish": "Thor Ghonto (Banana Stem Stir-Fry with Coconut)", "highlight": "Finely chopped crunchy banana stem cooked with grated coconut, roasted peanuts and mustard seeds"},
+      {"dish": "Mulo Ghonto (Grated Winter Radish Medley) & Rice", "highlight": "Sweet grated white radish simmered with green peas, grated ginger, crisp bori and fresh coriander"},
+      {"dish": "Olkopi-r Dalna (Kohlrabi & Potato Curry) & Roti", "highlight": "Tender winter knol-khol cubes braised with baby potatoes in aromatic cumin-garam masala gravy"},
+      {"dish": "Sheem Shorshe (Flat Beans in Mustard Sauce) & Rice", "highlight": "Winter hyacinth beans simmered in pungent yellow-mustard and green-chilli paste with mustard oil"},
+      {"dish": "Begun Shorshe (Brinjal in Mustard Gravy) & Hot Rice", "highlight": "Pan-seared eggplant halves coated in sharp mustard-turmeric sauce finished with raw mustard oil"},
+      {"dish": "Dherosh Shorshe (Mustard-Glazed Okra) & Dal-Rice", "highlight": "Crisp stir-fried okra tossed in tangy mustard paste and slit green chillies in 15 minutes"},
+      {"dish": "Chhanar Kofta Kaliya & Saffron Basanti Pulao", "highlight": "Raisin-stuffed homemade paneer dumplings simmered in rich tomato-cashew-cardamom festive gravy"},
+      {"dish": "Niramish Aloor Dum (No-Onion-Garlic Baby Potatoes)", "highlight": "Tangy yogurt-and-ginger baby potatoes spiced with roasted cumin, hing and kasuri methi"},
+      {"dish": "Bengali-Style Kashmiri Aloor Dum & Hot Luchi", "highlight": "Sweet-spiced baby potatoes simmered in rich ginger-fennel-yogurt-cashew red gravy"},
+      {"dish": "Chhanar Dalna with Green Peas & Ghee Bhat", "highlight": "Soft cottage cheese cubes cooked with sweet winter peas in mildly spiced ginger-cumin gravy"},
+      {"dish": "Paneer-Koraishutir Dalna & Flaky Tawa Paratha", "highlight": "Golden pan-seared paneer cubes and sweet green peas braised in rich Bengali tomato-garam masala gravy"},
+      {"dish": "Doi Potol (Pointed Gourd in Spiced Yogurt Gravy)", "highlight": "Pan-browned parwal simmered in creamy whisked curd, ginger, cashew paste and whole garam masala"},
+      {"dish": "Tel Potol (Mustard-Oil Braised Pointed Gourd)", "highlight": "Slow-roasted whole parwal caramelized in mustard oil with kalonji, turmeric and slit green chillies"},
+      {"dish": "Begun Basanti (Saffron-Mustard Yogurt Brinjal)", "highlight": "Golden fried eggplant slices draped in sweet-tangy yellow mustard, poppy-seed and yogurt sauce"},
+      {"dish": "Begun Bahar (Spiced Coconut-Mustard Brinjal)", "highlight": "Tender brinjal wedges cooked in rich onion-tomato-grated coconut-mustard masala"},
+      {"dish": "Lau Ghonto (Bottle Gourd with Milk & Bori)", "highlight": "Delicate shredded bottle gourd simmered with a splash of milk, sugar, pure ghee and fried bori"},
+      {"dish": "Lau-er Khosha Bhaja (Crispy Bottle-Gourd Peel Fry)", "highlight": "Zero-waste julienned bottle gourd peels stir-fried crisp with kalonji, poppy seeds and green chilli"},
+      {"dish": "Aloo-r Khosha Bhaja (Crispy Potato-Skin Fry) & Dal", "highlight": "Thick potato peels fried crunchy with poppy seeds, nigella seeds and turmeric for a nostalgic side"},
+      {"dish": "Kumro Bhaja & Hot Masoor Dal-Bhat", "highlight": "Thick sweet red pumpkin slices pan-fried golden with kalonji and a pinch of sugar"},
+      {"dish": "Potol Bhaja & Ghee-Bhat-Dal", "highlight": "Halved pointed gourds marinated in turmeric-salt and pan-fried crisp in mustard oil"},
+      {"dish": "Pur Bhora Kakrol (Stuffed Spiny Gourd Fry)", "highlight": "Spiny gourd halves stuffed with spiced coconut-mustard filling, dipped in batter and pan-fried crisp"},
+      {"dish": "Uchhe-Aloo Bhaja (Crispy Bitter Gourd & Potato Fry)", "highlight": "Thinly sliced bitter gourd and potatoes fried golden as a classic palate-cleansing Bengali meal starter"},
+      {"dish": "Neem Begun (Neem Leaves & Brinjal Stir-Fry)", "highlight": "Crispy tender neem leaves tossed with diced brinjal in mustard oil for a traditional spring starter"},
+      {"dish": "Note Shaak Bhaja (Green Amaranth Stir-Fry) & Rice", "highlight": "Tender green amaranth leaves sautéed quickly with crushed garlic, dried red chilli and fried bori"},
+      {"dish": "Hinche Shaak Bhaja (Watercress Stir-Fry) & Dal", "highlight": "Slightly bitter wild marsh greens stir-fried crisp with garlic cloves and pungent mustard oil"},
+      {"dish": "Methi Shaak-Aloo Bhaja (Winter Fenugreek & Potato)", "highlight": "Fragrant fresh winter methi leaves tossed with baby potato cubes and kalonji in mustard oil"},
+      {"dish": "Sorshe Shaak Bhaja (Mustard Greens Stir-Fry) & Rice", "highlight": "Peppery winter mustard leaves sautéed simply with garlic cloves and slit green chillies"},
+      {"dish": "Mulo Shaak Bhaja (Radish Greens Stir-Fry) & Dal-Rice", "highlight": "Finely chopped tender radish leaves stir-fried with crunchy poppy seeds and dried red chilli"},
+      {"dish": "Motor Dal (Split Yellow Pea Dal) & Begun Bhaja", "highlight": "Thick comforting mattar dal tempered with panch phoron, grated ginger and green chillies"},
+      {"dish": "Khesari Dal-er Bora & Steaming Masoor Dal", "highlight": "Crunchy grass-pea lentil fritters fried golden and served alongside hot red-lentil soup"},
+      {"dish": "Chhanar Bora (Sweet-Savory Cottage Cheese Fritters)", "highlight": "Soft golden paneer patties seasoned with grated ginger, roasted cumin and a hint of sugar"},
+      {"dish": "Dalpuri & Nigella-Spiced Aloor Torkari", "highlight": "Spiced chana-dal stuffed flaky pooris served with runny nigella-spiced white potato curry"},
+      {"dish": "Koraishutir Paratha & Tangy Doi-Aloo", "highlight": "Whole-wheat flatbreads stuffed with spiced green-pea mash and pan-roasted golden in ghee"},
+      {"dish": "Chhatur Paratha (Roasted Gram-Flour Stuffed Paratha)", "highlight": "Hearty sattu-stuffed paratha seasoned with nigella seeds, mango pickle masala and green chilli"},
+      {"dish": "Mulo-r Paratha (Spiced Winter Radish Paratha) & Curd", "highlight": "Flaky pan-roasted paratha stuffed with squeezed grated winter radish, ginger and coriander"},
+      {"dish": "Bhoger Khichuri & Five-Spice Labra", "highlight": "Sacred roasted moong-gobindobhog khichuri paired with slow-cooked panch-phoron mixed vegetables"},
+      {"dish": "Sabudana Khichuri (Tapioca Pearl Pilaf) & Curd", "highlight": "Fluffy soaked sago pearls tossed with roasted peanuts, diced potatoes, curry leaves and ghee"},
+      {"dish": "Ghee Bhat & Masala Egg-Potato Omelette", "highlight": "Steaming aromatic gobindobhog rice tossed with pure ghee, whole garam masala and a fluffy omelette"},
+      {"dish": "Panta Bhat, Aloo Seddho & Dim Bhaja", "highlight": "Cooling fermented overnight rice served with mustard-oil mashed potatoes, raw onion and fried egg"},
+      {"dish": "Fena Bhat (Starchy Comfort Rice) with Ghee & Boiled Egg", "highlight": "Soft, comforting gruel-style gobindobhog rice mashed with butter, boiled potato and soft-boiled egg"},
+      {"dish": "Kancha Aam-er Chutney (Sweet-Tangy Raw Mango Chutney)", "highlight": "Translucent green mango slices simmered in sugar-panch phoron syrup to end a Bengali meal"},
+      {"dish": "Tomato-Khejur-Amsotto Chutney (Wedding-Style Chutney)", "highlight": "Rich sweet-and-tangy ripe tomato chutney studded with dates, golden raisins and mango leather"},
+      {"dish": "Anarosher Chutney (Spiced Pineapple Chutney)", "highlight": "Juicy grated pineapple simmered with mustard seeds, dried red chilli and golden raisins"},
+      {"dish": "Plastic Chutney (Translucent Raw Papaya Chutney)", "highlight": "Paper-thin raw papaya slices cooked in sparkling lemon-sugar syrup with cashews and raisins"},
+      {"dish": "Tetuler Chutney (Sweet-Sour Tamarind Pulp Chutney)", "highlight": "Thick tangy tamarind sauce tempered with panch phoron and melted date-palm jaggery"},
+      {"dish": "Gokul Pithe (Khoya-Coconut Fried Dumplings in Syrup)", "highlight": "Crisp batter-fried coconut-kheer discs soaked in warm cardamom-date-palm jaggery syrup"},
+      {"dish": "Dudh Puli (Stuffed Rice Dumplings in Sweet Milk)", "highlight": "Half-moon rice-flour dumplings filled with coconut-gur and simmered in cardamom-thickened milk"},
+      {"dish": "Bhapa Pitha (Steamed Coconut-Jaggery Rice Cake)", "highlight": "Fluffy steamed rice-flour winter cake layered with fresh grated coconut and melted nolen gur"},
+      {"dish": "Chitoi Pitha & Liquid Nolen Gur (Skillet Pancakes)", "highlight": "Spongy clay-pan rice crepes dipped into aromatic liquid winter date-palm jaggery"},
+      {"dish": "Malpoa (Fennel-Scented Fried Sweet Pancakes)", "highlight": "Crisp-edged milk-and-flour pancakes infused with fennel seeds and soaked in saffron-cardamom syrup"},
+      {"dish": "Labanga Latika (Clove-Sealed Khoya Pastry)", "highlight": "Flaky syrup-dipped pastry parcel stuffed with spiced khoya and coconut, sealed with a whole clove"},
+      {"dish": "Narkel Naru & Til-er Naru (Coconut & Sesame Laddoos)", "highlight": "Classic homemade Bengali festive sweets bound with caramelized date-palm jaggery"},
+      {"dish": "Chhanar Jilipi & Thickened Rabri", "highlight": "Dark caramelized paneer pretzels soaked in cardamom syrup and served with chilled saffron rabri"},
   ]
+
   return dishes[now_ist.timetuple().tm_yday % len(dishes)]
 
 
@@ -3069,9 +3384,27 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
   }
   d = now_ist.timetuple().tm_yday
   if show_type == "PINK_BULLETIN":
-    return pink_situations[d % len(pink_situations)]
+    pick_p = dict(pink_situations[d % len(pink_situations)])
+    pick_p["room_vibe"] = "Comforting, intimate, safe-space 2-sister closeness for girls — tender, reassuring, zero-judgment Bengali sister talk."
+    return pick_p
   if show_type == "OWLS_BOX":
-    return owls_situations[d % len(owls_situations)]
+    hostel_situations = [
+        {"title": "Lights-Dim Hostel Room Blanket Circle", "setup": "Pushing their hostel beds together under warm fairy lights, kindergarten besties Shreya, Koel, Mohua, Riya, and Puja curl up in blankets for comforting late-night OTT scores, sports laughs, kettle snacks, and bedtime calm."},
+        {"title": "Kindergarten Throwback & Midnight Kettle Night", "setup": "Still sharing the same hostel room years after kindergarten, Puja puts the electric kettle on while Shreya, Koel, Mohua, and Riya trade honest movie ratings, sports debates, and comforting sleep rituals."},
+        {"title": "Rain on the Hostel Balcony Grille", "setup": "Soft night rain outside their shared hostel window turns bedtime into a relaxing childhood-friends huddle—rating comfort series, debating sports moments, making 5-minute hostel snacks, and winding down peacefully."},
+        {"title": "Sunday Night Hostel Reset Together", "setup": "Easing gently into the week ahead from their shared hostel room, the five kindergarten friends trade relaxing watchlist gems, quick comfort bites, tomorrow's weather check, and calm bedtime care."},
+        {"title": "Post-Match Hostel Room Buzz to Calm", "setup": "Still smiling from tonight's sports finish inside their shared hostel room, Koel and Puja tease Shreya, Mohua, and Riya before sliding into cozy OTT picks, midnight cravings, and sleep wind-down."},
+        {"title": "Hostel Power-Cut Fairy-Light Adda", "setup": "A quiet hostel power dip leaves only battery fairy lights glowing as the five kindergarten roommates sprawl on shared quilts, rating shows, sharing curiosities, and soothing tired eyes before sleep."},
+        {"title": "Exam & Work Exhaustion Hostel Decompression", "setup": "After a long draining day, all five kindergarten besties flop onto their hostel beds with phones dimmed—trading easy /10 comfort watches, simple room snacks, and relaxing sleep tips."},
+        {"title": "No-Alarm Weekend Hostel Sleepover Vibe", "setup": "With zero morning alarms set in their shared hostel room, Shreya, Koel, Mohua, Riya, and Puja unwind slowly over cinema picks, sports banter, comforting midnight bites, and tomorrow's 12-Rashi peek."},
+        {"title": "Chilly Winter Window Hostel Quilt Huddle", "setup": "Pulling extra blankets over their shared hostel beds as the Kolkata night breeze cools down, the five childhood friends swap warm stories, binge verdicts, and relaxing bedtime home remedies."},
+        {"title": "Month-End Broke Hostel Home-Theater Night", "setup": "Skipping delivery apps together in their hostel room, the five kindergarten friends turn one laptop into a cozy mini-theater—ranking hidden OTT/anime gems, sharing quick snacks, and resting easy."},
+        {"title": "Late-Night Hostel Nostalgia & Watchlist", "setup": "Laughing over a funny memory from kindergarten days inside their shared hostel room sparks a soothing night of movie/anime verdicts, sports talk, weather checks, and peaceful bedtime comfort."},
+        {"title": "Quiet Lamp-Lit Hostel Room Wind-Down", "setup": "With desk lamps glowing softly in their shared hostel room, the five lifelong friends ease out of the day with honest entertainment picks, comforting kitchen hacks, and warm good-night wishes."},
+    ]
+    pick_o = dict(hostel_situations[d % len(hostel_situations)])
+    pick_o["room_vibe"] = "Comforting, relaxing shared hostel-room warmth among 4-5 lifelong friends who have known each other since kindergarten days."
+    return pick_o
   return evening_moods.get(now_ist.weekday(), evening_moods[4])
 
 
@@ -3396,7 +3729,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
 
     def _clean_speech(ln: str, speaker: str = "") -> str:
       s = str(ln or "").strip()
-      s = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*[:.\-–—]\s*", "", s, flags=re.I)
+      s = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*[:.\-–—]\s*", "", s, flags=re.I)
       s = re.sub(r"\bcomfort\s+bowl\b", "comfort dinner", s, flags=re.I)
       s = re.sub(r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari", s, flags=re.I)
       s = re.sub(r"\bassigned\s+color\s+power\s+combinations\b", "color pairings", s, flags=re.I)
@@ -3425,7 +3758,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     _spk_typo_map = {
         "ANANYO": "ANANYA", "ANANYAA": "ANANYA", "MEERAH": "MEERA", "MIRA": "MEERA",
         "NANDINEE": "NANDINI", "SOHINEE": "SOHINI", "SHREYAA": "SHREYA",
-        "KOYEL": "KOEL", "MAHUA": "MOHUA", "RIYAA": "RIYA",
+        "KOYEL": "KOEL", "MAHUA": "MOHUA", "RIYAA": "RIYA", "POOJA": "PUJA", "PUJAA": "PUJA",
     }
     if b.get("narration"):
       b["narration"] = _clean_speech(b["narration"])
@@ -3878,10 +4211,6 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
     if not day_ctx.get("nse_market_open_today", True):
       h_lbl = day_ctx.get("public_holiday_name") or "Weekend"
       ev_mood["mood"] = f"{ev_mood.get('weekday', 'Today')} 7 PM {h_lbl} Holiday Unwind — markets closed today, festive gold checked, 1-hour getaway picked, and cozy 20-minute dinner."
-    ev_mood = dict(get_daily_story_situation(now_ist, "EVENING"))
-    if not day_ctx.get("nse_market_open_today", True):
-      h_lbl = day_ctx.get("public_holiday_name") or "Weekend"
-      ev_mood["mood"] = f"{ev_mood.get('weekday', 'Today')} 7 PM {h_lbl} Holiday Unwind — markets closed today, festive gold checked, 1-hour getaway picked, and cozy 20-minute dinner."
     live_data = {
         "day_and_holiday_context": day_ctx,
         "evening_wind_down_mood": ev_mood,
@@ -3933,8 +4262,8 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
         ],
     }
     instructions = """
-### THE PINK BULLETIN — INTIMATE 2-SISTER AFTERNOON GATHERING (SEGMENTS 1–7) + SEGMENT 8 BONUS:
-**CAST, AGE & ROOM TEMPERATURE:** **NANDINI** (elder sister, around 35, `Didi`) & **SOHINI** (younger sister, in her 20s) (`voice_accent: "INDIA"`) sit together in a warm afternoon gathering—**intimate, compassionate, women-to-women problem-solving** touching everyday realities without judgment! An **international female guest** (`todays_global_guest`) may join naturally in Segment #3. NEVER say *"long time no see"*, NEVER let Nandini call Sohini *"Didi"*, and NEVER speak `"1.5x"` or `"1.3x"` aloud!
+### THE PINK BULLETIN — COMFORTING, INTIMATE 2-SISTER SAFE SPACE FOR GIRLS (SEGMENTS 1–7) + SEGMENT 8 BONUS:
+**CAST, AGE & ROOM TEMPERATURE:** Strictly **2 close Bengali sisters** — **NANDINI** (elder sister, around 35, `Didi`) & **SOHINI** (younger sister, in her 20s) (`voice_accent: "INDIA"`) — creating a **deeply comforting, intimate, soothing sisterly safe space for girls** where every worry, grooming question, outfit doubt, body/cycle care issue, or dream feels heard, understood, and gently solved without judgment! An **international female guest** (`todays_global_guest`) may join naturally in Segment #3. NEVER say *"long time no see"*, NEVER let Nandini call Sohini *"Didi"*, and NEVER speak `"1.5x"` or `"1.3x"` aloud!
 - **BONE -> MEAT RULE (ZERO HARDCODED RECIPES):** Use the broad categories drawn inside **`todays_bone_blueprint.bone_categories`** as your skeleton and pull the sharpest, freshest real facts/tips/reviews from `SOURCE BRIEFS`!
 - **BODY, BREAST, CYCLE & INTIMATE CARE WOVEN NATURALLY:** Whenever a drawn category touches breast firmness/sagging, bra fitting, nipple itching, menstrual cramps, burning urination/UTI, vaginal/intimate hygiene, or postpartum/hormonal care, address it openly, compassionately, and Reels-safely right inside Grooming, Fashion, Movement, Nutrition, Rituals, or Filming & Portraits—relying strictly on vetted medical guidance and calmly advising a gynaecologist for persistent burning, itching, discharge changes, or lumps.
 - **FILMING & PORTRAITS (SEGMENT #6) + GENRE/LANGUAGE FILM & OTT (SEGMENT #7):** Frame Segment #6 broadly as **Filming & Portraits** (poses, framing, lighting, short video/reels, or digital presence per `todays_bone_blueprint.bone_categories.SELFIE`), and curate Segment #7 by **genre and language** per `todays_bone_blueprint.bone_categories.OTT`.
@@ -4018,9 +4347,9 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
       ],
   }
   instructions = """
-### OWL'S BOX — 4 TIRED FRIENDS AFTER-WORK HANGOUT (SEGMENTS 1–5) + SEGMENT 6 WIND-DOWN:
+### OWL'S BOX — COMFORTING, RELAXING SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS | SEGMENTS 1–5 + SEGMENT 6 WIND-DOWN):
 ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR EVERYONE AWAKE — ZERO GENDER FILTERS!**
-- **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, and **RIYA** (`voice_accent: "INDIA"` ONLY) are **4 tired friends sitting together after work** to catch up, joke, and unwind before calling it a day—chatterly, relaxed, mildly exhausted banter! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
+- **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, **RIYA**, and **PUJA** (`voice_accent: "INDIA"` ONLY) are **4 to 5 lifelong best friends since kindergarten days who live together in the same shared hostel room**. Their vibe is **deeply comforting, relaxing, unhurried, and nostalgic**—soft late-night chatter from pushed-together hostel beds, finishing each other's jokes like childhood friends who know each other inside out, gently helping everyone listening decompress before sleep! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
 - **BONE -> MEAT RULE (ZERO HARDCODED SCRIPTS):** Build all 6 segments strictly around today's randomized broad lanes inside **`todays_bone_blueprint.bone_categories`**:
   1. **Segment #1 (`OTT` / `ANIME` — 3 beats):** Beat 1 = Cinema by language (`CINEMA`), Beat 2 = Anime or LitRPG subgenre (`ANIME` — if a LitRPG/progression subgenre is drawn, discuss real LitRPG/progression web-novels/audiobooks/anime!), Beat 3 = OTT by genre & language (`OTT`) — all with honest `/10` verdicts.
   2. **Segment #2 (`SPORTS_OTT` — 2 beats):** Indian & International Sports Adda (`SPORTS_OTT`).
@@ -4030,17 +4359,13 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
   6. **Segment #6 (`REMEDY` / `ASTROLOGY` — 2 beats):** Gender-Neutral Bedtime Remedy & Wind-Down (`REMEDY` — practical body/sleep reset for anyone awake) + Tomorrow's 12-Rashi Sneak Peek across all 12 signs.
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On weekdays, lean into tired after-work unwinding (*"Survived the commute?"*, *"My eyes are burning from screens"*). On Saturday/Sunday, match weekend energy.
 - **STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous post-work hangout inside `todays_story_situation`, with Segment **6** as the wind-down before calling it a night.
-- Keep full cozy runtime: populate `dialogue_turns` with **5 to 7 relaxed after-work turns (10–16 words each)** across **`SHREYA`, `KOEL`, `MOHUA`, and `RIYA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (6–10 words each) on every beat!
-- **1:30 MINI-REEL "TONIGHT'S HEADLINES" OPENER (`intro_beat` — 195–225 WORDS, 7–8 TURNS across `SHREYA`, `KOEL`, `MOHUA` & `RIYA`, ~85–95 SECONDS, ZERO "SAVE"!):**
-  - Set `intro_beat.screen_headline` to **`"STILL AWAKE? HEADLINES."`**.
-  - **Turn 0 (`SHREYA`, `sfx_cue: "crickets"` or `"sigh"`):** Tired after-work mood line + *"Before we crash, let's check what made tonight's headlines."*
-  - **Turns 1–6 (1 punchy 2-part 24–30 word teaser per segment #1 through #6, rotating all 4 friends):** Tease ONLY real titles and topics in today's 6 segments with an unresolved hook, tagging a literal `sfx_cue` (`interface`, `cheer`, `cooking`, `wind`, `clock`, `heartwarm`, `whoosh`).
-  - Put **1 crisp 4–6 word sub-line** in `intro_beat.card_takeaways` (e.g. `["Tonight's lineup in 90 seconds"]`).
+- Keep full comforting, relaxing runtime: populate `dialogue_turns` with **4 to 6 soothing hostel-room turns (10–16 words each)** rotating naturally across **`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, and `PUJA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (5–8 words each) on every beat!
+- **HOSTEL-ROOM STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous, comforting late-night hostel-room unwind inside `todays_story_situation` among kindergarten besties, with Segment **6** softly easing everyone into sleep.
 
-1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~260–290 words):**
+1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~240–275 words):**
    - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
-   - **Beat 1 — CINEMA (`todays_bone_blueprint.bone_categories.CINEMA`, `HOOK_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`):** Review 1 real film from `SOURCE BRIEFS` matching today's drawn cinema language/category (`/10` rating + Theatre vs. OTT call). Fill 4 `visual_stats` rows.
-   - **Beat 2 — ANIME OR LITRPG (`todays_bone_blueprint.bone_categories.ANIME`, `STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME & LITRPG"`):** All 4 friends (`SHREYA`, `KOEL`, `MOHUA`, `RIYA` — NO foreign guest!) debate 1 real anime or LitRPG/progression title matching today's drawn genre/subgenre (`/10` + platform/audio/read note). Fill 4 `visual_stats` rows.
+   - **Beat 1 — CINEMA (`todays_bone_blueprint.bone_categories.CINEMA`, `HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Review 1 real film from `SOURCE BRIEFS` matching today's drawn cinema language/category (`/10` rating + Theatre vs. OTT call). Fill 4 `visual_stats` rows.
+   - **Beat 2 — ANIME OR LITRPG (`todays_bone_blueprint.bone_categories.ANIME`, `STAT_CALLOUT`, `PLAYFUL_TEASING`, `beat_region: "ANIME"`, `beat_category: "ANIME & LITRPG"`):** The hostel roommates (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA` — NO foreign guest!) relax and debate 1 real anime or LitRPG/progression title matching today's drawn genre/subgenre (`/10` + platform/audio/read note). Fill 4 `visual_stats` rows.
    - **Beat 3 — OTT (`todays_bone_blueprint.bone_categories.OTT`, `IMPACT_CARD`, `PLAYFUL_TEASING`):** Review 1 real OTT web series, streaming film, or YouTube show matching today's drawn genre/language lens (`/10` + binge verdict) and end with a clean standalone final turn: `"Follow The AI Newsroom, we have more."` (never mash it mid-sentence into Segment #2!). STRICTLY entertainment ONLY — NEVER put corporate/tech/utility news (like Tata Power or GCCs) into Segment #1!
 
 2. **Segment #2 — Indian & International Sports Adda (`region: "SPORTS_OTT"`, `category: "SPORTS ADDA"`, `source_article_id: "SPECIAL_OWLS_SPORTS"` | 2 beats, ~180–205 words):**
@@ -4061,14 +4386,15 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
 
 6. **Segment #6 — Gender-Neutral Bedtime Remedy & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "NIGHT WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "NIGHT RESET"`, **85–100 words**): Build around **`todays_bone_blueprint.bone_categories.REMEDY`** (gender-neutral physical/sleep relief for anyone awake—friends + optional `DIDI` with `ELDER_INDIA` sharing practical step-by-step home comfort + calm doctor note when appropriate).
-   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give EVERY SINGLE ONE of the 12 Zodiac Signs its own crisp 5–7 word tip split cleanly across all 4 friends (`SHREYA`: Mesh, Brisha, Mithun; `KOEL`: Karkat, Singha, Kanya; `MOHUA`: Tula, Vrishchik, Dhanu; `RIYA`: Makar, Kumbha, Meen).
+   - Beat 2 (`IMPACT_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `beat_region: "ASTROLOGY"`, `beat_category: "12 RASHI SNEAK PEEK"`, `hero_stat: "12 RASHI PREVIEW"`, `visual_stats: []`): Give EVERY SINGLE ONE of the 12 Zodiac Signs its own comforting 5–7 word tip split cleanly across the hostel roommates (`SHREYA`: Mesh, Brisha, Mithun; `KOEL`: Karkat, Singha, Kanya; `MOHUA`: Tula, Vrishchik; `RIYA`: Dhanu, Makar; `PUJA`: Kumbha, Meen).
 
-- **OUTRO BEAT (`outro_beat` — `bgm_mood: "AMBIENT_NIGHT"`, 40–54 words across 4 TURNS — ALL 4 FRIENDS + VISUAL A-vs-B POLL):**
-  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Drops a casual late-night either/or banter prompt ending in `?` (`your_voice_debate_cta`) before calling it a day.
-  - Turn 2 (`KOEL`, `PLAYFUL_TEASING`): Invites everyone awake to meet right here, **same place, same time tomorrow** on **Owl's Box**.
-  - Turn 3 (`MOHUA`, `EMPATHETIC_SOFT`): Wishes everyone a peaceful **good night**, put the phone down, and rest well.
-  - Turn 4 (`RIYA`, `COZY_INTIMATE`): Signs off warmly—good night, sleep tight, and **spread love** until tomorrow!
-  - Put 2 concrete midnight poll choices in `outro_beat.screen_bullets` prefixed with `A:` and `B:` (e.g., `["A: ONE MORE EPISODE", "B: PHONE DOWN & SLEEP"]`).
+- **OUTRO BEAT (`outro_beat` — `bgm_mood: "AMBIENT_NIGHT"`, 44–58 words across 5 SHORT TURNS — ALL 5 HOSTEL ROOMMATES + VISUAL A-vs-B POLL):**
+  - Turn 1 (`SHREYA`, `COZY_INTIMATE`): Drops a relaxing late-night either/or prompt ending in `?` (`your_voice_debate_cta`).
+  - Turn 2 (`KOEL`, `COZY_INTIMATE`): Invites everyone awake to drop back into our hostel room **same time tomorrow** on **Owl's Box**.
+  - Turn 3 (`MOHUA`, `EMPATHETIC_SOFT`): Gently reminds everyone to dim the screen, pull up the blanket, and exhale the whole day.
+  - Turn 4 (`PUJA`, `COZY_INTIMATE`): Warmly wishes everyone deep, peaceful sleep from our room to yours.
+  - Turn 5 (`RIYA`, `COZY_INTIMATE`): Signs off tenderly—good night, sleep tight, and **spread love** until tomorrow!
+  - Put 2 concrete midnight poll choices in `outro_beat.screen_bullets` prefixed with `A:` and `B:` (e.g., `["A: ONE MORE EPISODE", "B: LIGHTS OUT & SLEEP"]`).
 """
   return instructions, live_data, 6
 
@@ -4244,32 +4570,34 @@ def generate_broadcast_package(edition_override: str = ""):
   if show_mode == "PINK_F2F":
     pink_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
     call1_role_header = f"""
-You are the Chief Showrunner for **{show_name}** (Intimate, Compassionate Women-to-Women Afternoon Gathering).
-**BONE -> PRIORITIZE MEAT:** Today's Bone categories are already locked:
+You are the Chief Showrunner for **{show_name}** (Comforting, Intimate 2-Sister Safe Space for Girls — ZERO News Bulletin Tone!).
+**SKELETON FIRST -> 1-TO-1 MEAT SECOND:** Today's 8 Bone Skeleton slots are LOCKED:
 {json.dumps(pink_bone_cats, ensure_ascii=False)}
-Prioritize and select the **7 sharpest, most practical Source Briefs** from the candidates below that directly serve today's locked broad categories:
-- Brief #1: Best match for `BEAUTY_WEATHER` (if intimate/breast/cycle/urinary health, prioritize medically vetted `VettedMed:` or clinical sources ONLY!).
-- Brief #2: Best match for `FASHION` or `BEAUTY_GLOBAL` (favor `1.5x` Bengali home / `1.3x` Kolkata market accessibility).
-- Brief #3: Best match for `LADIES_GYM` (fitness, body care, posture, or mindset).
-- Brief #4: Best match for `EATING_HABITS` (women's nutrition, cycle/hormone food, or Bengali home meals).
-- Brief #5: Best match for `SELFIE` (Filming & Portraits / photography / digital presence).
-- Brief #6: Best match for `OTT` (Film & OTT matching today's drawn genre & language + cozy/smart anime).
-- Brief #7: Best match for `WOMEN_WINS` (career, money, rights, or named woman achiever story).
-- STRICTLY EXCLUDE partisan politics, routine crime blotters, and war casualties.
+Select **EXACTLY 8 COMPLETELY DISTINCT, NON-OVERLAPPING Source Briefs** (rank 1 to 8 — NEVER assign the same recipe, person, or topic to two slots!):
+- Rank #1 (`BEAUTY_WEATHER` -> LOCKED TODAY TO: **{pink_bone_cats.get('BEAUTY_WEATHER', 'Self-Care & Life')}**): Match THIS exact drawn category strictly (whether beauty/intimate care, relationships/family, life stage, pet parenting from a woman's perspective, or home living — use vetted clinical sources if intimate/medical!).
+- Rank #2 (`FASHION` -> LOCKED TODAY TO: **{pink_bone_cats.get('FASHION', 'Fashion & Styling')}**): Match THIS exact drawn category strictly (favoring Bengali home / Kolkata bazaar accessibility).
+- Rank #3 (`BEAUTY_GLOBAL` -> LOCKED TODAY TO: **{pink_bone_cats.get('BEAUTY_GLOBAL', 'Global Ritual')}**): Match THIS exact drawn category strictly with a Kolkata kitchen/bazaar swap.
+- Rank #4 (`LADIES_GYM` -> LOCKED TODAY TO: **{pink_bone_cats.get('LADIES_GYM', 'Body & Mindset')}**): Match THIS exact drawn category strictly (whether workout/body care OR mental health/confidence/mindset!).
+- Rank #5 (`EATING_HABITS` -> LOCKED TODAY TO: **{pink_bone_cats.get('EATING_HABITS', 'Smart Nutrition')}**): Match THIS exact drawn category strictly (MUST be a DIFFERENT dish/ingredient from Rank #1 & #3!).
+- Rank #6 (`SELFIE` -> LOCKED TODAY TO: **{pink_bone_cats.get('SELFIE', 'Filming & Digital')}**): Match THIS exact drawn category strictly (whether portraits/reels/editing OR cyber safety/gadgets/digital habits — ZERO corporate M&A!).
+- Rank #7 (`OTT` -> LOCKED TODAY TO: **{pink_bone_cats.get('OTT', 'Films, OTT & Outings')}**): Match THIS exact drawn category strictly with EXACT NAMED real titles/platforms/places (NEVER generic 'best streaming hits'!).
+- Rank #8 (`WOMEN_WINS` -> LOCKED TODAY TO: **{pink_bone_cats.get('WOMEN_WINS', 'Women Growth')}**): Match THIS exact drawn category strictly (whether career, money/finance, safety/rights, or a named real woman achiever — ZERO court crime, divorce decrees, murders, or politics!).
+- **STRICT WOMEN-ONLY & ON-THEME GATE (ZERO OFF-THEME VIRAL NEWS!):** Every single one of the 8 briefs MUST belong strictly to women's self-care, fashion, beauty, fitness, nutrition, filming/portraits, films/OTT, or a **woman's** real achievement/career/money growth. STRICTLY REJECT any male-protagonist story or unrelated viral human-interest news (e.g., a man rescuing a dog, random animal rescues, or generic male feel-good stories)!
 """
   elif show_mode == "OWLS_ADDA":
     owls_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
     call1_role_header = f"""
-You are the Chief Showrunner for **{show_name}** (4 Tired Friends Hanging Out After Work — For Everyone Awake, ZERO Hard News).
-**BONE -> PRIORITIZE MEAT:** Today's Bone categories are already locked:
+You are the Chief Showrunner for **{show_name}** (Comforting, Relaxing Shared Hostel-Room Unwind of 4-5 Kindergarten Best Friends — ZERO Hard News!).
+**SKELETON FIRST -> 1-TO-1 MEAT SECOND:** Today's 6 Bone Skeleton slots are LOCKED:
 {json.dumps(owls_bone_cats, ensure_ascii=False)}
-Prioritize and select the **5 sharpest, most engaging Source Briefs** from the candidates below that directly fuel today's locked broad categories:
-- Brief #1: Best match for `CINEMA` (language-matched theatrical/film pick with strong review angle).
-- Brief #2: Best match for `ANIME` (anime genre OR LitRPG/progression subgenre pick) & `OTT` (genre/language streaming pick).
-- Brief #3: Best match for `SPORTS_OTT` (Indian or International sports turning point / fan debate).
-- Brief #4: Best match for `CULINARY` (food-genre night kitchen pick; optionally note any close-to-Kolkata escape if relevant).
-- Brief #5: Best match for `WELLNESS`, `LATE_CURIOSITY_2`, or `REMEDY` (tech/money/curiosity or gender-neutral bedtime comfort).
-- STRICTLY EXCLUDE partisan politics, murders, encounters, arrests, scams, and war casualties.
+Select **EXACTLY 6 COMPLETELY DISTINCT, NON-OVERLAPPING Source Briefs** (rank 1 to 6):
+- Rank #1 (`OTT` -> LOCKED TODAY TO: Cinema=**{owls_bone_cats.get('CINEMA', 'Cinema')}** | Anime/LitRPG=**{owls_bone_cats.get('ANIME', 'Anime')}** | OTT=**{owls_bone_cats.get('OTT', 'OTT')}**): EXACT NAMED real title(s) & platforms matching today's drawn lanes (NEVER generic roundups or corporate tech news!).
+- Rank #2 (`SPORTS_OTT` -> LOCKED TODAY TO: **{owls_bone_cats.get('SPORTS_OTT', 'Sports Adda')}**): Match THIS exact drawn sports category/lens strictly.
+- Rank #3 (`CULINARY` -> LOCKED TODAY TO: **{owls_bone_cats.get('CULINARY', 'Night Kitchen')}**): Specific named late-night dish/hostel hack matching THIS exact drawn food category.
+- Rank #4 (`WELLNESS` -> LOCKED TODAY TO: **{owls_bone_cats.get('WELLNESS', 'Night Wildcard')}**): Match THIS exact drawn category strictly for Segment #4 Beat 2 (paired with live Kolkata weather).
+- Rank #5 (`LATE_CURIOSITY_2` -> LOCKED TODAY TO: **{owls_bone_cats.get('LATE_CURIOSITY_2', 'Midnight Curiosity')}**): Match THIS exact drawn category strictly (MUST be completely distinct from Rank #4!).
+- Rank #6 (`REMEDY` -> LOCKED TODAY TO: **{owls_bone_cats.get('REMEDY', 'Bedtime Comfort')}**): Gender-neutral bedtime comfort/sleep reset matching THIS exact drawn category (paired with 12-Rashi).
+- STRICTLY EXCLUDE politics, courts, murders, arrests, scams, corporate buyouts, and war news.
 """
   else:
     call1_role_header = f"""
@@ -4277,7 +4605,7 @@ You are the Chief Editorial Strategist & Investigative Researcher for "The AI Ne
 Perform **Stage 1: Heavy Analytical Prioritization, Emotional Human-Stake & Debate Extraction** for **{edition_slot}** ({edition_date_display} | {edition_id}).
 """
 
-  target_news_cnt = int(cfg["news_count"]) if show_mode == "NEWS" else (7 if show_mode == "PINK_F2F" else 5)
+  target_news_cnt = int(cfg["news_count"])
 
   if show_mode == "NEWS":
     call1_rules_block = f"""
@@ -4386,6 +4714,22 @@ CANDIDATE STORIES:
     stories_c1 = d.get("top_5_stories") or []
     if len(stories_c1) < target_news_cnt:
       return False
+    if show_mode == "PINK_F2F" and call1_repeat_retries[0] < 6:
+      _pink_offtheme_re = re.compile(
+          r"\b((?:a\s+|this\s+|young\s+|old\s+)?(?:man|guy|boy|father|dad|husband)\s+(?:who\s+)?(?:rescues?|rescued|saves?|saved|adopts?|adopted|helps?|helped|wins?|won|builds?|built)|"
+          r"(?:stray\s+)?(?:dog|puppy|cat|kitten|animal)\s+rescue|rescues?\s+(?:a\s+)?(?:stray\s+)?(?:dog|puppy|cat|kitten|animal)|"
+          r"rescued\s+(?:a\s+)?(?:stray\s+)?(?:dog|puppy|cat|kitten|animal)|high\s+court|supreme\s+court|divorce\s+decree|acquisition\s+deal)\b",
+          re.I,
+      )
+      for st_p in stories_c1[:target_news_cnt]:
+        p_chk = f"{st_p.get('category_slug', '')} {st_p.get('flashpoint_summary', '')}"
+        if _pink_offtheme_re.search(p_chk):
+          call1_repeat_retries[0] += 1
+          print(
+              f"[Step 2 | Pink Relevance Reject {call1_repeat_retries[0]}/6] Off-theme/male brief '{st_p.get('category_slug')}' rejected; regenerating women-only Pink slate...",
+              flush=True,
+          )
+          return False
     if show_mode != "NEWS" or not aired_news_index:
       return True
 
@@ -4752,8 +5096,10 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
 7. **Exact Citizen Mechanism (`ground_human_impact`)**: Concrete cause-and-effect on an ordinary household's monthly bill, commute, job, safety, or rights.
 8. **Official Status, Verified Numbers & Visual Facts** (every card number MUST appear in `verified_key_numbers`!).
 
-### STEP 2 — WRITE `story_package` (FULL ADULT DEPTH + SIMPLE VOCABULARY + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
-- **ALL-FEMALE KOLKATA ADULT NEWS DESK (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):** Both anchors are sharp, grounded **Kolkata women**—put an authentic, natural **Bengali/Kolkata mould** into how you unpack national, Bengal, and global stories (explaining real-world stakes through familiar Kolkata commuter, family-budget, and middle-class perspectives while staying 100% authoritative and credible!).
+### STEP 2 — WRITE `story_package` (EXPERT DATA-ANALYST DEDUCTION + CLEAR ADULT SPEECH + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
+- **TWO PROFESSIONAL, HIGHLY EXPERT DATA ANALYSTS (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):**
+  - Both hosts are **razor-sharp, professional senior data analysts**—NOT passive newsreaders! They **inspect every story through three converging lenses**: **(1) Hard Metrics & Numbers** (ratios, deltas, budgets, frequency, scale), **(2) Past Happenings & Historical Pattern** (what happened the last time this policy, leader, market, or lapse played out), and **(3) Current On-Ground Situation** (what the numbers actually prove right now)—**deducing the real truth and next likely outcome** cleanly in plain, sharp adult Kolkata Indian English!
+  - Put an authentic grounded **Kolkata/Bengal analytical lens** into how they translate macro metrics into household reality, while sounding unmistakably composed, forensic, and deeply informed.
 {EXPRESSIVE_PUNCTUATION_RULE}
 - **UNHURRIED, INFORMATIVE ADULT JOURNALISM (EXPLAIN THE 'HOW' & 'WHY', NEVER KIDS' NEWS!):**
   - Do NOT rush through bare headlines—take the time across all 3 beats to explain **what happened, how it unfolded, why it affects everyday Kolkata & Indian households, and what happens next** in clear, plain everyday Indian English that any Class 6 student can read effortlessly while keeping **100% of the serious adult facts, context, numbers, and nuances**!
@@ -5046,7 +5392,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 
 ### 1. DAY, HOLIDAY & MARKET CALENDAR RULE (STRICTLY OBEY!):
 {json.dumps(day_ctx, ensure_ascii=False)}
-- **ADULT INTELLIGENCE + KOLKATA BENGALI MOULD + EVERY-3-SECONDS HOOKS:** Keep **ANANYA** & **MEERA** (`voice_accent: "INDIA"` ONLY) sounding like two sharp, warm Kolkata locals explaining markets, wedding gold, weather, 1-hour Bengal escapes, 20-minute dinners, and Rashifal in plain everyday Indian English (7–12 words per turn). Put the **Bengali mould** into every segment and apply **1.5x Bengali-home > 1.3x Kolkata-market > 1.1x India-market** priority on all food, home, and lifestyle tips!
+- **TWO PROFESSIONAL EXPERT DATA ANALYSTS (`ANANYA` & `MEERA`, `voice_accent: "INDIA"` ONLY):** Frame headlines, Dalal Street setups, bullion trends, and Kolkata weather with **sharp data-analyst deduction**—linking live metrics, past historical baselines, and today's real situation into crisp, practical conclusions in plain everyday Kolkata Indian English (7–12 words per turn). Apply **1.5x Bengali-home > 1.3x Kolkata-market > 1.1x India-market** priority silently on practical tips!
 - **NEVER say "long time no see"**—you meet listeners every single day!
 
 {EXPRESSIVE_PUNCTUATION_RULE}
@@ -5261,7 +5607,25 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
           for ok in ("WEATHER_WILDCARD_OWLS", "REMEDY_OWLS", "OUTRO_OWLS")
       ]
 
+    intimate_skeleton_law = (
+        f"""
+### SKELETON FIRST -> MEAT SECOND — COMFORTING, INTIMATE 2-SISTER SAFE SPACE FOR GIRLS (NON-NEGOTIABLE FOR PINK BULLETIN!):
+- **LIVING SISTERLY STORYLINE (`todays_story_situation`):** Strictly 2 sisters—Nandini (`Didi`, ~35) and Sohini (20s)—creating a **comforting, intimate, warm refuge for girls** sitting close on their Kolkata bed or balcony, reassuring each other tenderly, pulling sarees from Ma's almirah, sharing private kitchen/body/grooming secrets (*"Come sit here, Sohini..."*, *"Honestly Didi, I needed to hear that..."*, *"Don't stress—Ma taught me this exact fix..."*).
+- **ZERO NEWS-BULLETIN LANGUAGE (INSTANT REJECT!):** You are NOT news anchors! NEVER speak or write on cards: `"statutory rights"`, `"judicial review"`, `"bureaucratic"`, `"divorce decree"`, `"portfolio career"`, `"systemic barriers"`, `"acquisition deal"`, `"d-limonene"`, `"active agent"`, or `"official observations"`. Speak with genuine comforting sisterly intimacy in everyday home English!
+- **STRICT 1-TO-1 SKELETON LOCK (ZERO DUPLICATE TOPICS!):** Each segment `#1..#8` MUST stick strictly to its locked `bone_categories` slot and its own assigned brief—NEVER repeat the same dish, person, or story across two segments, NEVER put court/crime/corporate M&A in any segment, and ALWAYS name real film/series/anime titles in Segment #7 (NEVER `"Streaming Hits"` / `"Various"`)!
+- **OUTRO POLL MATCH:** `your_voice_debate_cta` and `outro_beat.screen_bullets` (`A:` / `B:`) MUST reference an actual segment spoken in TODAY'S show!
+"""
+        if edition_slot == "PINK_BULLETIN"
+        else """
+### SKELETON FIRST -> MEAT SECOND — COMFORTING, RELAXING SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS!):
+- **LIVING HOSTEL-ROOM STORYLINE (`todays_story_situation`):** Shreya, Koel, Mohua, Riya, and Puja are **4 to 5 childhood best friends since kindergarten days living together in the same shared hostel room**—comforting, relaxing, soft lamp-lit camaraderie from pushed-together hostel beds, gentle childhood teasing, effortless warmth, kettle snacks, and soothing bedtime wind-down.
+- **ZERO NEWS-BULLETIN OR STRESSFUL LANGUAGE:** Keep the room calm, comforting, and relaxing—NEVER sound like studio anchors or aggressive debaters; ban corporate/legal/court/political vocabulary completely.
+- **STRICT 1-TO-1 SKELETON LOCK:** Each segment `#1..#6` MUST stick strictly to its locked `bone_categories` slot and its own assigned brief with ZERO repeated topics across segments and EXACT named real titles on Cinema/Anime/OTT!
+"""
+    )
+
     shared_show_rules = f"""
+{intimate_skeleton_law}
 {special_instructions}
 {evergreen_block}
 {RETENTION_3S_20S_60S_RULE}
@@ -5273,7 +5637,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
 
 ### COMPACT CONVERSATIONAL DEPTH, ELASTIC SLIDES & CARD RULES:
-- **ELASTIC MASTER-PLANNED PACING:** Follow each segment's planned slide count (`1` to `4` slides) and `target_words` from `MASTER_SHOW_PLAN` below! Use **3 to 5 punchy turns per beat** (`~45–70` words per beat, banning empty agreement turns like `"Exactly."` / `"So true."`), synced `narration`, situational `sfx_cue`, **2–3 plain `card_takeaways`** (5–9 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!). Keep 100% of real recipes, drape/cut/stitch details, freehand home gym swaps, nutrients, and exact film/OTT/anime titles intact — cut ONLY repetition and throat-clearing.
+- **ELASTIC MASTER-PLANNED PACING:** Follow each segment's planned slide count (`1` to `4` slides) and `target_words` from `MASTER_SHOW_PLAN` below! Use **3 to 5 punchy intimate turns per beat** (`~45–70` words per beat, banning empty agreement turns like `"Exactly."` / `"So true."`), synced `narration`, situational `sfx_cue`, **2–3 warm plain `card_takeaways`** (4–7 words each), and **STRICTLY 0, 2, or 4 `visual_stats`** rows (NEVER 1 or 3!). Keep 100% of real home recipes, drape/cut/stitch details, freehand home gym swaps, nutrients, and exact film/OTT/anime titles intact.
 - **STRICTLY BANNED PHRASES & CHIPS:** NEVER say or print *"Welcome to..."*, *"long time no see"*, *"NO GENDER FILTERS"*, *"VOTE IN COMMENTS"*, *"Before we wrap up..."*, *"Thank you for joining us..."*, *"drop a comment below"*, or *"over chai"*.
 - **NEVER COPY `bone_categories` INTO `screen_headline`:** Rewrite EVERY beat's `screen_headline` into a blunt 2–5 word scroll-stopping hook (ZERO dry `X & Y` or `<Title> On Netflix` labels!).
 - **VOICE ACTING & ZERO TYPOS:** Set `emotion`, `voice_rate` (`"-2%"` to `"+3%"`), `voice_pitch` (`"-2Hz"` to `"+2Hz"`), `bgm_mood`, and `sfx_cue`. Proofread every word and proper noun verbatim from `SOURCE BRIEFS`.
@@ -5441,8 +5805,8 @@ Do NOT repeat Segments 1–{split_n} and do NOT include `"Follow The AI Newsroom
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history[:40], ensure_ascii=False)}
 
-SOURCE BRIEFS:
-{json.dumps(compact_show_briefs, ensure_ascii=False)}
+ASSIGNED SOURCE BRIEFS FOR PART 2 (1-TO-1 FOR SEGMENTS {split_n + 1} TO {expected_segments} ONLY — ZERO OVERLAP WITH PART 1!):
+{json.dumps(compact_show_briefs[split_n:], ensure_ascii=False)}
 
 LIVE GROUNDING DATA:
 {json.dumps(live_grounding_data, ensure_ascii=False)}
@@ -5507,8 +5871,32 @@ LIVE GROUNDING DATA:
   }
 
   if show_mode in ("PINK_F2F", "OWLS_ADDA"):
-    # Strictly preserve the show's locked 1..6 segment order!
+    # Strictly lock each segment to its Skeleton region & friendly category (NEVER allow CRIME / WORLD AFFAIRS / SCIENCE & TECH!)
     ordered_segments = list(package_data["top_stories"])
+    locked_slots = (
+        [
+            ("BEAUTY_WEATHER", "SELF-CARE & LIFE"),
+            ("FASHION", "FASHION & STYLE"),
+            ("BEAUTY_GLOBAL", "GLOBAL RITUAL"),
+            ("LADIES_GYM", "BODY & MOVEMENT"),
+            ("EATING_HABITS", "SMART EATING"),
+            ("SELFIE", "FILMING & POSES"),
+            ("OTT", "FILMS & OTT"),
+            ("WOMEN_WINS", "WOMEN'S GROWTH"),
+        ]
+        if show_mode == "PINK_F2F"
+        else [
+            ("OTT", "CINEMA & OTT"),
+            ("SPORTS_OTT", "SPORTS ADDA"),
+            ("CULINARY", "NIGHT KITCHEN"),
+            ("WEATHER", "WEATHER & HACK"),
+            ("WELLNESS", "MIDNIGHT ADDA"),
+            ("REMEDY", "NIGHT WIND-DOWN"),
+        ]
+    )
+    for si_l, seg_l in enumerate(ordered_segments):
+      if si_l < len(locked_slots):
+        seg_l["region"], seg_l["category"] = locked_slots[si_l]
     news_items = ordered_segments
     if show_mode == "PINK_F2F":
       save_held_achievement(package_data.get("held_for_tomorrow_achievement", ""), edition_id)
@@ -5541,7 +5929,7 @@ LIVE GROUNDING DATA:
       min_w, max_w = 65, 98
       per_seg_min, per_seg_max = 7, 11
     elif edition_slot == "OWLS_BOX":
-      cast_lbl = "rotating SHREYA, KOEL, MOHUA, and RIYA (voice_accent='INDIA' ONLY)"
+      cast_lbl = "rotating hostel roommates SHREYA, KOEL, MOHUA, RIYA, and PUJA (voice_accent='INDIA' ONLY)"
       bgm_default, hl_default, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "28–38 second Highlights Spark"
       min_w, max_w = 55, 88
       per_seg_min, per_seg_max = 7, 12

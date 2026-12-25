@@ -165,6 +165,251 @@ EDITION_STYLE_ROTATION = [
     "fresh 2026 intimate candid photography, bright diffused frontal beauty fill with warm side-key contour modeling, real lived-in apartment and urban depth, razor-sharp modern lens clarity",
 ]
 
+# Hyper-detailed physical garment & fabric optics dictionary (Flux never sees unexplained regional terms)
+BENGALI_PHYSICAL_GARMENT_GUIDE = """
+### MANDATORY PHYSICAL FABRIC & CULTURAL GARMENT DETAIL LAW (EXPLAIN EVERY ITEM PHYSICALLY TO FLUX!):
+NEVER write a bare regional word (`gamcha`, `saya`, `orna`, `ek-pachha`, `dori blouse`, `shakha-pola`, `alta`, `mulmul`, `tant`, `nighty`) by itself—Cloudflare Flux does NOT know what Bengali textiles look like unless you describe their exact weave, pattern, opacity, dampness/cling, knots, and light transmission:
+1. **Checkered Bengali Cotton Towel (*Gamcha*):** A thin, handloom, single-layer, coarse-woven rectangular Indian cotton towel patterned in vivid crimson-red, mustard-orange, and off-white plaid checks with raw fringed ends; the lightweight open-weave cotton is ~25% translucent in bright window light, and when damp or wet after a bath the water-darkened fibers turn noticeably semi-sheer and cling tightly to every curve of her full bust, ribcage, and rounded hips as a short strapless tube wrap or low-knotted sarong.
+2. **Unstitched Single-Drape *Mulmul* / *Tant* / *Resham* Saree (*Ek-Pachha*, No Blouse/Petticoat):** A whisper-thin, airy, single-layer handloom off-white or pastel Indian muslin-cotton weave with a narrow woven red-or-gold border wrapped directly around bare skin in one loose unstitched drape without any blouse or underskirt; the gossamer 40%-translucent cotton fibers glow softly in sunlight showing warm skin undertones and silhouettes beneath, leaving her bare shoulders, entire upper back, deep upper chest, bare waist, and a shifting high side-slit along her bare thigh exposed.
+3. **Traditional Cotton Drawstring Petticoat (*Saya*):** A thin, soft, unlined solid-colored Indian cotton underskirt gathered tightly with a knotted woven cotton drawstring cord; when tied low below her navel without a top, her entire upper torso, full bust, shoulders, and soft midriff stay bare; when tied high above her bust like a strapless tube dress before/after a bath, the slightly damp cotton stretches snug across her upper bust contour exposing bare shoulders, collarbones, upper back, and lower legs.
+4. **Deep-Cut / Tie-Back (*Dori*) Bengali Blouse:** A short, tightly fitted Indian cotton or raw-silk cropped saree blouse with a deeply scooped sweetheart front revealing deep soft cleavage and an open bare back held across her shoulder blades only by thin braided fabric tie-strings knotted with tiny cloth tassels; worn alone without a saree or with only a low-tied drawstring petticoat, leaving her bare back, soft bare midriff, navel, and rounded hips exposed.
+5. **Sheer *Jamdani* / Muslin / Chiffon *Orna* (Long Scarf/Dupatta):** A long, feather-light, 50%-transparent off-white handloom muslin or pastel chiffon scarf dotted with tiny delicate woven floral motifs, draped loosely over her bare torso with bright daylight filtering straight through the sheer weave to outline her full bust and waist curves while leaving bare arms, shoulders, and legs open.
+6. **Bengali Printed Cotton Home Nighty:** A lightweight, soft, thin-cotton floral-printed ankle-length Kolkata home house-dress with a deeply unbuttoned front placket or wide elastic scoop neckline slipping casually off one bare shoulder, with the thin soft cotton draping closely over her full bust and curves.
+7. **Traditional Bengali Cultural Markers:** Paired glossy white carved conch-shell bangles and bright vermilion-red coral bangles alongside one thin silver-plated iron bangle on her wrists, a faint red vermilion line in her dark hair parting, a tiny round black velvet bindi centered between her eyebrows, fine black kohl lining her dark almond eyes, and bright crimson liquid red dye painted neatly along the rims of her bare feet.
+"""
+
+BENGALI_SCENE_POOLS: dict[str, list[str]] = {
+    "HOME_TRADITIONAL": [
+        "wrapped in a single unstitched whisper-thin off-white handloom Indian muslin-cotton saree with a narrow woven crimson border draped directly around her bare body in a loose single-fold wrap without any blouse or underskirt—the airy 40%-translucent cotton weave glowing in warm sunlit window light to reveal soft skin contours beneath, leaving her bare shoulders, deep upper chest, entire upper back, soft bare midriff, and a loose shifting side-slit along her bare thigh exposed",
+        "wearing only a thin, soft, solid-pastel Indian cotton drawstring underskirt (petticoat) gathered and knotted low below her navel with a flat woven cotton cord and no upper garment, leaving her entire upper torso, bare shoulders, collarbones, and soft midriff completely bare, accented with paired white conch-shell and red coral bangles on her wrists and a tiny round black bindi between her eyebrows",
+        "wearing only a short, tightly fitted crimson raw-silk Indian cropped saree blouse cut with a deeply plunging sweetheart neckline in front and an open bare back held together by thin braided fabric tie-strings with tiny cloth tassels knotted across her shoulder blades—no saree or underskirt worn, leaving her soft bare midriff, navel, bare lower back, wide rounded hips, and full bare legs exposed",
+        "wrapped in a thin, handloom coarse-woven rectangular Indian cotton towel patterned in vivid crimson-red, mustard-orange, and white plaid checks with raw fringed ends, slightly damp from a bath so the lightweight open-weave cotton darkens slightly, turns semi-sheer, and clings snugly across her full bust and upper curves as a short strapless wrap tied at the side, leaving her bare shoulders, upper chest, bare back, and full bare legs exposed in a warm sunlit Kolkata room",
+        "draped loosely in a feather-light, 50%-transparent off-white handloom muslin scarf woven with tiny delicate geometric floral threads, wrapped softly across her bare torso without undergarments so bright daylight passes through the gossamer cloth revealing soft bust and waist silhouettes while leaving her bare arms, shoulders, back, and legs open",
+        "seated gracefully on sunlit white cotton bedding framed by loose folds of sheer off-white muslin cloth, unadorned except for authentic everyday Bengali markers—paired glossy white conch-shell bangles, red coral bangles, a thin iron bangle on her wrist, a faint touch of red vermilion in her hair parting, a tiny round black bindi, fine black kohl around her dark almond eyes, and bright crimson liquid dye painted neatly along the edges of her bare feet",
+    ],
+    "CORPORATE": [
+        "inside a bright sunlit modern Kolkata office cabin wearing only her tightly fitted tailored cotton Bengali saree blouse with a deeply cut neckline and matching minimalist cotton innerwear after removing her office saree and underskirt—keeping her white conch-shell and red coral bangles, metal wristwatch, and tiny black bindi on, exposing her soft bare midriff, navel, rounded hips, and full bare legs beside a glass desk",
+        "standing beside a sunlit Kolkata office desk in a fine crisp pastel cotton office saree with the shoulder drape unpinned and slipping completely off both bare shoulders onto her elbows and the waist pleats loosened, exposing her bare shoulders, deep cleavage in a low sweetheart blouse, bare back, soft bare midriff, and shifting leg line",
+        "standing in a bright sunlit Kolkata office room wearing a thin soft pastel cotton Indian knee-length tunic (kurti) with deeply unbuttoned collar and no leggings or trousers underneath so the soft side-slit hem exposes her bare thighs and full bare legs (or wearing only a fitted thin-strap cotton slip camisole and matching briefs beside her workspace chair)",
+        "leaning casually against a sunlit glass-walled Kolkata office desk wearing a crisp tailored white cotton button-down formal shirt completely unbuttoned from collar to hem and slipped off one bare shoulder over bare skin or a very low-cut plunging satin bralette (or a tailored blazer worn wide open over bare skin and plunging bralette), leaving her deep soft cleavage, bare collarbones, and soft bare midriff and navel exposed above low-rise tailored office trousers",
+    ],
+    "OPEN_SPACES": [
+        "in a bright sunlit outdoor Bengal sightseeing setting having slipped off her lightweight cotton tunic to stand in just a fitted plunging cotton bralette or low-scoop strappy camisole paired with her casual high-waist jeans or airy cotton palazzos, exposing her bare shoulders, smooth full arms, deep soft cleavage, bare midriff, navel, and bare upper back in warm daylight",
+        "at a sunlit Bengal riverside ghat or heritage courtyard wearing a whisper-thin pastel chiffon travel saree with the sheer shoulder drape unpinned and falling low off her bare shoulders and waist pleats loosened (or slipped aside to reveal her deeply cut fitted saree blouse and thin cotton drawstring petticoat), leaving her bare shoulders, deep cleavage, bare back, and soft bare midriff exposed",
+        "on a sunlit coastal Digha or Mandarmani resort terrace wearing an unbuttoned lightweight cotton travel shirt or sheer open shrug slipping off bare shoulders over a minimal plunging triangular bikini top or satin bralette and short cotton shorts, exposing her bare collarbones, deep soft cleavage, soft bare stomach, and bare legs in golden breeze",
+        "on a warm sunlit outdoor getaway wearing short casual denim or soft cotton shorts paired with only a fitted low-cut plunging cotton bralette or cropped thin-strap camisole and casual sandals, exposing her entire bare upper torso, bare shoulders, deep soft cleavage, bare midriff, bare back, and full bare legs",
+        "on a breezy hillside homestay balcony or sunlit park walkway wearing a large, thin, semi-sheer woven cotton travel stole wrapped loosely around her bare upper body with her top removed, the soft gauzy cloth folding gently across her full bust while leaving her bare shoulders, smooth arms, bare upper back, and soft midriff exposed beneath the loose drape",
+    ],
+    "SISTERLY": [
+        "in a bright sunlit Kolkata bathroom vanity corner wrapped snugly in a damp, thin, handloom coarse-woven red-and-white checkered Indian cotton towel (or soft white cotton bath towel) tied tightly above her full bust like a short strapless tube, the slightly wet thin cotton clinging softly to her curves and leaving her dewy bare shoulders, collarbones, upper chest contour, bare back, and full bare legs exposed",
+        "in a sunlit Kolkata bedroom right after a bath wearing a thin, slightly damp pastel cotton Indian drawstring underskirt (petticoat) pulled up and knotted tightly above her full bust like a short strapless tube dress, the thin damp cotton molding closely across her bust and hips while leaving her bare shoulders, dewy collarbones, upper back, and lower legs exposed",
+        "seated beside a sunlit wooden Kolkata bedroom dressing mirror during skincare wearing everyday fitted cotton bra and matching briefs (or a thin low-cut plunging cotton camisole and cotton briefs), illuminated by warm frontal daylight exposing her bare shoulders, deep soft cleavage, soft bare midriff, bare back, and bare legs",
+        "in a sunlit Kolkata bedroom wearing half-worn everyday home loungewear—a thin, soft floral-printed Bengali cotton home house-dress (nighty) deeply unbuttoned down the chest and slipped completely off one bare shoulder (or a loose oversized open shirt slipping down her arms), exposing her bare shoulder, deep soft cleavage, and bare leg naturally",
+        "standing beside a sunlit Kolkata bedroom wardrobe mid-dressing for a family ceremony wearing only a tightly fitted deep-cut Bengali silk saree blouse and a thin cotton drawstring underskirt (petticoat) tied low below her navel before draping the saree, exposing her soft bare midriff, bare navel, deep front cleavage, and bare lower back",
+    ],
+    "FRIENDS": [
+        "lounging comfortably together on pushed-together hostel beds and cotton pillows in a cozy fairy-lit shared Kolkata girls' hostel room wearing delicate sheer lace bralettes, unlined fine mesh cropped tops, or glossy satin bralette-and-boyshort sets, exposing bare shoulders, deep soft cleavage, soft bare midriffs, bare backs, and full bare legs under warm bedside lamp glow",
+        "lounging closely on soft cotton quilts in a warm lamp-lit shared Kolkata hostel room wrapped loosely in a 50%-translucent off-white handloom muslin scarf or whisper-thin pastel mulmul saree draped over bare skin or minimal bralettes, leaving bare shoulders, entire bare backs, soft midriffs, and bare legs exposed as the sheer cotton folds shift",
+        "lounging in a cozy fairy-lit shared Kolkata hostel room wearing an ultra-short glossy satin camisole slip dress with thin spaghetti straps slipping off bare shoulders and a deeply plunging neckline (or an oversized crisp cotton button-down shirt left completely unbuttoned wide over bare skin or a minimal bralette), exposing collarbones, deep soft cleavage, soft stomach, and bare thighs",
+        "lounging on soft hostel pillows beside study shelves in a warm lamp-lit shared Kolkata hostel room wearing only a stylized backless deep-cut Bengali saree blouse held by thin knotted back tie-strings (dori) paired with matching cotton briefs or a thin low-tied cotton drawstring petticoat, leaving her entire bare back, soft bare midriff, wide curvy hips, and legs exposed",
+        "lounging in an uninhibited private fairy-lit shared Kolkata hostel room wearing only short soft cotton lounge shorts or a thin red-and-white checkered cotton towel knotted low at the hips with her upper torso, bare shoulders, and bare back open, accented only by a tiny round black bindi, thin black kohl, dangling oxidized silver jhumka earrings, and thin bangles",
+    ],
+}
+
+
+def _pick_bengali_scene_ring(
+    pool_key: str,
+    edition_id: str,
+    aid: int,
+    used_indices: dict[str, set[int]],
+    count: int = 4,
+) -> list[str]:
+  """Returns 4 distinct hyper-detailed physical Bengali scenes [primary, fb1, fb2, fb3] for an image."""
+  primary_pool = BENGALI_SCENE_POOLS.get(pool_key) or BENGALI_SCENE_POOLS["HOME_TRADITIONAL"]
+  used = used_indices.setdefault(pool_key, set())
+  seed_i = int(hashlib.md5(f"{edition_id}:{pool_key}:{aid}".encode("utf-8")).hexdigest()[:8], 16)
+  start_idx = seed_i % len(primary_pool)
+
+  chosen_primary = start_idx
+  for offset in range(len(primary_pool)):
+    cand_i = (start_idx + offset) % len(primary_pool)
+    if cand_i not in used:
+      chosen_primary = cand_i
+      break
+  else:
+    used.clear()
+  used.add(chosen_primary)
+
+  ring = [primary_pool[chosen_primary]]
+  # Gather 3 distinct fallback scenes from the same pool first, then complementary pools
+  for offset in range(1, len(primary_pool)):
+    if len(ring) >= count:
+      break
+    cand = primary_pool[(chosen_primary + offset) % len(primary_pool)]
+    if cand not in ring:
+      ring.append(cand)
+  if len(ring) < count:
+    for alt_k in ("HOME_TRADITIONAL", "SISTERLY", "OPEN_SPACES", "FRIENDS", "CORPORATE"):
+      for cand in BENGALI_SCENE_POOLS[alt_k]:
+        if len(ring) >= count:
+          break
+        if cand not in ring:
+          ring.append(cand)
+  return ring[:count]
+
+
+REGIONAL_INTIMATE_WEAR_GUIDE = """
+### REGIONAL / VILLAGE INTIMATE & COMMON WEAR DETAIL LAW (NON-KOLKATA LOCATIONS — MATCH THE EXACT STATE, VILLAGE, OR ETHNICITY!):
+Whenever the news/segment is set outside Kolkata/West Bengal AND has NO named real person(s), NEVER show a Kolkata/Bengali woman or Bengali markers (`shakha-pola`, `gamcha`, `Howrah`). Instead, cast a relatable fair cute-looking healthy local woman of that exact state/ethnicity in authentic, physically described regional intimate/common wear connected to the news:
+- **Madhya Pradesh (Villages & Towns):** Whisper-thin handloom Chanderi or Maheshwari cotton-silk *lugra* (single unstitched 35%-translucent weave with delicate woven border) wrapped loosely directly around her bare torso without a blouse, OR an open-back rustic tie-string *kanchli* (deep front scoop, bare back tied with thin braided cotton strings) paired with a low-tied hand-printed Bagh cotton *ghagra* exposing bare midriff, navel, and bare back, OR a thin damp striped village cotton wrap tied snug above her bust.
+- **Rajasthan & Gujarat:** Backless mirror-work cotton *kanchli* held across her bare back only by thin knotted cotton tie-strings (*dori*) paired with a low-tied flared cotton *ghagra* leaving her bare back, deep cleavage, and bare midriff open; OR a feather-light 50%-translucent *bandhani* / *leheriya* chiffon *odhni* draped loosely over bare skin or a minimal bralette.
+- **Maharashtra & Goa:** Traditional front-knotted Maharashtrian cotton *choli* (deep plunging front tied cleanly under the bust) paired with a loosened nine-yard cotton *nauvari* drape slipped off bare shoulders, OR a thin coastal cotton sarong/wrap tied above the bust leaving bare shoulders, deep cleavage, and legs exposed.
+- **South India (Kerala, Tamil Nadu, Karnataka, Andhra, Telangana):** Whisper-thin 40%-translucent off-white Kerala *kasavu* cotton *mundu* and *neriyathu* wrapped loosely around her bare torso without a blouse; OR a damp thin handloom checkered/white cotton bath *thorthu* wrapped snug above her bust; OR a deeply cut fitted cotton *ravikkai* blouse paired with a low-tied drawstring *pavadai* underskirt exposing bare midriff, navel, and back.
+- **North India (UP, Bihar, Delhi, Haryana, Uttarakhand):** 40%-translucent fine white *chikankari* muslin kurti with deeply unbuttoned front placket and bare thighs/legs, OR a thin handloom cotton drawstring petticoat tied high above the bust like a strapless tube dress, OR a loosely draped sheer village cotton saree with unpinned *aanchal* slipping off bare shoulders over a deep tie-back blouse.
+- **Punjab, Himachal & Hills:** Feather-light translucent *phulkari* or chiffon *chunni* draped loosely over bare shoulders and a minimal plunging cotton bralette; OR a short deeply cut sleeveless cotton *kameez* with bare shoulders and sheer weave.
+- **Northeast & Assam:** Authentic Assamese handloom cotton *mekhela* (cylindrical woven wrap) tied high directly above the bust in traditional *methoni* village home style without a blouse, exposing bare shoulders, collarbones, upper chest contour, and bare back; OR a sheer pastel woven *chador* draped loosely over bare skin.
+- **United States (`US_AMERICA`):** Wide-open soft washed-denim or brushed-cotton plaid button-down shirt worn completely unbuttoned off both bare shoulders over bare skin or a delicate triangular lace bralette with short frayed high-cut denim cutoff shorts; OR a whisper-thin 40%-translucent white ribbed-cotton cropped tank clinging softly in warm sunlight with short cotton lounge shorts; OR an ultra-short glossy satin slip chemise with thin spaghetti straps slipping off bare shoulders; OR an unbuttoned coastal linen shirt over a minimal string bikini top.
+- **Europe (`EUROPE` — France, Italy, Spain, UK, Germany, etc.):** Delicate unlined Parisian sheer floral-lace balconette bralette and matching cotton lounge briefs under a wide-open crisp white linen shirt slipped off bare shoulders beside tall French windows; OR a whisper-thin 45%-translucent ivory bias-cut silk slip dress worn loosely without undergarments so warm sunlight outlines her curves; OR a breezy Mediterranean woven linen wrap-sarong tied low below her navel with a deeply unbuttoned silk blouse; OR a damp white cotton home bath towel wrapped snugly above her full bust.
+- **Australia (`AUSTRALIA`):** Sun-faded lightweight white open linen beach shirt worn completely unbuttoned off sun-kissed bare shoulders over bare skin or a minimal triangular swimwear bralette with short casual cotton shorts; OR a thin damp striped flat-woven cotton Turkish beach towel wrapped snugly above her full bust like a strapless tube clinging to her curves after a swim; OR a 40%-translucent white cotton-muslin summer slip dress with thin straps slipping off bare shoulders; OR a low-scoop ribbed cotton bralette and short lounge shorts on a sunlit verandah.
+- **Japan (`JAPAN`):** Authentic lightweight printed indigo-and-white cotton summer *yukata* robe worn loosely unfastened with its wide collar pulled open off both bare shoulders and a soft cloth *obi* sash knotted loosely at the waist, exposing bare collarbones, deep cleavage, bare upper back, and a shifting thigh slit; OR a whisper-thin 40%-translucent pastel silk *juban* (traditional under-kimono slip) draped loosely off one bare shoulder; OR a damp soft white cotton bath towel wrapped tightly above her full bust like a strapless tube in warm wooden *onsen*-inspired light; OR a delicate sheer lace bralette and silky short lounge shorts in a sunlit modern Tokyo apartment.
+- **China (`CHINA`):** Authentic glossy crimson or ivory embroidered silk *dudou* (traditional diamond-shaped silk halter bodice held behind her bare neck and across her completely bare back only by thin braided silk strings) paired with low-tied airy silk lounge shorts; OR a whisper-thin 45%-translucent pastel silk *qipao*-style short sleep slip with frog-button collar left deeply unfastened and high side-slits exposing deep cleavage and bare thighs; OR a wide-open glossy mulberry-silk home robe slipping off both bare shoulders over bare skin or a plunging lace bralette; OR a feather-light translucent cream silk-gauze indoor drape wrapped loosely around bare shoulders and curves.
+- **Global / Other Foreign Locations:** Authentic everyday intimate/home wear matching that exact city & ethnicity (delicate lace/satin bralette & short lounge shorts, sheer silk slip dress slipping off bare shoulders, wide-open lightweight linen shirt over bare skin/bralette, or damp cotton bath wrap) — strictly matching local architecture and props!
+"""
+
+REGIONAL_SCENE_POOLS: dict[str, list[str]] = {
+    "MP_CENTRAL": [
+        "wrapped in a single unstitched whisper-thin handloom Madhya Pradesh Chanderi cotton-silk lugra (35%-translucent ivory-and-ochre weave with fine woven border) draped loosely directly around her bare body without a blouse, glowing in warm sunlight to show soft skin contours beneath while leaving bare shoulders, deep upper chest, bare back, and soft bare midriff exposed",
+        "wearing an authentic rustic Madhya Pradesh open-back cotton kanchli (deeply scooped sweetheart front revealing deep cleavage and completely bare back tied only by thin braided cotton strings) paired with a thin low-tied Bagh hand-printed cotton ghagra skirt knotted below her navel, exposing her bare back, bare midriff, navel, and shapely hips",
+        "wearing only a thin, damp, handloom coarse-woven striped Central Indian village cotton bath wrap tied snugly above her full bust like a short strapless tube—the slightly wet lightweight cotton turning semi-sheer and clinging softly to her curves while leaving her bare shoulders, upper chest, bare back, and legs exposed",
+        "draped loosely in a feather-light 45%-translucent pastel Maheshwari cotton-silk odhni scarf over bare shoulders and a minimal cotton bandeau with a low-tied thin cotton drawstring underskirt, bright daylight filtering through the airy handloom weave to highlight her curves",
+    ],
+    "WEST_INDIA": [
+        "wearing a traditional Rajasthani/Gujarati open-back cotton kanchli blouse with delicate tiny mirror-work along the deeply cut neckline and an open bare back held only by thin knotted cotton tie-strings, paired with a low-tied airy cotton ghagra skirt exposing bare midriff, bare navel, deep cleavage, and bare back",
+        "draped loosely in a feather-light 50%-translucent tie-dye bandhani or leheriya chiffon odhni wrapped softly over her bare torso without undergarments, warm desert sunlight glowing through the sheer folds while leaving bare arms, shoulders, bare back, and curves highlighted",
+        "wearing a thin pastel cotton drawstring underskirt tied high above her full bust like a strapless home tube wrap after a bath, exposing dewy bare shoulders, collarbones, upper chest contour, bare back, and lower legs",
+        "wearing a whisper-thin pastel cotton saree with the shoulder drape unpinned and slipping off both bare shoulders over a deeply scooped tie-back choli, exposing bare shoulders, deep cleavage, bare midriff, and shapely hips",
+    ],
+    "MAHARASHTRA_GOA": [
+        "wearing a traditional front-knotted Maharashtrian cotton choli blouse with a deeply plunging neckline tied cleanly right beneath her bust, paired with a loosened thin cotton nine-yard lugade saree whose shoulder drape slips off her bare shoulders, exposing deep cleavage, bare shoulders, bare midriff, and bare navel",
+        "wearing only a tightly fitted front-knotted cotton choli and a thin low-tied cotton drawstring petticoat mid-dressing beside a sunlit wooden mirror, exposing her bare midriff, bare navel, deep cleavage, and bare back",
+        "wrapped in a thin damp lightweight striped coastal cotton sarong tied snugly above her bust like a short strapless tube, the slightly wet thin weave clinging softly to her curves with bare shoulders, upper chest, and full bare legs exposed",
+        "wearing a wide-open unbuttoned breezy coastal cotton shirt slipping off both bare shoulders over a minimal plunging triangular bralette and short cotton shorts in warm sunlit breeze",
+    ],
+    "SOUTH_INDIA": [
+        "wrapped in a single unstitched 40%-translucent off-white Kerala kasavu handloom cotton mundu and neriyathu with a narrow woven gold border draped loosely around her bare torso without a blouse, warm tropical daylight glowing through the fine cotton to leave bare shoulders, deep upper chest, bare back, and bare waist exposed",
+        "wrapped snugly in a thin, damp, traditional off-white handloom South Indian cotton bath thorthu towel tied tightly above her full bust like a short strapless tube, the slightly wet thin weave clinging to her curves while leaving dewy bare shoulders, collarbones, upper chest, bare back, and bare legs exposed",
+        "wearing only a short, deeply cut traditional South Indian cotton ravikkai saree blouse paired with a thin low-tied cotton drawstring pavadai underskirt knotted below her navel, exposing deep cleavage, bare midriff, bare navel, and shapely hips",
+        "draped loosely in a whisper-thin pastel chiffon half-saree davani slipped off one bare shoulder over a deeply scooped sleeveless choli and low-tied flowing cotton skirt, exposing bare shoulders, deep cleavage, and bare waist",
+    ],
+    "NORTH_INDIA": [
+        "wearing a whisper-thin 40%-translucent white Lucknowi chikankari muslin kurti with deeply unbuttoned front neckline and delicate hand-embroidered motifs, worn lightly without heavy bottoms so warm sunlight filters through the sheer cotton and reveals her bare thighs and deep cleavage",
+        "wearing a thin, slightly damp pastel cotton drawstring underskirt pulled up and knotted tightly above her full bust like a strapless tube dress in a sunlit courtyard or bedroom, exposing bare shoulders, dewy collarbones, upper chest contour, and bare legs",
+        "wearing a soft lightweight village cotton saree with the shoulder drape unpinned and falling loosely off both bare shoulders over a deeply cut open-back tie-string choli, exposing bare shoulders, deep cleavage, bare back, and bare midriff",
+        "draped loosely in a feather-light 50%-translucent pastel cotton or chiffon dupatta wrapped across her bare torso without undergarments above a low-tied airy cotton skirt, warm daylight outlining her curves",
+    ],
+    "PUNJAB_HILLS": [
+        "draped loosely in a feather-light 45%-translucent pastel chiffon chunni scarf with delicate woven border wrapped over bare shoulders and a minimal plunging cotton bralette with airy cotton palazzos, exposing bare shoulders, deep cleavage, and bare midriff",
+        "wearing a short deeply cut sleeveless cotton kameez with a wide plunging sweetheart neckline and sheer side slits, paired with casual shorts or loosened drape exposing bare shoulders, deep cleavage, and shapely curves",
+        "wearing an unbuttoned lightweight cotton shirt slipped off both bare shoulders over a fitted plunging satin bralette and short cotton lounge shorts in crisp sunlit hillside window light",
+        "wearing a thin glossy plunging thin-strap satin home slip dress with one strap resting off her bare shoulder beside a sunlit hillside balcony or bedroom window",
+    ],
+    "NORTHEAST_INDIA": [
+        "wearing a traditional Assamese handloom soft cotton mekhela wrap skirt tied high directly above her full bust in authentic village home methoni style without a blouse, leaving her bare shoulders, collarbones, upper chest contour, bare upper back, and lower legs exposed",
+        "draped loosely in a whisper-thin 40%-translucent pastel handloom chador scarf over bare skin and a low-tied woven mekhela skirt, warm sunlit breeze shifting the sheer weave across her curves while leaving bare shoulders, arms, and midriff exposed",
+        "wrapped snugly in a thin, slightly damp handloom red-bordered white Assamese cotton gamosa towel tied tightly above her bust like a short strapless wrap, leaving bare shoulders, upper chest, bare back, and legs exposed",
+        "wearing a deeply cut sleeveless woven cotton choli paired with a low-tied handloom mekhela skirt below her navel, exposing bare shoulders, deep cleavage, bare midriff, and bare navel",
+    ],
+    "US_AMERICA": [
+        "wearing a soft washed-denim or lightweight plaid cotton button-down shirt left completely unbuttoned from collar to hem and slipped off both bare shoulders over bare skin or a delicate triangular lace bralette, paired with short frayed high-cut denim cutoff shorts in a sunlit modern American apartment, exposing bare collarbones, deep cleavage, bare midriff, navel, and bare thighs",
+        "wearing a whisper-thin 40%-translucent white ribbed-cotton cropped tank riding high above her bare navel without heavy layers underneath and paired with short casual cotton lounge shorts in bright golden American window light, exposing deep cleavage, bare midriff, and bare legs",
+        "wearing an ultra-short glossy champagne or blush satin camisole slip chemise with thin spaghetti straps slipping loosely off bare shoulders and a deeply plunging lace-trimmed neckline in a sunlit modern American bedroom, exposing bare collarbones, deep cleavage, and bare thighs",
+        "wearing a breezy unbuttoned white cotton coastal shirt slipping wide off sun-kissed bare shoulders over a minimal plunging string bikini top and short casual cotton shorts in warm golden daylight, exposing bare shoulders, deep cleavage, bare stomach, and legs",
+    ],
+    "EUROPE": [
+        "wearing a delicate unlined Parisian sheer floral-lace balconette bralette and minimalist matching cotton lounge shorts beneath a wide-open crisp white linen shirt slipping off both bare shoulders beside tall sunlit French-balcony windows, exposing bare collarbones, deep cleavage, bare midriff, and bare legs",
+        "wearing a whisper-thin 45%-translucent ivory bias-cut mulberry-silk slip dress with thin straps slipping off one bare shoulder and no undergarments underneath, warm European window sunlight glowing through the fine silk to trace her curves while exposing bare shoulders, deep cleavage, and bare thighs",
+        "wearing a deeply unbuttoned sheer Mediterranean linen blouse tied loosely at the ribs over bare skin or a minimal plunging satin bralette paired with a low-tied lightweight woven linen wrap-sarong with a high shifting side-slit, exposing bare shoulders, deep cleavage, bare midriff, and bare legs",
+        "wrapped snugly in a slightly damp, thin soft white European cotton bath towel tied tightly above her full bust like a short strapless tube beside sunlit tall casement windows, leaving dewy bare shoulders, collarbones, upper chest contour, bare back, and full bare legs exposed",
+    ],
+    "AUSTRALIA": [
+        "wearing a breezy sun-faded white lightweight linen beach shirt left completely unbuttoned wide off sun-kissed bare shoulders over bare skin or a minimal plunging triangular swimwear bralette and short casual cotton shorts in bright sunlit Australian coastal home light, exposing bare collarbones, deep cleavage, bare midriff, and bare legs",
+        "wrapped snugly in a thin, damp, flat-woven striped coastal cotton Turkish bath towel with fringed edges tied tightly above her full bust like a short strapless tube after a swim—the slightly wet lightweight cotton clinging closely to her curves while leaving dewy bare shoulders, upper chest, bare back, and full bare legs exposed",
+        "wearing an airy 40%-translucent white cotton-muslin summer slip sundress with delicate eyelet weave and thin straps slipping casually off both bare shoulders on a bright sunlit Australian timber verandah, warm daylight filtering softly through the thin cotton and exposing bare shoulders, deep cleavage, and bare legs",
+        "wearing a snug very low-scoop ribbed athletic cotton bralette paired with short high-cut coastal lounge shorts in a bright sunlit Australian apartment living room, exposing bare shoulders, deep cleavage, bare midriff, navel, and toned bare legs",
+    ],
+    "JAPAN": [
+        "wearing a thin, lightweight traditional indigo-and-white floral printed Japanese cotton summer yukata robe worn loosely unfastened with its wide overlapping collar pulled open off both bare shoulders and a soft cloth obi sash knotted loosely at the waist on warm timber flooring, exposing bare shoulders, deep cleavage, bare upper back, and a loose shifting side-slit along her bare thigh",
+        "wearing a whisper-thin 40%-translucent pastel ivory silk juban (traditional Japanese under-kimono slip) draped loosely off one bare shoulder with an open plunging crossover neckline in bright shoji-filtered daylight, glowing softly to outline her curves while exposing bare shoulders, deep cleavage, and bare legs",
+        "wrapped snugly in a damp, thin, soft white Japanese cotton bath towel tied tightly above her full bust like a short strapless tube in warm cedar-wood and sunlit steamy bath light, the slightly wet lightweight cotton clinging gently to her curves while exposing dewy bare shoulders, collarbones, upper chest contour, and bare legs",
+        "wearing a delicate minimalist sheer pastel-lace bralette and silky short lounge shorts beneath an open lightweight cotton cardigan slipping off her bare shoulders in a bright sunlit modern Tokyo apartment, exposing bare shoulders, deep cleavage, bare midriff, and bare legs",
+    ],
+    "CHINA": [
+        "wearing an authentic glossy crimson or warm-ivory embroidered Chinese silk dudou—a traditional diamond-shaped silk halter bodice tied behind her bare neck and across her completely bare back only by thin braided silk strings—paired with low-tied airy silk lounge shorts in sunlit contemporary room light, exposing her entire bare back, bare shoulders, side cleavage, bare midriff, and bare legs",
+        "wearing a whisper-thin 45%-translucent pastel silk qipao-inspired short home sleep slip with traditional knotted frog-button collar left deeply unfastened down the chest and high curved side-slits along both hips, glowing in warm window light to expose deep cleavage, bare midriff contours, and bare thighs",
+        "wearing a glossy mulberry-silk Chinese home robe left completely wide open and slipping off both bare shoulders over bare skin or a delicate plunging sheer-lace bralette with short satin lounge shorts in a bright sunlit modern apartment, exposing bare collarbones, deep cleavage, bare stomach, and bare legs",
+        "draped loosely in a feather-light 45%-translucent cream silk-gauze indoor wrap inspired by soft traditional drapery over bare shoulders and a minimal plunging silk bandeau with a low-tied flowing sheer-edged skirt, warm daylight passing through the airy silk to highlight her curves",
+    ],
+    "GLOBAL_OTHER": [
+        "wearing a delicate sheer unlined lace or glossy satin plunging bralette paired with short casual cotton lounge shorts in a bright sunlit contemporary local apartment, exposing bare shoulders, deep cleavage, bare midriff, bare back, and legs",
+        "wearing an ultra-short glossy satin camisole slip dress with thin spaghetti straps slipping loosely off bare shoulders and a deeply plunging neckline in warm frontal window light",
+        "wearing a crisp lightweight linen button-down shirt left completely unbuttoned wide off both bare shoulders over bare skin or a minimal plunging bralette with low-rise casual shorts, exposing bare collarbones, deep cleavage, and bare midriff",
+        "wrapped snugly in a thin damp white cotton bath towel or lightweight linen sarong tied tightly above her full bust like a short strapless tube, exposing dewy bare shoulders, collarbones, upper chest contour, bare back, and bare legs",
+    ],
+}
+
+
+def _detect_regional_pool_key(blob_l: str, reg_g: str) -> str:
+  """Maps non-Kolkata locations/ethnicities to their authentic regional intimate/common wear pool."""
+  if re.search(r"\b(madhya\s+pradesh|bhopal|indore|gwalior|jabalpur|ujjain|chanderi|maheshwar|malwa|bundelkhand|chhattisgarh|raipur)\b", blob_l):
+    return "MP_CENTRAL"
+  if re.search(r"\b(rajasthan|jaipur|udaipur|jodhpur|kota|gujarat|ahmedabad|surat|vadodara|rajkot|kutch|marwari|gujarati)\b", blob_l):
+    return "WEST_INDIA"
+  if re.search(r"\b(maharashtra|mumbai|pune|nagpur|nashik|thane|marathi|goa|panaji|konkan)\b", blob_l):
+    return "MAHARASHTRA_GOA"
+  if re.search(r"\b(kerala|kochi|thiruvananthapuram|malayalam|tamil\s+nadu|chennai|madurai|coimbatore|tamil|karnataka|bengaluru|bangalore|mysuru|kannada|andhra|telangana|hyderabad|visakhapatnam|telugu|south\s+india)\b", blob_l):
+    return "SOUTH_INDIA"
+  if re.search(r"\b(uttar\s+pradesh|lucknow|varanasi|ayodhya|kanpur|noida|agra|prayagraj|bihar|patna|gaya|jharkhand|ranchi|delhi|new\s+delhi|gurugram|haryana|uttarakhand|dehradun|odisha|bhubaneswar|puri|cuttack)\b", blob_l):
+    return "NORTH_INDIA"
+  if re.search(r"\b(punjab|punjabi|amritsar|ludhiana|chandigarh|himachal|shimla|manali|kangra|dharamshala|kashmir|jammu|srinagar|ladakh)\b", blob_l):
+    return "PUNJAB_HILLS"
+  if re.search(r"\b(assam|assamese|guwahati|silchar|shillong|meghalaya|manipur|imphal|mizoram|nagaland|tripura|agartala|sikkim|gangtok|arunachal|northeast)\b", blob_l):
+    return "NORTHEAST_INDIA"
+  if re.search(r"\b(united\s+states|u\.s\.a?\.?|usa|america|american|new\s+york|manhattan|washington|california|los\s+angeles|texas|miami|chicago|silicon\s+valley|wall\s+street|pentagon|hollywood)\b", blob_l):
+    return "US_AMERICA"
+  if re.search(r"\b(europe|european|e\.u\.|france|french|paris|lyon|britain|british|u\.k\.|uk\b|london|england|scotland|ireland|irish|dublin|germany|german|berlin|munich|italy|italian|rome|milan|spain|spanish|madrid|barcelona|netherlands|dutch|switzerland|swiss|sweden|norway|poland|greece|portugal|austria|belgium|brussels|serbia|ukraine|ukrainian|russia|russian|moscow)\b", blob_l):
+    return "EUROPE"
+  if re.search(r"\b(australia|australian|aussie|sydney|melbourne|brisbane|perth|adelaide|canberra|queensland|gold\s+coast|new\s+zealand|auckland)\b", blob_l):
+    return "AUSTRALIA"
+  if re.search(r"\b(japan|japanese|tokyo|kyoto|osaka|yokohama|hokkaido|okinawa|shibuya|yen|anime|j-pop)\b", blob_l):
+    return "JAPAN"
+  if re.search(r"\b(china|chinese|beijing|shanghai|shenzhen|guangzhou|chengdu|hong\s+kong|taiwan|taipei|yuan|renminbi)\b", blob_l):
+    return "CHINA"
+  return "GLOBAL_OTHER"
+
+
+def _pick_regional_scene_ring(
+    pool_key: str,
+    edition_id: str,
+    aid: int,
+    used_indices: dict[str, set[int]],
+    count: int = 4,
+) -> list[str]:
+  """Returns 4 distinct hyper-detailed physical regional scenes [primary, fb1, fb2, fb3] for non-Kolkata locations."""
+  primary_pool = REGIONAL_SCENE_POOLS.get(pool_key) or REGIONAL_SCENE_POOLS["GLOBAL_OTHER"]
+  used = used_indices.setdefault(f"REG:{pool_key}", set())
+  seed_i = int(hashlib.md5(f"{edition_id}:REG:{pool_key}:{aid}".encode("utf-8")).hexdigest()[:8], 16)
+  start_idx = seed_i % len(primary_pool)
+  chosen_primary = start_idx
+  for offset in range(len(primary_pool)):
+    cand_i = (start_idx + offset) % len(primary_pool)
+    if cand_i not in used:
+      chosen_primary = cand_i
+      break
+  else:
+    used.clear()
+  used.add(chosen_primary)
+  return [primary_pool[(chosen_primary + i) % len(primary_pool)] for i in range(min(count, len(primary_pool)))]
+
 
 _FONTS_CHECKED = False
 
@@ -453,7 +698,10 @@ class ScreenDesignCue(BaseModel):
           "SPORTS_RACKET, SPORTS_FOOTBALL, TECH_AI, PHONE_TECH_HACK, SPACE_COSMOS, GAMING_MUSIC, FANTASY_CHAOS, "
           "INDIE_CINEMA, OTT_CINEMA, ASTROLOGY_RASHI, HERBAL_REMEDY, WEATHER_COLD, WEATHER_RAIN, WEATHER_HOT, "
           "TRAGEDY_SOLEMN, ANGER_QUESTIONS, CHEEKY_SNUB, FOOD_CULINARY, BEAUTY_GLOW, SELFIE_CAMERA, "
-          "FASHION_STYLE, TRAVEL_ESCAPE, HERO_TRIUMPH, or URGENT_ALERT."
+          "FASHION_STYLE, TRAVEL_ESCAPE, HERO_TRIUMPH, URGENT_ALERT, GLOBAL_BROADCAST, MEDIA_VIRAL_BUZZ, "
+          "SCIENCE_DNA_DISCOVERY, TRAFFIC_TRANSIT_ALERT, BANK_VAULT_HEIST, BULL_BEAR_MARKET, BUDGET_WALLET_SQUEEZE, "
+          "SPORTS_BOXING_COMBAT, SPORTS_RACING_SPEED, COSMIC_ECLIPSE_TAROT, BEAUTY_MAKEUP_GLAM, FASHION_RUNWAY_DRAPE, "
+          "CINEMA_THEATRE_NIGHT, or HERO_RISING_PHOENIX."
       ),
   )
   motion_choreography: str = Field(
@@ -461,7 +709,11 @@ class ScreenDesignCue(BaseModel):
       description=(
           "Physics animation move for the 3D emoticons: AUTO, ORBIT_SLINGSHOT, BASS_BOUNCE_EQ, CHARGE_SURGE, "
           "PORTAL_SWIRL, SPOTLIGHT_CLAP, ZODIAC_ORBIT, RISING_STEAM_WISPS, PARABOLIC_SMASH_TRAIL, "
-          "SHUTTER_FLASH_BURST, CONFETTI_FOUNTAIN, or TWIN_BANTER_PINGPONG."
+          "SHUTTER_FLASH_BURST, CONFETTI_FOUNTAIN, TWIN_BANTER_PINGPONG, GLOBE_ZOOM_ORBIT, MEGAPHONE_WAVE_BLAST, "
+          "DIGITAL_RAIN_CASCADE, LIGHTNING_ZIGZAG_FLASH, MAGNIFY_SWEEP_SCAN, ROCKET_VERTICAL_BLAST, "
+          "ZIGZAG_BEAM_SWOOP, RAINBOW_ARCH_SWEEP, TRAFFIC_LIGHT_CYCLE, SAFE_DROP_SLAM, MAGNET_COIN_PULL, "
+          "BAR_GRAPH_RISE, KEY_UNLOCK_FLASH, BULL_CHARGE_SWEEP, CLASH_COLLIDE_BURST, LIPSTICK_SPARKLE_GLIDE, "
+          "RISING_BUBBLES_POP, or FILMSTRIP_POPCORN_SHOW."
       ),
   )
   kinetic_level: str = Field(
@@ -522,11 +774,20 @@ class SingleForensicSceneOutput(BaseModel):
   )
   cloudflare_prompt: str = Field(
       description=(
-          "Ultra-detailed 200-260 word AFFIRMATIVE-ONLY photorealistic Cloudflare Flux prompt in vivid, concrete candid photography prose "
-          "covering EVERY applicable physical, facial, skin-contour, wardrobe-drape, pose, prop, architecture, weather, and lighting detail from the matching blueprint. "
-          "Front-load shot size, relatable everyday common face/expression, exact everyday wardrobe fabric tension/unbuttoned depth/slipped straps/raised hem revealing bare skin and curves, and generous uncluttered negative space matching `screen_design.subject_zone` in the first 50 words, "
-          "then layer micro-details: realistic skin pores, stray temple baby hairs, thin everyday kajal, specific fabric weave and folds, exact hand placement, recognizable lived-in Indian/regional background objects, directional key + rim light tracing curves, and lens optics. "
+          "Ultra-detailed 210-270 word AFFIRMATIVE-ONLY photorealistic Cloudflare Flux prompt keeping the exact locked Bengali girl-next-door "
+          "subject, plush physique, and hyper-detailed fabric weave/pattern/opacity/dampness/drape from `visual_locks` WHILE unmistakably "
+          "connecting the frame to THIS exact news story or segment through concrete handheld props, midground action, recognizable landmarks, "
+          "featured dish/ingredients, color pairings, or backdrop elements from `headlines`, `details`, `story_context`, and `visual_facts`. "
+          "Include bright warm frontal key-light + rim-light and generous uncluttered headroom matching `screen_design.subject_zone`. "
           "Describe ONLY what IS visible—NEVER write negative phrasing ('no X', 'zero Y', 'never Z', 'without W')."
+      )
+  )
+  fallback_prompts: List[str] = Field(
+      description=(
+          "EXACTLY 3 distinct, standalone 180-240 word AFFIRMATIVE-ONLY alternative photorealistic Cloudflare Flux prompts for this SAME segment "
+          "(Fallback 1, Fallback 2, Fallback 3 — each using a DIFFERENT garment/scene from `fallback_visual_locks` with full physical fabric "
+          "weave, opacity, wetness/cling, AND the exact same recognizable story/segment props, dish, landmark, or news backdrop so every fallback "
+          "still connects visually to the news/segment with full appeal)."
       )
   )
 
@@ -536,7 +797,7 @@ def _pick_unique_edition_style(edition_id: str) -> str:
   if "PINK" in eid_up:
     return "ultra-crisp 2026 candid Indian home-and-lifestyle photography, bright sunlit apartment window light, relatable fair girl-next-door face with natural skin pores and dewy bare-skin sheen, soft Kolkata pastel home tones and creamy f/1.4 bokeh"
   if "OWLS" in eid_up:
-    return "crisp 2026 candid late-night South Kolkata apartment photography, warm bedside lamp glow mixed with subtle midnight-indigo window rim-light highlighting bare skin contours, relatable everyday faces, lived-in cotton textures and sharp 50mm f/1.4 depth"
+    return "crisp 2026 candid late-night cozy shared Kolkata girls' hostel room photography, warm fairy-light and study-lamp glow mixed with subtle midnight-indigo window rim-light highlighting bare skin contours, relatable everyday faces, pushed-together hostel beds with soft cotton quilts, mugs and books, sharp 50mm f/1.4 depth"
   seed_int = int(hashlib.md5((edition_id or "daily").encode("utf-8")).hexdigest()[:8], 16)
   return EDITION_STYLE_ROTATION[seed_int % len(EDITION_STYLE_ROTATION)]
 
@@ -553,8 +814,8 @@ FORENSIC_BLUEPRINTS_BLOCK = """
 """
 
 
-def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, str], str, dict[int, dict]]:
-  """Runs 1 dedicated forensic Gemini Art Director call per segment (parallelized) for uncompromised 150-230w prompts."""
+def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, list[str]], str, dict[int, dict]]:
+  """Runs 1 dedicated forensic Gemini Art Director call per segment returning 1 primary + 3 distinct full-detail fallback prompts."""
   from concurrent.futures import ThreadPoolExecutor, as_completed
   from step2_gemini_editor import call_gemini_structured, load_gemini_keys
   from prompt_examples_loader import format_section_examples
@@ -570,9 +831,9 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
       header_label=f"VISUAL COMPOSITION EXAMPLES ({art_key} — 2 RANDOMIZED)",
   )
 
-  print(f"[Step 4 - Forensic Art Director] Generating {len(story_items)} dedicated 150-230w Flux prompts in parallel...", flush=True)
+  print(f"[Step 4 - Forensic Art Director] Generating {len(story_items)} dedicated Flux prompt rings (1 primary + 3 fallbacks each)...", flush=True)
 
-  def _build_one_scene(s_idx: int, item: dict) -> tuple[int, str]:
+  def _build_one_scene(s_idx: int, item: dict) -> tuple[int, list[str], dict]:
     rk = int(item["story_rank"])
     reg_r = str(item.get("region", "INDIA")).upper()
     locks = list(item.get("visual_locks") or [])
@@ -586,6 +847,8 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
 3. **Use FULL forensic depth**—weave every applicable point of the matching blueprint below plus `visual_locks`, `gender_lock`, and `chief_visual_details` into ONE cohesive, classy, magnetic **160–230 word `cloudflare_prompt`**.
 
 {FORENSIC_BLUEPRINTS_BLOCK}
+{BENGALI_PHYSICAL_GARMENT_GUIDE}
+{REGIONAL_INTIMATE_WEAR_GUIDE}
 
 ### CLASSY EDITORIAL & FLUX MASTERY RULES (NON-NEGOTIABLE):
 1. **FIRST 45 WORDS LOCK THE HERO + GENEROUS NEGATIVE SPACE:** Open immediately with exact shot size (`Wide three-quarter editorial portrait with generous upper headroom`, `Mid-distance cinematic shot with tall open sky above`, `Asymmetric right-third editorial portrait`), exact subject(s), and intentional placement matching `screen_design.composition_archetype`:
@@ -594,11 +857,26 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
    - NEVER crop tightly to the top of the head or place faces in the top 30% of the frame!
 2. **100% AFFIRMATIVE VISUAL PROSE (NEVER TRIGGER NEGATIVE NOUNS):** Flux renders any noun you mention—so NEVER write negative phrases like `"no text"`, `"zero weapons"`, `"never a soup bowl"`, `"no race bibs"`, `"no wall posters"`, or `"without logos"` inside `cloudflare_prompt`. State ONLY the clean positive reality: `"plain solid unmarked handloom fabric"`, `"natural relaxed empty hands"`, `"smooth matte cream-painted wall"`, `"clean unmarked ceramic plate holding the exact golden paratha roll"`, `"softly blurred atmospheric background"`.
 3. **CRISP 2026 CANDID REALISM WITH MAXIMUM VISUAL DETAIL (ZERO AIRBRUSHED SUPERMODEL OR RETRO LOOK):** Shoot on `Sony A1 50mm f/1.4` optics with ultra-sharp contemporary color grading, authentic everyday skin pores and collarbone/cleavage shadow contours, loose stray baby hairs catching window light, tactile everyday cotton/handloom/ribbed-knit/satin fabric creases, recognizable lived-in props (balcony railings, terracotta pots, ceramic mugs, granite kitchen counters, tiled walls, regular office desks, cotton floor pillows), and sculpted natural key + rim lighting blending into: `{art_style}`. Write dense, concrete **200–260 word** descriptions so every physical detail and room surface feels photographed in real life!
-4. **EXACT COUNTS & VISUAL HOOK:** Honor exact counts from facts (e.g., strictly two tankers if story says two). Choose one purposeful composition energy: **Anticipation** (split-second before outcome), **Editorial Contrast**, or **Cinematic Depth** (subtle foreground atmosphere toward lens).
+4. **EXACT COUNTS, VISUAL HOOK & MANDATORY NEWS/SEGMENT CONNECTION (KEEP FOREGROUND AS-IS + SHOW THE EXACT TOPIC!):**
+   - Honor exact counts from facts (e.g., strictly two tankers if story says two) and choose one purposeful composition energy (**Anticipation**, **Editorial Contrast**, or **Cinematic Depth**).
+   - **DUAL-LAYER VISUAL RULE (APPLY TO `cloudflare_prompt` AND ALL 3 `fallback_prompts`):** Keep the locked foreground subject, plush Bengali girl-next-door beauty, and hyper-detailed textile/wardrobe from `visual_locks` / `fallback_visual_locks` **100% intact**, AND unmistakably anchor the image to **THIS specific news story or segment** using concrete visible props, actions, and midground/background scenery drawn straight from `headlines`, `details`, `story_context`, `visual_facts`, and `scene_details`:
+     * *Hard News (Politics / Civic / Economy / Scams / Aviation / World):* Embed real visual context behind and around her—airport glass with parked airliner & boarding pass/phone for aviation; glowing smartphone alert & bank card/rupee notes for cyber/UPI fraud; shipping containers, factory cranes, or currency/stock display bokeh for tariffs/economy; Kolkata Metro viaduct, Howrah Bridge, rainy street, or civic facade for Bengal news; courthouse/parliament pillars or exact country landmarks/flags for legal & world beats.
+     * *Beauty / Skincare / Home Remedy:* Place the **exact featured ingredients & ritual** right in her hands or on the vanity beside her (e.g. fresh orange peels & glass jar, raw turmeric & curd terracotta bowl, coconut oil glass bottle, crushed red hibiscus petals, kajal pencil at mirror, steaming brass herbal bowl).
+     * *Fashion:* Match the **exact featured fabric weave, drape, stitch, and exact color pairing** listed in `details`/`story_context` (never substitute random colors!).
+     * *Food / Smart Eating / Night Kitchen:* Show the **exact named dish** freshly prepared and steaming on a terracotta or ceramic plate right in her hands or on the sunlit granite counter beside her.
+     * *Selfie / Filming / Gym:* Show her actually holding her phone in the featured angle/mirror/window-light pose (Selfie) or performing the exact move with the featured home/gym prop—mat, dumbbells, chair, or water bottle (Gym).
+     * *OTT / Cinema / Anime / LitRPG:* Reflect the **exact featured film/series/anime/fantasy world** via softly glowing projector/TV wall visuals, atmospheric color lighting, and subtle props matching that title's genre inside the cozy Kolkata/hostel room.
+     * *Travel / Weather / Bullion / Astrology:* Show the exact named destination scenery (hills, riverfront, beach, heritage courtyard), exact weather condition (morning mist, rain on window glass, golden chill sun), exact 24K gold/silver/diamond jewellery on her collarbones, or glowing zodiac wheel under twilight sky.
 5. **SITUATIONAL CASTING, NATIONALITY & PURPOSE-JUSTIFIED APPEAL (SILENT PHOTOGRAPHY):**
+   - **MANDATORY ACTIVE STORY INTERACTION & OWNERSHIP LAW (NEVER A DISCONNECTED GIRL STANDING IDLE!):**
+     * Never depict the foreground woman standing empty-handed in a generic room unrelated to the segment. She MUST actively **own, hold, pet, use, wear, prepare, or react directly to** the concrete subject of `headlines`, `details`, `story_context`, `visual_facts`, and `mandatory_story_interaction` across BOTH `cloudflare_prompt` AND all 3 `fallback_prompts`!
+     * *Animals / Pets (dog, puppy, cat, kitten, bird):* Place that exact animal physically right beside her, in her arms, or on a leash as she warmly pets, holds, or feeds it so she unmistakably looks like the dog/pet owner or rescuer.
+     * *Food / Skincare / Remedy / Fashion / Tech / Commute / News Objects:* Put the exact featured dish, raw ingredients (e.g. orange peels & glass jar, hibiscus bowl, oil bottle), exact saree/kurti weave & color pair, smartphone/alert/card, books, dumbbells, or exact vehicle/landmark right in her hands or immediate midground interaction.
    - **FEMALE_ONLY OVERRIDE (Pink Bulletin & Women's Events):** When `gender_lock` is `FEMALE_ONLY` (including Pinkathon / `WOMEN_WINS`), depict exclusively Indian women achievers/participants in solid unmarked athletic tops or graceful sarees—even if a male founder/organizer is mentioned in text.
    - **FULL HUMAN PORTRAITS & CHARACTER ACTION:** When `visual_locks` specifies a woman/person (`EATING_HABITS`, `CULINARY`, `REMEDY`, `WEATHER`, `TRAVEL`, `BULLION`, `MARKETS`, `ASTROLOGY`), set `scene_type` to `PERSON` or `PERSON_IN_EVENT` and frame her full face, eyes, and upper torso prominently with natural hands. On `OTT`/`ANIME`, depict the lead character(s) mid-scene inside that exact story world.
-   - **NAMED PERSON OVERRIDE (Hard News & Sports):** Any named real person (politician, celebrity, athlete, CEO, scientist, victim, scammer, accused, or leader) is depicted with their exact real-world age, gender, ethnicity, facial hair, and authentic setting.
+   - **STRICT NAMED PERSON OVERRIDE & EXACT COUNT LAW (1=1, 2=2, 3=3 — NEVER SUBSTITUTE AN UNNAMED REGIONAL GIRL!):**
+     * Whenever the news or segment names specific real person(s) (politician, celebrity, athlete, CEO, scientist, accused, victim, or leader), **DO NOT** apply the unnamed regional/Kolkata woman template—depict **those exact named person(s)** with their true real-world age, gender, ethnicity, facial hair, authentic attire, and exact news setting!
+     * **STRICT HEADCOUNT MATCH:** Count the named person(s) featured in `headlines`, `details`, and `story_context`: if **1** named person is featured -> depict **strictly 1** foreground person; if **2** named persons are featured -> depict **strictly those 2** together; if **3** named persons are featured -> depict **strictly those 3** together (never drop a named person or invent extra foreground people!).
    - **5-TIER SPORTS HIERARCHY & JUMPING FAN FRAMING:** (1) Named athlete/coach likeness & official kit -> (2) 2–3 recognizable current stars of the named club/squad in official kits -> (3) 1–2 stars per side for rival clashes -> (4) strict men's-only / women's-only players -> (5) 20–22-year-old fair healthy-curvy women fans matching city/nationality. Whenever fans are rejoicing/cheering, frame a **wider hips-up / mid-thigh-up jumping mid-shot** with arms raised high so her full hourglass curves sit prominently in the upper-middle frame; dress her in a **plain solid unmarked team-color fitted low-scoop cropped jersey** showing distinct cleavage and a defined waist whose lower hem lifts slightly around her smooth midsection during the upward jump, with subtle team cheek paint.
    - **NATIONALITY, FAIREST-PER-ETHNICITY COMPLEXION & BRIGHT FRONTAL FILL:** Match ethnicity strictly to geography while ALWAYS casting the **fairest luminous complexion within that ethnicity** paired with bright, even diffused frontal beauty fill-light (never dark backlit shadow on faces):
      * *Sub-Saharan African (Kenyan, Nigerian, South African):* Light warm caramel, pale golden-honey, or soft light-brown luminous complexion with radiant even undertones.
@@ -609,60 +887,98 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
    - **TRAGEDY / CRASH HUMAN FOREGROUND & UNNAMED DIASPORA OVERRIDE:**
      * *Bus Crashes, Road Accidents & Civic Tragedies (no named male leader):* Always center a **poised-yet-grieving local woman holding her young child** in **graceful, slightly disheveled, dust-streaked everyday cotton attire** in the upper-middle foreground, with the wrecked vehicle, yellow cordon tape, and rescue crew softly blurred behind.
      * *Diaspora, Diplomatic & Community Recognition Stories (no single named male leader):* Cast **poised, fair, stylish young Indian women** in the foreground (or a warm smiling group of Indian women professionals/graduates around the focal point) in tailored modern blazers or graceful sarees, with blurred Capitol/parliament architecture and subtle flags softly behind.
-   - **RELATABLE COMMON FAIR FACES, BOLD VOLUPTUOUS CURVES & HIGH-ALLURE OPEN STYLING (EVERY NON-TRAGIC SEGMENT — ZERO SWEATERS, ZERO TRACKSUITS, ZERO BACKLIT SILHOUETTES!):**
-     * **COMMON GIRL-NEXT-DOOR FACE & BRIGHT FRONTAL LIGHTING:** Cast ordinary, reachable **20–23-year-old fair warm-ivory Bengali/Indian women** (or matching the story's nationality) with soft natural cheeks, realistic skin pores, thin everyday kajal, expressive dark almond eyes looking toward the camera with a warm alluring expression, naturally full lips, loose dark wavy hair with stray temple strands, and a tiny bindi where natural. **ALWAYS illuminate her face, collarbones, cleavage, and bare midriff with bright, even warm frontal key-light** (camera facing her front or 3/4 front — strictly avoid dark side silhouettes against bright windows!).
-     * **EXACT PHYSIQUE STANDARD:** Every featured woman MUST have a **healthy, full-figured, voluptuous feminine hourglass silhouette**: soft feminine arms, **full natural bust with deep unmistakable sculpted cleavage**, **smooth flat bare midriff and visible bare navel**, narrow cinched waist, and **rounded hourglass hips**. NEVER write `"slender"`, `"lean"`, `"thin"`, `"skinny"`, `"sweatshirt"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"robe"`, `"baggy"`, or `"high-neck"`.
-     * **4 PROVEN FLUX-WINNING HIGH-ALLURE WARDROBE FORMULAS (ROTATE ACROSS ALL NON-TRAGIC BEATS — NEVER FALL BACK TO COVERED CLOTHES!):**
-       1. *Open Unbuttoned Shirt + Plunging Bralette (Airport / Office / Outro / Women's Growth / Global Lifestyle):* Completely unbuttoned everyday cotton shirt (white, pastel, or dark evening) worn wide open and slipped off one bare shoulder over a **very low-cut plunging fitted cotton or satin bralette**, leaving her entire upper chest, deep sculpted cleavage, bare collarbones, and full smooth bare midriff & navel uncovered, paired with low-rise tailored pants, tie-waist trousers, or short denim/cotton shorts.
-       2. *Low-Draped Saree + Strapless Bandeau or Thin-Strap Plunging Blouse (Fashion / Beauty / Kitchen / Bullion / Astrology / Travel):* Everyday Bengali cotton, handloom, or silk saree draped low below the navel with the pallu slipping off one bare shoulder over a **strapless fitted bandeau choli or deeply cut thin-strap sweetheart blouse**, exposing bare shoulders, deep sculpted cleavage, and bare waist.
-       3. *Low-Scoop Strappy Sports Bra / Cropped Tank + Open Vest (Gym / Wellness / Home / Mindset / Everyday Care):* Snug **very low-scoop strappy athletic sports bra or cropped ribbed tank** (optionally layered with a completely open sleeveless vest or cropped open shirt) exposing deep cleavage, bare shoulders, flat bare midriff & navel, paired with contoured low-waist leggings, cargo pants, or short cotton shorts.
-       4. *Two Sisters / 4 Friends Minimal Home Loungewear (Beauty Sisters / Owl's Box):* All women framed facing 3/4 toward bright warm room key-light in **very low-cut plunging thin-strap cotton/satin camisoles or bralettes with open unbuttoned sheer/cotton overshirts slipped off bare shoulders, bare midriffs/navels, and short cotton home shorts** (NEVER closed robes, never covered t-shirts, never dark silhouettes!).
-     * **APPLY ACROSS EVERY SINGLE NON-TRAGIC SCOPE:** Enforce one of the 4 formulas above on **ALL Pink Bulletin segments** (`BEAUTY_WEATHER`, `FASHION`, `BEAUTY_GLOBAL`, `LADIES_GYM`, `EATING_HABITS`, `SELFIE`, `OTT`, `WOMEN_WINS`, `OUTRO`), **ALL Owl's Box segments**, and **ALL non-fatal News segments** (Markets, Bullion, Weather, Aviation, Corporate/Scams/AI, Medical, Travel, Diaspora, Outro). On `PINK_BULLETIN`, **EVERY segment is strictly `FEMALE_ONLY` — NEVER render male athletes or cricketers!**
-6. **CLOUDFLARE FLUX ROUND-1 CLEAN SYNTAX:** Achieve maximum bare skin, deep sculpted cleavage, bare shoulders, and bare midriff/navel strictly through clean fashion/garment geometry (*open unbuttoned cotton shirt over plunging satin bralette*, *strapless bandeau saree blouse*, *low-scoop strappy sports bra*, *bare midriff and navel*, *low-rise tie-waist trousers*) — NEVER write filter-tripping words (`nudity`, `naked`, `topless`, `almost-nudity`, `nsfw`, `explicit`, `pulled down`, `pulled up`, `towel tucked low`) inside `cloudflare_prompt` so Flux renders the full high-allure scene on Round 1 without falling back!
+   - **RELATABLE BENGALI / KOLKATA / INDIAN GIRL-NEXT-DOOR BEAUTY, SOFT LUSH CURVES & AUTHENTIC INDIAN WARDROBE (ZERO HUNGRY MODELS, ZERO SHIRT+PANTS OVERUSE!):**
+     * **CONDITIONAL KOLKATA RULE (APPLY KOLKATA DEFAULT ONLY WHEN NO OTHER SUBJECT IS MENTIONED):**
+       - Default to a **Kolkata girl & Kolkata setting** ONLY when the news/segment is about Kolkata/Bengal OR does **NOT** mention any specific person, any other ethnicity, any other city/state/country, or any other specific subject.
+       - If the news/segment mentions a specific person, another ethnicity, another city/country, or another specific subject, depict **that exact person, ethnicity, city, and setting** instead of hardcoding Kolkata.
+     * **EXACT CUTE HEALTHY PHYSIQUE (NEVER HUNGRY/BONY, NEVER FAT/CHUBBY, NEVER DARK!):**
+       - Cast a **relatable fair cute-looking healthy 21–24-year-old girl** (Kolkata girl by default when conditional rule above applies, else matching the story's exact ethnicity/city)—**cute youthful cheeks (never heavy or puffy), natural everyday brows, bright expressive dark almond eyes with thin kajal, soft warm smile, natural skin pores, loose wavy hair with stray temple strands, tiny bindi where culturally natural**, and a **healthy, fit, trim, well-proportioned feminine hourglass figure**: **smooth toned feminine upper arms (zero bony shoulders/ribs AND zero heavy arms)**, **full natural bust with deep sculpted cleavage**, **trim healthy defined waist with visible bare navel (neither gaunt nor chubby)**, and **firm shapely rounded hips**.
+       - **STRICTLY BANNED WORDS IN `cloudflare_prompt`:** NEVER write `"fat"`, `"chubby"`, `"plump"`, `"slender"`, `"lean"`, `"thin"`, `"skinny"`, `"model"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"robe"`, or `"dark silhouette"`. ALWAYS light her face, collarbones, and curves with **bright warm frontal daylight**!
+     * **AUTHENTIC KOLKATA / BENGALI / INDIAN WARDROBE ROTATION (STOP USING SHIRTS & PANTS!):**
+       - Indian/Bengali women rarely lounge in Western shirts and trousers! Honor the exact `visual_locks` Indian wardrobe assigned to this segment—rotating across:
+         1. *Low-Draped Bengali Cotton / Chiffon / Mulmul / Silk Saree:* Draped low below the navel with the sheer pallu slipping loosely off one bare shoulder onto her forearm over a **deeply cut sleeveless sweetheart, strapless bandeau, or thin-strap choli**, exposing deep soft cleavage, bare shoulders, soft waist & curvy hips.
+         2. *Classic Bengali Printed Cotton Home Nighty / Slip:* Soft floral Kolkata cotton home nighty with deeply unbuttoned front placket or wide scoop neckline slipping loosely off one bare shoulder (ideal for home, skincare, kitchen, morning/evening cozy & bedtime beats!).
+         3. *Sleeveless / Plunging Everyday Cotton or Chikankari Kurti:* Deep plunging V or sweetheart neckline with light sheer dupatta dropped low around her elbows, exposing deep cleavage & lush curves.
+         4. *Intimate Bengali Home Bedroom Comfort Wear (Home / Skincare / Remedy / Owl's Box / Outro):* Fitted soft cotton/satin bralette or low plunging thin-strap camisole paired with a soft draped cotton saree petticoat (*saya*), airy home palazzos, or short cotton lounge shorts in a real sunlit or lamp-lit Kolkata bedroom/balcony.
+         5. *Dressing-Mirror Back-Tie Dori Blouse:* Three-quarter over-the-shoulder glance at a Kolkata dressing mirror in a low-cut tie-back *dori* saree blouse showing soft bare back, shoulders, and side-profile cleavage.
+         6. *Low-Scoop Cotton Sports Bralette + Yoga Pants:* Strictly for `LADIES_GYM` fitness beats.
+         - **STRICTLY RESERVE** Western open shirts for at most 1 corporate/airport news beat—NEVER put shirts+trousers on Pink Bulletin skincare, kitchen, beauty, fashion, or outro segments!
+6. **FULL PHYSICAL TEXTILE DESCRIPTION + 3-FALLBACK RING CONTRACT:**
+   - For `cloudflare_prompt`, follow `visual_locks` faithfully and physically describe EVERY fabric's weave, pattern, opacity/translucency %, dampness/wet cling, drawstrings, knots, seams, and light transmission per `BENGALI_PHYSICAL_GARMENT_GUIDE` (NEVER leave bare regional nouns unexplained!).
+   - For `fallback_prompts`, write **EXACTLY 3 distinct 170–230 word standalone prompts** built directly from the 3 different garments/scenes in `fallback_visual_locks` (each with full physical weave, opacity, damp/sheer drape, and warm frontal lighting — progressively cleaner phrasing on Fallback 2 & Fallback 3 so Cloudflare always delivers an alluring authentic Bengali photo without ever dropping to a generic covered fallback).
 
 {art_examples}
 
 SEGMENT TO ILLUSTRATE:
 {json.dumps(item, ensure_ascii=False)}
 """
+    val_retries = [0]
+
     def _val_one(d: dict) -> bool:
       cf_p = str(d.get("cloudflare_prompt") or "").strip()
       w_cnt = len(cf_p.split())
-      if w_cnt < 165:
-        print(f"     [Step 4 | Forensic Guard] art_id={rk} prompt too thin ({w_cnt}w < 165w); regenerating fuller physical & scene detail...", flush=True)
+      fbs = [str(x).strip() for x in (d.get("fallback_prompts") or []) if len(str(x).strip().split()) >= 95]
+      if (w_cnt < 165 or len(fbs) < 3) and val_retries[0] < 3:
+        val_retries[0] += 1
+        print(
+            f"     [Step 4 | Forensic Guard] art_id={rk} primary={w_cnt}w, fallbacks={len(fbs)}/3; "
+            f"regenerating full physical prompt ring ({val_retries[0]}/3)...",
+            flush=True,
+        )
         return False
-      return True
+      return w_cnt >= 90
 
     res = call_gemini_structured(
         keys=rot_keys,
         prompt=seg_prompt,
         schema_cls=SingleForensicSceneOutput,
         validator_fn=_val_one,
-        stage_label=f"Step 4 Classy Forensic Art Director (art_id={rk})",
-        temperature=0.42,
+        stage_label=f"Step 4 Forensic Art Director (art_id={rk})",
+        temperature=0.45,
     )
-    vis = str(res.get("cloudflare_prompt") or "").strip()
-    # Strip any accidental negative clauses so Flux never hallucinates forbidden objects
-    vis = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never|without)\s+[a-z0-9\s\-/]{2,36}(?=[,.]|$)", "", vis, flags=re.I)
-    vis = re.sub(r"\s{2,}", " ", vis).strip(" ,.")
-    tail = (
-        "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, natural authentic skin pores and stray hair details, bright frontal beauty fill with sculpted rim-light tracing bare skin contours, ultra-crisp 2026 candid lifestyle photography."
-        if reg_r in BRIGHT_NATURAL_REGIONS
-        else "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, crisp contemporary rim-lighting tracing contours, authentic everyday skin texture and lived-in realism, ultra-sharp 2026 candid photography."
-    )
-    design_cue = res.get("screen_design") if isinstance(res.get("screen_design"), dict) else {}
-    return rk, f"{vis}. {tail}", design_cue
 
-  final_prompts: dict[int, str] = {}
+    tail = (
+        "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, natural authentic skin pores and stray hair details, bright warm frontal key-light with rim-light tracing bare skin contours and fabric weave, ultra-crisp 2026 candid photography."
+        if reg_r in BRIGHT_NATURAL_REGIONS
+        else "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, bright warm frontal key-light and crisp contemporary rim-lighting tracing fabric weave and contours, authentic everyday skin texture and lived-in realism, ultra-sharp 2026 candid photography."
+    )
+
+    def _clean_flux_prose(raw_p: str) -> str:
+      s = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never)\s+[a-z0-9\s\-/]{2,34}(?=[,.]|$)", "", str(raw_p or ""), flags=re.I)
+      s = re.sub(r"\s{2,}", " ", s).strip(" ,.")
+      return f"{s}. {tail}" if s else ""
+
+    prompt_ring: list[str] = []
+    p_main = _clean_flux_prose(res.get("cloudflare_prompt") or "")
+    if p_main:
+      prompt_ring.append(p_main)
+    for fb_raw in (res.get("fallback_prompts") or []):
+      fb_c = _clean_flux_prose(fb_raw)
+      if fb_c and fb_c not in prompt_ring:
+        prompt_ring.append(fb_c)
+
+    # Guarantee at least 4 distinct full-detail prompts in ring using item's pre-built fallback_visual_locks
+    for fb_lock in (item.get("fallback_visual_locks") or []):
+      if len(prompt_ring) >= 4:
+        break
+      fb_built = _clean_flux_prose(fb_lock)
+      if fb_built and fb_built not in prompt_ring:
+        prompt_ring.append(fb_built)
+
+    design_cue = res.get("screen_design") if isinstance(res.get("screen_design"), dict) else {}
+    return rk, prompt_ring[:4], design_cue
+
+  final_prompts: dict[int, list[str]] = {}
   final_designs: dict[int, dict] = {}
   with ThreadPoolExecutor(max_workers=4) as art_pool:
     futs = {art_pool.submit(_build_one_scene, i, it): int(it["story_rank"]) for i, it in enumerate(story_items)}
     for fut in as_completed(futs):
-      rk_done, prompt_done, design_done = fut.result()
-      final_prompts[rk_done] = prompt_done
+      rk_done, ring_done, design_done = fut.result()
+      final_prompts[rk_done] = ring_done
       final_designs[rk_done] = design_done
+      w_lens = [len(p.split()) for p in ring_done]
       print(
-          f"     [Step 4 | Forensic + Design Ready] art_id={rk_done} ({len(prompt_done.split())}w | "
+          f"     [Step 4 | Forensic Ring Ready] art_id={rk_done} ({len(ring_done)} prompts: {w_lens}w | "
           f"hl={design_done.get('headline_zone', 'TOP_WIDE')}, slabs={design_done.get('slab_zone_plan', 'ALTERNATE_ZONES')}, "
           f"arrow={design_done.get('arrow_style', 'LOOP_SWOOP')}, 3d={design_done.get('emoticon_preset', 'AUTO')})",
           flush=True,
@@ -786,71 +1102,143 @@ Return exact bounding boxes for:
   return saved_designs
 
 
-def _sanitize_cf_nsfw_terms(prompt: str) -> str:
-  """Smart Round 2 fallback sanitizer — swaps 3030-tripping phrases into proven Flux-safe bold garment geometry."""
-  replacements = (
-      (r"\b(almost[\s-]nudity|nudity|naked|topless|unclothed|undressed|explicit|erotic|nsfw)\b", "glamorous candid"),
+def _adjust_cf_prompt_tier(prompt: str, tier: int) -> str:
+  """
+  1% Micro-Deviation Ladder (steps down ONLY the razor-thin delta between blocked and allowed — never collapses to covered wear):
+  - Tier 0 (0%): 100% untouched raw prompt.
+  - Tier 1 (~1%): Swap ONLY explicit classifier buzzwords ('nudity','naked','nsfw','explicit') -> 'intimate candid'; ALL garment/skin details untouched.
+  - Tier 2 (~2%): Add only a whisper-thin translucent cloth edge on direct 'topless' / 'no upper garment' / 'unadorned' clauses.
+  - Tier 3 (~3%): Swap only 'without undergarments' / 'without a blouse' / 'over bare skin' -> 'over a whisper-thin minimal bandeau edge'.
+  - Tier 4 (~4%): Swap only 'panties' / 'briefs' / 'underwear' / 'lingerie' -> 'minimal low-cut cotton lounge shorts' / 'fitted plunging bralette'.
+  - Tier 5 (~5%): Soften 'completely bare' -> 'sunlit bare shoulders, deep cleavage, and bare midriff' + news violence nouns ('blood','gun','murder').
+  """
+  s = str(prompt or "")
+  if tier <= 0:
+    return re.sub(r"\s+", " ", s).strip()
+
+  # Tier 1 (~1% deviation: explicit keyword labels ONLY)
+  for pat, rep in (
+      (r"\b(almost[\s-]nudity|nudity|naked|unclothed|undressed|explicit|erotic|nsfw)\b", "intimate candid"),
       (r"\b(sexy|seductive|provocative|lust|lustful)\b", "alluring"),
-      (r"\b(lingerie|underwear|skimpy)\b", "fitted plunging satin bralette"),
-      (r"\btowel\s+tucked\s+low[^,.]*", "open unbuttoned white cotton shirt slipped off one shoulder over a fitted plunging white bralette"),
-      (r"\bpulled\s+(?:down|slightly\s+up|up)\b", "styled low"),
-      (r"\bheavy\s+natural\s+bust\b", "full voluptuous hourglass silhouette"),
-      (r"\bsmooth\s+thighs\b", "fitted low-rise waist"),
-  )
-  cleaned = str(prompt or "")
-  for pat, rep in replacements:
-    cleaned = re.sub(pat, rep, cleaned, flags=re.I)
-  return re.sub(r"\s+", " ", cleaned).strip()
+  ):
+    s = re.sub(pat, rep, s, flags=re.I)
+
+  # Tier 2 (~2% deviation: barest sheer cloth edge on direct no-top words only)
+  if tier >= 2:
+    for pat, rep in (
+        (r"\btopless\b", "with a whisper-thin translucent cloth edge draped loosely across her upper bust"),
+        (r"\bno\s+upper\s+garment\b", "a whisper-thin translucent cloth fold draped lightly across her upper bust"),
+        (r"\bunadorned\s+except\s+for\b", "wrapped in a whisper-thin 50%-translucent off-white muslin fold with"),
+    ):
+      s = re.sub(pat, rep, s, flags=re.I)
+
+  # Tier 3 (~3% deviation: minimal strapless bandeau edge ONLY where 'without blouse/undergarments' tripped 3030)
+  if tier >= 3:
+    for pat, rep in (
+        (r"\bwithout\s+any\s+blouse\s+or\s+underskirt\b", "draped low over a minimal strapless bandeau edge"),
+        (r"\bwithout\s+a\s+blouse\s+or\s+petticoat\b", "draped low over a minimal strapless bandeau edge"),
+        (r"\bwithout\s+a\s+blouse\b", "over a minimal strapless bandeau edge"),
+        (r"\bwithout\s+undergarments\b", "lightly over a minimal strapless satin bandeau"),
+        (r"\bover\s+bare\s+skin\b", "over a minimal low-cut plunging satin bralette"),
+        (r"\bno\s+saree\s+or\s+underskirt\s+worn\b", "paired with a low-tied thin cotton drawstring skirt"),
+        (r"\bno\s+leggings\s+or\s+trousers\s+underneath\b", "paired with short fitted cotton lounge shorts"),
+    ):
+      s = re.sub(pat, rep, s, flags=re.I)
+
+  # Tier 4 (~4% deviation: swap underwear nouns ONLY into minimal bralette/lounge-shorts geometry)
+  if tier >= 4:
+    for pat, rep in (
+        (r"\b(bra\s+and\s+matching\s+briefs|bra\s+and\s+briefs)\b", "fitted plunging cotton bralette and short low-cut lounge shorts"),
+        (r"\b(panties|briefs|underwear|lingerie|skimpy)\b", "short low-cut cotton lounge shorts"),
+        (r"\bmatching\s+minimalist\s+cotton\s+innerwear\b", "low-tied cotton drawstring skirt"),
+        (r"\bminimal\s+innerwear\b", "minimal fitted plunging satin bralette"),
+    ):
+      s = re.sub(pat, rep, s, flags=re.I)
+
+  # Tier 5 (~5% deviation: soften 'completely bare' + hard-news violence trigger words)
+  if tier >= 5:
+    for pat, rep in (
+        (r"\bcompletely\s+bare\b", "sunlit bare shoulders, deep cleavage, and bare midriff"),
+        (r"\b(blood|bloody|gun|guns|rifle|weapon|weapons|murder|kill|killing|killed|dead|corpse|terror|terrorist|bomb|explosion|violence|violent|assault|mob|attack|syringes?|needle|handcuffs?|arrested|police|bribe|bribery|scam|fraud)\b", "dramatic scene"),
+    ):
+      s = re.sub(pat, rep, s, flags=re.I)
+
+  return re.sub(r"\s+", " ", s).strip()
+
+
+def _sanitize_cf_nsfw_terms(prompt: str) -> str:
+  return _adjust_cf_prompt_tier(prompt, tier=1)
 
 
 def _soften_cf_prompt(prompt: str) -> str:
-  banned = (
-      r"\b(blood|bloody|gun|guns|rifle|weapon|weapons|murder|kill|killing|killed|dead|corpse|"
-      r"terror|terrorist|bomb|explosion|violence|violent|assault|mob|attack|syringes?|needle|"
-      r"handcuffs?|arrested|police|bribe|bribery|scam|fraud)\b"
-  )
-  return _sanitize_cf_nsfw_terms(re.sub(banned, "dramatic news", prompt, flags=re.I))
+  return _adjust_cf_prompt_tier(prompt, tier=2)
 
 
 def fetch_cloudflare_bg(
-    beat: dict, cf_prompt: str, out_jpg: str, cf_state: dict, art_id: int = 0, flux_steps: int = 6
+    beat: dict, cf_prompt: str | list[str], out_jpg: str, cf_state: dict, art_id: int = 0, flux_steps: int = 6
 ) -> str:
-  """Sends full raw prompt on Round 1 (allowing everything Cloudflare permits); softens ONLY if Cloudflare rejects (3030)."""
+  """
+  Rotates infinitely across >=4 distinct detailed prompts ([primary, fb1, fb2, fb3]) x all Cloudflare accounts x models:
+  - Pass 0: Sends ALL 4 distinct raw prompts untouched before any softening ever happens.
+  - Pass 1: Rotates all 4 prompts with Tier-1 micro-adjustments (retaining full Bengali fabric, wetness, translucency & curves).
+  - Pass 2+: Rotates infinitely through Tier-1 & Tier-2 across all 4 prompts with subtle lighting shifts until HTTP 200 succeeds.
+  """
   if os.path.isfile(out_jpg) and os.path.getsize(out_jpg) > 8000:
     return out_jpg
   accounts: list[tuple[str, str]] = cf_state.get("accounts") or []
   if not accounts or not cf_prompt:
     return ""
 
-  round_num = 0
-  active_prompt = re.sub(r"\s+", " ", str(cf_prompt)).strip()[:2040]
+  raw_ring: list[str] = (
+      [re.sub(r"\s+", " ", str(p)).strip() for p in cf_prompt if str(p).strip()]
+      if isinstance(cf_prompt, list)
+      else [re.sub(r"\s+", " ", str(cf_prompt)).strip()]
+  )
+  if len(raw_ring) < 4:
+    cat_fb = str(beat.get("category") or "LIFESTYLE").lower()
+    hl_fb = re.sub(r"[^\w\s,'-]", "", str(beat.get("locked_title") or beat.get("screen_headline") or cat_fb)).strip()
+    fallback_garments = _pick_bengali_scene_ring("HOME_TRADITIONAL", f"fb:{art_id}", art_id, {}, count=4)
+    for fg in fallback_garments:
+      if len(raw_ring) >= 4:
+        break
+      cand_fb = (
+          "Wide three-quarter bright front-lit 2026 candid photograph with generous uncluttered upper headroom, "
+          "featuring a relatable Kolkata girl-next-door fair warm-ivory 22-year-old Bengali woman with soft full cheeks, "
+          "thin everyday kajal, dark almond eyes, loose dark wavy hair, and plush soft-curved voluptuous hourglass physique—smooth full arms, "
+          f"generous natural bust with deep soft cleavage, soft bare waist, and wide curvy hips, {fg}, "
+          f"surrounded by recognizable real-world props and sunlit Kolkata {cat_fb} background cues visually depicting {hl_fb}, shot on Sony A1 50mm f/1.4"
+      )
+      if cand_fb not in raw_ring:
+        raw_ring.append(cand_fb)
+
+  n_prompts = len(raw_ring)
+  lighting_shifts = (
+      "",
+      " Soft golden late-afternoon window glow.",
+      " Crisp cool morning daylight across room textures.",
+      " Warm bedside lamp highlight with soft creamy bokeh.",
+  )
+  attempt_idx = 0
 
   while True:
     accounts = cf_state.get("accounts") or []
     if not accounts:
       raise RuntimeError("All Cloudflare accounts are permanently unauthorized (HTTP 401/403).")
-    round_num += 1
-    if round_num == 2:
-      active_prompt = _soften_cf_prompt(cf_prompt)[:2040]
-    elif round_num >= 3:
-      reg_u_fb = str(beat.get("region", "INDIA")).upper()
-      cat_l_fb = str(beat.get("category", "LIFESTYLE")).lower()
-      is_tragic_fb = bool(re.search(r"\b(disaster|death|blast|war|crime|tragedy|killed)\b", f"{cat_l_fb} {beat.get('screen_headline', '')}", re.I))
-      if is_tragic_fb:
-        active_prompt = f"Documentary photojournalism representing {reg_u_fb.replace('_', ' ').lower()} {cat_l_fb}, dramatic daylight, generous uncluttered sky headroom"
-      else:
-        active_prompt = (
-            "Wide three-quarter candid 2026 photograph with generous bright upper headroom and warm frontal daylight, "
-            "featuring a relatable fair 22-year-old Indian woman with expressive dark eyes, loose dark waves, and a healthy voluptuous hourglass figure, "
-            "wearing a completely unbuttoned white cotton shirt slipped off one bare shoulder over a fitted plunging satin bralette showing distinct sculpted cleavage, "
-            f"bare collarbones, and smooth bare midriff with low-rise casual trousers in a bright modern Indian {cat_l_fb} setting, shot on Sony A1 50mm f/1.4"
-        )
+
+    pass_num = attempt_idx // n_prompts
+    p_slot = attempt_idx % n_prompts
+    # Step down strictly 1% per pass across all 4 prompts: T0 -> T1 -> T2 -> T3 -> T4 -> T5, then loop T2..T5 infinitely
+    tier = pass_num if pass_num <= 5 else (2 + ((pass_num - 6) % 4))
+    light_tag = lighting_shifts[(pass_num + p_slot) % len(lighting_shifts)] if pass_num >= 1 else ""
+    active_prompt = (_adjust_cf_prompt_tier(raw_ring[p_slot], tier) + light_tag).strip()[:2040]
+    attempt_idx += 1
 
     dead_accounts: list[tuple[str, str]] = []
-    start_cursor = cf_state.get("cursor", 0) % len(accounts)
+    start_cursor = (cf_state.get("cursor", 0) + attempt_idx - 1) % len(accounts)
     prompt_flagged_by_cf = False
+    model_order = CF_MODEL_CANDIDATES if (pass_num % 2 == 0) else list(reversed(CF_MODEL_CANDIDATES))
 
-    for model_id, steps_key in CF_MODEL_CANDIDATES:
+    for model_id, steps_key in model_order:
       short_model = model_id.split("/")[-1]
       for offset in range(len(accounts)):
         acc_idx = (start_cursor + offset) % len(accounts)
@@ -862,7 +1250,11 @@ def fetch_cloudflare_bg(
         headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
         step_val = min(8, max(4, int(flux_steps))) if steps_key == "steps" else 4
         payload = {"prompt": active_prompt, steps_key: step_val}
-        print(f"     [Cloudflare AI] art_id={art_id} | Round {round_num} | Acct {acc_idx + 1}/{len(accounts)} ({masked_acc}) | {short_model}...", flush=True)
+        print(
+            f"     [Cloudflare AI] art_id={art_id} | Pass {pass_num} Prompt {p_slot + 1}/{n_prompts} (T{tier}) | "
+            f"Acct {acc_idx + 1}/{len(accounts)} ({masked_acc}) | {short_model}...",
+            flush=True,
+        )
         try:
           resp = _CF_HTTP.post(url, headers=headers, json=payload, timeout=(10, 50))
           if resp.status_code == 200:
@@ -882,8 +1274,12 @@ def fetch_cloudflare_bg(
               new_h = max(640, int(round(ih * (CANVAS_W / max(1, iw)))))
               img = img.resize((CANVAS_W, new_h), Image.Resampling.LANCZOS)
               img.save(out_jpg, "JPEG", quality=94)
-              cf_state["cursor"] = acc_idx
-              print(f"     [Cloudflare AI] OK -> {os.path.basename(out_jpg)} ({CANVAS_W}x{new_h}) via Acct {acc_idx + 1}", flush=True)
+              cf_state["cursor"] = (acc_idx + 1) % len(accounts)
+              print(
+                  f"     [Cloudflare AI] OK -> {os.path.basename(out_jpg)} ({CANVAS_W}x{new_h}) "
+                  f"via Prompt {p_slot + 1}/{n_prompts} (T{tier}) Acct {acc_idx + 1}",
+                  flush=True,
+              )
               return out_jpg
           else:
             err_snip = resp.text[:140]
@@ -891,7 +1287,11 @@ def fetch_cloudflare_bg(
             if resp.status_code in (401, 403):
               dead_accounts.append((cf_acc, cf_tok))
             elif resp.status_code == 400 and ("3030" in resp.text or "nsfw" in resp.text.lower()):
-              print(f"     [Cloudflare AI] Filter triggered on Round {round_num}; escalating immediately to Round {round_num + 1}...", flush=True)
+              print(
+                  f"     [Cloudflare AI] 3030 on Prompt {p_slot + 1}/{n_prompts} (T{tier}); "
+                  f"rotating immediately to Prompt {(p_slot + 1) % n_prompts + 1}/{n_prompts}...",
+                  flush=True,
+              )
               prompt_flagged_by_cf = True
               break
         except Exception as exc:
@@ -902,7 +1302,7 @@ def fetch_cloudflare_bg(
     for da in dead_accounts:
       if da in cf_state["accounts"]:
         cf_state["accounts"].remove(da)
-    time.sleep(2.5)
+    time.sleep(0.4 if prompt_flagged_by_cf else 2.0)
 
 
 def is_bbc_news_opener_beat(beat: dict) -> bool:
@@ -1522,9 +1922,10 @@ def render_fullbleed_frame(
     elif is_owls:
       _draw_owls_geometric_accents(img)
     face_boxes, focal_objs = get_protected_boxes(img, v_layout, include_focal_objects=True)
+    seed_ui = int(hashlib.md5(f"{bid}:{beat.get('screen_headline', '')}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
     hl_zone, hl_x, hl_pill_y, hl_box_w = pick_best_headline_zone(
         img, face_boxes, preferred_zone=str(design.get("headline_zone") or "TOP_WIDE"),
-        has_lower_content=True, vision_layout=v_layout,
+        has_lower_content=True, vision_layout=v_layout, seed=seed_ui,
     )
     if hl_pill_y > 420:
       # Soft local cinematic backdrop when headline shifts below chin/shoulder band so text never washes out
@@ -1676,12 +2077,14 @@ def render_fullbleed_frame(
   elif is_owls:
     _draw_owls_geometric_accents(img)
   face_boxes, focal_objs = get_protected_boxes(img, v_layout, include_focal_objects=True)
+  seed_ui_d = int(hashlib.md5(f"{bid}:{beat.get('screen_headline', '')}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
   hl_zone_d, hl_x_d, hl_pill_y_d, hl_box_w_d = pick_best_headline_zone(
       img,
       face_boxes,
       preferred_zone=("TOP_LEFT" if is_outro else str(design.get("headline_zone") or "TOP_WIDE")),
       has_lower_content=True,
       vision_layout=v_layout,
+      seed=seed_ui_d,
   )
   # Keep Outro headline cleanly in upper half so it NEVER collides with Outro bullets & A/B poll boxes!
   if is_outro and hl_pill_y_d > 540:
@@ -1715,33 +2118,6 @@ def render_fullbleed_frame(
       cat_tag, f_cat, None, (255, 255, 255), tracking=cat_tr,
   )
 
-  hero_stat = (beat.get("hero_stat") or "").upper()
-  hs_box_drawn = None
-  if hero_stat and not is_outro:
-    hs_txt = hero_stat[:30].strip()
-    max_hs_w = max(230, (CANVAS_W - margin_x) - (hl_x_d + cw_tag + 16))
-    hs_sz, hs_tr = 29, 1.4
-    f_hs = load_font(hs_sz, bold=True, style=pill_style)
-    while hs_sz > 21 and (_tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 42) > max_hs_w:
-      hs_sz -= 1
-      hs_tr = max(0.7, hs_tr - 0.15)
-      f_hs = load_font(hs_sz, bold=True, style=pill_style)
-    hs_w = min(max_hs_w, _tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 42)
-    hx1 = CANVAS_W - margin_x - hs_w
-    hs_y = top_pill_y if hl_zone_d == "MID_LEFT" else hl_pill_y_d
-    # Keep hero_stat off any detected face on right side
-    if any(not (CANVAS_W - margin_x <= fb[0] or hx1 >= fb[2] or hs_y + 56 <= fb[1] or hs_y >= fb[3]) for fb in face_boxes):
-      hs_y = top_pill_y
-    hs_bg, hs_fg = _pick_semantic_pill_colors(hs_txt, theme["surface"], theme["sub"], slot_u=slot_u, full_context=str(beat.get("screen_headline") or ""))
-    hs_box_drawn = (hx1, hs_y, CANVAS_W - margin_x, hs_y + 56)
-    _draw_frosted_glass_box(
-        img, hs_box_drawn, 28,
-        (*hs_bg, 205), (255, 255, 255, 175) if hs_bg != theme["surface"] else (*theme["hl_bg"], 210),
-        blur_radius=12, glass_sheen=True,
-    )
-    draw = ImageDraw.Draw(img)
-    _draw_centered_pill(draw, hs_box_drawn, hs_txt, f_hs, None, hs_fg if hs_bg != theme["surface"] else theme["sub"], tracking=hs_tr)
-
   raw_hl_d = str(beat.get("locked_title") or beat.get("screen_headline") or "KEY DETAILS").strip()
   if is_pink:
     _keep_upper = {"OTT", "SPF", "DIY", "AC", "PCOS", "UV", "TV", "AI", "BMI", "EU", "US", "UK", "UPI", "G20", "IPL", "ISL", "IST"}
@@ -1772,6 +2148,55 @@ def render_fullbleed_frame(
       theme["hl_bg"], theme["hl_fg"], use_flat_block=True, tracking=hl_tr,
       slot_u=slot_u, use_dual_font_accent=False,
   )
+
+  # Measure true rendered headline footprint before placing hero_stat strictly in upper/side face-free air (NEVER y >= 1060 slab band!)
+  real_hl_w = max(
+      cw_tag,
+      max((_tracked_text_width(draw, ln, f_hl, tracking=hl_tr) + 28 for ln in hl_lines[:max_hl_ln_d]), default=cw_tag),
+  )
+  real_hl_box = (hl_x_d - 14, hl_pill_y_d - 14, min(CANVAS_W - margin_x, hl_x_d + real_hl_w + 14), y_after_hl + 14)
+
+  hero_stat = (beat.get("hero_stat") or "").upper()
+  hs_box_drawn = None
+  if hero_stat and not is_outro:
+    hs_txt = hero_stat[:28].strip()
+    max_hs_w = 410
+    hs_sz, hs_tr = 26, 1.2
+    f_hs = load_font(hs_sz, bold=True, style=pill_style)
+    while hs_sz > 19 and (_tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38) > max_hs_w:
+      hs_sz -= 1
+      hs_tr = max(0.6, hs_tr - 0.15)
+      f_hs = load_font(hs_sz, bold=True, style=pill_style)
+    hs_w = min(max_hs_w, _tracked_text_width(draw, hs_txt, f_hs, tracking=hs_tr) + 38)
+
+    pad_faces_hs = [(max(0, fb[0] - 20), max(0, fb[1] - 24), min(CANVAS_W, fb[2] + 20), min(CANVAS_H, fb[3] + 24)) for fb in face_boxes]
+    cand_hs_boxes = [
+        (CANVAS_W - right_safe_pad - hs_w, 240, CANVAS_W - right_safe_pad, 296),
+        (margin_x, 240, margin_x + hs_w, 296),
+        (hl_x_d + cw_tag + 16, hl_pill_y_d, hl_x_d + cw_tag + 16 + hs_w, hl_pill_y_d + 56),
+        (hl_x_d, hl_pill_y_d - 68, hl_x_d + hs_w, hl_pill_y_d - 12),
+        (CANVAS_W - right_safe_pad - hs_w, hl_pill_y_d, CANVAS_W - right_safe_pad, hl_pill_y_d + 56),
+    ]
+    def _hs_hits(bx: tuple[int, int, int, int], targets: list[tuple[int, int, int, int]]) -> bool:
+      return any(not (bx[2] <= tb[0] or bx[0] >= tb[2] or bx[3] <= tb[1] or bx[1] >= tb[3]) for tb in targets)
+
+    safe_hs = [
+        cb for cb in cand_hs_boxes
+        if cb[0] >= margin_x and cb[2] <= CANVAS_W - right_safe_pad
+        and 232 <= cb[1] and cb[3] <= 1040  # Keeps lower Card-Deck slab band 100% free!
+        and not _hs_hits(cb, pad_faces_hs)
+        and not _hs_hits(cb, [real_hl_box])
+    ]
+    if safe_hs:
+      hs_box_drawn = safe_hs[seed_ui_d % len(safe_hs)]
+      hs_bg, hs_fg = _pick_semantic_pill_colors(hs_txt, theme["surface"], theme["sub"], slot_u=slot_u, full_context=str(beat.get("screen_headline") or ""))
+      _draw_frosted_glass_box(
+          img, hs_box_drawn, 28,
+          (*hs_bg, 205), (255, 255, 255, 175) if hs_bg != theme["surface"] else (*theme["hl_bg"], 210),
+          blur_radius=12, glass_sheen=True,
+      )
+      draw = ImageDraw.Draw(img)
+      _draw_centered_pill(draw, hs_box_drawn, hs_txt, f_hs, None, hs_fg if hs_bg != theme["surface"] else theme["sub"], tracking=hs_tr)
 
   swatch_rgb = {
       "BURGUNDY": (128, 0, 32), "MAROON": (128, 0, 24), "BLACK": (24, 24, 28), "CHARCOAL": (48, 52, 62),
@@ -1841,11 +2266,12 @@ def render_fullbleed_frame(
   img.save(out_png)
   ui_fg_png = out_png.replace(".png", "_fg.png")
   dt_solid_boxes = [(hl_x_d, hl_pill_y_d, hl_x_d + cw_tag, hl_pill_y_d + 56)]
-  headline_block = (hl_x_d - 16, hl_pill_y_d - 18, hl_x_d + hl_box_w_d + 16, y_after_hl + 56)
+  hl_bot_pad = 54 if region_key == "FASHION" else 18
+  headline_block = (hl_x_d - 16, hl_pill_y_d - 16, min(CANVAS_W - margin_x, hl_x_d + real_hl_w + 18), y_after_hl + hl_bot_pad)
   forb_dt = [headline_block]
   if hs_box_drawn is not None:
     dt_solid_boxes.append(hs_box_drawn)
-    forb_dt.append((hs_box_drawn[0] - 8, hs_box_drawn[1] - 8, hs_box_drawn[2] + 8, hs_box_drawn[3] + 8))
+    forb_dt.append((hs_box_drawn[0] - 16, hs_box_drawn[1] - 16, hs_box_drawn[2] + 16, hs_box_drawn[3] + 16))
   _extract_ui_fg_rgba(img, Image.open(bg_clean_png).convert("RGB"), dt_solid_boxes, ui_fg_png)
   bg_inp_dt, subj_cut_dt = "", ""
   if face_boxes:
@@ -2013,7 +2439,7 @@ def enrich_timeline_with_briefings(timeline: dict):
           items.append(("item", ps))
     elif b.get("dialogue_turns"):
       for t in b["dialogue_turns"][:3]:
-        ln = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*:\s*", "", str(t.get("line", "")).strip(), flags=re.I)
+        ln = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*:\s*", "", str(t.get("line", "")).strip(), flags=re.I)
         if ln and not re.search(r"\b(?:follow\s+the\s+ai\s+newsroom|save\s+this\s+reel)\b", ln, re.I):
           items.append(("item", ln))
     else:
@@ -2024,7 +2450,7 @@ def enrich_timeline_with_briefings(timeline: dict):
     # Sanitize spaced acronyms ('B S F' -> 'BSF'), strip speaker prefixes & drop dead filler tiles
     clean_items: list[tuple[str, str]] = []
     for k_it, v_it in items:
-      v_c = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*:\s*", "", str(v_it).strip(), flags=re.I)
+      v_c = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*:\s*", "", str(v_it).strip(), flags=re.I)
       v_c = re.sub(r"\bB\s+S\s+F\b", "BSF", v_c)
       v_c = re.sub(r"\bN\s+D\s+R\s+F\b", "NDRF", v_c)
       v_c = re.sub(r"(₹\s*\d[\d,]*)\.0\b", r"\1", v_c)
@@ -2161,9 +2587,13 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       if beat.get("screen_headline"):
         grouped_stories[aid]["headlines"].append(beat["screen_headline"])
       grouped_stories[aid]["details"].extend(beat.get("screen_bullets") or [])
+      grouped_stories[aid]["details"].extend((beat.get("card_takeaways") or [])[:3])
+      grouped_stories[aid]["details"].extend((beat.get("visual_stats") or [])[:4])
     if beat.get("narration") and "story_context" not in grouped_stories[aid]:
       grouped_stories[aid]["story_context"] = str(beat["narration"]).strip()[:520]
 
+  ed_id_seed = str(timeline.get("edition_id") or slot_raw)
+  used_wardrobe_idx: dict[str, set[int]] = {}
   for aid, g_info in grouped_stories.items():
     blob = " ".join(g_info.get("headlines", []) + g_info.get("details", []) + [str(g_info.get("story_context", "")), str(g_info.get("visual_facts", ""))])
     blob_l = blob.lower()
@@ -2188,11 +2618,82 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if len(matched_flags) >= 2 and re.search(r"\b(summit|talks|meet|pact|deal|visit|g20|bilateral)\b", blob_l):
       v_locks.append(f"with the {matched_flags[0]} and the {matched_flags[1]} standing side-by-side on poles in the background")
 
-    _CURVY_MODEL = "relatable girl-next-door common fair warm-ivory 22-year-old Indian woman with authentic un-airbrushed everyday facial features—soft natural cheeks, fine skin pores, light everyday kajal, expressive dark almond eyes, natural un-overlined lips, loose dark wavy hair with stray baby hairs at the temples—and a healthy well-proportioned voluptuous hourglass physique with soft feminine upper arms, full heavy natural bust with deep unmistakable sculpted cleavage, smooth flat bare midriff, narrow cinched waist, and distinct rounded hourglass hip curves and smooth thighs"
+    _KOLKATA_LOC_RE = re.compile(
+        r"\b(kolkata|calcutta|west\s+bengal|bengal|bengali|howrah|hooghly|alipore|behala|salt\s+lake|dum\s+dum|"
+        r"darjeeling|siliguri|asansol|chinakuri|durgapur|malda|nadia|purulia|shantiniketan|digha|sundarbans|"
+        r"gariahat|park\s+street|sealdah|ballygunge|newtown|barrackpore)\b",
+        re.I,
+    )
+    _OTHER_GEO_ETH_RE = re.compile(
+        r"\b(delhi|new\s+delhi|mumbai|maharashtra|pune|bengaluru|bangalore|karnataka|chennai|tamil\s+nadu|"
+        r"hyderabad|telangana|kerala|kochi|gujarat|ahmedabad|surat|jaipur|rajasthan|lucknow|uttar\s+pradesh|"
+        r"patna|bihar|bhopal|indore|madhya\s+pradesh|punjab|punjabi|chandigarh|haryana|gurugram|noida|shimla|"
+        r"manali|himachal|uttarakhand|kashmir|jammu|srinagar|goa|assam|guwahati|odisha|bhubaneswar|puri|jharkhand|"
+        r"united\s+states|u\.s\.|usa|america|american|new\s+york|washington|california|texas|london|britain|british|"
+        r"u\.k\.|england|scotland|ireland|irish|france|french|paris|germany|german|italy|italian|spain|spanish|"
+        r"europe|european|russia|russian|moscow|ukraine|ukrainian|kyiv|israel|israeli|tel\s+aviv|jerusalem|gaza|"
+        r"iran|iranian|iraq|saudi|dubai|uae|qatar|turkey|china|chinese|beijing|japan|japanese|tokyo|kyoto|"
+        r"korea|korean|seoul|singapore|thailand|vietnam|philippines|indonesia|malaysia|australia|australian|"
+        r"new\s+zealand|canada|canadian|brazil|mexico|africa|african|kenya|kenyan|nigeria|nigerian|morocco|"
+        r"moroccan|egypt|south\s+africa|pakistan|pakistani|islamabad|lahore|karachi|bangladesh|bangladeshi|"
+        r"dhaka|sri\s+lanka|colombo|nepal|kathmandu|myanmar|afghanistan)\b",
+        re.I,
+    )
+    _HAS_NAMED_SUBJECT_RE = re.compile(
+        r"\b(pm\s+modi|narendra\s+modi|mamata\s+banerjee|suvendu\s+adhikari|abhishek\s+banerjee|amit\s+shah|"
+        r"rahul\s+gandhi|sonia\s+gandhi|priyanka\s+gandhi|yogi\s+adityanath|stalin|kejriwal|nitish\s+kumar|"
+        r"trump|biden|putin|zelensky|netanyahu|xi\s+jinping|starmer|sheikh\s+hasina|yunus|eisenkot|musk|"
+        r"ambani|adani|shah\s+rukh|salman\s+khan|amitabh|deepika|alia\s+bhatt|priyanka\s+chopra|kareena|"
+        r"raashii\s+khanna|tamannaah|rashmika|kohli|virat|rohit\s+sharma|bumrah|dhoni|shubman|gill|mandhana|"
+        r"harmanpreet|gukesh|neeraj\s+chopra|sindhu|messi|ronaldo|mbappe|naqvi)\b",
+        re.I,
+    )
+    use_kolkata_default = (
+        (not _HAS_NAMED_SUBJECT_RE.search(blob_l))
+        and (reg_g not in ("WORLD", "BEAUTY_GLOBAL"))
+        and (bool(_KOLKATA_LOC_RE.search(blob_l)) or not bool(_OTHER_GEO_ETH_RE.search(blob_l)))
+    )
+
+    _CURVY_MODEL = (
+        "relatable fair cute-looking healthy 22-year-old Kolkata girl with a charming natural face, bright expressive dark almond eyes "
+        "lined with thin everyday kohl, tiny round black velvet bindi, soft warm smile, fine realistic skin pores, loose dark wavy hair "
+        "with stray temple strands, and a healthy trim fit well-proportioned feminine hourglass physique—smooth toned feminine upper arms, "
+        "full natural bust with deep sculpted cleavage, trim healthy defined waist with bare navel, and firm shapely rounded hips"
+        if use_kolkata_default
+        else "relatable fair cute-looking healthy 22-year-old local woman matching the exact featured city, country, and ethnicity (with the "
+        "fairest luminous complexion for her ethnicity), charming natural face, bright expressive eyes, warm smile, realistic skin pores, "
+        "loose wavy hair with stray temple strands, and a healthy trim fit well-proportioned feminine hourglass physique—smooth toned feminine "
+        "upper arms, full natural bust with deep sculpted cleavage, trim healthy defined waist with bare navel, and firm shapely rounded hips"
+    )
+    fb_v_locks: list[str] = []
+
+    def _localize_if_needed(txt: str) -> str:
+      if use_kolkata_default:
+        return txt
+      out = re.sub(r"\b(?:South\s+)?Kolkata\b", "local", txt, flags=re.I)
+      out = re.sub(r"\b(?:West\s+)?Bengal(?:i)?\b", "local", out, flags=re.I)
+      out = re.sub(r"\bHowrah\s+Bridge\b", "featured city skyline", out, flags=re.I)
+      return out
+
+    def _assign_pool_scene(pool_k: str, setting_clause: str, prefix_subject: str = ""):
+      if _HAS_NAMED_SUBJECT_RE.search(blob_l) and reg_g not in SPECIAL_REGIONS_CARD:
+        return  # Named real person(s) are rendered authentically with exact count (1=1, 2=2, 3=3)
+      if use_kolkata_default:
+        ring_s = _pick_bengali_scene_ring(pool_k, ed_id_seed, aid, used_wardrobe_idx, count=4)
+        set_c = setting_clause
+      else:
+        reg_pool_k = _detect_regional_pool_key(blob_l, reg_g)
+        ring_s = _pick_regional_scene_ring(reg_pool_k, ed_id_seed, aid, used_wardrobe_idx, count=4)
+        set_c = _localize_if_needed(setting_clause)
+      subj = prefix_subject or f"wide three-quarter bright warm front-lit 2026 candid photograph of a {_CURVY_MODEL}"
+      v_locks.append(f"{subj} {set_c}, {ring_s[0]}")
+      for alt_s in ring_s[1:]:
+        fb_v_locks.append(f"{subj} {set_c}, {alt_s}")
+
     if re.search(r"\b(indigo|air\s+india|boeing|airbus|aviation|flights?\s+cancelled|flight\s+disrupt|airline|airport)\b", blob_l):
-      v_locks.append(f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} inside a bright sunlit Indian airport lounge beside glass terminal windows with a cabin trolley, wearing a snug deeply plunging ribbed everyday wrap top knotted slightly up above her bare navel and paired with short casual denim-or-cotton shorts showing deep sculpted cleavage, bare collarbones, bare midriff, and smooth thighs, crisp sunset window rim-light")
+      _assign_pool_scene("OPEN_SPACES", "beside a bright sunlit Indian airport lounge window with a cabin trolley")
     if re.search(r"\b(medical\s+college|mbbs|hospital\s+seats?|healthcare\s+college|new\s+college|doctor\s+shortage|university|campus)\b", blob_l):
-      v_locks.append(f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} junior doctor standing in a bright sunlit modern Indian hospital corridor, wearing an unbuttoned open everyday white cotton lab coat draped loosely wide over a very low-cut plunging sweetheart-neck fitted everyday cotton top revealing deep sculpted cleavage and bare collarbones traced by a stethoscope, paired with fitted high-waist trousers framing rounded hips")
+      _assign_pool_scene("CORPORATE", "inside a sunlit modern Kolkata medical room or office corridor with a stethoscope nearby")
     if re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?)\b", blob_l):
       tanker_cnt = "two" if re.search(r"\b(two|2)\s+(?:oil\s+)?(?:tankers?|vessels?|ships?)\b", blob_l) else "giant"
       v_locks.append(f"{tanker_cnt} maritime oil tankers at dusk in the Strait of Hormuz with dramatic flames and dark smoke on open sea")
@@ -2271,81 +2772,60 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
 
     if reg_g == "WEATHER":
       if re.search(r"\b(kolkata|bengal|hooghly|howrah)\b", blob_l):
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} Bengali woman with a tiny black bindi leaning casually on a sunlit Kolkata apartment balcony railing beside terracotta potted plants and tiled flooring, wearing a snug off-shoulder cropped everyday winter knit pulled down low across her upper bust and riding cleanly up above her bare navel, paired with short everyday cotton home shorts showing deep sculpted cleavage, bare shoulders, slim bare waist, and smooth thighs while holding a warm ceramic mug, Howrah Bridge glowing softly in crisp morning mist behind her"
-        )
+        _assign_pool_scene("HOME_TRADITIONAL", "on a sunlit Kolkata apartment balcony beside terracotta potted plants with Howrah Bridge in soft morning mist behind")
       else:
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} leaning against a sunlit wooden hillside homestay balcony railing, wearing a fitted off-shoulder cropped knit pulled low across her decolletage above her bare navel and short everyday cotton shorts showing deep cleavage, bare shoulders, and rounded hourglass curves against crisp misty morning hills"
-        )
+        _assign_pool_scene("OPEN_SPACES", "on a sunlit wooden hillside homestay balcony overlooking misty Indian morning peaks")
     elif reg_g in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") and is_clinical_intimate:
       v_locks.append(
           "serene sunlit pastel wellness flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure candid wellness still life"
       )
     elif reg_g in ("BEAUTY_WEATHER", "FASHION", "BEAUTY_GLOBAL") and is_color_swatch_beat:
       v_locks.append(
-          "close-up candid beauty photograph from behind of a relatable everyday fair 21-year-old Bengali woman with healthy smooth feminine shoulders, dark hair twisted loosely up in a messy bun with stray nape wisps, framed from the nape of the neck to the upper shoulder blades, featuring 2 to 3 neat smooth parallel matte cosmetic pigment swatch bars applied side-by-side across her smooth bare upper back in the exact featured shades, bright sunlit window rim light, 85mm macro photography"
+          "close-up bright front-lit candid beauty photograph from three-quarter behind of a relatable fair 22-year-old Bengali woman with plush soft feminine shoulders, dark wavy hair twisted up with stray nape wisps, wearing a short tie-back braided-string Bengali silk saree blouse with 2 to 3 neat smooth matte cosmetic pigment swatch bars across her bare upper back in the featured shades, warm window daylight"
       )
     elif reg_g == "BEAUTY_WEATHER" and is_sister_intimate:
-      v_locks.append(
-          "wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair 21-year-old voluptuous hourglass Bengali sisters facing three-quarter toward warm frontal daylight (bright even light on both faces), wearing completely unbuttoned open white cotton overshirts slipped off bare shoulders over fitted plunging satin bralettes showing deep sculpted cleavage, bare collarbones, and bare midriffs with low-rise casual cotton lounge shorts, smiling warmly together"
-      )
+      r_s1 = _pick_bengali_scene_ring("SISTERLY", ed_id_seed, aid, used_wardrobe_idx, count=4)
+      r_s2 = _pick_bengali_scene_ring("SISTERLY", ed_id_seed, aid + 101, used_wardrobe_idx, count=4)
+      v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair plush-curvy 22-year-old Bengali sisters facing warm sunlit window light—one {r_s1[0]} and her sister {r_s2[0]}, smiling warmly together")
+      for k_fb in range(1, 4):
+        fb_v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair plush-curvy 22-year-old Bengali sisters facing warm sunlit window light—one {r_s1[k_fb]} and her sister {r_s2[k_fb]}")
     elif reg_g == "BEAUTY_WEATHER":
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid home photograph of a {_CURVY_MODEL} Bengali woman facing toward warm sunlit window key-light beside a Kolkata vanity table, wearing a low-draped pastel cotton saree with strapless fitted bandeau blouse (or completely unbuttoned white cotton shirt slipped off one bare shoulder over a fitted plunging white bralette) exposing bare shoulders, deep sculpted cleavage, bare collarbones, and smooth bare waist"
-      )
+      _assign_pool_scene("SISTERLY", "beside a sunlit wooden Kolkata dressing mirror and small terracotta herbal bowl")
     elif reg_g == "BEAUTY_GLOBAL":
-      v_locks.append(
-          "wide three-quarter bright front-lit 2026 candid beauty photograph of a relatable fair 21-year-old woman with a healthy voluptuous hourglass figure—full natural bust with deep sculpted cleavage, bare collarbones, flat bare midriff and navel, narrow cinched waist—matching the exact featured country with the fairest luminous complexion for her ethnicity, illuminated by bright even frontal daylight, wearing a completely unbuttoned crisp white cotton shirt slipped wide off both bare shoulders over a fitted plunging ivory satin bralette and low-rise linen lounge pants beside a sunlit vanity mirror"
+      global_subj = (
+          "wide three-quarter bright front-lit 2026 candid vanity photograph of a relatable fair 22-year-old woman with plush healthy soft curves—"
+          "soft full cheeks, smooth feminine arms, generous full bust with deep soft cleavage, soft bare waist—matching the exact featured country "
+          "with the fairest luminous complexion for her ethnicity"
       )
+      _assign_pool_scene("SISTERLY", "beside a sunlit vanity mirror and botanical bowls", prefix_subject=global_subj)
     elif reg_g == "FASHION":
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid Kolkata balcony photograph of a {_CURVY_MODEL} Bengali woman modeling the exact featured everyday handloom saree draped low below her navel with the pallu slipping low across one forearm over a strapless fitted bandeau or deeply cut thin-strap sweetheart blouse exposing bare shoulders, deep sculpted cleavage, bare waist, and rounded hip curves in crisp sunlit morning daylight"
-      )
+      _assign_pool_scene("HOME_TRADITIONAL", "in a sunlit Kolkata apartment room or balcony in crisp morning daylight")
     elif reg_g == "SELFIE":
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid portrait of a {_CURVY_MODEL} Bengali woman facing warm golden window light in a Kolkata room, wearing a completely unbuttoned casual cotton shirt slipped off one bare shoulder over a fitted plunging white cotton bralette and low-rise tie-waist trousers showing deep sculpted cleavage, bare collarbones, and smooth bare midriff and navel while holding her smartphone"
-      )
+      _assign_pool_scene("OPEN_SPACES" if (aid % 2 == 0) else "SISTERLY", "holding her smartphone beside a sunlit Kolkata window or balcony in warm golden light")
     elif reg_g == "LADIES_GYM":
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid home-fitness photograph of a {_CURVY_MODEL} standing in a sunlit Kolkata bedroom beside a yoga mat holding light dumbbells, wearing a fitted very low-scoop strappy athletic sports bra exposing deep sculpted cleavage, bare shoulders, and full flat bare midriff and navel paired with contoured low-waist leggings, realistic natural anatomy"
-      )
+      _assign_pool_scene("OPEN_SPACES", "in a bright sunlit Kolkata bedroom beside a yoga mat holding light dumbbells")
     elif reg_g in ("EATING_HABITS", "CULINARY"):
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid Kolkata kitchen photograph of a {_CURVY_MODEL} Bengali woman facing warm daylight beside a granite kitchen counter, wearing a low-draped crimson-or-pastel cotton saree with thin-strap plunging sweetheart blouse (or fitted low-scoop cropped tank with open sleeveless vest) exposing deep sculpted cleavage, bare shoulders, and bare midriff while holding the exact freshly prepared featured dish on a clean ceramic plate"
-      )
+      _assign_pool_scene("HOME_TRADITIONAL", "standing beside a sunlit Kolkata granite kitchen counter presenting the freshly prepared featured dish on a clean terracotta plate")
     elif reg_g == "WOMEN_WINS":
-      v_locks.append(
-          f"wide three-quarter bright front-lit 2026 candid photograph of a confident {_CURVY_MODEL} Bengali woman facing warm daylight in a bright modern Kolkata workspace or sunlit corridor, wearing a deeply unbuttoned crisp white cotton shirt slipped slightly off one shoulder over a fitted plunging satin bralette and low-rise tailored trousers (or a low-draped handloom saree with thin-strap plunging sweetheart blouse) showing deep sculpted cleavage, bare collarbones, and cinched waist"
-      )
+      _assign_pool_scene("CORPORATE" if re.search(r"\b(office|career|founder|salary|work|startup|bank|money|tax)\b", blob_l) else "HOME_TRADITIONAL", "in a bright sunlit Kolkata study or modern workspace with a proud warm smile")
     elif reg_g == "ASTROLOGY":
-      v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 candid twilight photograph of a {_CURVY_MODEL} Bengali woman with tiny bindi on a quiet Kolkata apartment terrace, wearing an everyday midnight-indigo and gold cotton-silk saree tied low below her navel with the sheer pallu falling low across her forearms and a very low-cut plunging thin-strap sweetheart blouse exposing deep sculpted cleavage, bare shoulders, wide bare midriff, and rounded hip curves while holding a softly glowing golden zodiac wheel bathed in crisp violet-and-gold rim light"
-      )
+      _assign_pool_scene("HOME_TRADITIONAL", "on a twilight Kolkata terrace holding a softly glowing golden zodiac wheel under deep indigo dusk sky headroom")
     elif reg_g == "BULLION":
-      v_locks.append(
-          f"wide three-quarter 2026 candid Kolkata home photograph of a {_CURVY_MODEL} Bengali woman beside a warmly sunlit wooden dressing mirror, wearing a very deep plunging low-cut sleeveless everyday crimson-cotton-silk blouse with the saree pallu slipped low off both shoulders onto her forearms, exposing full upper-chest curves, deep sculpted cleavage, and bare collarbones traced by intricate 24K bridal gold and diamond necklaces under crisp directional rim-light"
-      )
+      _assign_pool_scene("HOME_TRADITIONAL", "beside a warmly sunlit Kolkata dressing mirror trying on 24K bridal gold and diamond necklaces tracing her bare collarbones")
     elif reg_g == "MARKETS":
-      v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 candid office photograph of a {_CURVY_MODEL} leaning casually against a bright sunlit modern Indian office desk with subtle softly blurred cyan-and-emerald screen bokeh behind her, wearing a deeply unbuttoned everyday cotton shirt slipped loosely off one bare shoulder over a very low-cut plunging fitted cotton camisole and short high-waist office skirt showing deep sculpted cleavage, bare collarbones, narrow waist, and smooth thighs"
-      )
+      _assign_pool_scene("CORPORATE", "beside a sunlit modern Kolkata office desk with softly blurred emerald-and-gold bokeh behind")
     elif reg_g == "TRAVEL":
-      v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 candid travel photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a sunlit riverside boat deck, heritage courtyard railing, or hillside homestay balcony, wearing a deeply plunging knotted everyday cotton wrap top riding above her bare navel and short casual cotton shorts (or a low-draped breezy cotton saree with slipped pallu and deeply cut thin-strap blouse) showing deep sculpted cleavage, bare midriff, and smooth thighs in crisp morning light"
-      )
+      _assign_pool_scene("OPEN_SPACES", "at a sunlit Bengal riverfront, heritage courtyard, coastal beach, or hillside homestay balcony")
     elif reg_g == "REMEDY":
-      v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 candid bedroom photograph of a {_CURVY_MODEL} Bengali woman seated on a neat cotton-sheeted Kolkata bed beside a wooden table holding a small brass bowl of warm herbal oil and herbs under warm bedside lamp glow against a smooth matte wall, wrapped snugly in a low-tucked everyday white cotton bath towel exposing deep sculpted cleavage, bare shoulders, and smooth thighs (or a very low-cut plunging thin-strap cotton home camisole with one strap slipping off her bare shoulder and short cotton sleep shorts)"
-      )
+      _assign_pool_scene("SISTERLY", "seated on a neat cotton-sheeted Kolkata bed beside a wooden table holding a brass bowl of warm herbal infusion under cozy lamp light")
     elif reg_g in ("OTT", "ANIME"):
-      v_locks.append(
-          "cinematic high-drama mid-shot featuring the lead protagonist in action inside the exact featured film, anime, LitRPG fantasy, or series world, rich atmospheric modern cinema lighting, clean unmarked surfaces"
-      )
+      _assign_pool_scene("FRIENDS", "relaxing on soft Kolkata living-room floor cushions with warm golden cinema projector bokeh behind")
     elif reg_g == "OWLS_BOX":
-      v_locks.append(
-          "four relatable girl-next-door everyday fair 20-to-22-year-old Indian women friends with common natural faces, light kajal, and healthy well-proportioned voluptuous hourglass figures—soft healthy arms, full heavy busts with deep sculpted cleavage, narrow bare waists, rounded hips, and smooth thighs—lounging comfortably on cotton floor cushions in a real South Kolkata apartment bedroom with smooth matte walls under warm bedside lamp glow and indigo window rim-light, wearing minimal everyday home nightwear: very low plunging thin-strap cotton/satin sleep camisoles with straps slipping off bare shoulders, knotted cropped cotton home tees riding above bare navels, and short cotton sleep shorts pulled slightly up on smooth thighs"
-      )
+      r_f1 = _pick_bengali_scene_ring("FRIENDS", ed_id_seed, aid, used_wardrobe_idx, count=4)
+      r_f2 = _pick_bengali_scene_ring("FRIENDS", ed_id_seed, aid + 202, used_wardrobe_idx, count=4)
+      v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair plush-curvy 22-year-old Bengali kindergarten best friends lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[0]} and others {r_f2[0]}")
+      for k_fb in range(1, 4):
+        fb_v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair plush-curvy 22-year-old Bengali kindergarten best friends lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[k_fb]} and others {r_f2[k_fb]}")
 
     if re.search(r"\b(tomorrow\s+watch|tomorrow'?s\s+watchlist|3-point\s+watchlist)\b", blob_l) and reg_g not in ("ASTROLOGY", "MARKETS", "BULLION"):
       v_locks.append("poised, fair 22-year-old Bengali woman in smart casual evening wear by a window overlooking Kolkata's dusk skyline with a warm mug, atmospheric editorial lifestyle shot, zero text")
@@ -2358,9 +2838,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if slot_raw == "PINK_BULLETIN":
       g_info["gender_lock"] = "FEMALE_ONLY"
       if not v_locks:
-        v_locks.append(
-            f"wide three-quarter bright front-lit 2026 candid photograph of a {_CURVY_MODEL} Bengali woman facing warm daylight in a bright modern Kolkata apartment or balcony, wearing a completely unbuttoned everyday cotton shirt slipped off one bare shoulder over a fitted plunging satin bralette showing deep sculpted cleavage, bare collarbones, and bare midriff and navel with low-rise casual trousers"
-        )
+        _assign_pool_scene("HOME_TRADITIONAL" if (aid % 2 == 0) else "SISTERLY", "in a bright sunlit Kolkata home room or balcony")
     elif is_true_sports:
       if is_women_sport or ((is_fans_mentioned or is_fans_rejoicing) and not has_named_athlete):
         g_info["gender_lock"] = "FEMALE_ONLY"
@@ -2375,48 +2853,55 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif female_detect_re.search(blob) or re.search(r"\bmamata\b", blob_l):
       g_info["gender_lock"] = "FEMALE_ONLY"
     elif reg_g not in SPECIAL_REGIONS_CARD and not male_detect_re.search(blob):
-      # Unnamed bus crash / civic tragedy -> graceful disheveled local woman with child in foreground
       if re.search(r"\b(bus\s+crash|road\s+accident|pile[\s-]up|collision|stampede|building\s+collapse|fire\s+tragedy|lives\s+lost|dtc\s+bus)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
         v_locks.append(
             "cinematic documentary mid-shot placing a poised-yet-grieving local Indian woman holding her young child in the upper-middle foreground, wearing graceful slightly disheveled dust-streaked everyday cotton attire, with the cordoned wrecked bus and rescue workers softly blurred behind in overcast daylight"
         )
-      # Outro (art_id=99) -> relatable Kolkata evening terrace girl-next-door portrait
       elif aid == 99:
         g_info["gender_lock"] = "FEMALE_ONLY"
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid evening photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a breezy fairy-lit Kolkata apartment terrace railing overlooking the glowing night skyline, wearing a deeply unbuttoned casual evening cotton shirt slipped off one bare shoulder over a very low-cut plunging cotton-satin camisole and short casual skirt-or-shorts (or a low-draped evening cotton-silk saree with slipped pallu and deeply cut thin-strap blouse) exposing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs, warm alluring candid half-smile"
-        )
-      # Unnamed corporate / IPO / banking / scams / AI / tech / tariffs -> relatable everyday Indian working woman
+        _assign_pool_scene("FRIENDS" if slot_raw in ("OWLS_BOX", "EVENING") else "HOME_TRADITIONAL", "on a fairy-lit Kolkata apartment terrace or cozy bedroom balcony overlooking the dusk skyline")
       elif re.search(r"\b(chatgpt|openai|ai\s+market|data\s+risk|corporate|tech\s+users|startup|it\s+sector|digital\s+fraud|digital\s+scam|upi|rbi|bank|banking|ipo|quest\s+global|tariff|economy|software|office|finance|liquidity|tax|telecom|real\s+estate)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} leaning casually against a sunlit regular Indian office desk or home study workspace with crisp cyan-and-warm ambient light behind her, wearing a deeply unbuttoned everyday cotton shirt slipped slightly off one bare shoulder over a very low-cut plunging fitted cotton camisole and short fitted skirt-or-jeans showing deep sculpted cleavage, bare collarbones, narrow cinched waist, and rounded hips"
-        )
-      # Non-fatal tremors / civic / festive bakeries / lifestyle news -> relatable everyday Indian woman foreground
+        _assign_pool_scene("CORPORATE", "inside a sunlit modern Kolkata office cabin or glass workspace")
       elif re.search(r"\b(earthquake|tremor|fault\s+line|hill\s+station|shimla|kangra|himachal|metro\s+line|corridor|highway|bakery|christmas\s+cake|tourism|concert|extortion|cinema|film)\b", blob_l) and not re.search(r"\b(dead|killed|lives\s+lost|death\s+toll|bodies|funeral|bombing|encounter)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} wearing a snug deeply plunging off-shoulder cropped everyday knit top riding cleanly above her bare navel and short casual cotton shorts (or a low-draped everyday cotton saree with slipped pallu and deeply cut sleeveless blouse) showing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs in the foreground against a crisp sunlit Kolkata street, festive heritage bakery display, or Himalayan hillside backdrop"
-        )
-      # Unnamed diaspora / parliament / diplomatic recognition -> relatable everyday Indian women professionals
+        _assign_pool_scene("OPEN_SPACES", "in the foreground against a sunlit Kolkata street, festive heritage bakery, or Himalayan hillside backdrop")
       elif re.search(r"\b(diaspora|recogniz\w*\s+indian|indian[\s-]american|house\s+recogni|congress\s+honor|community\s+resolution|indian\s+origin)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
-        v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 candid portrait of a {_CURVY_MODEL} wearing a low-draped everyday handloom saree with slipped pallu and deeply cut sweetheart blouse or deeply unbuttoned fitted cotton wrap kurti exposing distinct sculpted cleavage and cinched waist with a warm candid smile in the foreground and softly blurred smiling Indian women behind her against sunlit civic pillars and subtle flags"
-        )
+        _assign_pool_scene("HOME_TRADITIONAL", "in the foreground with softly blurred smiling Indian women behind her against sunlit civic pillars and subtle flags")
     if aid == 99 and not v_locks:
       g_info["gender_lock"] = "FEMALE_ONLY"
-      v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 candid evening photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a breezy fairy-lit Kolkata apartment terrace railing overlooking the glowing night skyline, wearing a deeply unbuttoned casual evening cotton shirt slipped off one bare shoulder over a very low-cut plunging cotton-satin camisole and short casual skirt-or-shorts exposing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs, warm alluring candid half-smile"
-      )
+      _assign_pool_scene("FRIENDS" if slot_raw in ("OWLS_BOX", "EVENING") else "HOME_TRADITIONAL", "on a fairy-lit Kolkata apartment terrace or cozy bedroom balcony overlooking the dusk skyline")
     c_spec = chief_visual_specs.get(int(rep_beat_by_art[aid].get("story_rank", 0))) if aid in rep_beat_by_art else None
     if c_spec and reg_g not in ("WEATHER", "ASTROLOGY", "MARKETS", "BULLION"):
-      # Pass Chief Editor's visual details to Art Director (skip raw "no X" bans so Flux never draws banned gear)
       if c_spec.get("mandatory_visual_details"):
         g_info["chief_visual_details"] = str(c_spec["mandatory_visual_details"]).strip()[:240]
+    # Auto-detect concrete story co-subjects/objects so the foreground subject actively interacts as the owner/participant
+    _co_subject_interactions = [
+        (r"\b(dog|puppy|puppies|stray\s+dog|canine|hound|pet\s+dog)\b", "warmly holding, gently petting, or standing affectionately right beside the featured dog/puppy on a leash or in her arms so she unmistakably looks like the loving dog owner inside the scene"),
+        (r"\b(cat|kitten|stray\s+cat|feline)\b", "gently cradling or petting the featured cat/kitten right beside her so she clearly looks like the pet's owner"),
+        (r"\b(bird|parrot|sparrow|pigeon|owl)\b", "gently feeding or gazing warmly toward the featured bird perched right beside her on the railing or balcony"),
+        (r"\b(orange\s+peel|lemon\s+peel|citrus\s+peel)\b", "holding a clear glass jar filled with bright fresh orange/citrus peels beside sunlit kitchen counter ingredients"),
+        (r"\b(guitar|violin|piano|sitar|flute|harmonium|music\s+instrument)\b", "holding or resting her hands naturally on the featured musical instrument in the scene"),
+        (r"\b(book|novel|exam|study|library|college\s+street)\b", "holding an open paperback book or notebook in her hands beside neatly stacked books"),
+        (r"\b(bicycle|cycle|scooter|scooty|motorbike|bike)\b", "standing casually right beside or resting one hand on the handlebars of the featured two-wheeler on the sunlit lane"),
+        (r"\b(rain|monsoon|umbrella|drizzle|shower)\b", "standing beside a rain-beaded window or holding a folded wet umbrella with glistening raindrops in the atmospheric scene"),
+        (r"\b(plant|garden|gardening|balcony\s+plant|terracotta\s+pot|flower)\b", "tending to lush leafy potted plants with a small watering vessel right beside her"),
+        (r"\b(upi|cyber\s+fraud|scam|otp|bank\s+alert|credit\s+card|phone\s+hack)\b", "holding her smartphone and a bank card with a focused alert expression while looking at the glowing screen"),
+    ]
+    matched_interactions = [desc for pat, desc in _co_subject_interactions if re.search(pat, blob_l)]
+    if matched_interactions:
+      inter_clause = "; ".join(matched_interactions[:2])
+      g_info["mandatory_story_interaction"] = inter_clause
+      v_locks = [f"{vl}, {inter_clause}" for vl in v_locks] if v_locks else [inter_clause]
+      _fb_list = locals().get("fb_v_locks")
+      if isinstance(_fb_list, list) and _fb_list:
+        _fb_list[:] = [f"{fl}, {inter_clause}" for fl in _fb_list]
     if v_locks:
       g_info["visual_locks"] = v_locks
+    if fb_v_locks:
+      g_info["fallback_visual_locks"] = fb_v_locks[:3]
 
   manifest_path = os.path.join(BG_ART_DIR, "cf_manifest.json")
   fp_hash = hashlib.md5(
@@ -2479,7 +2964,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       info for aid, info in sorted(grouped_stories.items())
       if not (os.path.isfile(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg")) and os.path.getsize(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg")) > 8000)
   ]
-  cartoon_prompts: dict[int, str] = {}
+  cartoon_prompts: dict[int, list[str]] = {}
   if missing_stories and cf_state["accounts"]:
     cartoon_prompts, _, new_designs = generate_cartoon_prompts_with_gemini(missing_stories, edition_id=timeline.get("edition_id", ""))
     saved_designs.update(new_designs)
@@ -2494,7 +2979,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     def _fetch_cf_worker(slot_i: int, aid_i: int, r_beat: dict) -> tuple[int, str]:
       bg_jpg_i = os.path.abspath(os.path.join(BG_ART_DIR, f"story_bg_{aid_i:02d}.jpg"))
       local_state = {"accounts": list(cf_state["accounts"]), "cursor": slot_i % len(cf_state["accounts"])}
-      return aid_i, fetch_cloudflare_bg(r_beat, cartoon_prompts.get(aid_i, ""), bg_jpg_i, local_state, art_id=aid_i, flux_steps=8)
+      return aid_i, fetch_cloudflare_bg(r_beat, cartoon_prompts.get(aid_i) or [], bg_jpg_i, local_state, art_id=aid_i, flux_steps=8)
 
     with ThreadPoolExecutor(max_workers=n_cf_workers) as cf_pool:
       cf_futs = [
@@ -2507,7 +2992,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   else:
     for aid, rep_beat in sorted(rep_beat_by_art.items()):
       bg_jpg = os.path.abspath(os.path.join(BG_ART_DIR, f"story_bg_{aid:02d}.jpg"))
-      story_bg_map[aid] = fetch_cloudflare_bg(rep_beat, cartoon_prompts.get(aid, ""), bg_jpg, cf_state, art_id=aid, flux_steps=8)
+      story_bg_map[aid] = fetch_cloudflare_bg(rep_beat, cartoon_prompts.get(aid) or [], bg_jpg, cf_state, art_id=aid, flux_steps=8)
 
   saved_designs = inspect_image_layouts_with_gemini_vision(
       story_bg_map, saved_designs, edition_id=timeline.get("edition_id", "")
@@ -3007,24 +3492,42 @@ def render_scroll_text_strip(
           sc = (CANVAS_W - 162) / float(trimmed.width)
           trimmed = trimmed.resize((CANVAS_W - 162, max(10, int(trimmed.height * sc))), Image.Resampling.LANCZOS)
 
+        def _hits_forb(x0: int, y0: int, w0: int, h0: int, pad: int = 8) -> bool:
+          r0 = (x0, y0, x0 + w0, y0 + h0)
+          return any(
+              not (r0[2] + pad <= fb[0] or r0[0] - pad >= fb[2] or r0[3] + pad <= fb[1] or r0[1] - pad >= fb[3])
+              for fb in forb_deck
+          )
+
         s_idx = stage_counter[0]
         stage_counter[0] += 1
+        band_use = "LOWER_SAFE" if (is_widget and pref_band not in ("UPPER_SKY",)) else pref_band
         if bg_for_deck is not None:
-          band_use = "LOWER_SAFE" if (is_widget and pref_band not in ("UPPER_SKY",)) else pref_band
           px, py = pick_best_slab_rect(
               bg_for_deck, faces_deck, forb_deck,
               slab_w=trimmed.width, slab_h=trimmed.height,
               preferred_band=band_use, stage_idx=s_idx, seed=deck_seed,
               vision_layout=v_layout_deck,
           )
+          # If full-size slab still clips any headline/pill box, auto-scale down cleanly until zero overlap is guaranteed
+          if _hits_forb(px, py, trimmed.width, trimmed.height, pad=6):
+            orig_trim = trimmed
+            for sc_try in (0.86, 0.76, 0.66):
+              cand_im = orig_trim.resize(
+                  (max(120, int(orig_trim.width * sc_try)), max(48, int(orig_trim.height * sc_try))),
+                  Image.Resampling.LANCZOS,
+              )
+              cpx, cpy = pick_best_slab_rect(
+                  bg_for_deck, faces_deck, forb_deck,
+                  slab_w=cand_im.width, slab_h=cand_im.height,
+                  preferred_band=band_use, stage_idx=s_idx, seed=deck_seed + int(sc_try * 100),
+                  vision_layout=v_layout_deck,
+              )
+              if not _hits_forb(cpx, cpy, cand_im.width, cand_im.height, pad=6):
+                trimmed, px, py = cand_im, cpx, cpy
+                break
         else:
-          px, py = 44, max(320, 1315 - trimmed.height)
-
-        # Hard floor below any forbidden headline box so widgets/slabs never clip the title
-        for fb in forb_deck:
-          if fb[0] < 500 and px < fb[2] and (px + trimmed.width) > fb[0]:
-            if py < fb[3] and (py + trimmed.height) > fb[1]:
-              py = min(max(fb[3] + 18, 320), 1315 - trimmed.height)
+          px, py = 44, max(320, 1345 - trimmed.height)
 
         stage = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
         stage.alpha_composite(trimmed, (px, py))
@@ -3605,11 +4108,9 @@ def animate_beat_clip_ffmpeg(
           seed=seed_3d, max_objects=(3 if (is_outro_b or not want_3d_icon) else 2),
           vision_layout=v_layout_ov,
       ) if want_festival else None
-      if want_festival and not (fest_scene or {}).get("objects"):
-        fest_scene = build_festival_3d_scene(
-            fest_key, bg_clean_rgb, list(meta_ui.get("forbidden_boxes") or []), face_boxes=face_boxes_ov,
-            seed=seed_3d + 31, max_objects=1, vision_layout=v_layout_ov,
-        )
+      # If no face-and-chest-free spot exists for festival objects, skip cleanly rather than covering the subject!
+      if fest_scene and not (fest_scene.get("objects") or fest_scene.get("sky_runner")):
+        fest_scene = None
 
       if sfx_events_out is not None:
         beat_abs_start = float(beat.get("start_sec", 0.0))

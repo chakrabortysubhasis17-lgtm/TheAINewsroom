@@ -106,6 +106,26 @@ RSS_FEEDS = {
         "INDIA",
         "en",
     ),
+    "LiveMint Economy": (
+        "https://www.livemint.com/rss/economy",
+        "INDIA",
+        "en",
+    ),
+    "CNBC World": (
+        "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362",
+        "WORLD",
+        "en",
+    ),
+    "CNA World": (
+        "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6311",
+        "WORLD",
+        "en",
+    ),
+    "NHK World": (
+        "https://www3.nhk.or.jp/rss/news/cat6.xml",
+        "WORLD",
+        "en",
+    ),
     "ABP Live India": (
         "https://www.abplive.com/news/india/feed",
         "INDIA",
@@ -1012,6 +1032,10 @@ OFFICIAL_METRICS_FEEDS = {
     "India MoSPI Data": ("https://news.google.com/rss/search?q=site:mospi.gov.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
     "India DD News PIB Fact Check": ("https://ddnews.gov.in/en/tag/pib-fact-check/feed/", "INDIA", "en"),
     "India PRS Legislative": ("https://prsindia.org/feed", "INDIA", "en"),
+    "India NPCI UPI Stats": ("https://news.google.com/rss/search?q=site:npci.org.in+OR+\"NPCI+UPI\"+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
+    "India TRAI Telecom": ("https://news.google.com/rss/search?q=site:trai.gov.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
+    "India NITI Aayog": ("https://news.google.com/rss/search?q=site:niti.gov.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
+    "India CRISIL & ICRA": ("https://news.google.com/rss/search?q=(site:crisil.com+OR+site:icra.in)+India+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en"),
     "Japan BOJ": ("https://www.boj.or.jp/en/rss/whatsnew.xml", "WORLD", "en"),
     "Japan e-Stat Bureau": ("https://www.stat.go.jp/english/info/news/rss.xml", "WORLD", "en"),
     "China NBS Stats": ("https://news.google.com/rss/search?q=site:stats.gov.cn/english+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en"),
@@ -1107,21 +1131,20 @@ OFFICIAL_METRICS_FEEDS = {
 # Topic-Bucketed Feeds (ONLY fetched when running PINK_BULLETIN or OWLS_BOX — Tripled Coverage)
 # Format: "Source Name": (url, region, lang_code, bucket)
 TOPIC_RSS_FEEDS = {
-    # --- 1. WOMEN_WINS & INSPIRING COMEBACKS (14 Feeds) ---
-    "The Better India": ("https://thebetterindia.com/feed/", "INDIA", "en", "WOMEN_WINS"),
-    "YourStory": ("https://yourstory.com/feed", "INDIA", "en", "WOMEN_WINS"),
-    "ABP Live Trending": ("https://www.abplive.com/trending/feed", "INDIA", "en", "WOMEN_WINS"),
+    # --- 1. WOMEN_WINS (Strictly Women-Only) & GENERAL COMEBACKS (Owl's Box Only) ---
+    "The Better India": ("https://thebetterindia.com/feed/", "INDIA", "en", "COMEBACKS"),
+    "YourStory": ("https://yourstory.com/feed", "INDIA", "en", "COMEBACKS"),
+    "ABP Live Trending": ("https://www.abplive.com/trending/feed", "INDIA", "en", "COMEBACKS"),
     "SheThePeople": ("https://www.shethepeople.tv/rss", "INDIA", "en", "WOMEN_WINS"),
-    "The Hindu Society": ("https://www.thehindu.com/society/feeder/default.rss", "INDIA", "en", "WOMEN_WINS"),
-    "IE Trending India": ("https://indianexpress.com/section/trending/trending-in-india/feed/", "INDIA", "en", "WOMEN_WINS"),
-    "IE Sunday Eye": ("https://indianexpress.com/section/express-sunday-eye/feed/", "INDIA", "en", "WOMEN_WINS"),
-    "News18 Viral": ("https://www.news18.com/commonfeeds/v1/eng/rss/viral.xml", "INDIA", "en", "WOMEN_WINS"),
-    "Oneindia Feature": ("https://www.oneindia.com/rss/feeds/feature-fb.xml", "INDIA", "en", "WOMEN_WINS"),
-    "NDTV Top Stories": ("https://feeds.feedburner.com/ndtvnews-top-stories", "INDIA", "en", "WOMEN_WINS"),
+    "The Hindu Society": ("https://www.thehindu.com/society/feeder/default.rss", "INDIA", "en", "COMEBACKS"),
+    "IE Trending India": ("https://indianexpress.com/section/trending/trending-in-india/feed/", "INDIA", "en", "COMEBACKS"),
+    "IE Sunday Eye": ("https://indianexpress.com/section/express-sunday-eye/feed/", "INDIA", "en", "COMEBACKS"),
+    "News18 Viral": ("https://www.news18.com/commonfeeds/v1/eng/rss/viral.xml", "INDIA", "en", "COMEBACKS"),
+    "Oneindia Feature": ("https://www.oneindia.com/rss/feeds/feature-fb.xml", "INDIA", "en", "COMEBACKS"),
     "GNews Women Achievers India": ("https://news.google.com/rss/search?q=Indian+woman+achiever+OR+scientist+OR+founder+wins+award+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
     "GNews Bengal Women Wins": ("https://news.google.com/rss/search?q=West+Bengal+OR+Kolkata+woman+achiever+OR+doctor+OR+athlete+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "WOMEN_WINS"),
-    "GNews Inspiring Comebacks": ("https://news.google.com/rss/search?q=India+inspiring+comeback+story+OR+overcomes+injury+OR+odds+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
-    "GNews Rural Grassroots Heroes": ("https://news.google.com/rss/search?q=India+grassroots+hero+OR+Padma+OR+rural+innovator+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_WINS"),
+    "GNews Inspiring Comebacks": ("https://news.google.com/rss/search?q=India+inspiring+comeback+story+OR+overcomes+injury+OR+odds+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "COMEBACKS"),
+    "GNews Rural Grassroots Heroes": ("https://news.google.com/rss/search?q=India+grassroots+hero+OR+Padma+OR+rural+innovator+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "COMEBACKS"),
 
     # --- 2. INDIAN & GLOBAL BEAUTY, SKINCARE, SELFIE & FASHION (All 70 Publishers Covered) ---
     # Indian Direct RSS
@@ -1150,7 +1173,7 @@ TOPIC_RSS_FEEDS = {
     "GNews Bollywood Style Watch": ("https://news.google.com/rss/search?q=site:bollywoodhungama.com+fashion+OR+style+OR+beauty+when:10d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     "GNews Anandabazar Lifestyle": ("https://news.google.com/rss/search?q=site:anandabazar.com/lifestyle+when:10d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "BEAUTY_FASHION"),
     "GNews Bengal Handloom Saree": ("https://news.google.com/rss/search?q=Jamdani+OR+Tant+OR+Kantha+OR+Kolkata+fashion+saree+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "BEAUTY_FASHION"),
-    "GNews Selfie & Pose Guide": ("https://news.google.com/rss/search?q=selfie+lighting+tips+OR+smartphone+portrait+pose+tips+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "BEAUTY_FASHION"),
+    "GNews Selfie & Pose Guide": ("https://news.google.com/rss/search?q=selfie+lighting+tips+OR+smartphone+portrait+pose+tips+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "FILMING_PORTRAITS"),
     "GNews Ayurveda & Kitchen Care": ("https://news.google.com/rss/search?q=Indian+kitchen+remedy+OR+Ayurvedic+hair+skin+wellness+when:7d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "BEAUTY_FASHION"),
     # Global Fashion & Beauty Direct RSS (Conde Nast, Hearst & Penske)
     "WWD": ("https://wwd.com/feed/", "WORLD", "en", "BEAUTY_FASHION"),
@@ -1248,7 +1271,7 @@ TOPIC_RSS_FEEDS = {
 
     # --- 5. NEW INDIAN TRAVEL, OFFBEAT ESCAPES & FOOD (14 Feeds) ---
     "ABP Travel": ("https://www.abplive.com/lifestyle/travel/feed", "INDIA", "en", "TRAVEL"),
-    "ABP Food": ("https://www.abplive.com/lifestyle/food/feed", "INDIA", "en", "TRAVEL"),
+    "ABP Food": ("https://www.abplive.com/lifestyle/food/feed", "INDIA", "en", "FOOD"),
     "HT Travel": ("https://www.hindustantimes.com/feeds/rss/lifestyle/travel/rssfeed.xml", "INDIA", "en", "TRAVEL"),
     "TOI Travel": ("https://timesofindia.indiatimes.com/rssfeeds/3942693.cms", "INDIA", "en", "TRAVEL"),
     "Conde Nast Traveler": ("https://www.cntraveler.com/feed/rss", "WORLD", "en", "TRAVEL"),
@@ -1261,7 +1284,7 @@ TOPIC_RSS_FEEDS = {
     "GNews CNTraveller Outlook": ("https://news.google.com/rss/search?q=site:cntraveller.in+OR+site:outlooktraveller.com+India+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
     "GNews Indian Winter Treks": ("https://news.google.com/rss/search?q=India+winter+trek+OR+snow+destination+OR+road+trip+2026+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "TRAVEL"),
     "GNews Anandabazar Travel & Food": ("https://news.google.com/rss/search?q=site:anandabazar.com/travel+OR+site:anandabazar.com/recipes+OR+site:anandabazar.com/aamarkolkata+when:14d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "TRAVEL"),
-    "GNews Indian Regional Food": ("https://news.google.com/rss/search?q=Bengali+winter+food+OR+Indian+regional+street+food+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "TRAVEL"),
+    "GNews Indian Regional Food": ("https://news.google.com/rss/search?q=Bengali+winter+food+OR+Indian+regional+street+food+travel+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "FOOD"),
 
     # --- 6. EXPANDED BEAUTY, SKINCARE & HAIRCARE (Missing Direct RSS Feeds) ---
     "Refinery29 Beauty": ("https://www.refinery29.com/beauty/rss.xml", "WORLD", "en", "BEAUTY_FASHION"),
@@ -1599,14 +1622,17 @@ TOPIC_RSS_FEEDS = {
     "Medium Mental Health": ("https://medium.com/feed/tag/mental-health", "WORLD", "en", "WOMEN_HEALTH_MIND"),
     "GNews Vetted Women Clinical": ("https://news.google.com/rss/search?q=(breast+OR+menstrual+OR+PCOS+OR+UTI+OR+thyroid+OR+perimenopause+OR+intimate)+(site:healthshots.com+OR+site:nhs.uk+OR+site:mayoclinic.org+OR+site:clevelandclinic.org+OR+site:verywellhealth.com)+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_HEALTH_MIND"),
     "GNews Verywell Mind & Relationships": ("https://news.google.com/rss/search?q=site:verywellmind.com+OR+site:gottman.com+OR+site:mindbodygreen.com+relationships+OR+boundaries+OR+burnout+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    "GNews Harvard & NHS Women Health": ("https://news.google.com/rss/search?q=(site:health.harvard.edu+OR+site:nhs.uk)+women+(health+OR+hormones+OR+sleep+OR+skin+OR+nutrition)+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "WORLD", "en", "WOMEN_HEALTH_MIND"),
 
     # --- 16. PINK-ONLY PERSONAL FINANCE, CAREER & WOMEN'S RIGHTS (bucket='WOMEN_MONEY_CAREER') ---
     "Freefincal India": ("https://freefincal.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "LiveMint Personal Finance": ("https://www.livemint.com/rss/money", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "Value Research Online": ("https://www.valueresearchonline.com/rss/stories/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
     "FundsIndia Blog": ("https://www.fundsindia.com/blog/feed", "INDIA", "en", "WOMEN_MONEY_CAREER"),
     "ReLakhs Finance": ("https://www.relakhs.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
     "BasuNivesh": ("https://www.basunivesh.com/feed/", "INDIA", "en", "WOMEN_MONEY_CAREER"),
     "iPleaders Legal Rights": ("https://blog.ipleaders.in/feed", "INDIA", "en", "WOMEN_MONEY_CAREER"),
-    "LiveLaw Women & Rights": ("https://www.livelaw.in/google_feeds.xml", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    "LiveLaw Women & Rights": ("https://news.google.com/rss/search?q=site:livelaw.in+(women+rights+OR+maternity+benefit+OR+POSH+OR+workplace+equality+OR+inheritance+rights)+when:30d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_MONEY_CAREER"),
     "Medium Personal Finance": ("https://medium.com/feed/tag/personal-finance", "WORLD", "en", "WOMEN_MONEY_CAREER"),
     "Medium Women In Tech": ("https://medium.com/feed/tag/women-in-tech", "WORLD", "en", "WOMEN_MONEY_CAREER"),
     "GNews ET Wealth & Moneycontrol PF": ("https://news.google.com/rss/search?q=(site:economictimes.indiatimes.com/wealth+OR+site:moneycontrol.com/news/business/personal-finance)+SIP+OR+tax+OR+gold+OR+insurance+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "WOMEN_MONEY_CAREER"),
@@ -1658,6 +1684,10 @@ TOPIC_RSS_FEEDS = {
     "Lemmy TodayILearned": ("https://lemmy.world/feeds/c/todayilearned.xml?sort=Hot", "WORLD", "en", "NIGHT_CURIOSITY"),
     "Lemmy Books": ("https://lemmy.world/feeds/c/books.xml?sort=Hot", "WORLD", "en", "NIGHT_CURIOSITY"),
     "GNews My Kolkata & LBB Kolkata": ("https://news.google.com/rss/search?q=site:telegraphindia.com/my-kolkata+OR+site:lbb.in/kolkata+when:14d&hl=en-IN&gl=IN&ceid=IN:en", "WEST_BENGAL", "en", "NIGHT_CURIOSITY"),
+    "Aeon Essays": ("https://aeon.co/feed.rss", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Smithsonian Magazine": ("https://www.smithsonianmag.com/rss/latest_articles/", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "Live Science": ("https://www.livescience.com/feeds/all", "WORLD", "en", "NIGHT_CURIOSITY"),
+    "NASA Breaking News": ("https://www.nasa.gov/rss/dyn/breaking_news.rss", "WORLD", "en", "NIGHT_CURIOSITY"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
@@ -2467,7 +2497,7 @@ def fetch_social_media_pulse(mode: str) -> list[dict]:
         ("Mastodon #skincare", "https://mastodon.social/tags/skincare.rss", "WORLD", "BEAUTY_FASHION", 168.0),
         ("Mastodon #photography", "https://mastodon.social/tags/photography.rss", "WORLD", "FILMING_PORTRAITS", 168.0),
         ("Mastodon #books", "https://mastodon.social/tags/books.rss", "WORLD", "OTT_ANIME", 168.0),
-        ("Bluesky @thenewsminute.com", "https://bsky.app/profile/thenewsminute.com/rss", "INDIA", "WOMEN_WINS", 168.0),
+        ("Mastodon #fashion", "https://mastodon.social/tags/fashion.rss", "WORLD", "BEAUTY_FASHION", 168.0),
     ]
   else:  # OWLS_BOX
     feeds = [
@@ -2692,14 +2722,16 @@ WIKI_HEADERS = {"User-Agent": "AINewsroomPulse/1.0 (local research bot)"}
 
 
 def fetch_google_trends_india(mode: str, limit: int = 18) -> list[dict]:
-  """Fetches India's live Trending Now RSS with approx search volume & linked headlines."""
+  """Fetches India's live Trending Now RSS (NEWS & Owl's Box curiosity only — skipped on Pink to prevent off-theme viral leaks)."""
+  if mode == "PINK_BULLETIN":
+    return []
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
   try:
     resp = requests.get("https://trends.google.com/trending/rss?geo=IN", headers=HEADERS, timeout=10)
     resp.raise_for_status()
     feed = feedparser.parse(resp.content)
-    bkt = "NEWS" if mode == "NEWS" else ("OTT_ANIME" if mode == "OWLS_BOX" else "WOMEN_WINS")
+    bkt = "NEWS" if mode == "NEWS" else "NIGHT_CURIOSITY"
     for entry in (feed.entries or [])[:limit]:
       term = clean_text(entry.get("title", ""))
       traffic = clean_text(entry.get("ht_approx_traffic", ""))
@@ -2818,13 +2850,13 @@ def fetch_gdelt_news(mode: str) -> list[dict]:
 
 
 def fetch_wikipedia_trending(mode: str, limit: int = 10) -> list[dict]:
-  """Fetches yesterday's most-viewed English Wikipedia articles + clean REST summaries."""
-  if mode == "NEWS":
+  """Fetches yesterday's most-viewed English Wikipedia articles (Owl's Box curiosity only)."""
+  if mode != "OWLS_BOX":
     return []
   now_utc = datetime.now(timezone.utc)
   yday = now_utc - timedelta(days=1)
   now_iso = now_utc.isoformat()
-  bkt = "NIGHT_CURIOSITY" if mode == "OWLS_BOX" else "OTT_ANIME"
+  bkt = "NIGHT_CURIOSITY"
   out: list[dict] = []
   skip_p = ("Main_Page", "Special:", "Wikipedia:", "Portal:", "File:", "Help:", "Category:", "Template:", "Draft:")
   try:
@@ -3595,9 +3627,9 @@ def run_ingestion(edition_slot: str = ""):
         }
     )
     dead_or_redundant_topics = {
-        "Archana's Kitchen", "Asian Movie Pulse", "BFI Sight & Sound", "BODi Fitness Blog",
-        "Banglar Rannaghor", "BasuNivesh", "Bollywood Hungama Reviews", "Bollywood Life",
-        "Bon Appetit Healthyish", "Bong Eats", "Born Fitness", "British Beauty Blogger",
+        "Asian Movie Pulse", "BFI Sight & Sound", "BODi Fitness Blog",
+        "Bollywood Hungama Reviews", "Bollywood Life",
+        "Bon Appetit Healthyish", "Born Fitness", "British Beauty Blogger",
         "Byrdie", "CR Fashion Book", "Career Contessa", "Caroline Hirons", "Catalyst Women",
         "Chocolate & Zucchini", "Cineaste", "Complex Style", "Cook With Manali",
         "Coralus SheEO", "Cosmopolitan Beauty", "Create & Cultivate", "Criterion Current",
@@ -3608,17 +3640,17 @@ def run_ingestion(edition_slot: str = ""):
         "Female Founders Fund", "Female Founders Fund Blog", "Fibre2Fashion",
         "Fifty Shades of Snail", "First Round Review", "Firstpost Entertainment",
         "Food & Wine", "Food52 Recipes", "Forbes Entrepreneurs", "Forbes Leadership",
-        "Forbes Small Business", "Forbes Women", "FundsIndia Blog",
+        "Forbes Small Business",
         "GNews Blouse & Saree Drape Designs", "GNews Indian Beauty Blogs",
         "GNews Indian Dietitian Tips", "GNews Indian Hairstyles & Haircare",
         "GNews Mehendi Nail & Grooming", "GNews Shape & Harvard Nutrition",
-        "GNews Women Led OTT India", "Girlboss", "Girls Gone Strong", "Girls Who Code",
-        "Grazia UK", "Great British Chefs", "HealthifyMe Blog", "Hebbars Kitchen",
+        "GNews Women Led OTT India", "Girls Gone Strong", "Girls Who Code",
+        "Grazia UK", "Great British Chefs", "HealthifyMe Blog",
         "Hello Glow", "Humans of New York", "Hypebae", "Hypebeast", "IE Hollywood Reviews",
         "IE Kollywood Reviews", "IE Life Style Sub", "IE Mollywood Reviews", "InStyle Beauty",
         "InStyle Fashion", "India Today Leisure", "Indian Retailer", "Indie Hackers",
         "Into The Gloss", "Isabel Eats", "Ketto Impact Stories", "Kind of Stephen", "Koimoi",
-        "Korean Bapsang", "Lean In", "Lemmy TodayILearned", "Letterboxd Journal",
+        "Korean Bapsang", "Lemmy TodayILearned", "Letterboxd Journal",
         "Little White Lies", "Love Sweat Fitness", "MIT Sloan Review", "MUBI Notebook",
         "Malala Fund", "Marie Claire Beauty", "Masters of Scale", "Metacritic Features",
         "Mexico In My Kitchen", "Milaap Stories", "Ministry of Curry", "MissMalini",
@@ -3628,13 +3660,13 @@ def run_ingestion(edition_slot: str = ""):
         "Oneindia Health & Beauty", "Oneindia OTT", "Otaku USA Anime", "Padhuskitchen",
         "Peach & Lily Blog", "Phyrra", "Pinkvilla Fashion & Beauty", "PopSugar Fashion",
         "PopSugar Fitness", "Positive News UK", "Precision Nutrition", "Psychology Today",
-        "RUSSH Magazine", "ReLakhs Finance", "Reactor Mag SFF", "Real Simple Beauty",
-        "Red House Spice", "Reverse Shot", "Royal Road Blog", "SHOWstudio", "Saffron Trail",
+        "RUSSH Magazine", "Real Simple Beauty",
+        "Red House Spice", "Reverse Shot", "SHOWstudio", "Saffron Trail",
         "Sangbad Pratidin Cinema", "Screen Daily", "Screen Rant Movie Reviews", "Seventeen",
-        "SheSimmers Thai", "SheThePeople Direct", "Simply Recipes", "Slant Film",
+        "SheSimmers Thai", "Simply Recipes", "Slant Film",
         "Snow White and the Asian Pear", "Sourcing Journal", "Starter Story", "StyleCraze",
-        "Swasthi's Recipes", "TOI Health & Diet", "Tarla Dalal", "Temptalia",
-        "The Beauty Brains", "The Beauty Look Book", "The Better India Women", "The Cut",
+        "TOI Health & Diet", "Tarla Dalal", "Temptalia",
+        "The Beauty Brains", "The Beauty Look Book", "The Cut",
         "The Cut Fashion", "The Fashion Spot", "The Klog Soko Glam", "The Quint Entertainment",
         "The Travel Curry", "The Wire Culture", "UpperStall", "VCCircle", "Vulture Direct",
         "W Magazine", "Walk In Wonderland", "Well+Good", "Women Who Code",
@@ -3661,7 +3693,7 @@ def run_ingestion(edition_slot: str = ""):
                   "WOMEN_HEALTH_MIND", "WOMEN_MONEY_CAREER", "FILMING_PORTRAITS", "HOME_LIVING",
                   "LITRPG_SFF", "NIGHT_TECH", "NIGHT_CURIOSITY",
               )) else 120.0,
-              False,
+              True,
               8,
           ): name
           for name, (url, region, lang, bucket) in scoped_topics.items()
@@ -3679,21 +3711,6 @@ def run_ingestion(edition_slot: str = ""):
         print(f"[Step 1 | Topic RSS] {src_name}: {len(res)} items", flush=True)
     if zero_topics:
       print(f"[Step 1 | 0-Item Topic Feeds ({len(zero_topics)})] {', '.join(sorted(zero_topics))}", flush=True)
-
-    local_rss = {
-        k: v for k, v in RSS_FEEDS.items()
-        if v[2] == "en" and v[1] in ("WEST_BENGAL", "INDIA") and not k.startswith("GNews ")
-    }
-    with ThreadPoolExecutor(max_workers=8) as l_pool:
-      l_futs = {
-          l_pool.submit(parse_single_rss, name, url, region, lang, "NEWS", 24.0): name
-          for name, (url, region, lang) in local_rss.items()
-      }
-      for fut in as_completed(l_futs):
-        try:
-          all_fetched.extend(fut.result() or [])
-        except Exception as exc:
-          print(f"[Step 1 | Local RSS Skip] {l_futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
 
     jikan_items = _safe_fetch("Anime API", fetch_jikan_airing_anime)
     yt_anime_items = _safe_fetch("YT Anime", fetch_youtube_anime_channels)

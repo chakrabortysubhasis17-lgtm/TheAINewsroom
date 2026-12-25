@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T09:10:39.840712+00:00",
+  "updated_at": "2026-12-25T10:59:44.115024+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -498,6 +498,50 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Ensure lifestyle utility segments always provide concrete, actionable recipes and home fitness steps.",
       "correction_rule": "Ensure lifestyle utility segments always provide concrete, actionable recipes and home fitness steps.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L046",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_04_1: Sohini, I finally organized my pantry with those stackable glass containers—my dinner prep is so much faster now!",
+      "correction_rule": "Add a quick freehand morning stretch or core mobility move into beat_04_1 turns while preserving the pantry organization dialogue.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L047",
+      "scope": "ALL",
+      "pillar": "PR_LEGAL_SAFETY",
+      "mistake_seen": "beat_99_outro: \"Vote in our daily style poll\"",
+      "correction_rule": "Change card_takeaways[0] in beat_99_outro to 'Choose your favorite winter look' and preserve the audio turn and screen headline.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L048",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure that statistical numbers are clearly differentiated across cards to avoid redundant visual clutter.",
+      "correction_rule": "Always ensure that statistical numbers are clearly differentiated across cards to avoid redundant visual clutter.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L049",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict adherence to the 2-PM daily show identity in all outro calls.",
+      "correction_rule": "Maintain strict adherence to the 2-PM daily show identity in all outro calls.",
       "hit_count": 1,
       "first_seen": "2026-12-25_PINK_BULLETIN",
       "last_seen": "2026-12-25_PINK_BULLETIN",

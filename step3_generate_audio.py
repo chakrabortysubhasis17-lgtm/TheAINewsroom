@@ -128,6 +128,7 @@ VOICE_SAFE_BOUNDARIES: dict[str, tuple[int, int, int, int]] = {
     "KOEL": (-10, +15, -6, +9),
     "MOHUA": (-13, +12, -7, +7),
     "RIYA": (-12, +12, -8, +6),
+    "PUJA": (-11, +14, -7, +7),
     "DIDI": (-14, +8, -9, +4),
     "ANCHOR": (-12, +14, -7, +8),
     "GLOBAL_GUEST": (-11, +11, -6, +6),
@@ -493,6 +494,7 @@ SPEAKER_ASS_COLORS = {
     "KOEL": "&HFFE47A&",      # Crisp Electric Cyan
     "MOHUA": "&HC8A8FF&",     # Cozy Lavender-Pink
     "RIYA": "&H99FFCC&",      # Soft Midnight Mint
+    "PUJA": "&HB8E6FF&",      # Warm Hostel Peach-Gold
     "DIDI": "&H90EEB4&",      # Warm Herbal Mint
 }
 GUEST_ASS_PALETTE = ["&HB4FF99&", "&HFFB3E6&", "&H99F2FF&", "&HD4B3FF&", "&H80D4FF&"]
@@ -611,11 +613,13 @@ async def resolve_show_voice_cast(edition_slot: str) -> dict[str, tuple[str, int
     }
   elif slot == "OWLS_BOX":
     v3_in = next((v for v in in_voices if v not in (v0, v1_in, v2_in)), None) or v1_in
+    v4_in = next((v for v in in_voices if v not in (v0, v1_in, v2_in, v3_in)), None) or v0
     cast = {
-        "SHREYA": (v0, +1, +1),
-        "KOEL": (v1_in, +2, +3),
+        "SHREYA": (v0, +0, +1),
+        "KOEL": (v1_in, +1, +2),
         "MOHUA": (v2_in, -2, -2),
-        "RIYA": (v3_in, -1, -4),
+        "RIYA": (v3_in, -1, -3),
+        "PUJA": (v4_in, -1, +2),
         "DIDI": ("en-IN-NeerjaNeural" if "en-IN-NeerjaNeural" in in_voices else v1_in, -4, -4),
         "ANCHOR": (v0, 0, 0),
     }
@@ -1094,7 +1098,7 @@ def apply_critical_tts_guard(text: str) -> str:
   )
   # Catch raw ALL-CAPS initialisms (case-sensitive so lowercase 'us'/'ed'/'it' are untouched, and 'OTT' stays 'OTT')
   # Strip any leaked speaker-name prefixes Gemini 3A might emit inside tts_spoken_line or phrases
-  spoken = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*[:.\-–—]\s*", "", spoken, flags=re.I)
+  spoken = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*[:.\-–—]\s*", "", spoken, flags=re.I)
 
   # Prevent 'India-EU' slurring and 'SUVs'/'S-U-Vs' being read as 'SU versus'
   spoken = re.sub(r"\bIndia[\s\-–—]+EU\b", "India, E U", spoken)
@@ -1433,9 +1437,19 @@ def direct_pronunciation_and_acting_with_gemini(
           ],
       })
 
+    show_acting_profile = (
+        "**SHOW ACTING IDENTITY (PINK BULLETIN — 2 SISTERS):** Comforting, intimate, soothing sister-to-sister closeness for girls. Favor warm, unhurried, reassuring, close-mic delivery with gentle sisterly smiles—zero harsh anchor bark."
+        if slot_u == "PINK_BULLETIN"
+        else (
+            "**SHOW ACTING IDENTITY (OWL'S BOX — 5 KINDERGARTEN BEST FRIENDS IN SHARED HOSTEL ROOM):** Comforting, relaxing, unhurried late-night hostel-room unwind. Keep pacing soft, cozy, and soothing so listeners exhale and relax—zero loud shouting or stressful news urgency."
+            if slot_u == "OWLS_BOX"
+            else "**SHOW ACTING IDENTITY (NEWSROOM — 2 EXPERT DATA ANALYSTS):** Professional, highly authoritative senior data analysts deducing meaning from metrics, past history, and current facts. Keep delivery razor-sharp, composed, analytical, and decisive—leaning into key numbers, contrasts, and deductions with real vocal weight."
+        )
+    )
     director_prompt = f"""
 You are the Executive Voice Actor & Audio Director preparing the complete **{slot_u}** spoken script (Part {p_idx} of {len(parts)}) for neural Edge-TTS synthesis.
-You are reading the full flow of the show—direct it so it sounds like real Kolkata women speaking naturally in one studio room, NEVER like flat AI flashcards.
+You are reading the full flow of the show—direct it so it sounds genuinely alive in one real room, NEVER like flat AI flashcards.
+{show_acting_profile}
 
 ### 1. FULL-RANGE PER-VOICE ACTING BOUNDARIES (USE THE FULL DYNAMIC RANGE — NO FLAT POLITE AUTOPILOT!):
 {voice_boundaries_block}
@@ -1706,7 +1720,7 @@ async def synthesize_dialogue_beat(
       return np.clip(np.convolve(pcm_in, k, mode="same"), -0.98, 0.98).astype(np.float32)
     return pcm_in
 
-  _spk_strip_re = re.compile(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|DIDI)\s*[:.\-–—]\s*", re.I)
+  _spk_strip_re = re.compile(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*[:.\-–—]\s*", re.I)
 
   pending_gap_ms = 0.0
   prev_spk = ""

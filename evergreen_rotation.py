@@ -91,22 +91,37 @@ PINK_180_CATEGORIES: dict[str, list[str]] = {
         "Decluttering & Minimalism", "Cleaning, Laundry & Home Care", "Living Alone & Renting Tips",
     ],
     "FASHION": [
-        # 19-36: Fashion & Styling (bra fitting & breast support myths woven in)
+        # Fashion & Styling (30 topics — bra fitting & breast support myths woven in)
         "Saree & Blouse Styling", "Kurtas & Ethnic Wear", "Indo-Western Fusion",
         "Office & Workwear Styling", "College & Casual Outfits", "Wedding & Festive Fashion",
         "Handloom & Traditional Weaves", "Winter Layering & Shawls", "Monsoon & Summer Dressing",
         "Bra Fitting & Everyday Support", "Breast Comfort & Support Myths", "Jewelry & Accessories",
         "Footwear & All-Day Comfort", "Handbags & Everyday Totes", "Color Pairing & Undertones",
         "Wardrobe & Capsule Closets", "Budget Shopping & Local Bazaars", "Outfit Upcycling & Tailoring",
+        "Blouse Neckline & Back Dori Cuts", "Dupatta & Stole Draping Styles",
+        "Shapewear, Slips & Saree Petticoat Fit", "Petite & Curvy Proportion Hacks",
+        "Breathable Cotton & Mulmul Homewear", "Ma's Almirah Vintage Saree Restyling",
+        "Necklace & Earring Face-Shape Pairing", "Travel & Cabin-Bag Outfit Capsules",
+        "Fabric Care, Starch & Stain Rescue", "Minimalist Everyday Silver & Oxidized Looks",
+        "Day-to-Evening Quick Outfit Transitions", "Sleepwear & Nightwear Fabric Comfort",
     ],
     "BEAUTY_GLOBAL": [
-        # 37-48: Global Beauty & Self-Care Rituals
+        # Global Beauty & Self-Care Rituals (30 topics)
         "Global Beauty Trends", "East Asian Skin & Hair Rituals", "European Minimalist Beauty",
         "Middle Eastern & African Rituals", "Regional Indian Beauty Traditions",
         "Kitchen & Pantry Beauty Swaps", "Seasonal Weather Skin & Hair Shifts",
         "Post-Travel Skin & Hair Recovery", "Fragrance Layering Traditions",
         "Bridal & Festive Prep Rituals", "Gentle Grooming & Chafing Prevention",
         "Cultural Self-Care Habits",
+        "Korean Barrier & Double-Cleanse Rituals", "Japanese Rice-Water & Camellia Hair Care",
+        "French Pharmacy Minimalist Skincare", "Moroccan Hammam Clay & Argan Rituals",
+        "Mediterranean Olive-Oil & Herbal Steam", "Thai Botanical & Tamarind Body Polish",
+        "West African Raw Shea & Black-Soap Care", "East African Baobab & Raw Honey Glow",
+        "Nordic & Irish Cold-Weather Skin Barrier", "Australian Sun-Smart Glow & SPF Layering",
+        "Ayurvedic South Indian Herbal Oil Baths", "Bengali Thakuma'r Kitchen Totka Swaps",
+        "Himalayan Rosewater & Apricot-Oil Rituals", "Filipino Tropical Humidity Skin Secrets",
+        "Turkish Rose-Oil & Steam Bath Habits", "Minimalist Nighttime Lip & Hand Rituals",
+        "Natural Botanical Hair-Rinse Traditions", "Global Scalp-Massage & Relaxation Rituals",
     ],
     "LADIES_GYM": [
         # 49-66: Fitness, Body Care & Movement
@@ -125,24 +140,38 @@ PINK_180_CATEGORIES: dict[str, list[str]] = {
         "Period Mood Swings & Emotional Care", "Resilience Through Setbacks", "Mindful Living Habits",
     ],
     "EATING_HABITS": [
-        # 67-84: Food, Cycle & Smart Nutrition
+        # Food, Cycle & Smart Nutrition (30 topics)
         "Women's Daily Nutrition", "Period & PMS Relief Foods", "Iron, Calcium & Vitamin Nutrition",
         "PCOS & Hormone-Friendly Eating", "Thyroid & Metabolic Nutrition", "Gut Health & Digestion",
         "High-Protein Vegetarian & Egg Meals", "Quick Breakfast Ideas", "Healthy Evening Snacks",
         "Office & College Tiffin Ideas", "20-Minute Comfort Dinners", "Traditional Bengali Home Food",
         "Hydration & Seasonal Coolers", "Herbal Teas & Infusions", "Cravings & Mindful Eating",
         "Reading Food Labels", "Meal Prep & Kitchen Shortcuts", "Festive & Street Food Swaps",
+        "Skin-Glow & Collagen-Support Foods", "Hair-Fall & Keratin-Boosting Plates",
+        "Pre- & Post-Workout Bites for Women", "Iron-Rich Bengali Leafy Greens & Dal",
+        "Low-GI Smart Rice & Roti Pairings", "Sugar-Crash & 4 PM Slump Fixes",
+        "Perimenopause & 35+ Bone Nutrition", "Fermented Foods & Probiotic Curd Habits",
+        "Seasonal Winter & Summer Fruits Guide", "Smart Eating Out & Wedding-Feast Balance",
+        "Anti-Inflammatory Spices in Daily Cooking", "Budget High-Protein Pantry Staples",
     ],
     "SELFIE": [
-        # 85-98: Filming, Portraits & Digital Presence
+        # Filming, Portraits & Digital Presence (30 topics)
         "Filming & Portrait Poses", "Selfie Framing & Angles", "Smartphone Photography & Lighting",
         "Short Video & Reels Shooting", "Photo & Video Editing Tips", "Online Privacy & Cyber Safety",
         "Phone Storage & Battery Care", "Smart Gadgets & Wearables", "Social Media Boundaries",
         "Content & Personal Branding", "Audio, Mic & Lighting Setup", "Candid & Group Shot Framing",
         "Travel & Event Filming", "Digital Detox & Screen Habits",
+        "Golden-Hour & Balcony Window Portraits", "Full-Length Saree & Ethnic Pose Framing",
+        "Low-Light Dinner & Biye Bari Photos", "Mirror Outfit-Check Composition",
+        "Candid Motion & Natural Laugh Shots", "Over-the-Shoulder Hair & Blouse Back Shots",
+        "Phone Camera Grid & Lens-Distortion Fixes", "Natural Color Grading & Subtle Retouching",
+        "Voiceover & Clean Smartphone Audio Tips", "B-Roll & Aesthetic Daily Vlog Transitions",
+        "Video-Call & Online Interview Framing", "Solo Travel Tripod & Timer Self-Portraits",
+        "Flat-Lay Food, Outfit & Aesthetic Shots", "Protecting Photos & Social Account Security",
+        "Storytelling Hooks for Short Vertical Reels", "Backup, Cloud Hygiene & Organizing Galleries",
     ],
     "OTT": [
-        # 155-170: Film & OTT by Genre & Language + Culture & Outings
+        # Film & OTT by Genre & Language + Culture & Outings (30 topics)
         "Bengali Cinema & OTT (Genre & Language)", "Hindi Cinema & OTT (Genre & Language)",
         "Malayalam, Tamil & Telugu Cinema & OTT", "Korean Dramas & Asian Series",
         "English & Global Film & OTT Releases", "Feel-Good Comedy, Rom-Com & Light Watches",
@@ -151,6 +180,13 @@ PINK_180_CATEGORIES: dict[str, list[str]] = {
         "Short Series, YouTube Originals & Weekend Watches", "Books, Podcasts & Music Playlists",
         "Solo Female Travel & Girls' Trips", "Weekend Getaways Near Kolkata",
         "Budget Train, Road Trips & Offbeat Escapes", "Cultural Events, Cafes & City Hangouts",
+        "Women-Led Biopics & Unsung Heroine Films", "Classic 90s & 2000s Comfort Rewatch Films",
+        "Short Films & Indie Festival Gems", "Heartwarming Culinary & Travel Shows",
+        "True-Story Documentaries & Investigative Series", "Lighthearted Detective & Cozy Mystery Series",
+        "Bengali Literary Adaptations on Screen", "Asian Romantic-Comedy & Healing Dramas",
+        "Music, Concerts & Indie Bengali Playlists", "Audiobooks & Story Podcasts for Commutes",
+        "Heritage Walks, Bookstores & Art Galleries", "Girls' Cafe Hopping & Dessert Trails",
+        "Monsoon & Winter Day-Trips Around Bengal", "Budget Solo Staycations & Homestay Picks",
     ],
     "WOMEN_WINS": [
         # 129-142: Career, Study & Ambition
@@ -174,7 +210,7 @@ PINK_180_CATEGORIES: dict[str, list[str]] = {
 # 180 Broad Standalone Categories for Owl's Box (grouped by active segment slot)
 OWLS_180_CATEGORIES: dict[str, list[str]] = {
     "CINEMA": [
-        # 1-24: Cinema by Language (Indian & Global) + Universal Review Lenses
+        # Cinema by Language (Indian & Global) + Review Lenses (30 topics)
         "Bengali Cinema", "Hindi Cinema", "Malayalam Cinema", "Tamil Cinema", "Telugu Cinema",
         "Marathi, Kannada & Other Regional Indian Cinema", "Pan-India Blockbusters & Big Releases",
         "Indian Indie, Festival & Art-House Films", "Classic & Cult Indian Films",
@@ -185,6 +221,9 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "/10 Score & Honest Breakdown", "Theatre Ticket vs. Wait-for-OTT Call",
         "Pacing, Script & Twist Check", "Acting, Direction & Craft Notes",
         "Zero Awkward Scenes Watch Check", "Ending & Plot Explainers", "Cast, Studio & Release Buzz",
+        "Low-Budget Indie Breakout Films", "Soundtrack, Score & Cinematography Breakdowns",
+        "Underrated Sequels & Franchise Reboots", "Late-Night Horror & Folk-Thriller Cinema",
+        "Sports Biopics & Underdog Arena Films", "Festival Winners & National/Oscar Award Picks",
     ],
     "OTT": [
         # 25-54: OTT & Streaming by Genre & Language + Review Lenses
@@ -222,7 +261,7 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "Monster-Evolution & Tamer LitRPG", "LitRPG Tropes, Power-Scaling & Audio/Read Picks",
     ],
     "SPORTS_OTT": [
-        # 87-112: Sports Adda (Indian & International + Universal Lenses)
+        # Sports Adda (Indian & International + Universal Lenses — 30 topics)
         "Indian Cricket (Men's & Women's)", "IPL, WPL & Domestic Indian Cricket",
         "Kolkata Football & Derby Adda", "Indian Football & ISL", "Indian Chess & Mind Sports",
         "Indian Badminton, Tennis & Table Tennis", "Indian Hockey & Olympic Disciplines",
@@ -236,9 +275,11 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "Conditions, Pitch, Weather & Venue Impact", "Rules, Refereeing, VAR & DRS Debates",
         "Fan Culture, Rivalries & Stadium Buzz", "Upset Wins & Underdog Runs",
         "Upcoming Match & Series Previews",
+        "Domestic Leagues, Ranji & Grassroots Talent", "Transfer Rumors, Auctions & Team Rebuilds",
+        "Record-Breaking Milestones & Stat Mysteries", "Greatest Late-Night Comebacks & Thrillers",
     ],
     "CULINARY": [
-        # 113-136: Night Kitchen by Food Genre
+        # Night Kitchen by Food Genre (30 topics)
         "Bengali Kitchen & Home Classics", "North Indian & Dhaba-Style Cooking",
         "South Indian & Coastal Dishes", "Street Food & Chaat Classics",
         "Indo-Chinese & Kolkata Tangra Style", "East & Southeast Asian Bowls / Noodles",
@@ -251,9 +292,12 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "Cooking Mistakes & Quick Fixes", "Craving-Crusher vs. Delivery-App Swaps",
         "Comfort Food for Rainy or Chilly Nights", "Late-Shift & Study-Break Bites",
         "Ingredient Spotlight & Swaps", "Late-Night Food Debates",
+        "Electric-Kettle & No-Stove Hostel Hacks", "5-Minute Midnight Maggi & Noodle Upgrades",
+        "Crunchy Roasted Chire, Muri & Chana Mixes", "One-Mug Microwave & Tawa Sweet Cravings",
+        "Kolkata Street Roll & Sandwich Home Versions", "Zero-Waste Bread, Roti & Rice Reinventions",
     ],
     "REMEDY": [
-        # 137-156: Gender-Neutral Bedtime Remedies & Night Wind-Down
+        # Gender-Neutral Bedtime Remedies & Night Wind-Down (30 topics)
         "Throat Soothing & Winter Cough Comfort", "Acidity, Bloating & Heavy-Dinner Relief",
         "Sinus, Stuffiness & Cold Comfort", "Screen Fatigue & Tired Eye Care",
         "Headaches, Jaw Clenching & Temple Tension", "Neck, Shoulder & Upper-Back Stiffness",
@@ -264,9 +308,14 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "Overthinking & Racing-Mind Wind-Downs", "Late-Shift & Night-Owl Decompression",
         "Screen Cutoff & Phone-Out-of-Bed Habits", "Breathing & Calm-Down Techniques",
         "Sunday-Night & Next-Day Prep", "Home-Remedy Myths & Safety Checks",
+        "Late-Night Gas & Indigestion Quick Comfort", "Dry Winter Lips, Hands & Skin Overnight Care",
+        "Post-Commute Dust & Pollution Throat Rinse", "Shoulder-Blade & Wrist-Strain Desk Relief",
+        "Leg Cramps & Calf-Tension Bedtime Soothers", "Post-Caffeine Jitters & Calm-Down Drinks",
+        "Travel Fatigue & Overnight-Train Recovery", "Dry-AC Room Hydration & Nasal Comfort",
+        "5-Minute Guided Unplug & Bedtime Journaling", "Gentle Morning-Prep Rituals Before Sleep",
     ],
     "WELLNESS": [
-        # 157-180: Tech, Money, Work & Everyday Curiosity
+        # Tech, Money, Work & Everyday Curiosity (60 active topics across WELLNESS + LATE_CURIOSITY_2 -> full 30-day zero-repeat!)
         "UPI, Banking & Online Payment Safety", "Scams, Fake Links & Cyber Awareness",
         "Phone Battery, Storage & Performance", "Lock-Screen Privacy, App Permissions & Accounts",
         "Useful Apps, AI Tools & Digital Shortcuts", "Audio, Headphones, Displays & Gadgets",
@@ -279,20 +328,40 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
         "Books, Essays, Music & Podcasts", "Weird Facts, Myths vs. Reality & Debates",
         "12-Rashi Tomorrow Outlook", "Panchang & Daily Timing Notes",
         "City Life & Commuter Observations", "Late-Night Reflections & Sign-Offs",
+        "Hostel & Roommate Life-Hacks That Save Sanity", "Kindergarten & School-Days Nostalgia Throwbacks",
+        "How Everyday Gadgets Actually Work Inside", "Hidden Browser, Keyboard & Laptop Shortcuts",
+        "Cloud Storage, Passwords & Digital Declutter", "Free Skill-Building Websites & Hidden Courses",
+        "Smart Salary-Day Budgeting & 50-30-20 Tweaks", "Hidden Charges in Delivery Apps, Travel & UPI",
+        "Credit Score, Cashback & Reward-Card Reality", "Side-Hustle Ideas & Freelance Scam Warnings",
+        "Exam, Interview & Deep-Focus Study Techniques", "Beat Procrastination & 5-Minute Start Tricks",
+        "Weird Space Anomalies & Black-Hole Curiosities", "Ocean Depths & Unexplored Earth Mysteries",
+        "Human Dreams, Deja Vu & Sleep-Brain Science", "Optical Illusions & Everyday Cognitive Biases",
+        "Forgotten Indian Inventors & Breakthroughs", "Untold Stories of Old Calcutta & Heritage Houses",
+        "Railways, Bridges & Engineering Marvels of India", "Famous Heists, Unsolved Mysteries & Cold Cases",
+        "Mythology Parallel Tales Across Cultures", "Origins of Everyday English & Bengali Idioms",
+        "Classic Board Games, Chess Lore & Brain Puzzles", "Retro Video Games & 2000s Cyber-Cafe Memories",
+        "Iconic Indian Ad Jingles & Doordarshan Eras", "Great Scientific Accidents That Changed Life",
+        "Animal Superpowers & Bizarre Nature Facts", "How Movies Create Sound Effects & CGI Magic",
+        "Music Theory Quirks & Why Songs Get Stuck", "Budget Solo-Trip & Sleeper-Train Packing Hacks",
+        "How Airline Pricing & Hotel Algorithms Work", "Quick Room-Organization & Desk-Setup Upgrades",
+        "Plant Care & Low-Light Hostel-Window Greenery", "Everyday First-Aid & Emergency Readiness Myths",
+        "Reading Weather Maps, AQI & Monsoon Patterns", "AI Tools That Actually Save Time After Work",
+        "Spotting Deepfakes, AI Voice Clones & Hoaxes", "Late-Night Philosophical What-If Debates",
+        "Small Acts of Kindness & Feel-Good Human Stories",
     ],
 }
 
 SHOW_CAST_PROFILES: dict[str, dict] = {
     "PINK_BULLETIN": {
         "core_cast": ["NANDINI", "SOHINI"],
-        "cast_summary": "2 sisters in an afternoon gathering (NANDINI elder ~35, SOHINI younger 20s) + optional international guest.",
-        "room_tone": "Intimate, compassionate, women-to-women problem-solving across everyday life without judgment.",
+        "cast_summary": "2 close Bengali sisters (NANDINI elder ~35/Didi, SOHINI younger 20s) in a warm, comforting, intimate sisterly safe space for girls + optional international female guest.",
+        "room_tone": "Comforting, intimate, tender, judgment-free sister-to-sister warmth for girls across everyday life.",
         "allow_international_guest": True,
     },
     "OWLS_BOX": {
-        "core_cast": ["SHREYA", "KOEL", "MOHUA", "RIYA"],
-        "cast_summary": "4 tired friends (SHREYA, KOEL, MOHUA, RIYA) hanging out after work to catch up and unwind before calling it a day.",
-        "room_tone": "Chatterly, tired-but-relaxed, unwinding, playful after-work banter for everyone awake.",
+        "core_cast": ["SHREYA", "KOEL", "MOHUA", "RIYA", "PUJA"],
+        "cast_summary": "4 to 5 childhood best friends since kindergarten days (SHREYA, KOEL, MOHUA, RIYA, PUJA) living together in the same shared hostel room.",
+        "room_tone": "Comforting, relaxing, nostalgic, cozy late-night hostel-room unwinding with effortless childhood closeness.",
         "allow_international_guest": False,
     },
 }
@@ -679,13 +748,19 @@ def lock_episode_blueprint(
     return bp
 
   entries = load_ledger(ledger_path)
-  recent_cats: set[str] = set()
+  last_used_by_cat: dict[str, str] = {}
+  cutoff_30d = (today - datetime.timedelta(days=30)).isoformat()
   for e in entries:
     if str(e.get("edition_slot", "")).upper() != slot_u:
       continue
     if str(e.get("region", "")).upper() == "BONE_CATEGORY":
+      e_dt = str(e.get("date") or "")[:10]
+      if e_dt == today_iso:
+        continue
       for s in (e.get("subjects") or []):
-        recent_cats.add(str(s).strip().lower())
+        sk = str(s).strip().lower()
+        if sk and e_dt > last_used_by_cat.get(sk, ""):
+          last_used_by_cat[sk] = e_dt
 
   seed_str = f"{today_iso}:{slot_u}:{today.toordinal()}"
   rng = random.Random(seed_str)
@@ -711,11 +786,21 @@ def lock_episode_blueprint(
       out_p.append(c)
     return out_p or list(items)
 
+  def _pick_lru_30d(elig_items: list[str]) -> str:
+    # 1. Never-used items first; 2. Items unused for >=30 days; 3. Least-recently-used oldest tier
+    never_used = [c for c in elig_items if c.lower() not in last_used_by_cat]
+    if never_used:
+      return rng.choice(never_used)
+    over_30d = [c for c in elig_items if last_used_by_cat.get(c.lower(), "") <= cutoff_30d]
+    if over_30d:
+      return rng.choice(over_30d)
+    oldest_dt = min(last_used_by_cat.get(c.lower(), "") for c in elig_items)
+    lru_pool = [c for c in elig_items if last_used_by_cat.get(c.lower(), "") == oldest_dt]
+    return rng.choice(lru_pool or elig_items)
+
   for slot_key, pool in bank.items():
     elig = _eligible(pool, slot_key)
-    fresh = [c for c in elig if c.lower() not in recent_cats]
-    pick_pool = fresh if fresh else elig
-    chosen = rng.choice(pick_pool)
+    chosen = _pick_lru_30d(elig)
     drawn[slot_key] = chosen
     if slot_u == "PINK_BULLETIN" and PINK_VETTED_HEALTH_RE.search(chosen):
       vetted_health.append(chosen)
@@ -723,8 +808,7 @@ def lock_episode_blueprint(
   # Owls Box also gets a secondary curiosity/debate broad pick for Segment #5 (no dedicated Comeback/Travel category)
   if slot_u == "OWLS_BOX":
     elig_w = [c for c in _eligible(bank["WELLNESS"], "LATE_CURIOSITY_2") if c != drawn.get("WELLNESS")]
-    fresh_w = [c for c in elig_w if c.lower() not in recent_cats]
-    drawn["LATE_CURIOSITY_2"] = rng.choice(fresh_w or elig_w)
+    drawn["LATE_CURIOSITY_2"] = _pick_lru_30d(elig_w)
 
   bp = {
       "edition_slot": slot_u,
@@ -1031,10 +1115,14 @@ def record_evergreen_history(
   if not any(per_region.values()):
     return 0
 
-  # Replace previous run from the EXACT same date + slot ONLY when new subjects were extracted
+  # Replace previous run from the EXACT same date + slot ONLY for evergreen subject regions (preserves BONE_CATEGORY)
   entries = [
       e for e in entries
-      if not (str(e.get("date", "")) == today_iso and str(e.get("edition_slot", "")).upper() == slot_u)
+      if not (
+          str(e.get("date", "")) == today_iso
+          and str(e.get("edition_slot", "")).upper() == slot_u
+          and str(e.get("region", "")).upper() in EVERGREEN_REGIONS
+      )
   ]
 
   added = 0

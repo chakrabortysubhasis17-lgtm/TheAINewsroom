@@ -353,6 +353,95 @@ FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
     "fest_balloon": ("Balloon", "balloon", False),
     "fest_confetti_ball": ("Confetti ball", "confetti_ball", False),
     "fest_sunflower": ("Sunflower", "sunflower", False),
+    # Expanded News, World, Tech, Weather & Travel 3D Icons
+    "globe_asia": ("Globe showing Asia-Australia", "globe_showing_asia-australia", False),
+    "newspaper": ("Newspaper", "newspaper", False),
+    "satellite": ("Satellite", "satellite", False),
+    "megaphone": ("Megaphone", "megaphone", False),
+    "package": ("Package", "package", False),
+    "magnifying_glass": ("Magnifying glass tilted left", "magnifying_glass_tilted_left", False),
+    "ufo": ("Flying saucer", "flying_saucer", False),
+    "sun_behind_cloud": ("Sun behind cloud", "sun_behind_cloud", False),
+    "fallen_leaf": ("Fallen leaf", "fallen_leaf", False),
+    "rainbow": ("Rainbow", "rainbow", False),
+    "traffic_light": ("Vertical traffic light", "vertical_traffic_light", False),
+    "microscope": ("Microscope", "microscope", False),
+    "dna": ("Dna", "dna", False),
+    "calendar": ("Tear-off calendar", "tear-off_calendar", False),
+    "stopwatch": ("Stopwatch", "stopwatch", False),
+    "antenna": ("Satellite antenna", "satellite_antenna", False),
+    "compass": ("Compass", "compass", False),
+    "telescope": ("Telescope", "telescope", False),
+    "dove": ("Dove", "dove", False),
+    "eagle": ("Eagle", "eagle", False),
+    # Expanded Money, Finance & Business 3D Icons
+    "money_bag": ("Money bag", "money_bag", False),
+    "banknote": ("Dollar banknote", "dollar_banknote", False),
+    "money_wings": ("Money with wings", "money_with_wings", False),
+    "credit_card": ("Credit card", "credit_card", False),
+    "magnet": ("Magnet", "magnet", False),
+    "hourglass": ("Hourglass not done", "hourglass_not_done", False),
+    "briefcase": ("Briefcase", "briefcase", False),
+    "receipt": ("Receipt", "receipt", False),
+    "key": ("Key", "key", False),
+    "locked": ("Locked", "locked", False),
+    "shopping_cart": ("Shopping cart", "shopping_cart", False),
+    "scissors": ("Scissors", "scissors", False),
+    "bull": ("Ox", "ox", False),
+    "bear": ("Bear", "bear", False),
+    "medal_gold": ("1st place medal", "1st_place_medal", False),
+    "delivery_truck": ("Delivery truck", "delivery_truck", False),
+    "bar_chart": ("Bar chart", "bar_chart", False),
+    # Expanded Sports & Athletics 3D Icons
+    "basketball": ("Basketball", "basketball", False),
+    "tennis": ("Tennis", "tennis", False),
+    "racing_car": ("Racing car", "racing_car", False),
+    "boxing_glove": ("Boxing glove", "boxing_glove", False),
+    "golf": ("Flag in hole", "flag_in_hole", False),
+    "volleyball": ("Volleyball", "volleyball", False),
+    "bow_arrow": ("Bow and arrow", "bow_and_arrow", False),
+    "bullseye": ("Bullseye", "bullseye", False),
+    "ping_pong": ("Ping pong", "ping_pong", False),
+    "ice_hockey": ("Ice hockey", "ice_hockey", False),
+    "rugby": ("Rugby football", "rugby_football", False),
+    "bowling": ("Bowling", "bowling", False),
+    "chess_pawn": ("Chess pawn", "chess_pawn", False),
+    "martial_arts": ("Martial arts uniform", "martial_arts_uniform", False),
+    # Expanded Astrology & Cosmic 3D Icons
+    "comet": ("Comet", "comet", False),
+    "nazar_amulet": ("Nazar amulet", "nazar_amulet", False),
+    "milky_way": ("Milky way", "milky_way", False),
+    # Expanded Beauty, Skincare & Fashion 3D Icons
+    "lipstick": ("Lipstick", "lipstick", False),
+    "bubbles": ("Bubbles", "bubbles", False),
+    "mirror": ("Mirror", "mirror", False),
+    "cherry_blossom": ("Cherry blossom", "cherry_blossom", False),
+    "nail_polish": ("Nail polish", "nail_polish", True),
+    "sunglasses": ("Sunglasses", "sunglasses", False),
+    "high_heel": ("High-heeled shoe", "high-heeled_shoe", False),
+    "ring": ("Ring", "ring", False),
+    "butterfly": ("Butterfly", "butterfly", False),
+    "handbag": ("Handbag", "handbag", False),
+    "rose": ("Rose", "rose", False),
+    "sunhat": ("Womans hat", "womans_hat", False),
+    "sewing_needle": ("Sewing needle", "sewing_needle", False),
+    "lotion_bottle": ("Lotion bottle", "lotion_bottle", False),
+    # Expanded OTT, Cinema & Entertainment 3D Icons
+    "film_frames": ("Film frames", "film_frames", False),
+    "film_projector": ("Film projector", "film_projector", False),
+    "ticket": ("Admission tickets", "admission_tickets", False),
+    "performing_arts": ("Performing arts", "performing_arts", False),
+    "television": ("Television", "television", False),
+    "microphone": ("Microphone", "microphone", False),
+    "cup_straw": ("Cup with straw", "cup_with_straw", False),
+    "videocassette": ("Videocassette", "videocassette", False),
+    # Expanded Hero Stories & Inspirational Achievers 3D Icons
+    "mountain_sunrise": ("Sunrise over mountains", "sunrise_over_mountains", False),
+    "seedling": ("Seedling", "seedling", False),
+    "chains": ("Chains", "chains", False),
+    "handshake": ("Handshake", "handshake", False),
+    "clapping_hands": ("Clapping hands", "clapping_hands", True),
+    "sailboat": ("Sailboat", "sailboat", False),
 }
 
 VALID_PRESETS = {
@@ -363,6 +452,11 @@ VALID_PRESETS = {
     "WEATHER_COLD", "WEATHER_RAIN", "WEATHER_HOT", "TRAGEDY_SOLEMN", "ANGER_QUESTIONS",
     "CHEEKY_SNUB", "FOOD_CULINARY", "BEAUTY_GLOW", "SELFIE_CAMERA", "FASHION_STYLE",
     "TRAVEL_ESCAPE", "HERO_TRIUMPH", "URGENT_ALERT",
+    # 14 Expanded Situational Presets
+    "GLOBAL_BROADCAST", "MEDIA_VIRAL_BUZZ", "SCIENCE_DNA_DISCOVERY", "TRAFFIC_TRANSIT_ALERT",
+    "BANK_VAULT_HEIST", "BULL_BEAR_MARKET", "BUDGET_WALLET_SQUEEZE", "SPORTS_BOXING_COMBAT",
+    "SPORTS_RACING_SPEED", "COSMIC_ECLIPSE_TAROT", "BEAUTY_MAKEUP_GLAM", "FASHION_RUNWAY_DRAPE",
+    "CINEMA_THEATRE_NIGHT", "HERO_RISING_PHOENIX",
 }
 
 VALID_ARROW_STYLES = {
@@ -707,15 +801,15 @@ def expand_portrait_subject_boxes(
     canvas_w: int = CANVAS_W,
     canvas_h: int = CANVAS_H,
 ) -> list[tuple[int, int, int, int]]:
-  """Protects the upper-torso portrait zone directly below each face so 3D icons frame the subject without covering her."""
+  """Protects shoulders, chest/cleavage & midriff directly below every detected face (NEVER relaxed onto the subject)."""
   protected: list[tuple[int, int, int, int]] = []
   for (fx1, fy1, fx2, fy2) in (face_boxes or []):
-    fw = max(40, fx2 - fx1)
-    fh = max(40, fy2 - fy1)
-    tx1 = max(0, int(fx1 - fw * 0.42))
-    ty1 = max(0, int(fy2 - fh * 0.08))
-    tx2 = min(canvas_w, int(fx2 + fw * 0.42))
-    ty2 = min(canvas_h, int(fy2 + fh * 1.85))
+    fw = max(48, fx2 - fx1)
+    fh = max(48, fy2 - fy1)
+    tx1 = max(0, int(fx1 - fw * 0.52))
+    ty1 = max(0, int(fy2 - fh * 0.06))
+    tx2 = min(canvas_w, int(fx2 + fw * 0.52))
+    ty2 = min(canvas_h, int(fy2 + fh * 2.15))
     if tx2 > tx1 + 20 and ty2 > ty1 + 20:
       protected.append((tx1, ty1, tx2, ty2))
   return protected
@@ -744,62 +838,76 @@ def pick_best_headline_zone(
     canvas_w: int = CANVAS_W,
     canvas_h: int = CANVAS_H,
     vision_layout: Optional[dict] = None,
+    seed: int = 0,
 ) -> tuple[str, int, int, int]:
   """
-  Returns (zone_name, start_x, start_y, max_w) strictly avoiding every detected face.
-  Prioritizes Gemini Vision's verified `open_headline_box` when clear of faces; else scores multi-height slots.
+  Returns (zone_name, start_x, start_y, max_w) strictly avoiding EVERY face & upper chest,
+  and randomizing across ALL verified zero-collision pockets (top, mid-left, mid-right, lower band) per beat seed.
   """
   sw, sh = 135, 240
   sx, sy = canvas_w / float(sw), canvas_h / float(sh)
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
+  rng = random.Random(int(seed) + 503)
 
-  alias_map = {
-      "TOP_HEADROOM": "TOP_WIDE",
-      "UPPER_LEFT_RAIL": "MID_LEFT",
-      "LOWER_CHIN_BAND": "CHIN_SHOULDER_BAND",
-  }
-  pref_u = alias_map.get(str(preferred_zone or "TOP_WIDE").upper(), str(preferred_zone or "TOP_WIDE").upper())
+  expanded_faces = [
+      (max(0, fb[0] - 18), max(0, fb[1] - 22), min(canvas_w, fb[2] + 18), min(canvas_h, fb[3] + 22))
+      for fb in (face_boxes or [])
+  ]
+  torso_boxes = expand_portrait_subject_boxes(face_boxes or [], canvas_w, canvas_h)
+
+  slot_defs = [
+      ("TOP_WIDE", 44, 248, canvas_w - 44 - 118, 215),
+      ("TOP_LEFT", 44, 248, 468, 230),
+      ("TOP_RIGHT", 494, 248, 468, 230),
+      ("MID_LEFT", 44, 595, 430, 235),
+      ("MID_RIGHT", 522, 595, 438, 235),
+      ("MID_LEFT", 44, 735, 430, 230),
+      ("MID_RIGHT", 522, 735, 438, 230),
+      ("CHIN_SHOULDER_BAND", 44, 835, canvas_w - 44 - 122, 205),
+  ]
+  if not has_lower_content:
+    slot_defs.append(("LOWER_OPEN", 44, 980, canvas_w - 44 - 122, 210))
 
   vl = vision_layout or {}
   v_hl_px = vision_rect_to_px(vl.get("open_headline_box"), canvas_w, canvas_h, pad_px=0)
   if v_hl_px is not None:
     vx1, vy1, vx2, vy2 = v_hl_px
-    cx = max(44, min(140, vx1))
-    cy = max(276, min(860, vy1))
-    cmw = max(460, min(canvas_w - cx - 118, vx2 - cx))
-    cand_rect = (cx, cy, cx + cmw, min(1180, cy + 225))
-    if not any(_rect_overlaps(cand_rect, fb, pad=6) for fb in face_boxes):
-      z_tag = "MID_LEFT" if (cmw <= 560 and cy >= 440) else ("CHIN_SHOULDER_BAND" if cy >= 620 else "TOP_WIDE")
-      return z_tag, cx, cy, cmw
+    cx = max(44, min(520, vx1))
+    cy = max(248, min(840, vy1))
+    cmw = max(420, min(canvas_w - cx - 118, vx2 - cx))
+    slot_defs.append(("VISION_OPEN", cx, cy, cmw, 220))
 
-  slot_defs = [
-      ("TOP_WIDE", 44, 286, canvas_w - 44 - 118, 220),
-      ("TOP_LEFT", 44, 286, 480, 235),
-      ("MID_LEFT", 44, 680, 440, 240),
-      ("CHIN_SHOULDER_BAND", 44, 750, canvas_w - 44 - 122, 215),
-      ("CHIN_SHOULDER_BAND", 44, 860, canvas_w - 44 - 122, 205),
-  ]
-  if not has_lower_content:
-    slot_defs.append(("LOWER_OPEN", 44, 980, canvas_w - 44 - 122, 215))
-
-  best_choice = ("TOP_WIDE", 44, 286, canvas_w - 44 - 118)
-  best_cost = 1e12
+  scored: list[tuple[float, float, tuple[str, int, int, int]]] = []
   for z_key, x, y, mw, ah in slot_defs:
     rect = (x, y, x + mw, y + ah)
     gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
     gx2, gy2 = min(sw, max(gx1 + 1, int((x + mw) / sx))), min(sh, max(gy1 + 1, int((y + ah) / sy)))
     edge_cost = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
     face_pen = 0.0
-    for fb in face_boxes:
+    for fb in expanded_faces:
       ov = _overlap_area(rect, fb)
       if ov > 0:
         fb_area = max(1, (fb[2] - fb[0]) * (fb[3] - fb[1]))
-        face_pen += 650.0 * (ov / float(fb_area)) + 180.0
-    cost = edge_cost + face_pen + (-14.0 if z_key == pref_u else 0.0) + (-5.0 if z_key == "TOP_WIDE" else 0.0)
-    if cost < best_cost:
-      best_cost = cost
-      best_choice = (z_key, x, y, mw)
-  return best_choice
+        face_pen += 5000.0 + 9000.0 * (ov / float(fb_area))
+    torso_pen = 0.0
+    for tb in torso_boxes:
+      ov = _overlap_area(rect, tb)
+      if ov > 0:
+        t_area = max(1, (tb[2] - tb[0]) * (tb[3] - tb[1]))
+        torso_pen += 220.0 * (ov / float(t_area))
+    total_cost = edge_cost + face_pen + torso_pen
+    out_z = "MID_LEFT" if z_key == "VISION_OPEN" and mw <= 500 and x < 300 else ("MID_RIGHT" if z_key == "VISION_OPEN" and x >= 300 else z_key)
+    scored.append((face_pen, total_cost, (out_z, x, y, mw)))
+
+  # Randomize among ALL clean zero-face-collision zones (within 45 pts of cleanest) so positions vary every beat!
+  zero_face = [item for item in scored if item[0] == 0.0]
+  if zero_face:
+    zero_face.sort(key=lambda it: it[1])
+    best_c = zero_face[0][1]
+    pool = [it[2] for it in zero_face if it[1] <= best_c + 48.0]
+    return rng.choice(pool)
+  scored.sort(key=lambda it: it[1])
+  return scored[0][2]
 
 
 def pick_best_slab_rect(
@@ -847,45 +955,59 @@ def pick_best_slab_rect(
   sw, sh = 135, 240
   sx, sy = canvas_w / float(sw), canvas_h / float(sh)
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
-  pref_u = str(preferred_band or "AUTO").upper()
+  torso_blocks = expand_portrait_subject_boxes(face_boxes or [], canvas_w, canvas_h)
   rng = random.Random(seed + stage_idx * 97)
-  best_pt = (44, max_y)
-  best_cost = 1e12
+  if max_x <= 64:
+    x_cands = [44]
+  else:
+    x_cands = list(range(44, max_x, 48))
+    if not x_cands or x_cands[-1] != max_x:
+      x_cands.append(max_x)
 
-  x_cands = [44] if max_x <= 64 else [44, min(max_x, 44 + (max_x - 44) // 2), max_x]
-  for y in range(min_y, max_y + 1, 24):
+  pad_forb = [
+      (max(0, fb[0] - 14), max(0, fb[1] - 14), min(canvas_w, fb[2] + 14), min(canvas_h, fb[3] + 14))
+      for fb in (forbidden_boxes or [])
+  ]
+  scored_pts: list[tuple[float, float, int, int]] = []
+  for y in range(236, max(236, max_y) + 1, 16):
     for x in x_cands:
       rect = (x, y, x + slab_w, y + slab_h)
-      forb_ov = sum(_overlap_area(rect, fb) for fb in forbidden_boxes)
-      if forb_ov > 0:
-        continue
+      forb_pen = 0.0
+      for fb in pad_forb:
+        ov_h = _overlap_area(rect, fb)
+        if ov_h > 0:
+          forb_pen += 95000.0 + ov_h * 0.45
+      face_pen = 0.0
+      for fbox in padded_faces:
+        ov_f = _overlap_area(rect, fbox)
+        if ov_f > 0:
+          f_area = max(1, (fbox[2] - fbox[0]) * (fbox[3] - fbox[1]))
+          face_pen += 80000.0 + 40000.0 * (ov_f / float(f_area))
+      torso_pen = 0.0
+      for tbox in torso_blocks:
+        ov_t = _overlap_area(rect, tbox)
+        if ov_t > 0:
+          t_area = max(1, (tbox[2] - tbox[0]) * (tbox[3] - tbox[1]))
+          torso_pen += 350.0 * (ov_t / float(t_area))
       gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
       gx2, gy2 = min(sw, max(gx1 + 1, int((x + slab_w) / sx))), min(sh, max(gy1 + 1, int((y + slab_h) / sy)))
-      cost = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
-      # Hard-prioritize zero overlap with faces/eyes/chin (massive 25,000 penalty!)
-      for fbox in padded_faces:
-        ov = _overlap_area(rect, fbox)
-        if ov > 0:
-          f_area = max(1, (fbox[2] - fbox[0]) * (fbox[3] - fbox[1]))
-          cost += 25000.0 + 18000.0 * (ov / float(f_area))
-      # Prefer lower torso/chest/foreground band over upper-face band on portraits
-      if padded_faces and y >= 960:
-        cost -= 18.0
-      if pref_u == "UPPER_SKY" and y < 720:
-        cost -= 12.0
-      elif pref_u == "LOWER_SAFE" and y >= 900:
-        cost -= 14.0
-      elif pref_u == "MID_LEFT" and 520 <= y <= 940 and x <= 60:
-        cost -= 10.0
-      elif pref_u == "ALTERNATE_ZONES" and not padded_faces:
-        want_upper = (stage_idx % 2 == 0)
-        if (want_upper and y < 760) or (not want_upper and y >= 850):
-          cost -= 10.0
-      cost += rng.uniform(0.0, 4.0)
-      if cost < best_cost:
-        best_cost = cost
-        best_pt = (x, y)
-  return best_pt
+      edge_c = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
+      # Favor lower hip/foreground band when portrait faces sit upper/mid so faces & busts stay open
+      band_adj = -32.0 if (padded_faces and y >= 940) else 0.0
+      total_c = edge_c + forb_pen + face_pen + torso_pen + band_adj
+      scored_pts.append((face_pen + forb_pen, total_c, x, y))
+
+  if not scored_pts:
+    return (44, max_y)
+  clean_pts = [p for p in scored_pts if p[0] == 0.0]
+  if clean_pts:
+    clean_pts.sort(key=lambda p: p[1])
+    best_c = clean_pts[0][1]
+    near_best = [p for p in clean_pts if p[1] <= best_c + 45.0]
+    pick = rng.choice(near_best)
+    return (pick[2], pick[3])
+  scored_pts.sort(key=lambda p: p[1])
+  return (scored_pts[0][2], scored_pts[0][3])
 
 
 def can_place_left_headline(img_rgb: Image.Image, vision_layout: Optional[dict] = None) -> bool:
@@ -1465,6 +1587,13 @@ def classify_3d_situation(
       "FOOD_CULINARY": "cooking", "BEAUTY_GLOW": "sparkle", "SELFIE_CAMERA": "sparkle",
       "FASHION_STYLE": "sparkle", "TRAVEL_ESCAPE": "wind", "HERO_TRIUMPH": "achievement",
       "URGENT_ALERT": "slam",
+      "GLOBAL_BROADCAST": "interface", "MEDIA_VIRAL_BUZZ": "whoosh",
+      "SCIENCE_DNA_DISCOVERY": "sparkle", "TRAFFIC_TRANSIT_ALERT": "screech",
+      "BANK_VAULT_HEIST": "slam", "BULL_BEAR_MARKET": "coin",
+      "BUDGET_WALLET_SQUEEZE": "alert", "SPORTS_BOXING_COMBAT": "impact",
+      "SPORTS_RACING_SPEED": "whoosh", "COSMIC_ECLIPSE_TAROT": "bells",
+      "BEAUTY_MAKEUP_GLAM": "sparkle", "FASHION_RUNWAY_DRAPE": "sparkle",
+      "CINEMA_THEATRE_NIGHT": "chime", "HERO_RISING_PHOENIX": "achievement",
   }
   ov_u = str(override_preset or "").strip().upper()
   if ov_u in VALID_PRESETS:
@@ -1561,6 +1690,35 @@ def classify_3d_situation(
     return "TRAVEL_ESCAPE", "wind"
   if reg in ("WOMEN_WINS", "COMEBACK", "LADIES_GYM"):
     return "HERO_TRIUMPH", "achievement"
+  if re.search(r"\b(boxing|ufc|mma|wrestling|karate|fencing|knockout|punch|heavyweight)\b", blob, re.I):
+    return "SPORTS_BOXING_COMBAT", "impact"
+  if re.search(r"\b(formula\s*1|f1\b|grand\s+prix|motorsport|racing|chess|gukesh|archery|javelin|bowling|marathon|sprint)\b", blob, re.I):
+    return "SPORTS_RACING_SPEED", "whoosh"
+  if re.search(r"\b(dna|gene|microscope|vaccine|medical\s+breakthrough|cancer\s+cure|biotech|lab\s+discover|scientist)\b", blob, re.I):
+    return "SCIENCE_DNA_DISCOVERY", "sparkle"
+  if re.search(r"\b(metro|bullet\s+train|vande\s+bharat|traffic|highway|toll|commut|expressway|signal)\b", blob, re.I):
+    return "TRAFFIC_TRANSIT_ALERT", "screech"
+  if re.search(r"\b(heist|vault|siphoned|money\s+launder|bank\s+fraud|rbi\s+fine|ed\s+raid|seized\s+cash|crore\s+scam)\b", blob, re.I):
+    return "BANK_VAULT_HEIST", "slam"
+  if re.search(r"\b(bull\s+run|bear\s+market|sensex\s+surge|nifty\s+rally|ipo\s+boom|market\s+crash)\b", blob, re.I):
+    return "BULL_BEAR_MARKET", "coin"
+  if re.search(r"\b(inflation|emi\s+hike|credit\s+card|tax\s+burden|wallet|electricity\s+bill|price\s+hike|grocery\s+bill)\b", blob, re.I):
+    return "BUDGET_WALLET_SQUEEZE", "alert"
+  if re.search(r"\b(satellite|diplomacy|summit|un\s+council|g20|global\s+pact|world\s+leaders|embassy|radar)\b", blob, re.I):
+    return "GLOBAL_BROADCAST", "interface"
+  if re.search(r"\b(viral|megaphone|broadcast|headline|newspaper|press\s+conference|social\s+media\s+storm)\b", blob, re.I):
+    return "MEDIA_VIRAL_BUZZ", "whoosh"
+  if re.search(r"\b(eclipse|comet|tarot|evil\s+eye|chakra|nebula|horoscope)\b", blob, re.I):
+    return "COSMIC_ECLIPSE_TAROT", "bells"
+  if re.search(r"\b(lipstick|makeup|kajal|eyeliner|perfume|nail\s+polish|serum|skincare|facial|mirror)\b", blob, re.I):
+    return "BEAUTY_MAKEUP_GLAM", "sparkle"
+  if re.search(r"\b(saree|blouse|kurti|handloom|jamdani|runway|heels|handbag|jewelry|jewellery|ribbon|stitch)\b", blob, re.I):
+    return "FASHION_RUNWAY_DRAPE", "sparkle"
+  if re.search(r"\b(box\s+office|theatre|theater|ticket|popcorn|filmstrip|vinyl|podcast|music\s+video|red\s+carpet)\b", blob, re.I):
+    return "CINEMA_THEATRE_NIGHT", "chime"
+  if re.search(r"\b(comeback|breakthrough|overcame|against\s+all\s+odds|from\s+nothing|phoenix|inspires|grassroots|medal)\b", blob, re.I):
+    return "HERO_RISING_PHOENIX", "achievement"
+
   if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") or slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
     return "BEAUTY_GLOW", "sparkle"
 
@@ -1587,10 +1745,11 @@ def find_safe_icon_spots(
     if vf not in all_faces:
       all_faces.append(vf)
 
-  pad_block = 2 if relax_props else 4
-  pad_pick = 6 if relax_props else 8
-  torso_blocks = [] if relax_props else expand_portrait_subject_boxes(all_faces, canvas_w, canvas_h)
-  extra_blocks = [] if relax_props else (v_objs + torso_blocks)
+  pad_block = 4
+  pad_pick = 8
+  # Face & upper-torso/cleavage boxes are ALWAYS protected — relax_props ONLY relaxes minor background YOLO objects!
+  torso_blocks = expand_portrait_subject_boxes(all_faces, canvas_w, canvas_h)
+  extra_blocks = list(torso_blocks) if relax_props else (v_objs + torso_blocks)
 
   hard_blocks = list(forbidden_boxes) + all_faces + extra_blocks + [
       (0, 0, canvas_w, 240),
@@ -1761,33 +1920,160 @@ def build_preset_3d_assets(
   elif key == "HERO_TRIUMPH":
     sprites, cw, ch, choreo = [fetch_fluent_3d_icon("crown", 176), fetch_fluent_3d_icon("trophy", 158), fetch_fluent_3d_icon("face_party", 152)], 298, 226, "CONFETTI_FOUNTAIN"
   elif key == "BEAUTY_GLOW":
-    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("sparkles", 184), fetch_fluent_3d_icon("face_love", 158)], 278, 222, "TWIN_BANTER_PINGPONG"
+    b_var = seed % 4
+    if b_var == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("lipstick", 174), fetch_fluent_3d_icon("sparkles", 140), fetch_fluent_3d_icon("face_love", 148)], 292, 224, "LIPSTICK_SPARKLE_GLIDE"
+    elif b_var == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bubbles", 172), fetch_fluent_3d_icon("lotion_bottle", 156), fetch_fluent_3d_icon("cherry_blossom", 120)], 290, 224, "RISING_BUBBLES_POP"
+    elif b_var == 2:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("butterfly", 172), fetch_fluent_3d_icon("rose", 144), fetch_fluent_3d_icon("face_love", 148)], 292, 224, "ZIGZAG_BEAM_SWOOP"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("sparkles", 184), fetch_fluent_3d_icon("face_love", 158)], 278, 222, "TWIN_BANTER_PINGPONG"
+  elif key == "GLOBAL_BROADCAST":
+    g_var = seed % 3
+    if g_var == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("globe_asia", 184), fetch_fluent_3d_icon("satellite", 146), fetch_fluent_3d_icon("sparkles", 120)], 298, 226, "GLOBE_ZOOM_ORBIT"
+    elif g_var == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("antenna", 178), fetch_fluent_3d_icon("globe_asia", 152), fetch_fluent_3d_icon("siren", 136)], 296, 226, "MEGAPHONE_WAVE_BLAST"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("compass", 176), fetch_fluent_3d_icon("telescope", 154), fetch_fluent_3d_icon("globe_asia", 146)], 296, 226, "MAGNIFY_SWEEP_SCAN"
+  elif key == "MEDIA_VIRAL_BUZZ":
+    m_var = seed % 3
+    if m_var == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("megaphone", 182), fetch_fluent_3d_icon("excl_red", 146), fetch_fluent_3d_icon("face_shocked", 144)], 298, 226, "MEGAPHONE_WAVE_BLAST"
+    elif m_var == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("newspaper", 168), fetch_fluent_3d_icon("calendar", 144), fetch_fluent_3d_icon("sparkles", 120)], 296, 226, "DIGITAL_RAIN_CASCADE"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("magnifying_glass", 178), fetch_fluent_3d_icon("newspaper", 148), fetch_fluent_3d_icon("face_thinking", 144)], 296, 226, "MAGNIFY_SWEEP_SCAN"
+  elif key == "SCIENCE_DNA_DISCOVERY":
+    sc_var = seed % 3
+    if sc_var == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("dna", 172), fetch_fluent_3d_icon("microscope", 162), fetch_fluent_3d_icon("sparkles", 124)], 296, 226, "DIGITAL_RAIN_CASCADE"
+    elif sc_var == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bolt", 176), fetch_fluent_3d_icon("microscope", 158), fetch_fluent_3d_icon("face_mindblown", 146)], 296, 226, "LIGHTNING_ZIGZAG_FLASH"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("magnifying_glass", 176), fetch_fluent_3d_icon("dna", 154), fetch_fluent_3d_icon("bulb", 140)], 296, 226, "MAGNIFY_SWEEP_SCAN"
+  elif key == "TRAFFIC_TRANSIT_ALERT":
+    tr_var = seed % 3
+    if tr_var == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("traffic_light", 180), fetch_fluent_3d_icon("stopwatch", 146), fetch_fluent_3d_icon("face_anxious", 144)], 296, 226, "TRAFFIC_LIGHT_CYCLE"
+    elif tr_var == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("train", 182), fetch_fluent_3d_icon("stopwatch", 144), fetch_fluent_3d_icon("bolt", 136)], 298, 226, "BULL_CHARGE_SWEEP"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("delivery_truck", 178), fetch_fluent_3d_icon("package", 146), fetch_fluent_3d_icon("warning", 140)], 296, 226, "BULL_CHARGE_SWEEP"
+  elif key == "BANK_VAULT_HEIST":
+    hv = seed % 4
+    if hv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("locked", 178), fetch_fluent_3d_icon("money_bag", 156), fetch_fluent_3d_icon("face_shocked", 146)], 298, 226, "SAFE_DROP_SLAM"
+    elif hv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("magnet", 178), render_glossy_rupee_coin("GOLD", 122), fetch_fluent_3d_icon("banknote", 146)], 300, 226, "MAGNET_COIN_PULL"
+    elif hv == 2:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("key", 168), fetch_fluent_3d_icon("locked", 172), fetch_fluent_3d_icon("sparkles", 132)], 298, 226, "KEY_UNLOCK_FLASH"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("banknote", 166), render_glossy_rupee_coin("RED", 122), fetch_fluent_3d_icon("face_grimace", 146)], 298, 226, "DIGITAL_RAIN_CASCADE"
+  elif key == "BULL_BEAR_MARKET":
+    mv = seed % 3
+    if mv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bull", 184), fetch_fluent_3d_icon("chart_up", 148), render_glossy_rupee_coin("GREEN", 120)], 300, 228, "BULL_CHARGE_SWEEP"
+    elif mv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bar_chart", 176), fetch_fluent_3d_icon("money_bag", 156), fetch_fluent_3d_icon("face_money", 146)], 298, 228, "BAR_GRAPH_RISE"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("money_bag", 176), fetch_fluent_3d_icon("rocket", 164), fetch_fluent_3d_icon("face_cool", 144)], 298, 228, "ROCKET_VERTICAL_BLAST"
+  elif key == "BUDGET_WALLET_SQUEEZE":
+    wv = seed % 3
+    if wv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("money_wings", 180), fetch_fluent_3d_icon("receipt", 150), fetch_fluent_3d_icon("face_weary", 148)], 298, 226, "ZIGZAG_BEAM_SWOOP"
+    elif wv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("credit_card", 176), fetch_fluent_3d_icon("chart_down", 150), fetch_fluent_3d_icon("face_grimace", 148)], 298, 226, "CLIFF_DROP_LOSS"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("scissors", 174), fetch_fluent_3d_icon("banknote", 152), fetch_fluent_3d_icon("face_anxious", 146)], 298, 226, "CLASH_COLLIDE_BURST"
+  elif key == "SPORTS_BOXING_COMBAT":
+    sprites, cw, ch, choreo = [fetch_fluent_3d_icon("boxing_glove", 176), fetch_fluent_3d_icon("boxing_glove", 176), fetch_fluent_3d_icon("fire", 148)], 300, 226, "CLASH_COLLIDE_BURST"
+  elif key == "SPORTS_RACING_SPEED":
+    rv = seed % 3
+    if rv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("racing_car", 186), fetch_fluent_3d_icon("fire", 146), fetch_fluent_3d_icon("trophy", 148)], 300, 226, "BULL_CHARGE_SWEEP"
+    elif rv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bow_arrow", 176), fetch_fluent_3d_icon("bullseye", 168), fetch_fluent_3d_icon("face_party", 146)], 300, 226, "RAINBOW_ARCH_SWEEP"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bowling", 176), fetch_fluent_3d_icon("chess_pawn", 150), fetch_fluent_3d_icon("medal_gold", 148)], 298, 226, "FULLSCREEN_SMASH_ARC"
+  elif key == "COSMIC_ECLIPSE_TAROT":
+    cv = seed % 3
+    if cv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("comet", 180), fetch_fluent_3d_icon("milky_way", 158), fetch_fluent_3d_icon("sparkles", 132)], 298, 226, "ZIGZAG_BEAM_SWOOP"
+    elif cv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("nazar_amulet", 180), fetch_fluent_3d_icon("crystal_ball", 156), fetch_fluent_3d_icon("fest_crescent", 144)], 298, 226, "GLOBE_ZOOM_ORBIT"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("sun", 172), fetch_fluent_3d_icon("fest_crescent", 158), fetch_fluent_3d_icon("ringed_planet", 148)], 298, 226, "ZODIAC_ORBIT"
+  elif key == "BEAUTY_MAKEUP_GLAM":
+    gl_v = seed % 3
+    if gl_v == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("lipstick", 176), fetch_fluent_3d_icon("mirror", 156), fetch_fluent_3d_icon("sparkles", 136)], 296, 226, "LIPSTICK_SPARKLE_GLIDE"
+    elif gl_v == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("nail_polish", 176), fetch_fluent_3d_icon("cherry_blossom", 146), fetch_fluent_3d_icon("face_love", 146)], 296, 226, "RISING_BUBBLES_POP"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("bubbles", 174), fetch_fluent_3d_icon("lotion_bottle", 158), fetch_fluent_3d_icon("rose", 140)], 296, 226, "RISING_BUBBLES_POP"
+  elif key == "FASHION_RUNWAY_DRAPE":
+    fv = seed % 3
+    if fv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("high_heel", 176), fetch_fluent_3d_icon("handbag", 156), fetch_fluent_3d_icon("ring", 144)], 298, 226, "RAINBOW_ARCH_SWEEP"
+    elif fv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("sunglasses", 178), fetch_fluent_3d_icon("sunhat", 156), fetch_fluent_3d_icon("sparkles", 136)], 298, 226, "LIPSTICK_SPARKLE_GLIDE"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("dress", 180), fetch_fluent_3d_icon("sewing_needle", 146), fetch_fluent_3d_icon("rose", 144)], 298, 226, "SHUTTER_FLASH_BURST"
+  elif key == "CINEMA_THEATRE_NIGHT":
+    cnv = seed % 3
+    if cnv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("clapper_board", 180), fetch_fluent_3d_icon("film_frames", 156), fetch_fluent_3d_icon("popcorn", 148)], 298, 226, "FILMSTRIP_POPCORN_SHOW"
+    elif cnv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("performing_arts", 178), fetch_fluent_3d_icon("ticket", 154), fetch_fluent_3d_icon("star", 142)], 298, 226, "CLASH_COLLIDE_BURST"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("film_projector", 178), fetch_fluent_3d_icon("microphone", 152), fetch_fluent_3d_icon("cup_straw", 144)], 298, 226, "MEGAPHONE_WAVE_BLAST"
+  elif key == "HERO_RISING_PHOENIX":
+    hrv = seed % 4
+    if hrv == 0:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("eagle", 182), fetch_fluent_3d_icon("mountain_sunrise", 158), fetch_fluent_3d_icon("fire", 142)], 298, 226, "ROCKET_VERTICAL_BLAST"
+    elif hrv == 1:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("chains", 172), fetch_fluent_3d_icon("bolt", 156), fetch_fluent_3d_icon("crown", 152)], 298, 226, "CLASH_COLLIDE_BURST"
+    elif hrv == 2:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("seedling", 176), fetch_fluent_3d_icon("dove", 158), fetch_fluent_3d_icon("medal_gold", 148)], 298, 226, "ROCKET_VERTICAL_BLAST"
+    else:
+      sprites, cw, ch, choreo = [fetch_fluent_3d_icon("handshake", 178), fetch_fluent_3d_icon("clapping_hands", 158), fetch_fluent_3d_icon("medal_gold", 148)], 298, 226, "CLASH_COLLIDE_BURST"
   else:
     sprites, cw, ch, choreo = [fetch_fluent_3d_icon("warning", 180), fetch_fluent_3d_icon("excl_red", 160), fetch_fluent_3d_icon("face_shocked", 150)], 296, 224, "STROBE_BEACON"
 
-  # Upgrade core storytelling presets to full-screen narrative paths (steps, cliff drop, full-width streaks & smashes!)
-  fullscreen_map = {
-      "PROFIT": "MONEY_STEPS",
-      "MONEY_IDEA": "MONEY_STEPS",
-      "BULLION_GOLD": "MONEY_STEPS",
-      "LOSS": "CLIFF_DROP_LOSS",
-      "SPORTS_COLLAPSE": "CLIFF_DROP_LOSS",
-      "TRAVEL_DISRUPT": "FULLSCREEN_STREAK",
-      "TRAVEL_ESCAPE": "FULLSCREEN_STREAK",
-      "SPACE_COSMOS": "FULLSCREEN_STREAK",
-      "MARITIME_CRISIS": "FULLSCREEN_STREAK",
-      "SPORTS_WIN": "FULLSCREEN_SMASH_ARC",
-      "SPORTS_RACKET": "FULLSCREEN_SMASH_ARC",
-      "SPORTS_FOOTBALL": "FULLSCREEN_SMASH_ARC",
-      "HERO_TRIUMPH": "FULLSCREEN_SMASH_ARC",
-      "WEATHER_COLD": "FULLSCREEN_WEATHER_SWEEP",
-      "WEATHER_RAIN": "FULLSCREEN_WEATHER_SWEEP",
-      "WEATHER_HOT": "FULLSCREEN_WEATHER_SWEEP",
+  # Multi-variant seed rotation across existing + new full-screen narrative paths (keeps old choreos + adds rich variety!)
+  variant_pools = {
+      "PROFIT": ("MONEY_STEPS", "BAR_GRAPH_RISE", "ROCKET_VERTICAL_BLAST", "MAGNET_COIN_PULL"),
+      "MONEY_IDEA": ("MONEY_STEPS", "KEY_UNLOCK_FLASH", "BAR_GRAPH_RISE"),
+      "BULLION_GOLD": ("MONEY_STEPS", "SHUTTER_FLASH_BURST", "MAGNET_COIN_PULL"),
+      "LOSS": ("CLIFF_DROP_LOSS", "SAFE_DROP_SLAM", "ZIGZAG_BEAM_SWOOP"),
+      "SPORTS_COLLAPSE": ("CLIFF_DROP_LOSS", "SAFE_DROP_SLAM"),
+      "TRAVEL_DISRUPT": ("FULLSCREEN_STREAK", "TRAFFIC_LIGHT_CYCLE"),
+      "TRAVEL_ESCAPE": ("FULLSCREEN_STREAK", "RAINBOW_ARCH_SWEEP", "ZIGZAG_BEAM_SWOOP"),
+      "SPACE_COSMOS": ("FULLSCREEN_STREAK", "ROCKET_VERTICAL_BLAST", "GLOBE_ZOOM_ORBIT", "ZIGZAG_BEAM_SWOOP"),
+      "MARITIME_CRISIS": ("FULLSCREEN_STREAK", "MAGNIFY_SWEEP_SCAN"),
+      "SPORTS_WIN": ("FULLSCREEN_SMASH_ARC", "CLASH_COLLIDE_BURST", "CONFETTI_FOUNTAIN"),
+      "SPORTS_RACKET": ("FULLSCREEN_SMASH_ARC", "PARABOLIC_SMASH_TRAIL"),
+      "SPORTS_FOOTBALL": ("FULLSCREEN_SMASH_ARC", "RAINBOW_ARCH_SWEEP"),
+      "HERO_TRIUMPH": ("FULLSCREEN_SMASH_ARC", "ROCKET_VERTICAL_BLAST", "CLASH_COLLIDE_BURST"),
+      "WEATHER_COLD": ("FULLSCREEN_WEATHER_SWEEP", "DIGITAL_RAIN_CASCADE"),
+      "WEATHER_RAIN": ("FULLSCREEN_WEATHER_SWEEP", "RAINBOW_ARCH_SWEEP"),
+      "WEATHER_HOT": ("FULLSCREEN_WEATHER_SWEEP", "GLOBE_ZOOM_ORBIT"),
+      "TECH_AI": ("CHARGE_SURGE", "DIGITAL_RAIN_CASCADE", "LIGHTNING_ZIGZAG_FLASH"),
+      "PHONE_TECH_HACK": ("CHARGE_SURGE", "LIGHTNING_ZIGZAG_FLASH", "KEY_UNLOCK_FLASH"),
+      "COURT_BAN_LEGAL": ("STAMP_SLAM_SHOCKWAVE", "SAFE_DROP_SLAM"),
+      "OTT_CINEMA": ("SPOTLIGHT_CLAP", "FILMSTRIP_POPCORN_SHOW"),
+      "INDIE_CINEMA": ("SPOTLIGHT_CLAP", "FILMSTRIP_POPCORN_SHOW"),
+      "FASHION_STYLE": ("SHUTTER_FLASH_BURST", "RAINBOW_ARCH_SWEEP", "LIPSTICK_SPARKLE_GLIDE"),
+      "ASTROLOGY_RASHI": ("ZODIAC_ORBIT", "GLOBE_ZOOM_ORBIT", "ZIGZAG_BEAM_SWOOP"),
+      "URGENT_ALERT": ("STROBE_BEACON", "MEGAPHONE_WAVE_BLAST", "LIGHTNING_ZIGZAG_FLASH"),
   }
-  if key in fullscreen_map:
-    choreo = fullscreen_map[key]
-  elif motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
+  if motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
     choreo = str(motion_override).upper()
+  elif key in variant_pools:
+    vp = variant_pools[key]
+    choreo = vp[abs(int(seed)) % len(vp)]
 
   spots = find_safe_icon_spots(
       bg_rgb, forbidden_boxes, icon_w=cw, icon_h=ch, count=1, seed=seed,
@@ -1880,6 +2166,30 @@ def get_preset_action_sfx_events(
     return [(round(start_sec + dur * 0.20, 3), "cooking" if pk == "FOOD_CULINARY" else "heartwarm", 0.28)]
   if ch == "FURY_SCATTER":
     return [(round(start_sec + dur * 0.14, 3), "gasp", 0.30), (round(start_sec + dur * 0.48, 3), "slam", 0.28)]
+  if ch == "SAFE_DROP_SLAM":
+    return [(round(start_sec + dur * 0.28, 3), "slam", 0.36), (round(start_sec + dur * 0.34, 3), "thud", 0.30)]
+  if ch == "CLASH_COLLIDE_BURST":
+    return [(round(start_sec + dur * 0.16, 3), "whoosh", 0.26), (round(start_sec + dur * 0.44, 3), "impact", 0.36)]
+  if ch == "LIGHTNING_ZIGZAG_FLASH":
+    return [(round(start_sec + dur * 0.22, 3), "thunder", 0.34)]
+  if ch == "KEY_UNLOCK_FLASH":
+    return [(round(start_sec + dur * 0.48, 3), "chime", 0.32), (round(start_sec + dur * 0.56, 3), "sparkle", 0.30)]
+  if ch == "ROCKET_VERTICAL_BLAST":
+    return [(round(start_sec + dur * 0.15, 3), "whoosh", 0.32), (round(start_sec + dur * 0.65, 3), "sparkle", 0.28)]
+  if ch == "BULL_CHARGE_SWEEP":
+    return [(round(start_sec + dur * 0.15, 3), "whoosh", 0.30), (round(start_sec + dur * 0.52, 3), "rumble", 0.28)]
+  if ch == "MAGNET_COIN_PULL":
+    return [(round(start_sec + dur * 0.22, 3), "coin", 0.30), (round(start_sec + dur * 0.54, 3), "coin", 0.30)]
+  if ch == "BAR_GRAPH_RISE":
+    return [(round(start_sec + dur * 0.18, 3), "levelup", 0.30), (round(start_sec + dur * 0.62, 3), "coin", 0.28)]
+  if ch == "TRAFFIC_LIGHT_CYCLE":
+    return [(round(start_sec + dur * 0.18, 3), "clock", 0.26), (round(start_sec + dur * 0.58, 3), "interface", 0.30)]
+  if ch in ("LIPSTICK_SPARKLE_GLIDE", "RISING_BUBBLES_POP", "RAINBOW_ARCH_SWEEP"):
+    return [(round(start_sec + dur * 0.20, 3), "sparkle", 0.28)]
+  if ch == "FILMSTRIP_POPCORN_SHOW":
+    return [(round(start_sec + dur * 0.18, 3), "slam", 0.28), (round(start_sec + dur * 0.52, 3), "sparkle", 0.28)]
+  if ch in ("GLOBE_ZOOM_ORBIT", "MEGAPHONE_WAVE_BLAST", "MAGNIFY_SWEEP_SCAN", "DIGITAL_RAIN_CASCADE"):
+    return [(round(start_sec + dur * 0.16, 3), "interface", 0.28)]
   return [(round(start_sec + dur * 0.18, 3), "interface" if pk in ("TECH_AI", "PHONE_TECH_HACK") else "whoosh", 0.26)]
 
 
@@ -2337,7 +2647,295 @@ def composite_3d_preset_on_frame(
       _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * 1.06, sy_e * 1.06, t_c * 120.0), ax + 116, ay - 6, alpha_01)
     return
 
-  ve_boost = max(0.0, min(1.0, float(voice_energy)))
+  # --- 18 EXPANDED FULL-LIBRARY KINETIC CHOREOGRAPHIES (NEWS, MONEY, SPORTS, COSMIC, BEAUTY, OTT & HEROES) ---
+  sp0 = sprites[0]
+  sp1 = sprites[1] if len(sprites) > 1 else sp0
+  sp2 = sprites[2] if len(sprites) > 2 else sp1
+
+  if choreo == "GLOBE_ZOOM_ORBIT":
+    # Zooms in smoothly along the open corridor with concentric pulse rings and orbiting satellite/moon
+    z_sc = 0.65 + 0.55 * math.sin(math.pi * t_c)
+    gx = int(70 + 720 * t_c) if t_dir > 0 else int(790 - 720 * t_c)
+    gy = corr_y + int(36 * math.sin(t_c * 2.0 * math.pi))
+    _draw_ring_burst(frame_rgba, gx + 80, gy + 80, t_c * 3.0, (64, 224, 255), 140, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * z_sc, sy_e * z_sc, 18.0 * math.sin(t_c * 3.0 * math.pi)), gx, gy, alpha_01)
+    orb_a = t_c * 4.0 * math.pi
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.72, 0.72, -22.0 * math.cos(orb_a)), gx + 65 + int(95 * math.cos(orb_a)), gy + 45 + int(48 * math.sin(orb_a)), alpha_01 * 0.92)
+    return
+
+  if choreo == "MEGAPHONE_WAVE_BLAST":
+    # Megaphone / broadcast tower slides in from open edge and blasts expanding soundwave arcs across the corridor
+    in_p = min(1.0, t_c / 0.22)
+    mx = int(-140 + 205 * (1.0 - (1.0 - in_p) ** 3))
+    my = corr_y
+    vib = int(6 * math.sin(t_c * 42.0))
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    for wi in range(4):
+      wp = (t_c * 2.2 + wi * 0.25) % 1.0
+      rad = int(65 + 520 * wp)
+      wa = int(210 * (1.0 - wp) * alpha_01)
+      if wa > 8:
+        bx_c, by_c = mx + 145, my + 82
+        od.arc([bx_c - rad, by_c - int(rad * 0.55), bx_c + rad, by_c + int(rad * 0.55)], start=-42, end=42, fill=(255, 212, 72, wa), width=7)
+        od.arc([bx_c - rad + 4, by_c - int(rad * 0.55) + 4, bx_c + rad - 4, by_c + int(rad * 0.55) - 4], start=-38, end=38, fill=(64, 224, 255, int(wa * 0.8)), width=3)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * (1.0 + 0.08 * abs(math.sin(t_c * 22.0))), sy_e, 10.0 * math.sin(t_c * 22.0)), mx + vib, my, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -10.0 * math.sin(t_c * 14.0)), ax, ay, alpha_01 * 0.92)
+    return
+
+  if choreo == "DIGITAL_RAIN_CASCADE":
+    # Cascading nodes / pages / petals / banknotes drifting down from top edge to bottom safe rail
+    for ci in range(7):
+      cp = (t_c * 1.35 + ci * 0.15) % 1.0
+      cx_c = int(60 + ((ci * 142) % 830) + 34 * math.sin(cp * 5.0 + ci))
+      cy_c = int(205 + 985 * cp)
+      c_sp = sp0 if (ci % 2 == 0) else sp1
+      _paste_with_alpha(frame_rgba, _transform_sprite(c_sp, 0.56, 0.56, cp * 220.0 * (1 if ci % 2 == 0 else -1)), cx_c, cy_c, alpha_01 * 0.85 * math.sin(math.pi * cp))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 8.0 * math.sin(beat_phase * 2.0 * math.pi)), ax, ay, alpha_01)
+    return
+
+  if choreo == "LIGHTNING_ZIGZAG_FLASH":
+    # Electric neon blue lightning zig-zag + bright local strike burst
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    lp = (t_c * 2.4) % 1.0
+    flash = math.sin(math.pi * min(1.0, lp / 0.45)) if lp < 0.45 else 0.0
+    if flash > 0.06:
+      lx0 = ax + 110
+      pts_l = [(lx0, 210), (lx0 - 52, 410), (lx0 + 44, 590), (lx0 - 46, 790), (lx0 + 36, 980), (lx0 - 18, 1210)]
+      n_seg = max(2, int(len(pts_l) * min(1.0, lp / 0.25)))
+      od.line(pts_l[:n_seg], fill=(64, 210, 255, int(145 * flash * alpha_01)), width=18, joint="curve")
+      od.line(pts_l[:n_seg], fill=(245, 252, 255, int(245 * flash * alpha_01)), width=6, joint="curve")
+      _draw_ring_burst(frame_rgba, lx0, corr_y + 90, lp / 0.45, (64, 224, 255), 145, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * (1.0 + 0.16 * flash), sy_e * (1.0 + 0.16 * flash), 12.0 * math.sin(t_c * 32.0)), ax, ay, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -8.0 * flash), ax + 118, ay + 28, alpha_01)
+    return
+
+  if choreo == "MAGNIFY_SWEEP_SCAN":
+    # Magnifying glass / radar sweeps across the open corridor pinging glowing target blips
+    sx_m = int(60 + 740 * t_c) if t_dir > 0 else int(800 - 740 * t_c)
+    sy_m = corr_y + int(28 * math.sin(t_c * 3.0 * math.pi))
+    _draw_ring_burst(frame_rgba, sx_m + 78, sy_m + 78, t_c * 4.0, (92, 245, 198), 115, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 14.0 * math.sin(t_c * 8.0)), sx_m, sy_m, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -8.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.90)
+    return
+
+  if choreo == "ROCKET_VERTICAL_BLAST":
+    # Blasts straight up from bottom safe rail through top edge with rising ember/sparkle plume
+    rp = min(1.0, t_c * 1.15)
+    rx_b = max(64, min(790, ax))
+    ry_b = int(1220 - 1060 * (rp ** 1.35))
+    shk_b = int(7 * math.sin(t_c * 60.0)) if rp < 0.25 else 0
+    _draw_sparkle_particles(frame_rgba, rx_b + 82, min(1240, ry_b + 135), t_c, (255, 196, 68), 9, alpha_01)
+    _draw_ring_burst(frame_rgba, rx_b + 82, 1210, min(1.0, rp * 2.2), (255, 152, 56), 135, alpha_01 * max(0.0, 1.0 - rp))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 0.94, sy_e * 1.10, shk_b * 0.8), rx_b + shk_b, ry_b, alpha_01 * math.sin(math.pi * min(0.96, max(0.04, rp))) ** 0.25)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax + (120 if ax < 620 else -120), ay, alpha_01 * 0.92)
+    return
+
+  if choreo == "ZIGZAG_BEAM_SWOOP":
+    # Erratic diagonal swoop (UFO / comet / butterfly / winged wallet / doves) with shimmering trail
+    zx = int(50 + 820 * t_c) if t_dir > 0 else int(870 - 820 * t_c)
+    zy = max(210, min(1150, corr_y + int(115 * math.sin(t_c * 3.5 * math.pi))))
+    _draw_sparkle_particles(frame_rgba, zx - t_dir * 38, zy + 75, t_c, (124, 232, 255), 7, alpha_01)
+    for gi in (2, 1):
+      gp = max(0.0, t_c - gi * 0.045)
+      gx_t = int(50 + 820 * gp) if t_dir > 0 else int(870 - 820 * gp)
+      gy_t = max(210, min(1150, corr_y + int(115 * math.sin(gp * 3.5 * math.pi))))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.84, 0.84, 16.0 * math.cos(gp * 3.5 * math.pi)), gx_t, gy_t, alpha_01 * (0.28 / gi))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 22.0 * math.cos(t_c * 3.5 * math.pi)), zx, zy, alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.88)
+    return
+
+  if choreo == "RAINBOW_ARCH_SWEEP":
+    # Luminous parabolic rainbow / ribbon / arrow arch sweeping gracefully across open sky band
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    arch_p = min(1.0, t_c / 0.72)
+    n_arc = max(2, int(28 * arch_p))
+    base_y_a = corr_y + 120
+    arc_cols = ((255, 86, 152), (255, 212, 68), (64, 228, 255))
+    for ci, ac in enumerate(arc_cols):
+      pts_a = []
+      for k in range(n_arc):
+        u = k / 27.0
+        px = int(64 + 860 * u) if t_dir > 0 else int(924 - 860 * u)
+        py = int(base_y_a - 145 * (4.0 * u * (1.0 - u))) + ci * 9
+        pts_a.append((px, py))
+      if len(pts_a) >= 2:
+        od.line(pts_a, fill=(*ac, int(175 * alpha_01)), width=7, joint="curve")
+    u_tip = arch_p
+    tx_a = int(64 + 860 * u_tip) if t_dir > 0 else int(924 - 860 * u_tip)
+    ty_a = int(base_y_a - 145 * (4.0 * u_tip * (1.0 - u_tip))) - 65
+    _draw_sparkle_particles(frame_rgba, tx_a + 60, ty_a + 65, t_c, (255, 224, 128), 7, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -18.0 * (1.0 - 2.0 * u_tip) * t_dir), tx_a - 20, ty_a, alpha_01)
+    if t_c >= 0.65 and sp1 is not sp0:
+      _draw_ring_burst(frame_rgba, tx_a + 55, ty_a + 75, (t_c - 0.65) / 0.35, (255, 214, 72), 125, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(t_c * 16.0)), ax, ay, alpha_01)
+    return
+
+  if choreo == "TRAFFIC_LIGHT_CYCLE":
+    # Drops smoothly from top into safe anchor, cycles glowing Red -> Yellow -> Green beacon rings, then lifts back
+    drop_p = min(1.0, t_c / 0.18)
+    exit_p = max(0.0, (t_c - 0.82) / 0.18)
+    ty_t = int(ay - 220 * (1.0 - (1.0 - drop_p) ** 3) * (0.0 if drop_p >= 1.0 else 1.0) - 240 * (exit_p ** 2))
+    ty_t = ay - int(240 * (1.0 - (1.0 - drop_p) ** 3) if drop_p < 1.0 else 0) - int(260 * (exit_p ** 2))
+    phase_c = int(t_c * 3.0) % 3
+    sig_col = ((255, 58, 78), (255, 212, 56), (56, 242, 138))[phase_c]
+    _draw_ring_burst(frame_rgba, ax + 90, ty_t + 90, (t_c * 3.0) % 1.0, sig_col, 135, alpha_01)
+    shk_t = int(6 * math.sin(t_c * 52.0)) if phase_c == 2 else 0
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, shk_t * 0.7), ax + shk_t, ty_t, alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(beat_phase * 2.0 * math.pi)), ax + 124, ty_t + 26, alpha_01)
+    return
+
+  if choreo == "SAFE_DROP_SLAM":
+    # Heavy safe / stamp drops from above anchor and slams with squash + shockwave + micro-shake
+    if t_c < 0.28:
+      dp = t_c / 0.28
+      sy_d = int(ay - 380 * (1.0 - dp ** 2))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.92, 1.14, 0.0), ax, sy_d, alpha_01)
+    else:
+      ip = (t_c - 0.28) / 0.72
+      reb = math.exp(-ip * 6.5) * math.sin(ip * 22.0)
+      shk_s = int(12 * math.exp(-ip * 7.0) * math.sin(ip * 45.0))
+      _draw_ring_burst(frame_rgba, ax + 95, ay + 125, min(1.0, ip * 2.4), (255, 86, 98), 160, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 1.0 + 0.22 * max(0.0, -reb), 1.0 - 0.18 * max(0.0, -reb), shk_s * 0.5), ax + shk_s, ay - int(24 * abs(reb)), alpha_01)
+      if sp1 is not sp0:
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 14.0 * math.sin(ip * 12.0)), ax + 124, ay - int(28 * abs(reb)), alpha_01)
+    return
+
+  if choreo == "MAGNET_COIN_PULL":
+    # Horseshoe magnet sweeps across open corridor pulling golden coins & banknotes straight into it
+    mx_p = int(70 + 720 * t_c) if t_dir > 0 else int(790 - 720 * t_c)
+    my_p = corr_y
+    _draw_ring_burst(frame_rgba, mx_p + 85, my_p + 85, t_c * 3.5, (255, 214, 68), 110, alpha_01 * 0.85)
+    for ci in range(4):
+      lag = max(0.0, t_c - (ci + 1) * 0.07)
+      cx_m = int(70 + 720 * lag) if t_dir > 0 else int(790 - 720 * lag)
+      cy_m = my_p + int(32 * math.sin(t_c * 14.0 + ci * 1.6))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1 if ci % 2 == 0 else sp2, 0.72, 0.72, t_c * 240.0 + ci * 40), cx_m - t_dir * (38 + ci * 22), cy_m + 18, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -14.0 * t_dir), mx_p, my_p, alpha_01)
+    return
+
+  if choreo == "BAR_GRAPH_RISE":
+    # Glowing emerald/gold bar columns grow upward from the safe anchor base like skyscrapers
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    bar_cols = ((64, 224, 255), (56, 242, 148), (255, 212, 68), (96, 255, 168))
+    max_hs = (86, 128, 168, 214)
+    base_by = min(1245, ay + 205)
+    for bi in range(4):
+      bp = max(0.0, min(1.0, (t_c - bi * 0.08) / 0.36))
+      bh_c = int(max_hs[bi] * (1.0 - (1.0 - bp) ** 3))
+      if bh_c > 4:
+        bx1 = ax + 18 + bi * 58
+        od.rounded_rectangle([bx1, base_by - bh_c, bx1 + 42, base_by], radius=8, fill=(*bar_cols[bi], int(195 * alpha_01)), outline=(255, 255, 252, int(175 * alpha_01)), width=2)
+    _draw_sparkle_particles(frame_rgba, ax + 210, base_by - 190, t_c, (96, 255, 168), 7, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax + 140, max(230, base_by - 255), alpha_01)
+    return
+
+  if choreo == "KEY_UNLOCK_FLASH":
+    # Golden key flies in from left into padlock, unlocking with a bright radial starburst flash
+    kp = min(1.0, t_c / 0.48)
+    kx = int(ax - 240 + 260 * (1.0 - (1.0 - kp) ** 3))
+    unlock_p = max(0.0, (t_c - 0.48) / 0.52)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * (1.0 + 0.16 * math.sin(unlock_p * math.pi)), sy_e * (1.0 + 0.16 * math.sin(unlock_p * math.pi)), 12.0 * unlock_p), ax + 95, ay + 12, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -18.0 * unlock_p), kx, ay + 24, alpha_01)
+    if unlock_p > 0.02:
+      _draw_starburst_flash(frame_rgba, ax + 165, ay + 95, unlock_p, (255, 232, 118), alpha_01)
+      _draw_ring_burst(frame_rgba, ax + 165, ay + 95, unlock_p, (255, 214, 68), 150, alpha_01)
+    return
+
+  if choreo == "BULL_CHARGE_SWEEP":
+    # Charging bull / F1 car / bullet train streaks edge-to-edge kicking up glowing speed puffs
+    lead_b = sp0.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if t_dir > 0 else sp0
+    bx_s = int(-150 + 1160 * t_c) if t_dir > 0 else int(1040 - 1160 * t_c)
+    by_s = corr_y + int(10 * abs(math.sin(t_c * 24.0)))
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    for di in range(4):
+      dp = (t_c * 3.0 + di * 0.25) % 1.0
+      dx_p = bx_s - t_dir * int(45 + 115 * dp)
+      dy_p = by_s + 110 - int(35 * dp)
+      dr_p = int(14 + 22 * dp)
+      da_p = int(125 * (1.0 - dp) * alpha_01)
+      if da_p > 6:
+        od.ellipse([dx_p - dr_p, dy_p - dr_p, dx_p + dr_p, dy_p + dr_p], fill=(245, 238, 224, da_p))
+    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, 0.90, 0.90, 0.0), bx_s - t_dir * 38, by_s + 4, alpha_01 * 0.28)
+    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, sx_e, sy_e, -6.0 * t_dir), bx_s, by_s, alpha_01)
+    return
+
+  if choreo == "CLASH_COLLIDE_BURST":
+    # Two sprites fly in from left & right edges, collide in the open pocket with a comic starburst & recoil
+    if t_c < 0.44:
+      cp = t_c / 0.44
+      ease_c = cp ** 2
+      lx_c = int(ax - 240 + 240 * ease_c)
+      rx_c = int(ax + 360 - 240 * ease_c)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 14.0 * ease_c), lx_c, ay + 12, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1, sx_e, sy_e, -14.0 * ease_c), rx_c, ay + 12, alpha_01)
+    else:
+      bp = (t_c - 0.44) / 0.56
+      rec = int(42 * math.sin(min(1.0, bp * 2.0) * math.pi))
+      _draw_starburst_flash(frame_rgba, ax + 145, ay + 96, bp, (255, 224, 92), alpha_01)
+      _draw_ring_burst(frame_rgba, ax + 145, ay + 96, bp, (255, 86, 118), 155, alpha_01)
+      _draw_sparkle_particles(frame_rgba, ax + 145, ay + 96, t_c, (255, 214, 72), 9, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -16.0 * bp), ax - rec, ay + 12, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1, sx_e, sy_e, 16.0 * bp), ax + 120 + rec, ay + 12, alpha_01)
+    return
+
+  if choreo == "LIPSTICK_SPARKLE_GLIDE":
+    # Glides across corridor painting a glossy rose-gold ribbon streak bursting into sparkles
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    gp = min(1.0, t_c / 0.78)
+    n_s = max(2, int(24 * gp))
+    pts_g = []
+    for k in range(n_s):
+      u = k / 23.0
+      px = int(75 + 790 * u) if t_dir > 0 else int(865 - 790 * u)
+      py = int(corr_y + 95 + 32 * math.sin(u * 3.0 * math.pi))
+      pts_g.append((px, py))
+    if len(pts_g) >= 2:
+      od.line(pts_g, fill=(244, 78, 146, int(135 * alpha_01)), width=22, joint="curve")
+      od.line(pts_g, fill=(255, 218, 232, int(215 * alpha_01)), width=6, joint="curve")
+    lx_g, ly_g = pts_g[-1]
+    _draw_sparkle_particles(frame_rgba, lx_g, ly_g, t_c, (255, 198, 224), 8, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -24.0 * t_dir), lx_g - 65, ly_g - 110, alpha_01)
+    return
+
+  if choreo == "RISING_BUBBLES_POP":
+    # Translucent pastel bubbles / petals / sky lanterns float smoothly upward popping into sparkles
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    for bi in range(8):
+      bp = (t_c * 1.25 + bi * 0.14) % 1.0
+      bx_b = int(70 + ((bi * 124) % 830) + 26 * math.sin(bp * 5.0 + bi))
+      by_b = int(1220 - 990 * bp)
+      br_b = 18 + (bi % 3) * 9
+      ba_b = int(165 * math.sin(math.pi * bp) * alpha_01)
+      if ba_b > 6:
+        col_b = _PRISM_2050_PALETTE[bi % len(_PRISM_2050_PALETTE)]
+        od.ellipse([bx_b - br_b, by_b - br_b, bx_b + br_b, by_b + br_b], fill=(*col_b, int(ba_b * 0.35)), outline=(255, 255, 255, ba_b), width=3)
+        od.ellipse([bx_b - br_b // 2, by_b - br_b // 2, bx_b - br_b // 6, by_b - br_b // 6], fill=(255, 255, 255, int(ba_b * 0.9)))
+    _draw_sparkle_particles(frame_rgba, ax + 115, ay + 85, t_c, (255, 212, 236), 7, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax, ay + int(16 * math.sin(beat_phase * 2.0 * math.pi)), alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -10.0 * math.sin(beat_phase * math.pi)), ax + 118, ay + 24 - int(14 * math.sin(beat_phase * 2.0 * math.pi)), alpha_01)
+    return
+
+  if choreo == "FILMSTRIP_POPCORN_SHOW":
+    # Scrolling translucent cinema filmstrip along corridor + snapping clapperboard & star burst
+    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    fy1, fy2 = corr_y + 24, corr_y + 116
+    od.rectangle([0, fy1, CANVAS_W, fy2], fill=(12, 16, 28, int(145 * alpha_01)))
+    off_x = int(t_c * 720) % 64
+    for sx_f in range(-64, CANVAS_W + 64, 64):
+      fx_k = sx_f - off_x
+      od.rounded_rectangle([fx_k, fy1 + 8, fx_k + 26, fy1 + 22], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
+      od.rounded_rectangle([fx_k, fy2 - 22, fx_k + 26, fy2 - 8], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
+    clap_ang = -24.0 * math.sin(min(1.0, (beat_phase % 1.0) / 0.25) * math.pi) if (beat_phase % 1.0) < 0.25 else 0.0
+    _draw_starburst_flash(frame_rgba, ax + 135, ay + 75, beat_phase, (255, 226, 118), alpha_01 * 0.85)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, clap_ang), ax, ay + 12, alpha_01)
+    if sp2 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e, sy_e, 12.0 * math.sin(beat_phase * 2.0 * math.pi)), ax + 124, ay + 18 - int(20 * abs(math.sin(beat_phase * math.pi))), alpha_01)
+    return
+
   _draw_cluster_neon_backlight(
       frame_rgba, ax + assets.get("w", 280) // 2, ay + assets.get("h", 220) // 2,
       t_c, key, min(1.0, alpha_01 * (0.88 + 0.34 * ve_boost)),
@@ -2759,29 +3357,32 @@ def render_waving_indian_flag_3d(size: int = 230) -> Image.Image:
 def _pick_open_sky_corridor_y(
     face_boxes: list[tuple[int, int, int, int]],
     forbidden_boxes: list[tuple[int, int, int, int]],
-    band_h: int = 165,
+    band_h: int = 155,
+    strict_portrait: bool = False,
 ) -> int:
-  """Finds the cleanest horizontal corridor avoiding faces, upper torsos & headlines for reindeer, planes, kites & rockets."""
-  cands = (210, 255, 1135, 1185, 315, 1065)
+  """Finds a clean top-sky or bottom-edge corridor; returns -1 in strict_portrait mode if every band cuts across face/chest."""
+  cands = (195, 225, 1185, 1215, 260)
   torso_boxes = expand_portrait_subject_boxes(face_boxes or [])
-  best_y, best_pen = 225, 1e12
+  best_y, best_pen = 215, 1e12
   for y in cands:
     band = (40, y, 930, y + band_h)
     pen = 0.0
     for fb in (face_boxes or []):
       ov = _overlap_area(band, fb)
       if ov > 0:
-        pen += 18000.0 + ov * 0.15
+        pen += 28000.0 + ov * 0.25
     for tb in torso_boxes:
       ov = _overlap_area(band, tb)
       if ov > 0:
-        pen += 4500.0 + ov * 0.04
+        pen += 12000.0 + ov * 0.12
     for hb in (forbidden_boxes or []):
       ov = _overlap_area(band, hb)
       if ov > 0:
-        pen += 320.0 + ov * 0.006
+        pen += 450.0 + ov * 0.008
     if pen < best_pen:
       best_pen, best_y = pen, y
+  if strict_portrait and best_pen >= 12000.0:
+    return -1
   return best_y
 
 
@@ -2931,7 +3532,10 @@ def build_festival_3d_scene(
   sky_runner = None
   if runner_spec is not None:
     r_mot, r_lead_k, r_trail_k, r_sz, r_col = runner_spec
-    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=160)
+    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=150, strict_portrait=bool(face_boxes))
+    if ry < 0:
+      runner_spec = None
+  if runner_spec is not None:
     r_dir_init = 1 if (seed % 2 == 0) else -1
     lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz)
     trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz * 0.88)) if r_trail_k else None

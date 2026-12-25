@@ -108,7 +108,7 @@ BASE_NEWSROOM_WORDS = {
     "tula", "vrishchik", "vrishchika", "dhanu", "dhunu", "makar", "makara", "kumbha",
     "kumbh", "meen", "meena",
     # Hosts, Institutions, Markets, Sports & OTT/Anime
-    "ananya", "meera", "nandini", "sohini", "shreya", "koel", "mohua", "riya",
+    "ananya", "meera", "nandini", "sohini", "shreya", "koel", "mohua", "riya", "puja",
     "nifty", "sensex", "dalal", "sebi", "rbi", "mospi", "pib", "imd", "isro", "ndrf",
     "stf", "cbi", "nia", "dgca", "ncpcr", "cesc", "wbsedcl", "kmc", "epfo", "gst",
     "huid", "upi", "emi", "sip", "pmla", "bns", "fir", "mla", "mlas", "mps", "suvs",
@@ -245,24 +245,26 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   if slot_u == "MORNING":
     slice_txt = """
 ### EDITION CHARTER — MORNING RISER (MORNING):
-- **Structure:** 8 elastic News stories (1–5 slides each earned by verified density; conversational `ANANYA`+`MEERA` ping-pong from Slide 1, Side A vs Side B + real history, `voice_accent: "INDIA"` ONLY) + Segment #9 (compact 4-beat 12-Rashi + `rahu_kaal_ist`, `visual_stats: []`) + Segment #10 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C + 1-hr tour, say `"this morning"` NEVER `"tonight"`; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST; Beat 3 Markets: obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid synced to widget) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
+- **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY) who see, analyze, and deduce every news development from hard metrics, past happenings, and current ground situations.
+- **Structure:** 8 elastic News stories (1–5 slides each earned by verified density; analytical `ANANYA`+`MEERA` ping-pong from Slide 1, Side A vs Side B + real history + metric deduction) + Segment #9 (compact 4-beat 12-Rashi + `rahu_kaal_ist`, `visual_stats: []`) + Segment #10 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C + 1-hr tour, say `"this morning"` NEVER `"tonight"`; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST; Beat 3 Markets: obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid synced to widget) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
 """
   elif slot_u == "EVENING":
     slice_txt = """
 ### EDITION CHARTER — QUICK EVENING BITES (EVENING):
-- **Structure:** 5 elastic News stories (1–5 slides each earned by verified density; `ANANYA` + `MEERA`, `INDIA` ONLY, Side A vs Side B + real history) + Segment #6 (Beat 1 Markets: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST) + Segment #7 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + tonight min & tomorrow max °C + 1-hr tour; Beat 2 20-Min Rotating Comfort Dinner; Beat 3 Tomorrow's 3-Point Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
+- **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `INDIA` ONLY) who deduce every news story from verified metrics, past happenings, and current situations.
+- **Structure:** 5 elastic News stories (1–5 slides each earned by verified density; Side A vs Side B + real history + data deduction) + Segment #6 (Beat 1 Markets: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST) + Segment #7 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + tonight min & tomorrow max °C + 1-hr tour; Beat 2 20-Min Rotating Comfort Dinner; Beat 3 Tomorrow's 3-Point Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
 """
   elif slot_u == "PINK_BULLETIN":
     slice_txt = """
 ### EDITION CHARTER — PINK BULLETIN (PINK_BULLETIN):
-- **Cast & Hierarchy:** Elder sister `NANDINI` (~35, `Didi` — NEVER calls `SOHINI` "Didi"!) + younger sister `SOHINI` (20s) (`INDIA`) + optional rotating international female guest ONLY in Segment #3 (`BEAUTY_GLOBAL`). NEVER say `"Monday morning"` or `"this morning"` (afternoon/anytime show!).
+- **Cast, Feel & Hierarchy:** Strictly 2 close Bengali sisters — elder sister `NANDINI` (~35, `Didi` — NEVER calls `SOHINI` "Didi"!) + younger sister `SOHINI` (20s) (`INDIA`) + optional rotating international female guest ONLY in Segment #3 (`BEAUTY_GLOBAL`). Must maintain a **comforting, intimate, safe-space sisterly feel for girls** (NEVER news-bulletin tone!). NEVER say `"Monday morning"` or `"this morning"`.
 - **Structure (8 Segments):** #1 Grooming/Body/Life Care (`BEAUTY_WEATHER`, 2 beats; dignified Reels-safe body/cycle/intimate care with gynaecologist note if clinical; Save CTA at end of Beat 2) -> #2 Fashion & Styling (`FASHION`, 2 beats, drapes/cuts/stitches + 2 color pairings) -> #3 Beauty Rituals (`BEAUTY_GLOBAL`, 2 beats, step-by-step + Bengali home swap) -> #4 Body & Movement (`LADIES_GYM`, 1 beat + mandatory freehand home option) -> #5 Smart Nutrition (`EATING_HABITS`, 1 beat, Bengali home prep + nutrients + why for women) -> #6 Filming & Portraits (`SELFIE`, 2 beats, angle/light + exact portrait type) -> #7 Film/OTT & Anime (`OTT`/`ANIME`, 2 beats, exact real titles + `/10` + platform) -> #8 Bonus Women's Growth/Achiever (`WOMEN_WINS`, 2 beats, full real name/numbers or concrete playbook) + Outro (`A:` / `B:` poll).
 """
   else:
     slice_txt = """
 ### EDITION CHARTER — OWL'S BOX (OWLS_BOX):
-- **Cast & Vibe:** 4 tired after-work friends (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
-- **Structure (6 Segments):** #1 Language Cinema + Anime/LitRPG + Genre/Language OTT (3 beats, exact real titles + `/10` + platform, ZERO corporate/tech news; Save CTA at end of Beat 3) -> #2 Indian/International Sports Adda (`SPORTS_OTT`, 2 beats) -> #3 Night Kitchen (`CULINARY`, 2 beats, named quick dish + ingredients) -> #4 Live Weather (ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C) + Tech/Money/Curiosity Wildcard (`WEATHER`/`WELLNESS`, 2 beats) -> #5 Late-Night Curiosity/Debate (`WELLNESS`, 2 beats) -> #6 Bedtime Remedy + Tomorrow's 12-Rashi Sneak Peek (`REMEDY`/`ASTROLOGY`, 2 beats, ALL 12 signs, **BOTH locked to `bgm_mood: "AMBIENT_NIGHT"`**) + Outro (`bgm_mood: "AMBIENT_NIGHT"`, 4 turns across all 4 friends + concrete `A:` / `B:` midnight poll chips).
+- **Cast & Vibe:** 4 to 5 lifelong best friends since kindergarten days living together in the **same shared hostel room** (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. Must feel **comforting, relaxing, and soothing** before sleep! **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
+- **Structure (6 Segments):** #1 Language Cinema + Anime/LitRPG + Genre/Language OTT (3 beats, exact real titles + `/10` + platform, ZERO corporate/tech news; Follow CTA at end of Beat 3) -> #2 Indian/International Sports Adda (`SPORTS_OTT`, 2 beats) -> #3 Night Kitchen (`CULINARY`, 2 beats, named quick dish + ingredients) -> #4 Live Weather (ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C) + Tech/Money/Curiosity Wildcard (`WEATHER`/`WELLNESS`, 2 beats) -> #5 Late-Night Curiosity/Debate (`WELLNESS`, 2 beats) -> #6 Bedtime Remedy + Tomorrow's 12-Rashi Sneak Peek (`REMEDY`/`ASTROLOGY`, 2 beats, ALL 12 signs, **BOTH locked to `bgm_mood: "AMBIENT_NIGHT"`**) + Outro (`bgm_mood: "AMBIENT_NIGHT"`, 4–5 cozy turns across the hostel roommates + concrete `A:` / `B:` midnight poll chips).
 """
   return f"{VETERAN_IDENTITY_AND_12_VALUES}\n{PILLAR_0_VERACITY_AND_PURPOSE}\n{slice_txt}\n{common_rules}"
 
@@ -836,6 +838,39 @@ def run_copy_desk_audit(
     # 4.8 Currency glyph notice for Step 4
     if not is_news and "₹" in card_blob:
       _add("SOFT_FLAG", "CASUAL_RUPEE_GLYPH", bid, "Contains ₹ on casual show font (ensure Step 4 rupee fallback active).")
+
+  # Show-Voice, Duplicate-Segment & Generic-OTT Guard (Pink Bulletin & Owl's Box)
+  if not is_news:
+    _news_jargon_re = re.compile(
+        r"\b(statutory\s+rights|judicial\s+review|division\s+bench|divorce\s+decree|bureaucratic\s+harassment|"
+        r"portfolio\s+career|systemic\s+barriers|acquisition\s+deal|d-limonene|active\s+agent)\b",
+        re.I,
+    )
+    seg_fingerprints: dict[int, tuple[str, set[str]]] = {}
+    for b_s in review_beats:
+      rk_s = int(b_s.get("story_rank", 0))
+      bid_s = b_s["beat_id"]
+      reg_s = str(b_s.get("region", "")).upper()
+      sp_s = " ".join(str(t.get("line") or "") for t in (b_s.get("dialogue_turns") or [])) or str(b_s.get("narration") or "")
+      cb_s = f"{b_s.get('screen_headline', '')} {' '.join(str(x) for x in (b_s.get('card_takeaways') or []))} {' '.join(str(x) for x in (b_s.get('visual_stats') or []))}"
+      m_nj = _news_jargon_re.search(f"{cb_s} {sp_s}")
+      if m_nj:
+        _add("HARD_FLAG", "SHOW_NEWS_TONE_LEAK", bid_s, f"Cold news/legal/corporate phrase '{m_nj.group(0)}' broke intimate {slot_u} voice — rewrite warmly.")
+      if reg_s in ("OTT", "ANIME") and re.search(r"\b(?:PLATFORM\s*:\s*VARIOUS|CATEGORY\s*:\s*STREAMING\s+HITS|BEST\s+STREAMING\s+HITS)\b", cb_s, re.I):
+        _add("HARD_FLAG", "GENERIC_UNNAMED_OTT", bid_s, "OTT/Anime beat lacks exact named real movie/series title and platform.")
+      if 1 <= rk_s <= 10:
+        cur_t = normalize_tokens(f"{b_s.get('screen_headline', '')} {sp_s[:220]}")
+        prev_bid, prev_t = seg_fingerprints.get(rk_s, (bid_s, set()))
+        seg_fingerprints[rk_s] = (prev_bid, prev_t | cur_t)
+
+    seg_ranks_sorted = sorted(seg_fingerprints.keys())
+    for i_a in range(len(seg_ranks_sorted)):
+      for i_b in range(i_a + 1, len(seg_ranks_sorted)):
+        ra, rb = seg_ranks_sorted[i_a], seg_ranks_sorted[i_b]
+        _, ta = seg_fingerprints[ra]
+        bid_b, tb = seg_fingerprints[rb]
+        if ta and tb and len(ta & tb) >= 5 and (len(ta & tb) / float(min(len(ta), len(tb)))) >= 0.42:
+          _add("HARD_FLAG", "DUPLICATE_SEGMENT_TOPIC", bid_b, f"Segment #{rb} repeats the same topic/recipe/story already covered in Segment #{ra} — rebuild Segment #{rb} with fresh content.")
 
   # Episode-level checks
   # A. Direct Follow CTA placement & brevity
