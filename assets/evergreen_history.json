@@ -1472,5 +1472,76 @@
     "subjects": [
       "What's so good about morning? Fresh start, zero fluff."
     ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Bombay High Court Pregnancy Termination Ruling",
+      "Legal Aid and Women's Bodily Autonomy",
+      "Citrus Peel Cleaning and Home Hacks",
+      "Five Smart Uses for Citrus Peels",
+      "Wardrobe and Kitchen Citrus Care"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Divya Sankhe Career and Fitness Transformation",
+      "Sustainable Strength Training Habits"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Raashii Khanna Mother Malai Paneer Recipe",
+      "Raashii Khanna's Malai Paneer"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Sony-Tamron Merger Cancellation"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "2026 Streaming Hits",
+      "2026'S BEST STREAMING HITS"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Bombay High Court Pregnancy Ruling",
+      "TERMINATION RIGHTS PROTECTED?"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Hairstyles & Haircuts",
+      "Breast Comfort & Support Myths",
+      "European Minimalist Beauty",
+      "Handling Criticism & Comparison",
+      "Festive & Street Food Swaps",
+      "Digital Detox & Screen Habits",
+      "Cultural Events, Cafes & City Hangouts",
+      "Self-Defense & Street Safety"
+    ]
   }
 ]

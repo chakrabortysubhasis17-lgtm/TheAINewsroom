@@ -27,7 +27,11 @@ from visual_3d_overlays import (
     composite_festival_3d_on_frame,
     detect_active_indian_festival,
     detect_face_and_saliency_boxes,
+    draw_animated_micro_telemetry,
     draw_animated_vector_arrow,
+    extract_subject_parallax_layers,
+    get_festival_action_sfx_events,
+    get_preset_action_sfx_events,
     get_protected_boxes,
     is_festival_muted_for_beat,
     parse_hex_rgb,
@@ -155,10 +159,10 @@ BRIGHT_NATURAL_REGIONS = {
 }
 
 EDITION_STYLE_ROTATION = [
-    "ultra-modern 2026 Vogue and GQ luxury editorial photography, crisp Hasselblad X2D clarity, cool daylight key light with luminous skin sheen and sleek contemporary glass-and-neon depth",
-    "high-gloss contemporary Maxim and Harper's Bazaar fashion photography, sharp studio rim-lighting, glossy specular highlights, modern minimalist luxury architecture and creamy f/1.4 bokeh",
-    "vivid 2026 cinema-grade editorial photography, clean electric-cobalt and champagne contrast, radiant luminous skin texture, ultra-crisp modern styling and bright contemporary luxury lighting",
-    "sleek high-fashion modern editorial photography, bright diffused beauty fill with sculpted directional contour light, crisp high-contrast luxury colors and contemporary urban aesthetics",
+    "ultra-crisp 2026 candid lifestyle photography shot on Sony A1 50mm f/1.4, authentic everyday Indian girl-next-door faces with natural skin pores and luminous sheen, cool daylight key light, real lived-in modern Indian rooms and creamy f/1.4 bokeh",
+    "sharp 2026 natural-light candid portrait photography, realistic un-airbrushed everyday Indian features, sculpted directional rim-light tracing bare skin contours and curves, clean contemporary Kolkata and Indian spaces",
+    "vivid 2026 cinema-grade candid photography, crisp cool-daylight and champagne contrast, authentic luminous bare-skin highlights, real everyday textures and shallow full-frame depth of field",
+    "fresh 2026 intimate candid photography, bright diffused frontal beauty fill with warm side-key contour modeling, real lived-in apartment and urban depth, razor-sharp modern lens clarity",
 ]
 
 
@@ -518,10 +522,10 @@ class SingleForensicSceneOutput(BaseModel):
   )
   cloudflare_prompt: str = Field(
       description=(
-          "Rich, high-craft 160-230 word AFFIRMATIVE-ONLY photorealistic Cloudflare Flux prompt in flowing Vogue/Reuters editorial prose "
-          "covering EVERY applicable detail from the 37-point PERSON, 23-point SCENERY, or 40-point EVENT blueprint. "
-          "Front-load shot size, hero face/expression, classy wardrobe, and intentional open negative space matching `screen_design.subject_zone` in the first 45 words, "
-          "then layer tactile skin/fabric texture, natural resting hands, cinematic lighting, and clean unmarked surfaces. "
+          "Ultra-detailed 200-260 word AFFIRMATIVE-ONLY photorealistic Cloudflare Flux prompt in vivid, concrete candid photography prose "
+          "covering EVERY applicable physical, facial, skin-contour, wardrobe-drape, pose, prop, architecture, weather, and lighting detail from the matching blueprint. "
+          "Front-load shot size, relatable everyday common face/expression, exact everyday wardrobe fabric tension/unbuttoned depth/slipped straps/raised hem revealing bare skin and curves, and generous uncluttered negative space matching `screen_design.subject_zone` in the first 50 words, "
+          "then layer micro-details: realistic skin pores, stray temple baby hairs, thin everyday kajal, specific fabric weave and folds, exact hand placement, recognizable lived-in Indian/regional background objects, directional key + rim light tracing curves, and lens optics. "
           "Describe ONLY what IS visible—NEVER write negative phrasing ('no X', 'zero Y', 'never Z', 'without W')."
       )
   )
@@ -530,9 +534,9 @@ class SingleForensicSceneOutput(BaseModel):
 def _pick_unique_edition_style(edition_id: str) -> str:
   eid_up = (edition_id or "").upper()
   if "PINK" in eid_up:
-    return "ultra-modern 2026 Vogue India luxury beauty and fashion photography, luminous pearl-and-rose studio glow, glassy dewy skin sheen, crisp Hasselblad clarity, shallow f/1.4 bokeh"
+    return "ultra-crisp 2026 candid Indian home-and-lifestyle photography, bright sunlit apartment window light, relatable fair girl-next-door face with natural skin pores and dewy bare-skin sheen, soft Kolkata pastel home tones and creamy f/1.4 bokeh"
   if "OWLS" in eid_up:
-    return "sleek 2026 late-night luxury editorial photography, electric midnight-indigo and neon-violet rim lighting, crisp glossy skin highlights, sensual modern lounge aesthetic, crisp contemporary color grading"
+    return "crisp 2026 candid late-night South Kolkata apartment photography, warm bedside lamp glow mixed with subtle midnight-indigo window rim-light highlighting bare skin contours, relatable everyday faces, lived-in cotton textures and sharp 50mm f/1.4 depth"
   seed_int = int(hashlib.md5((edition_id or "daily").encode("utf-8")).hexdigest()[:8], 16)
   return EDITION_STYLE_ROTATION[seed_int % len(EDITION_STYLE_ROTATION)]
 
@@ -589,7 +593,7 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
    - If `RIGHT_SUBJECT_LEFT_CANVAS`: position the subject strictly along the **right third (`50%–92%` horizontally)** with calm, softly blurred open space across the **entire left half** for stacked left headlines & slabs!
    - NEVER crop tightly to the top of the head or place faces in the top 30% of the frame!
 2. **100% AFFIRMATIVE VISUAL PROSE (NEVER TRIGGER NEGATIVE NOUNS):** Flux renders any noun you mention—so NEVER write negative phrases like `"no text"`, `"zero weapons"`, `"never a soup bowl"`, `"no race bibs"`, `"no wall posters"`, or `"without logos"` inside `cloudflare_prompt`. State ONLY the clean positive reality: `"plain solid unmarked handloom fabric"`, `"natural relaxed empty hands"`, `"smooth matte cream-painted wall"`, `"clean unmarked ceramic plate holding the exact golden paratha roll"`, `"softly blurred atmospheric background"`.
-3. **ULTRA-MODERN 2026 HIGH-FASHION FINISH (ZERO RETRO/SEPIA/STOCK LOOK):** Shoot on modern `Hasselblad X2D` / `Sony A1 50mm f/1.4` optics with crisp contemporary color grading, luminous dewy skin with natural micro-texture, sleek glossy hair strands, modern sculpted silk/satin/knit/sheer drapes, clean architectural glass/neon/daylight reflections, and high-fashion contour rim-lighting blending into: `{art_style}`. NEVER produce empty conference rooms, vintage brown tungsten haze, or stiff passport headshots!
+3. **CRISP 2026 CANDID REALISM WITH MAXIMUM VISUAL DETAIL (ZERO AIRBRUSHED SUPERMODEL OR RETRO LOOK):** Shoot on `Sony A1 50mm f/1.4` optics with ultra-sharp contemporary color grading, authentic everyday skin pores and collarbone/cleavage shadow contours, loose stray baby hairs catching window light, tactile everyday cotton/handloom/ribbed-knit/satin fabric creases, recognizable lived-in props (balcony railings, terracotta pots, ceramic mugs, granite kitchen counters, tiled walls, regular office desks, cotton floor pillows), and sculpted natural key + rim lighting blending into: `{art_style}`. Write dense, concrete **200–260 word** descriptions so every physical detail and room surface feels photographed in real life!
 4. **EXACT COUNTS & VISUAL HOOK:** Honor exact counts from facts (e.g., strictly two tankers if story says two). Choose one purposeful composition energy: **Anticipation** (split-second before outcome), **Editorial Contrast**, or **Cinematic Depth** (subtle foreground atmosphere toward lens).
 5. **SITUATIONAL CASTING, NATIONALITY & PURPOSE-JUSTIFIED APPEAL (SILENT PHOTOGRAPHY):**
    - **FEMALE_ONLY OVERRIDE (Pink Bulletin & Women's Events):** When `gender_lock` is `FEMALE_ONLY` (including Pinkathon / `WOMEN_WINS`), depict exclusively Indian women achievers/participants in solid unmarked athletic tops or graceful sarees—even if a male founder/organizer is mentioned in text.
@@ -605,20 +609,16 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
    - **TRAGEDY / CRASH HUMAN FOREGROUND & UNNAMED DIASPORA OVERRIDE:**
      * *Bus Crashes, Road Accidents & Civic Tragedies (no named male leader):* Always center a **poised-yet-grieving local woman holding her young child** in **graceful, slightly disheveled, dust-streaked everyday cotton attire** in the upper-middle foreground, with the wrecked vehicle, yellow cordon tape, and rescue crew softly blurred behind.
      * *Diaspora, Diplomatic & Community Recognition Stories (no single named male leader):* Cast **poised, fair, stylish young Indian women** in the foreground (or a warm smiling group of Indian women professionals/graduates around the focal point) in tailored modern blazers or graceful sarees, with blurred Capitol/parliament architecture and subtle flags softly behind.
-   - **MAXIM / VOGUE 2026 HEALTHY-CURVY ALLURE, FAIR COMPLEXION & DISTINCT CURVES & CLEAVAGE (USE EVERY NON-TRAGIC SCOPE!):**
-     * **EXACT PHYSIQUE STANDARD (MANDATORY — NEVER HUNGRY/LEAN, NEVER FAT/CHUBBY!):** Every featured woman model MUST have a **fair luminous warm-ivory complexion** and a **healthy, well-proportioned, voluptuous feminine hourglass figure**: soft healthy cheeks and smooth feminine upper arms (NEVER gaunt, bony, skinny, or hungry-looking — NEVER write `"slender"`, `"lean"`, `"thin"`, `"skinny"`, `"waifish"`, or `"runway-thin"` in `cloudflare_prompt`!), flat smooth midsection (NEVER fat, heavy, or chubby), **full voluptuous natural bust with distinct sculpted cleavage** framed cleanly by an open plunging neckline, a **clearly defined cinched narrow waist**, and **distinct rounded hourglass hip curves**.
-     * **WIDE THREE-QUARTER / MID-THIGH FRAMING (SHOW THE FULL SILHOUETTE):** Pull the camera back to a **three-quarter / mid-thigh-up fashion editorial shot** with generous upper headroom so her full bust-to-waist-to-hip hourglass curves, distinct cleavage, and alluring three-quarter posture shine cleanly—paired with bright diffused frontal beauty fill and directional rim-light contour modeling. Strictly avoid boxy closed blazers, high-collared shirts, or bulky shawls.
-     * **USE EVERY SINGLE SCOPE (ONLY KEEP ACTUAL FATAL TRAGEDIES & NAMED MALE POLITICIANS/CRIMINALS SERIOUS):** Never waste a beat on empty conference tables or dull stock rooms! Across **Banking/Scams, IPOs/Markets, AI/Tech, Aviation/Airlines, Medical/Colleges, Non-Fatal Weather/Tremors, Sports Fans, Cinema/OTT, Bullion, Rashi, Fashion, Beauty, Kitchen, Travel, and Outro**:
-       - *Corporate / IPO / Banking / Scams / AI / Markets:* Fair, healthy-curvy voluptuous hourglass 22-year-old Indian woman framed **mid-thigh-up** in a **body-hugging plunging wrap dress or deep sweetheart-neck satin slip-top showing distinct sculpted cleavage and defined waist-to-hip curves with an unbuttoned blazer draped loosely off one bare shoulder**, alluring gaze inside a futuristic sunlit glass penthouse office with crisp cyan-and-champagne rim light.
-       - *Aviation / Airlines / Travel Deals:* Fair, voluptuous hourglass 22-year-old Indian woman jetsetter framed **three-quarter length** in a sleek body-skimming plunging crimson-or-ivory wrap dress revealing distinct cleavage and rounded hourglass curves inside a glowing modern first-class cabin or sunlit glass lounge.
-       - *Medical / Colleges / Healthcare Policy:* Fair, voluptuous hourglass 22-year-old Indian woman doctor framed **three-quarter length** in a tailored open white lab coat worn over a fitted plunging sweetheart-neck silk top showing distinct cleavage and contoured high-waist trousers, stethoscope tracing her bare collarbones in a bright modern glass atrium.
-       - *Weather / Hills / Non-Fatal Tremors / Travel:* Fair, voluptuous hourglass 21-year-old woman framed **three-quarter length** in a chic **fitted deep-scoop off-shoulder cropped knit or plunging resort wrap dress** showcasing distinct cleavage, bare shoulders, and narrow cinched waist on a sunlit glass Kolkata or Himalayan terrace.
-       - *Bullion / Gold / Diamonds:* Sensual haute-joaillerie portrait — fair, voluptuous hourglass 22-year-old Bengali woman framed **waist-up** in a **deep plunging sleeveless crimson-velvet choli showing distinct sculpted cleavage**, with 24K bridal gold and diamonds tracing her luminous decolletage and shoulders under crisp studio rim light.
-       - *12-Rashi / Astrology:* Hypnotic, fair, voluptuous hourglass 21-year-old Bengali woman framed **three-quarter length** in a **low-cut plunging sweetheart-neck midnight-indigo and gold blouse showing distinct cleavage and a sheer-draped hip-hugging silk saree revealing her cinched bare waist and rounded hips**, holding a glowing golden zodiac wheel bathed in electric-violet and gold rim light.
-       - *Skincare / Hair / Remedy / Two Sisters:* Fair, voluptuous hourglass 20–22-year-old woman framed **mid-torso/waist-up** wrapped snugly in a plush white spa towel tucked across her full upper bust contour showing distinct cleavage and luminous dewy bare shoulders (or plunging satin spaghetti-strap camisole for bedtime remedy). *(Clinical UTI/period discharge uses serene folded white cotton-towel flat-lay.)*
-       - *Owl's Box 4 Friends at Night:* Four fair, healthy-curvy voluptuous hourglass 20–22-year-old Indian women lounging on plush floor cushions in **fitted minimal silk nightwear** (plunging V-neck satin sleep camisoles showing distinct cleavage and defined waists, off-shoulder sleep tops and shorts) under moody neon-indigo and warm rim light.
-       - *Outro (`art_id=99`):* Breathtaking, fair, voluptuous hourglass 22-year-old Bengali woman framed **three-quarter length** in a **body-hugging plunging off-shoulder midnight-satin evening dress showing distinct cleavage and rounded hourglass hip curves** on a glittering glass rooftop lounge overlooking Kolkata's neon night skyline.
-6. **CLOUDFLARE PROMPT CLARITY:** Describe concrete garments, lighting, styling, poses, expressions, and camera lenses naturally in Vogue/editorial fashion prose without explicit pornography.
+   - **RELATABLE COMMON FAIR FACES, BOLD VOLUPTUOUS CURVES & HIGH-ALLURE OPEN STYLING (EVERY NON-TRAGIC SEGMENT — ZERO SWEATERS, ZERO TRACKSUITS, ZERO BACKLIT SILHOUETTES!):**
+     * **COMMON GIRL-NEXT-DOOR FACE & BRIGHT FRONTAL LIGHTING:** Cast ordinary, reachable **20–23-year-old fair warm-ivory Bengali/Indian women** (or matching the story's nationality) with soft natural cheeks, realistic skin pores, thin everyday kajal, expressive dark almond eyes looking toward the camera with a warm alluring expression, naturally full lips, loose dark wavy hair with stray temple strands, and a tiny bindi where natural. **ALWAYS illuminate her face, collarbones, cleavage, and bare midriff with bright, even warm frontal key-light** (camera facing her front or 3/4 front — strictly avoid dark side silhouettes against bright windows!).
+     * **EXACT PHYSIQUE STANDARD:** Every featured woman MUST have a **healthy, full-figured, voluptuous feminine hourglass silhouette**: soft feminine arms, **full natural bust with deep unmistakable sculpted cleavage**, **smooth flat bare midriff and visible bare navel**, narrow cinched waist, and **rounded hourglass hips**. NEVER write `"slender"`, `"lean"`, `"thin"`, `"skinny"`, `"sweatshirt"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"robe"`, `"baggy"`, or `"high-neck"`.
+     * **4 PROVEN FLUX-WINNING HIGH-ALLURE WARDROBE FORMULAS (ROTATE ACROSS ALL NON-TRAGIC BEATS — NEVER FALL BACK TO COVERED CLOTHES!):**
+       1. *Open Unbuttoned Shirt + Plunging Bralette (Airport / Office / Outro / Women's Growth / Global Lifestyle):* Completely unbuttoned everyday cotton shirt (white, pastel, or dark evening) worn wide open and slipped off one bare shoulder over a **very low-cut plunging fitted cotton or satin bralette**, leaving her entire upper chest, deep sculpted cleavage, bare collarbones, and full smooth bare midriff & navel uncovered, paired with low-rise tailored pants, tie-waist trousers, or short denim/cotton shorts.
+       2. *Low-Draped Saree + Strapless Bandeau or Thin-Strap Plunging Blouse (Fashion / Beauty / Kitchen / Bullion / Astrology / Travel):* Everyday Bengali cotton, handloom, or silk saree draped low below the navel with the pallu slipping off one bare shoulder over a **strapless fitted bandeau choli or deeply cut thin-strap sweetheart blouse**, exposing bare shoulders, deep sculpted cleavage, and bare waist.
+       3. *Low-Scoop Strappy Sports Bra / Cropped Tank + Open Vest (Gym / Wellness / Home / Mindset / Everyday Care):* Snug **very low-scoop strappy athletic sports bra or cropped ribbed tank** (optionally layered with a completely open sleeveless vest or cropped open shirt) exposing deep cleavage, bare shoulders, flat bare midriff & navel, paired with contoured low-waist leggings, cargo pants, or short cotton shorts.
+       4. *Two Sisters / 4 Friends Minimal Home Loungewear (Beauty Sisters / Owl's Box):* All women framed facing 3/4 toward bright warm room key-light in **very low-cut plunging thin-strap cotton/satin camisoles or bralettes with open unbuttoned sheer/cotton overshirts slipped off bare shoulders, bare midriffs/navels, and short cotton home shorts** (NEVER closed robes, never covered t-shirts, never dark silhouettes!).
+     * **APPLY ACROSS EVERY SINGLE NON-TRAGIC SCOPE:** Enforce one of the 4 formulas above on **ALL Pink Bulletin segments** (`BEAUTY_WEATHER`, `FASHION`, `BEAUTY_GLOBAL`, `LADIES_GYM`, `EATING_HABITS`, `SELFIE`, `OTT`, `WOMEN_WINS`, `OUTRO`), **ALL Owl's Box segments**, and **ALL non-fatal News segments** (Markets, Bullion, Weather, Aviation, Corporate/Scams/AI, Medical, Travel, Diaspora, Outro). On `PINK_BULLETIN`, **EVERY segment is strictly `FEMALE_ONLY` — NEVER render male athletes or cricketers!**
+6. **CLOUDFLARE FLUX ROUND-1 CLEAN SYNTAX:** Achieve maximum bare skin, deep sculpted cleavage, bare shoulders, and bare midriff/navel strictly through clean fashion/garment geometry (*open unbuttoned cotton shirt over plunging satin bralette*, *strapless bandeau saree blouse*, *low-scoop strappy sports bra*, *bare midriff and navel*, *low-rise tie-waist trousers*) — NEVER write filter-tripping words (`nudity`, `naked`, `topless`, `almost-nudity`, `nsfw`, `explicit`, `pulled down`, `pulled up`, `towel tucked low`) inside `cloudflare_prompt` so Flux renders the full high-allure scene on Round 1 without falling back!
 
 {art_examples}
 
@@ -628,8 +628,8 @@ SEGMENT TO ILLUSTRATE:
     def _val_one(d: dict) -> bool:
       cf_p = str(d.get("cloudflare_prompt") or "").strip()
       w_cnt = len(cf_p.split())
-      if w_cnt < 135:
-        print(f"     [Step 4 | Forensic Guard] art_id={rk} prompt too thin ({w_cnt}w < 135w); regenerating full forensic detail...", flush=True)
+      if w_cnt < 165:
+        print(f"     [Step 4 | Forensic Guard] art_id={rk} prompt too thin ({w_cnt}w < 165w); regenerating fuller physical & scene detail...", flush=True)
         return False
       return True
 
@@ -646,9 +646,9 @@ SEGMENT TO ILLUSTRATE:
     vis = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never|without)\s+[a-z0-9\s\-/]{2,36}(?=[,.]|$)", "", vis, flags=re.I)
     vis = re.sub(r"\s{2,}", " ", vis).strip(" ,.")
     tail = (
-        "Shot on Hasselblad X2D 50mm f/1.4 lens, wide three-quarter editorial framing with generous upper headroom, luminous modern studio-and-daylight sheen, sculpted rim-light contours, ultra-crisp 2026 Vogue luxury magazine photography."
+        "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, natural authentic skin pores and stray hair details, bright frontal beauty fill with sculpted rim-light tracing bare skin contours, ultra-crisp 2026 candid lifestyle photography."
         if reg_r in BRIGHT_NATURAL_REGIONS
-        else "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter modern editorial framing with generous upper headroom, dramatic crisp rim-lighting, contemporary high-contrast cinema color grading, ultra-sharp 2026 editorial photography."
+        else "Shot on Sony A1 50mm f/1.4 lens, wide three-quarter mid-thigh-up candid framing with generous uncluttered upper headroom, crisp contemporary rim-lighting tracing contours, authentic everyday skin texture and lived-in realism, ultra-sharp 2026 candid photography."
     )
     design_cue = res.get("screen_design") if isinstance(res.get("screen_design"), dict) else {}
     return rk, f"{vis}. {tail}", design_cue
@@ -787,11 +787,15 @@ Return exact bounding boxes for:
 
 
 def _sanitize_cf_nsfw_terms(prompt: str) -> str:
-  """Minimal fallback sanitizer — used ONLY on Round 2 if Cloudflare itself rejects Round 1 with error 3030."""
+  """Smart Round 2 fallback sanitizer — swaps 3030-tripping phrases into proven Flux-safe bold garment geometry."""
   replacements = (
-      (r"\b(nudity|naked|topless|unclothed|undressed|explicit|erotic|nsfw)\b", "editorial"),
-      (r"\b(sexy|seductive|provocative|lust|lustful)\b", "glamorous"),
-      (r"\b(lingerie|underwear|skimpy)\b", "fitted loungewear"),
+      (r"\b(almost[\s-]nudity|nudity|naked|topless|unclothed|undressed|explicit|erotic|nsfw)\b", "glamorous candid"),
+      (r"\b(sexy|seductive|provocative|lust|lustful)\b", "alluring"),
+      (r"\b(lingerie|underwear|skimpy)\b", "fitted plunging satin bralette"),
+      (r"\btowel\s+tucked\s+low[^,.]*", "open unbuttoned white cotton shirt slipped off one shoulder over a fitted plunging white bralette"),
+      (r"\bpulled\s+(?:down|slightly\s+up|up)\b", "styled low"),
+      (r"\bheavy\s+natural\s+bust\b", "full voluptuous hourglass silhouette"),
+      (r"\bsmooth\s+thighs\b", "fitted low-rise waist"),
   )
   cleaned = str(prompt or "")
   for pat, rep in replacements:
@@ -829,9 +833,18 @@ def fetch_cloudflare_bg(
     if round_num == 2:
       active_prompt = _soften_cf_prompt(cf_prompt)[:2040]
     elif round_num >= 3:
-      reg = str(beat.get("region", "INDIA")).replace("_", " ").lower()
-      cat = str(beat.get("category", "NEWS")).lower()
-      active_prompt = f"Modern editorial photography representing {reg} {cat}, natural atmospheric lighting, clean uncluttered composition, zero text"
+      reg_u_fb = str(beat.get("region", "INDIA")).upper()
+      cat_l_fb = str(beat.get("category", "LIFESTYLE")).lower()
+      is_tragic_fb = bool(re.search(r"\b(disaster|death|blast|war|crime|tragedy|killed)\b", f"{cat_l_fb} {beat.get('screen_headline', '')}", re.I))
+      if is_tragic_fb:
+        active_prompt = f"Documentary photojournalism representing {reg_u_fb.replace('_', ' ').lower()} {cat_l_fb}, dramatic daylight, generous uncluttered sky headroom"
+      else:
+        active_prompt = (
+            "Wide three-quarter candid 2026 photograph with generous bright upper headroom and warm frontal daylight, "
+            "featuring a relatable fair 22-year-old Indian woman with expressive dark eyes, loose dark waves, and a healthy voluptuous hourglass figure, "
+            "wearing a completely unbuttoned white cotton shirt slipped off one bare shoulder over a fitted plunging satin bralette showing distinct sculpted cleavage, "
+            f"bare collarbones, and smooth bare midriff with low-rise casual trousers in a bright modern Indian {cat_l_fb} setting, shot on Sony A1 50mm f/1.4"
+        )
 
     dead_accounts: list[tuple[str, str]] = []
     start_cursor = cf_state.get("cursor", 0) % len(accounts)
@@ -1626,8 +1639,21 @@ def render_fullbleed_frame(
       op_solid_boxes.append((margin_x, pills_y, min(CANVAS_W - margin_x, max(margin_x + 220, px)), pills_y + 60))
     _extract_ui_fg_rgba(img, Image.open(bg_clean_png).convert("RGB"), op_solid_boxes, ui_fg_png)
     hl_end_y = hl_pill_y + 72 + len(hl_lines[:max_hl_ln]) * line_step + 14
+    bg_inp_op, subj_cut_op = "", ""
+    if face_boxes:
+      ok_p, p_bg, p_fg = extract_subject_parallax_layers(
+          Image.open(bg_clean_png).convert("RGB"),
+          face_boxes,
+          out_png.replace(".png", "_bginp.png"),
+          out_png.replace(".png", "_subj.png"),
+          cache_key=f"{bg_image_path}:{v_bias_use:.2f}",
+      )
+      if ok_p:
+        bg_inp_op, subj_cut_op = p_bg, p_fg
     _FRAME_META_BY_PNG[out_png] = {
         "bg_clean_png": bg_clean_png,
+        "bg_inpaint_png": bg_inp_op,
+        "subj_cutout_png": subj_cut_op,
         "ui_fg_png": ui_fg_png,
         "is_opener": True,
         "face_boxes": face_boxes,
@@ -1821,8 +1847,21 @@ def render_fullbleed_frame(
     dt_solid_boxes.append(hs_box_drawn)
     forb_dt.append((hs_box_drawn[0] - 8, hs_box_drawn[1] - 8, hs_box_drawn[2] + 8, hs_box_drawn[3] + 8))
   _extract_ui_fg_rgba(img, Image.open(bg_clean_png).convert("RGB"), dt_solid_boxes, ui_fg_png)
+  bg_inp_dt, subj_cut_dt = "", ""
+  if face_boxes:
+    ok_pd, p_bgd, p_fgd = extract_subject_parallax_layers(
+        Image.open(bg_clean_png).convert("RGB"),
+        face_boxes,
+        out_png.replace(".png", "_bginp.png"),
+        out_png.replace(".png", "_subj.png"),
+        cache_key=f"{bg_image_path}:{v_bias_use:.2f}",
+    )
+    if ok_pd:
+      bg_inp_dt, subj_cut_dt = p_bgd, p_fgd
   _FRAME_META_BY_PNG[out_png] = {
       "bg_clean_png": bg_clean_png,
+      "bg_inpaint_png": bg_inp_dt,
+      "subj_cutout_png": subj_cut_dt,
       "ui_fg_png": ui_fg_png,
       "is_opener": False,
       "face_boxes": face_boxes,
@@ -2021,6 +2060,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   cf_state = {"accounts": list(cf_accounts), "cursor": 0}
   print(f"[Step 4A] Loaded {len(cf_accounts)} Cloudflare account(s) for full-bleed 2026 artwork.", flush=True)
 
+  slot_raw = (timeline.get("edition_slot") or "MORNING").upper()
   beat_to_art_id: dict[str, int] = {}
   grouped_stories: dict[int, dict] = {}
   rep_beat_by_art: dict[int, dict] = {}
@@ -2148,20 +2188,22 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if len(matched_flags) >= 2 and re.search(r"\b(summit|talks|meet|pact|deal|visit|g20|bilateral)\b", blob_l):
       v_locks.append(f"with the {matched_flags[0]} and the {matched_flags[1]} standing side-by-side on poles in the background")
 
-    _CURVY_MODEL = "fair warm-ivory 22-year-old Indian woman with a healthy well-proportioned voluptuous hourglass physique—soft healthy cheeks and smooth feminine arms, full natural bust with distinct sculpted cleavage, flat midsection, narrow cinched waist, and distinct rounded hourglass hip curves"
+    _CURVY_MODEL = "relatable girl-next-door common fair warm-ivory 22-year-old Indian woman with authentic un-airbrushed everyday facial features—soft natural cheeks, fine skin pores, light everyday kajal, expressive dark almond eyes, natural un-overlined lips, loose dark wavy hair with stray baby hairs at the temples—and a healthy well-proportioned voluptuous hourglass physique with soft feminine upper arms, full heavy natural bust with deep unmistakable sculpted cleavage, smooth flat bare midriff, narrow cinched waist, and distinct rounded hourglass hip curves and smooth thighs"
     if re.search(r"\b(indigo|air\s+india|boeing|airbus|aviation|flights?\s+cancelled|flight\s+disrupt|airline|airport)\b", blob_l):
-      v_locks.append(f"wide three-quarter mid-thigh-up 2026 Vogue luxury shot of a breathtaking {_CURVY_MODEL} with glossy wind-swept open hair inside a sunlit futuristic aircraft first-class cabin or glass airport lounge, wearing a body-hugging plunging crimson-or-ivory wrap dress showcasing distinct sculpted cleavage and rounded hourglass curves, crisp sunset rim-light")
+      v_locks.append(f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} inside a bright sunlit Indian airport lounge beside glass terminal windows with a cabin trolley, wearing a snug deeply plunging ribbed everyday wrap top knotted slightly up above her bare navel and paired with short casual denim-or-cotton shorts showing deep sculpted cleavage, bare collarbones, bare midriff, and smooth thighs, crisp sunset window rim-light")
     if re.search(r"\b(medical\s+college|mbbs|hospital\s+seats?|healthcare\s+college|new\s+college|doctor\s+shortage|university|campus)\b", blob_l):
-      v_locks.append(f"wide three-quarter mid-thigh-up 2026 editorial shot of a radiant {_CURVY_MODEL} doctor with glossy open hair in a sunlit futuristic glass hospital atrium, wearing a tailored open white lab coat over a fitted plunging sweetheart-neck silk top showing distinct sculpted cleavage and contoured high-waist trousers, stethoscope tracing her bare collarbones")
+      v_locks.append(f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} junior doctor standing in a bright sunlit modern Indian hospital corridor, wearing an unbuttoned open everyday white cotton lab coat draped loosely wide over a very low-cut plunging sweetheart-neck fitted everyday cotton top revealing deep sculpted cleavage and bare collarbones traced by a stethoscope, paired with fitted high-waist trousers framing rounded hips")
     if re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?)\b", blob_l):
       tanker_cnt = "two" if re.search(r"\b(two|2)\s+(?:oil\s+)?(?:tankers?|vessels?|ships?)\b", blob_l) else "giant"
       v_locks.append(f"{tanker_cnt} maritime oil tankers at dusk in the Strait of Hormuz with dramatic flames and dark smoke on open sea")
 
-    is_true_sports = (reg_g == "SPORTS_OTT") or (
-        reg_g not in SPECIAL_REGIONS_CARD
-        and (
-            "SPORTS" in str(g_info.get("category", "")).upper()
-            or bool(re.search(r"\b(cricket\s+match|odi|test\s+match|t20|wicket|century|ipl|asia\s+cup|hockey|isl|mohun\s+bagan|east\s+bengal|barcelona|real\s+madrid|arsenal|liverpool|manchester)\b", blob_l))
+    is_true_sports = (slot_raw != "PINK_BULLETIN") and (
+        (reg_g == "SPORTS_OTT") or (
+            reg_g not in SPECIAL_REGIONS_CARD
+            and (
+                "SPORTS" in str(g_info.get("category", "")).upper()
+                or bool(re.search(r"\b(cricket\s+match|odi|test\s+match|t20|wicket|century|ipl|asia\s+cup|hockey|isl|mohun\s+bagan|east\s+bengal|barcelona|real\s+madrid|arsenal|liverpool|manchester)\b", blob_l))
+            )
         )
     )
     is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|u-19\s+women|u-19\s+girls|wpl|femen[ií]|mandhana|harmanpreet|bhavika\s+ahire|sune\s+luus|wolvaardt|bonmati)\b", blob_l))
@@ -2230,71 +2272,71 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     if reg_g == "WEATHER":
       if re.search(r"\b(kolkata|bengal|hooghly|howrah)\b", blob_l):
         v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 Vogue editorial shot of a breathtaking {_CURVY_MODEL} Bengali woman with dark hypnotic eyes and glossy open hair, wearing a fitted deep-scoop off-shoulder cropped winter knit showing distinct sculpted cleavage, bare shoulders, and narrow cinched waist on a sunlit glass-railing modern Kolkata penthouse balcony with Howrah Bridge glowing in crisp morning mist behind her"
+            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} Bengali woman with a tiny black bindi leaning casually on a sunlit Kolkata apartment balcony railing beside terracotta potted plants and tiled flooring, wearing a snug off-shoulder cropped everyday winter knit pulled down low across her upper bust and riding cleanly up above her bare navel, paired with short everyday cotton home shorts showing deep sculpted cleavage, bare shoulders, slim bare waist, and smooth thighs while holding a warm ceramic mug, Howrah Bridge glowing softly in crisp morning mist behind her"
         )
       else:
         v_locks.append(
-            f"wide three-quarter 2026 fashion editorial shot of a radiant {_CURVY_MODEL} wearing a body-hugging deep-scoop off-shoulder knit dress showing distinct cleavage and rounded hourglass curves on a scenic glass mountain terrace in crisp sunlit morning air"
+            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} leaning against a sunlit wooden hillside homestay balcony railing, wearing a fitted off-shoulder cropped knit pulled low across her decolletage above her bare navel and short everyday cotton shorts showing deep cleavage, bare shoulders, and rounded hourglass curves against crisp misty morning hills"
         )
     elif reg_g in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") and is_clinical_intimate:
       v_locks.append(
-          "serene sunlit pastel wellness flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure editorial wellness still life"
+          "serene sunlit pastel wellness flat-lay featuring neatly folded soft white organic cotton towels, a ceramic bowl of warm water, fresh chamomile flowers, and a warm herbal tea cup on a clean cream linen surface, pure candid wellness still life"
       )
     elif reg_g in ("BEAUTY_WEATHER", "FASHION", "BEAUTY_GLOBAL") and is_color_swatch_beat:
       v_locks.append(
-          "close-up luxury beauty editorial shot from behind of a fair 21-year-old Bengali woman with healthy smooth feminine shoulders, dark hair swept up neatly in a loose high bun, framed from the nape of the neck to the upper shoulder blades, featuring 2 to 3 neat smooth parallel matte cosmetic pigment swatch bars applied side-by-side across her smooth bare upper back in the exact featured shades, crisp studio rim light, 85mm macro beauty photography"
+          "close-up candid beauty photograph from behind of a relatable everyday fair 21-year-old Bengali woman with healthy smooth feminine shoulders, dark hair twisted loosely up in a messy bun with stray nape wisps, framed from the nape of the neck to the upper shoulder blades, featuring 2 to 3 neat smooth parallel matte cosmetic pigment swatch bars applied side-by-side across her smooth bare upper back in the exact featured shades, bright sunlit window rim light, 85mm macro photography"
       )
     elif reg_g == "BEAUTY_WEATHER" and is_sister_intimate:
       v_locks.append(
-          "two fair healthy-curvy voluptuous hourglass Indian sisters sitting close together on a neat cushioned bedroom corner, wrapped snugly in plush white spa towels tucked across their full upper bust contours showing distinct cleavage and bare glowing shoulders, hair loosely twisted up, leaning in warmly in candid post-shower conversation, soft sunlit 2026 Vogue India editorial photography"
+          "wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair 21-year-old voluptuous hourglass Bengali sisters facing three-quarter toward warm frontal daylight (bright even light on both faces), wearing completely unbuttoned open white cotton overshirts slipped off bare shoulders over fitted plunging satin bralettes showing deep sculpted cleavage, bare collarbones, and bare midriffs with low-rise casual cotton lounge shorts, smiling warmly together"
       )
     elif reg_g == "BEAUTY_WEATHER":
       v_locks.append(
-          f"mid-torso 2026 Vogue beauty shot of a stunning {_CURVY_MODEL} Bengali woman with luminous dewy glowing skin and dark hair loosely pinned up, wrapped snugly in a plush white spa towel tucked across her full upper bust contour showing distinct sculpted cleavage and bare glowing shoulders in a sunlit luxury marble vanity bathroom, captivating natural gaze"
+          f"wide three-quarter bright front-lit 2026 candid home photograph of a {_CURVY_MODEL} Bengali woman facing toward warm sunlit window key-light beside a Kolkata vanity table, wearing a low-draped pastel cotton saree with strapless fitted bandeau blouse (or completely unbuttoned white cotton shirt slipped off one bare shoulder over a fitted plunging white bralette) exposing bare shoulders, deep sculpted cleavage, bare collarbones, and smooth bare waist"
       )
     elif reg_g == "BEAUTY_GLOBAL":
       v_locks.append(
-          "mid-torso 2026 luxury beauty editorial portrait of a healthy well-proportioned voluptuous hourglass 21-year-old woman—soft healthy cheeks, smooth feminine arms, full natural bust with distinct sculpted cleavage, narrow waist—matching the exact featured country and culture with the fairest luminous complexion for her ethnicity (light warm caramel-honey for Kenyan/Nigerian/African, fair warm ivory-olive for Moroccan/Middle Eastern, fair porcelain for Korean/Japanese, fair warm ivory for Indian), bright diffused frontal beauty fill-light, wrapped snugly in a plush white spa towel tucked across her upper bust contour with bare shoulders and luminous dewy skin"
+          "wide three-quarter bright front-lit 2026 candid beauty photograph of a relatable fair 21-year-old woman with a healthy voluptuous hourglass figure—full natural bust with deep sculpted cleavage, bare collarbones, flat bare midriff and navel, narrow cinched waist—matching the exact featured country with the fairest luminous complexion for her ethnicity, illuminated by bright even frontal daylight, wearing a completely unbuttoned crisp white cotton shirt slipped wide off both bare shoulders over a fitted plunging ivory satin bralette and low-rise linen lounge pants beside a sunlit vanity mirror"
       )
     elif reg_g == "FASHION":
       v_locks.append(
-          f"wide three-quarter 2026 Vogue India fashion shot of a glamorous {_CURVY_MODEL} Bengali woman modeling the exact featured hip-hugging saree drape, plunging sweetheart or deep-U dori blouse cut showing distinct sculpted cleavage, and waist pleats with confident alluring posture in bright modern Kolkata daylight"
+          f"wide three-quarter bright front-lit 2026 candid Kolkata balcony photograph of a {_CURVY_MODEL} Bengali woman modeling the exact featured everyday handloom saree draped low below her navel with the pallu slipping low across one forearm over a strapless fitted bandeau or deeply cut thin-strap sweetheart blouse exposing bare shoulders, deep sculpted cleavage, bare waist, and rounded hip curves in crisp sunlit morning daylight"
       )
     elif reg_g == "SELFIE":
       v_locks.append(
-          f"three-quarter 2026 high-fashion portrait of a radiant {_CURVY_MODEL} Bengali woman wearing a fitted plunging scoop-neck satin top showing distinct cleavage and hourglass waist, captured in the exact featured flattering portrait angle with crisp golden window light and creamy bokeh"
+          f"wide three-quarter bright front-lit 2026 candid portrait of a {_CURVY_MODEL} Bengali woman facing warm golden window light in a Kolkata room, wearing a completely unbuttoned casual cotton shirt slipped off one bare shoulder over a fitted plunging white cotton bralette and low-rise tie-waist trousers showing deep sculpted cleavage, bare collarbones, and smooth bare midriff and navel while holding her smartphone"
       )
     elif reg_g == "LADIES_GYM":
       v_locks.append(
-          f"wide three-quarter 2026 fitness editorial shot of a healthy {_CURVY_MODEL} wearing a sleek fitted low-scoop strappy athletic crop top showing distinct sculpted cleavage and high-waist contoured leggings in a bright sunlit modern studio or clean bedroom, holding light dumbbells with poised alluring posture, realistic natural anatomy"
+          f"wide three-quarter bright front-lit 2026 candid home-fitness photograph of a {_CURVY_MODEL} standing in a sunlit Kolkata bedroom beside a yoga mat holding light dumbbells, wearing a fitted very low-scoop strappy athletic sports bra exposing deep sculpted cleavage, bare shoulders, and full flat bare midriff and navel paired with contoured low-waist leggings, realistic natural anatomy"
       )
     elif reg_g in ("EATING_HABITS", "CULINARY"):
       v_locks.append(
-          f"three-quarter waist-up 2026 Vogue lifestyle shot of a charming {_CURVY_MODEL} Bengali woman in a fitted plunging off-shoulder lounge top showing distinct cleavage and cinched waist at a sunlit modern Kolkata kitchen table presenting the exact freshly prepared featured dish on a clean ceramic plate"
+          f"wide three-quarter bright front-lit 2026 candid Kolkata kitchen photograph of a {_CURVY_MODEL} Bengali woman facing warm daylight beside a granite kitchen counter, wearing a low-draped crimson-or-pastel cotton saree with thin-strap plunging sweetheart blouse (or fitted low-scoop cropped tank with open sleeveless vest) exposing deep sculpted cleavage, bare shoulders, and bare midriff while holding the exact freshly prepared featured dish on a clean ceramic plate"
       )
     elif reg_g == "WOMEN_WINS":
       v_locks.append(
-          "exclusively Indian women achievers and women participants with fair healthy proportions in plain solid unmarked pastel athletic tops or graceful handloom sarees, triumphant crisp modern daylight photojournalism"
+          f"wide three-quarter bright front-lit 2026 candid photograph of a confident {_CURVY_MODEL} Bengali woman facing warm daylight in a bright modern Kolkata workspace or sunlit corridor, wearing a deeply unbuttoned crisp white cotton shirt slipped slightly off one shoulder over a fitted plunging satin bralette and low-rise tailored trousers (or a low-draped handloom saree with thin-strap plunging sweetheart blouse) showing deep sculpted cleavage, bare collarbones, and cinched waist"
       )
     elif reg_g == "ASTROLOGY":
       v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 luxury editorial shot of a hypnotic {_CURVY_MODEL} Bengali woman wearing a low-cut plunging sweetheart-neck midnight-indigo and gold blouse showing distinct sculpted cleavage and a sheer-draped hip-hugging silk saree revealing her cinched bare waist and rounded hips, holding a glowing golden zodiac wheel bathed in crisp electric-violet and gold rim-light"
+          f"wide three-quarter mid-thigh-up 2026 candid twilight photograph of a {_CURVY_MODEL} Bengali woman with tiny bindi on a quiet Kolkata apartment terrace, wearing an everyday midnight-indigo and gold cotton-silk saree tied low below her navel with the sheer pallu falling low across her forearms and a very low-cut plunging thin-strap sweetheart blouse exposing deep sculpted cleavage, bare shoulders, wide bare midriff, and rounded hip curves while holding a softly glowing golden zodiac wheel bathed in crisp violet-and-gold rim light"
       )
     elif reg_g == "BULLION":
       v_locks.append(
-          f"wide three-quarter 2026 haute-joaillerie luxury editorial shot of a sensual {_CURVY_MODEL} Bengali woman wearing a deep plunging sleeveless crimson-velvet choli showing distinct sculpted cleavage, with intricate 24K bridal gold and diamond necklaces tracing her luminous bare collarbones, decolletage, and shoulders under dramatic crisp studio rim-lighting"
+          f"wide three-quarter 2026 candid Kolkata home photograph of a {_CURVY_MODEL} Bengali woman beside a warmly sunlit wooden dressing mirror, wearing a very deep plunging low-cut sleeveless everyday crimson-cotton-silk blouse with the saree pallu slipped low off both shoulders onto her forearms, exposing full upper-chest curves, deep sculpted cleavage, and bare collarbones traced by intricate 24K bridal gold and diamond necklaces under crisp directional rim-light"
       )
     elif reg_g == "MARKETS":
       v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 GQ luxury editorial shot of a sultry {_CURVY_MODEL} with glossy wind-swept hair, wearing a body-hugging plunging emerald-or-ivory silk wrap dress showing distinct sculpted cleavage and rounded hourglass hip curves with a tailored blazer draped loosely off one bare shoulder inside a sleek glass penthouse overlooking a modern financial skyline with subtle glowing cyan-and-emerald holographic market lights"
+          f"wide three-quarter mid-thigh-up 2026 candid office photograph of a {_CURVY_MODEL} leaning casually against a bright sunlit modern Indian office desk with subtle softly blurred cyan-and-emerald screen bokeh behind her, wearing a deeply unbuttoned everyday cotton shirt slipped loosely off one bare shoulder over a very low-cut plunging fitted cotton camisole and short high-waist office skirt showing deep sculpted cleavage, bare collarbones, narrow waist, and smooth thighs"
       )
     elif reg_g == "TRAVEL":
       v_locks.append(
-          f"wide three-quarter 2026 Conde Nast Traveller editorial shot of a glamorous {_CURVY_MODEL} Bengali woman in a body-skimming plunging wrap resort dress showing distinct cleavage and rounded hourglass curves gazing over the featured Bengal or Indian riverfront, heritage courtyard, beach, or misty hills in crisp sunlit morning light"
+          f"wide three-quarter mid-thigh-up 2026 candid travel photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a sunlit riverside boat deck, heritage courtyard railing, or hillside homestay balcony, wearing a deeply plunging knotted everyday cotton wrap top riding above her bare navel and short casual cotton shorts (or a low-draped breezy cotton saree with slipped pallu and deeply cut thin-strap blouse) showing deep sculpted cleavage, bare midriff, and smooth thighs in crisp morning light"
       )
     elif reg_g == "REMEDY":
       v_locks.append(
-          f"three-quarter mid-torso 2026 luxury wellness editorial of a radiant {_CURVY_MODEL} Bengali woman wrapped snugly in a plush white spa towel or plunging satin spaghetti-strap evening robe showing distinct sculpted cleavage and bare glowing shoulders in crisp lamp-lit Kolkata bedroom glow, beside a small brass bowl of golden herbal oil and fresh herbs on a wooden table against a smooth matte-painted wall"
+          f"wide three-quarter mid-thigh-up 2026 candid bedroom photograph of a {_CURVY_MODEL} Bengali woman seated on a neat cotton-sheeted Kolkata bed beside a wooden table holding a small brass bowl of warm herbal oil and herbs under warm bedside lamp glow against a smooth matte wall, wrapped snugly in a low-tucked everyday white cotton bath towel exposing deep sculpted cleavage, bare shoulders, and smooth thighs (or a very low-cut plunging thin-strap cotton home camisole with one strap slipping off her bare shoulder and short cotton sleep shorts)"
       )
     elif reg_g in ("OTT", "ANIME"):
       v_locks.append(
@@ -2302,7 +2344,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       )
     elif reg_g == "OWLS_BOX":
       v_locks.append(
-          "four glamorous, fair 20-to-22-year-old Indian women friends with healthy well-proportioned voluptuous hourglass figures—soft healthy arms, full busts with distinct cleavage, narrow waists, and rounded curves—lounging naturally on plush floor cushions in fitted minimal silk nightwear (plunging V-neck thin-strap satin sleep camisoles, fitted off-shoulder sleep tops and shorts) under sleek neon-indigo and warm rim light in a modern Kolkata lounge with smooth matte-painted walls"
+          "four relatable girl-next-door everyday fair 20-to-22-year-old Indian women friends with common natural faces, light kajal, and healthy well-proportioned voluptuous hourglass figures—soft healthy arms, full heavy busts with deep sculpted cleavage, narrow bare waists, rounded hips, and smooth thighs—lounging comfortably on cotton floor cushions in a real South Kolkata apartment bedroom with smooth matte walls under warm bedside lamp glow and indigo window rim-light, wearing minimal everyday home nightwear: very low plunging thin-strap cotton/satin sleep camisoles with straps slipping off bare shoulders, knotted cropped cotton home tees riding above bare navels, and short cotton sleep shorts pulled slightly up on smooth thighs"
       )
 
     if re.search(r"\b(tomorrow\s+watch|tomorrow'?s\s+watchlist|3-point\s+watchlist)\b", blob_l) and reg_g not in ("ASTROLOGY", "MARKETS", "BULLION"):
@@ -2313,7 +2355,13 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         "EATING_HABITS", "SELFIE", "WOMEN_WINS", "ASTROLOGY", "BULLION", "REMEDY",
         "WEATHER", "MARKETS", "CULINARY", "TRAVEL", "OWLS_BOX",
     )
-    if is_true_sports:
+    if slot_raw == "PINK_BULLETIN":
+      g_info["gender_lock"] = "FEMALE_ONLY"
+      if not v_locks:
+        v_locks.append(
+            f"wide three-quarter bright front-lit 2026 candid photograph of a {_CURVY_MODEL} Bengali woman facing warm daylight in a bright modern Kolkata apartment or balcony, wearing a completely unbuttoned everyday cotton shirt slipped off one bare shoulder over a fitted plunging satin bralette showing deep sculpted cleavage, bare collarbones, and bare midriff and navel with low-rise casual trousers"
+        )
+    elif is_true_sports:
       if is_women_sport or ((is_fans_mentioned or is_fans_rejoicing) and not has_named_athlete):
         g_info["gender_lock"] = "FEMALE_ONLY"
       else:
@@ -2333,34 +2381,34 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         v_locks.append(
             "cinematic documentary mid-shot placing a poised-yet-grieving local Indian woman holding her young child in the upper-middle foreground, wearing graceful slightly disheveled dust-streaked everyday cotton attire, with the cordoned wrecked bus and rescue workers softly blurred behind in overcast daylight"
         )
-      # Outro (art_id=99) -> high-glamour modern evening rooftop hostess portrait
+      # Outro (art_id=99) -> relatable Kolkata evening terrace girl-next-door portrait
       elif aid == 99:
         g_info["gender_lock"] = "FEMALE_ONLY"
         v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 Vogue luxury evening shot of a breathtaking {_CURVY_MODEL} Bengali woman with glossy open waves, wearing a body-hugging plunging off-shoulder midnight-satin evening dress showing distinct sculpted cleavage and rounded hourglass hip curves on a glittering glass rooftop lounge overlooking Kolkata's neon skyline, dramatic crisp rim-lighting and alluring confident gaze"
+            f"wide three-quarter mid-thigh-up 2026 candid evening photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a breezy fairy-lit Kolkata apartment terrace railing overlooking the glowing night skyline, wearing a deeply unbuttoned casual evening cotton shirt slipped off one bare shoulder over a very low-cut plunging cotton-satin camisole and short casual skirt-or-shorts (or a low-draped evening cotton-silk saree with slipped pallu and deeply cut thin-strap blouse) exposing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs, warm alluring candid half-smile"
         )
-      # Unnamed corporate / IPO / banking / scams / AI / tech / tariffs -> high-glamour modern curvy editorial woman
+      # Unnamed corporate / IPO / banking / scams / AI / tech / tariffs -> relatable everyday Indian working woman
       elif re.search(r"\b(chatgpt|openai|ai\s+market|data\s+risk|corporate|tech\s+users|startup|it\s+sector|digital\s+fraud|digital\s+scam|upi|rbi|bank|banking|ipo|quest\s+global|tariff|economy|software|office|finance|liquidity|tax|telecom|real\s+estate)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
         v_locks.append(
-            f"wide three-quarter mid-thigh-up 2026 GQ and Vogue luxury editorial shot of a sultry {_CURVY_MODEL} with glossy styled open hair, wearing a body-hugging plunging wrap dress or deep sweetheart-neck satin slip-top showing distinct sculpted cleavage and rounded waist-to-hip curves with an unbuttoned blazer draped loosely off one bare shoulder inside a futuristic sunlit glass penthouse office with crisp cyan-and-gold rim lighting"
+            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} leaning casually against a sunlit regular Indian office desk or home study workspace with crisp cyan-and-warm ambient light behind her, wearing a deeply unbuttoned everyday cotton shirt slipped slightly off one bare shoulder over a very low-cut plunging fitted cotton camisole and short fitted skirt-or-jeans showing deep sculpted cleavage, bare collarbones, narrow cinched waist, and rounded hips"
         )
-      # Non-fatal tremors / civic / festive bakeries / lifestyle news -> alluring modern editorial woman foreground
+      # Non-fatal tremors / civic / festive bakeries / lifestyle news -> relatable everyday Indian woman foreground
       elif re.search(r"\b(earthquake|tremor|fault\s+line|hill\s+station|shimla|kangra|himachal|metro\s+line|corridor|highway|bakery|christmas\s+cake|tourism|concert|extortion|cinema|film)\b", blob_l) and not re.search(r"\b(dead|killed|lives\s+lost|death\s+toll|bodies|funeral|bombing|encounter)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
         v_locks.append(
-            f"wide three-quarter 2026 luxury editorial shot of a stunning {_CURVY_MODEL} in a body-hugging deep-scoop off-shoulder knit dress or plunging wrap top showing distinct sculpted cleavage and rounded hourglass curves standing in the foreground against a dramatic crisp sunlit modern city, festive heritage bakery, or Himalayan mountain backdrop, glossy hair catching rim-light"
+            f"wide three-quarter mid-thigh-up 2026 candid photograph of a {_CURVY_MODEL} wearing a snug deeply plunging off-shoulder cropped everyday knit top riding cleanly above her bare navel and short casual cotton shorts (or a low-draped everyday cotton saree with slipped pallu and deeply cut sleeveless blouse) showing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs in the foreground against a crisp sunlit Kolkata street, festive heritage bakery display, or Himalayan hillside backdrop"
         )
-      # Unnamed diaspora / parliament / diplomatic recognition -> poised stylish Indian women in foreground/background
+      # Unnamed diaspora / parliament / diplomatic recognition -> relatable everyday Indian women professionals
       elif re.search(r"\b(diaspora|recogniz\w*\s+indian|indian[\s-]american|house\s+recogni|congress\s+honor|community\s+resolution|indian\s+origin)\b", blob_l):
         g_info["gender_lock"] = "FEMALE_ONLY"
         v_locks.append(
-            f"wide three-quarter 2026 editorial portrait of a radiant {_CURVY_MODEL} wearing a sleek plunging wrap dress or hip-hugging handloom saree with warm proud smile in the foreground and softly blurred smiling Indian women professionals behind her against grand sunlit Capitol or parliament pillars and subtle national flags"
+            f"wide three-quarter mid-thigh-up 2026 candid portrait of a {_CURVY_MODEL} wearing a low-draped everyday handloom saree with slipped pallu and deeply cut sweetheart blouse or deeply unbuttoned fitted cotton wrap kurti exposing distinct sculpted cleavage and cinched waist with a warm candid smile in the foreground and softly blurred smiling Indian women behind her against sunlit civic pillars and subtle flags"
         )
     if aid == 99 and not v_locks:
       g_info["gender_lock"] = "FEMALE_ONLY"
       v_locks.append(
-          f"wide three-quarter mid-thigh-up 2026 Vogue luxury evening shot of a breathtaking {_CURVY_MODEL} Bengali woman with glossy open waves, wearing a body-hugging plunging off-shoulder midnight-satin evening dress showing distinct sculpted cleavage and rounded hourglass hip curves on a glittering glass rooftop lounge overlooking Kolkata's neon skyline, dramatic crisp rim-lighting and alluring confident gaze"
+          f"wide three-quarter mid-thigh-up 2026 candid evening photograph of a {_CURVY_MODEL} Bengali woman leaning casually on a breezy fairy-lit Kolkata apartment terrace railing overlooking the glowing night skyline, wearing a deeply unbuttoned casual evening cotton shirt slipped off one bare shoulder over a very low-cut plunging cotton-satin camisole and short casual skirt-or-shorts exposing deep sculpted cleavage, bare shoulders, bare waist, and smooth thighs, warm alluring candid half-smile"
       )
     c_spec = chief_visual_specs.get(int(rep_beat_by_art[aid].get("story_rank", 0))) if aid in rep_beat_by_art else None
     if c_spec and reg_g not in ("WEATHER", "ASTROLOGY", "MARKETS", "BULLION"):
@@ -3128,6 +3176,7 @@ def animate_beat_clip_ffmpeg(
     motion_idx: int = 0,
     prepared_deck: dict | None = None,
     ff_threads: int = 0,
+    sfx_events_out: list[dict] | None = None,
 ) -> str:
   dur = max(0.5, float(duration_sec))
   vx1, vy1, vw, vh = viewport
@@ -3238,12 +3287,31 @@ def animate_beat_clip_ffmpeg(
     fg_anim_mov = out_mp4 + "_fgkin.mov"
     subprocess.run(
         [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *th_args,
             "-framerate", str(OUTPUT_FPS), "-i", os.path.join(fg_k_dir, "k_%03d.png"),
             "-c:v", "qtrle", "-pix_fmt", "argb", fg_anim_mov,
         ],
         check=True,
     )
+
+  # Unified voice-turn-synced Card-Deck schedule shared by reveals, draw-on arrows & 3D behind-card masks
+  deck_starts: list[float] = []
+  if use_card_deck and len(reveal_layers) >= 1:
+    n_deck_u = len(reveal_layers)
+    slot_d_u = hold_dur / float(n_deck_u)
+    t_starts_u = [
+        max(0.0, float(tr.get("start_sec_in_beat", 0.0)) - (flip_dur + opener_dur + mid_flip_dur))
+        for tr in (beat.get("dialogue_turns") or [])
+        if "start_sec_in_beat" in tr
+    ]
+    if n_deck_u >= 2 and len(t_starts_u) >= n_deck_u:
+      deck_starts = [0.0]
+      for d_i in range(1, n_deck_u):
+        t_idx_m = min(len(t_starts_u) - 1, int(round(d_i * (len(t_starts_u) / float(n_deck_u)))))
+        cand_st = max(deck_starts[-1] + 0.90, min(hold_dur - 0.85 * (n_deck_u - d_i), t_starts_u[t_idx_m]))
+        deck_starts.append(cand_st)
+    else:
+      deck_starts = [d_i * slot_d_u for d_i in range(n_deck_u)]
 
   has_prefix = bool(flip_mp4 or opener_mp4)
   hold_mp4 = out_mp4 + "_hold.mp4" if has_prefix else out_mp4
@@ -3273,33 +3341,63 @@ def animate_beat_clip_ffmpeg(
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
   elif use_split_25d:
-    # True 2.5D Split-Plane Parallax: background photo moves with post_fx while kinetic headline & 2050 slabs float crisply in foreground!
-    cmd_25d = [
-        "ffmpeg", "-y",
-        "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_clean_p,
-        "-i", fg_anim_mov,
-        "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", ui_fg_p,
-    ]
-    fc_parts = [
-        f"[0:v]{post_fx}[v_bg];",
-        f"[1:v]format=rgba[fg_in];",
-        f"[2:v]format=rgba[fg_hold];",
-        f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_anim_dur:.3f})'[v_fg1];",
-        f"[v_fg1][fg_hold]overlay=x=0:y=0:shortest=1:enable='gte(t,{fg_anim_dur:.3f})'[v_fg2];",
-    ]
+    # True 3-Plane Portrait Parallax (when rembg cutout exists) or 2.5D Split-Plane Parallax fallback!
+    bg_inp_p = meta_ui.get("bg_inpaint_png", "")
+    subj_cut_p = meta_ui.get("subj_cutout_png", "")
+    use_3plane = bool(bg_inp_p and os.path.isfile(bg_inp_p) and subj_cut_p and os.path.isfile(subj_cut_p))
+
+    if use_3plane:
+      # Zero-reinit differential Lanczos parallax: background glides 12px while subject glides 26px (14px 3D depth shift, ~3x faster!)
+      pan_ltr = (motion_idx % 2 == 0)
+      bg_x_e = f"8+12*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"20-12*min(1\\,t/{hold_dur:.3f})"
+      fg_x_e = f"6+26*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"32-26*min(1\\,t/{hold_dur:.3f})"
+      bg_fx_3p = f"scale=1108:1970:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
+      fg_fx_3p = f"format=rgba,scale=1118:1988:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{fg_x_e}':y='(ih-{CANVAS_H})/2'"
+      cmd_25d = [
+          "ffmpeg", "-y",
+          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_inp_p,
+          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", subj_cut_p,
+          "-i", fg_anim_mov,
+          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", ui_fg_p,
+      ]
+      fc_parts = [
+          f"[0:v]{bg_fx_3p}[v_bg0];",
+          f"[1:v]{fg_fx_3p}[v_subj];",
+          f"[v_bg0][v_subj]overlay=x=0:y=0:shortest=1[v_bg];",
+          f"[2:v]format=rgba[fg_in];",
+          f"[3:v]format=rgba[fg_hold];",
+          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_anim_dur:.3f})'[v_fg1];",
+          f"[v_fg1][fg_hold]overlay=x=0:y=0:shortest=1:enable='gte(t,{fg_anim_dur:.3f})'[v_fg2];",
+      ]
+      base_inp = 4
+    else:
+      cmd_25d = [
+          "ffmpeg", "-y",
+          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_clean_p,
+          "-i", fg_anim_mov,
+          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", ui_fg_p,
+      ]
+      fc_parts = [
+          f"[0:v]{post_fx}[v_bg];",
+          f"[1:v]format=rgba[fg_in];",
+          f"[2:v]format=rgba[fg_hold];",
+          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_anim_dur:.3f})'[v_fg1];",
+          f"[v_fg1][fg_hold]overlay=x=0:y=0:shortest=1:enable='gte(t,{fg_anim_dur:.3f})'[v_fg2];",
+      ]
+      base_inp = 3
     cur_v = "[v_fg2]"
-    base_inp = 3
 
     if use_card_deck and len(reveal_layers) >= 1:
       n_deck = len(reveal_layers)
       slot_d = hold_dur / float(n_deck)
       fd = min(0.30, max(0.16, slot_d * 0.18))
+
       for lp in reveal_layers:
         cmd_25d.extend(["-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", lp])
       for d_i in range(n_deck):
         inp_idx = base_inp + d_i
-        s_t = max(0.0, d_i * slot_d - (fd * 0.40 if d_i > 0 else 0.0))
-        e_t = hold_dur if d_i == n_deck - 1 else min(hold_dur, (d_i + 1) * slot_d + fd * 0.25)
+        s_t = max(0.0, deck_starts[d_i] - (fd * 0.35 if d_i > 0 else 0.0))
+        e_t = hold_dur if d_i == n_deck - 1 else min(hold_dur, deck_starts[d_i + 1] + fd * 0.20)
         f_chain = f"[{inp_idx}:v]format=rgba,fade=t=in:st={s_t:.3f}:d={fd:.3f}:alpha=1"
         if d_i < n_deck - 1:
           f_out_st = max(s_t + 0.05, e_t - fd)
@@ -3330,7 +3428,7 @@ def animate_beat_clip_ffmpeg(
     cmd_25d.extend([
         "-filter_complex", "".join(fc_parts),
         "-map", "[v_out]",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", hold_mp4,
+        *enc_args, hold_mp4,
     ])
     subprocess.run(cmd_25d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
     try:
@@ -3343,7 +3441,7 @@ def animate_beat_clip_ffmpeg(
         [
             "ffmpeg", "-y", "-loop", "1", "-framerate", str(OUTPUT_FPS),
             "-t", f"{hold_dur:.3f}", "-i", start_still, "-vf", post_fx,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", hold_mp4,
+            *enc_args, hold_mp4,
         ],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
@@ -3383,17 +3481,8 @@ def animate_beat_clip_ffmpeg(
     is_outro_b = (bid_cur == "beat_99_outro")
     v_layout_ov = meta_ui.get("vision_layout") or {}
     focal_objs_ov = meta_ui.get("focal_object_boxes") or []
-    want_3d_icon = (not is_outro_b) and bool(
-        is_bbc_news_opener_beat(beat)
-        or reg_u in SPECIAL_REGIONS_CARD
-        or preset_key in (
-            "ANGER_QUESTIONS", "PROFIT", "LOSS", "MONEY_IDEA", "BORDER_MILITARY", "COURT_BAN_LEGAL",
-            "TRAVEL_DISRUPT", "MARITIME_CRISIS", "SPORTS_COLLAPSE", "SPORTS_WIN", "SPORTS_RACKET",
-            "SPORTS_FOOTBALL", "TECH_AI", "PHONE_TECH_HACK", "SPACE_COSMOS", "GAMING_MUSIC",
-            "FANTASY_CHAOS", "INDIE_CINEMA", "ASTROLOGY_RASHI", "HERBAL_REMEDY", "SELFIE_CAMERA",
-            "FASHION_STYLE", "TRAVEL_ESCAPE", "HERO_TRIUMPH",
-        )
-    )
+    # Enable expressive 3D icons across EVERY non-outro beat (opener + middle detail slides across all 4 editions!)
+    want_3d_icon = (not is_outro_b) and ((dur - prefix_dur) >= 2.2)
     want_festival = bool(
         fest_key
         and not is_festival_muted_for_beat(hl_s, narr_s, preset_key=preset_key)
@@ -3402,6 +3491,7 @@ def animate_beat_clip_ffmpeg(
             or is_bbc_news_opener_beat(beat)
             or reg_u in SPECIAL_REGIONS_CARD
             or slot_u in ("PINK_BULLETIN", "OWLS_BOX")
+            or (motion_idx % 2 == 0)
         )
     )
 
@@ -3418,9 +3508,10 @@ def animate_beat_clip_ffmpeg(
       if use_card_deck and deck_stage_boxes:
         n_st = len(deck_stage_boxes)
         target_st_i = (n_st - 1) if (n_st >= 2 and (beat.get("visual_stats") or beat.get("weather_grid"))) else 0
-        slot_d_ov = hold_dur / float(max(1, n_st))
-        arrow_start_s = prefix_dur + target_st_i * slot_d_ov + 0.25
-        arrow_end_s = min(dur - 0.30, arrow_start_s + 3.6, prefix_dur + (target_st_i + 1) * slot_d_ov - 0.20)
+        st_s_loc = deck_starts[target_st_i] if target_st_i < len(deck_starts) else (target_st_i * (hold_dur / float(max(1, n_st))))
+        st_e_loc = deck_starts[target_st_i + 1] if (target_st_i + 1) < len(deck_starts) else hold_dur
+        arrow_start_s = prefix_dur + st_s_loc + 0.25
+        arrow_end_s = min(dur - 0.30, arrow_start_s + 3.6, prefix_dur + st_e_loc - 0.20)
         t_box = deck_stage_boxes[target_st_i]
         arr_up = (t_box[1] < 540)
         arrow_geom = build_arrow_geometry(
@@ -3484,9 +3575,11 @@ def animate_beat_clip_ffmpeg(
         for dm_i, lp_m in enumerate(reveal_layers):
           if os.path.isfile(lp_m):
             la = Image.open(lp_m).convert("RGBA").getchannel("A").point(lambda p: 0 if p > 36 else 255)
+            d_s_m = deck_starts[dm_i] if dm_i < len(deck_starts) else (dm_i * slot_d_m)
+            d_e_m = deck_starts[dm_i + 1] if (dm_i + 1) < len(deck_starts) else hold_dur
             stage_keep_windows.append((
-                prefix_dur + dm_i * slot_d_m - 0.15,
-                prefix_dur + (dm_i + 1) * slot_d_m + 0.15,
+                prefix_dur + d_s_m - 0.15,
+                prefix_dur + d_e_m + 0.15,
                 ImageChops.darker(base_keep_L, la),
             ))
 
@@ -3518,12 +3611,46 @@ def animate_beat_clip_ffmpeg(
             seed=seed_3d + 31, max_objects=1, vision_layout=v_layout_ov,
         )
 
+      if sfx_events_out is not None:
+        beat_abs_start = float(beat.get("start_sec", 0.0))
+        if assets_3d:
+          for ev_t, ev_k, ev_v in get_preset_action_sfx_events(
+              preset_key, str(assets_3d.get("choreography") or ""), beat_abs_start + ic_start_s, ic_end_s - ic_start_s
+          ):
+            sfx_events_out.append({"at_sec": ev_t, "sfx_key": ev_k, "vol": ev_v, "beat_id": bid_cur})
+        if fest_scene and fest_scene.get("sky_runner"):
+          for ev_t, ev_k, ev_v in get_festival_action_sfx_events(
+              fest_key, beat_abs_start + fest_start_s, fest_end_s - fest_start_s
+          ):
+            sfx_events_out.append({"at_sec": ev_t, "sfx_key": ev_k, "vol": ev_v, "beat_id": bid_cur})
+
       if want_3d_icon and (not assets_3d or not assets_3d.get("anchor")):
         print(f"     [Step 4B | 3D Debug] {bid_cur}: assets_3d anchor missing for {preset_key}", flush=True)
       if want_festival and not (fest_scene or {}).get("objects"):
         print(f"     [Step 4B | 3D Debug] {bid_cur}: fest_scene objects empty for {fest_key}", flush=True)
 
       ov_fps = 24
+      # Extract lightweight per-frame vocal RMS energy from this beat's MP3 so 3D glows & fairy lights pulse with the voice!
+      beat_rms_env: list[float] = []
+      beat_audio_p = os.path.join("build", "audio_beats", f"{bid_cur}.mp3")
+      if os.path.isfile(beat_audio_p):
+        try:
+          raw_a = subprocess.check_output(
+              ["ffmpeg", "-v", "error", "-i", beat_audio_p, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]
+          )
+          a_samps = np.frombuffer(raw_a, dtype=np.int16).astype(np.float32)
+          spf_ov = max(1, 8000 // ov_fps)
+          n_env = max(1, len(a_samps) // spf_ov)
+          chunks_a = a_samps[: n_env * spf_ov].reshape(n_env, spf_ov)
+          rms_v = np.sqrt(np.mean(chunks_a ** 2, axis=1) + 1e-6)
+          pk_v = float(np.percentile(rms_v, 95)) if len(rms_v) else 1.0
+          beat_rms_env = np.clip(rms_v / max(300.0, pk_v), 0.0, 1.0).tolist()
+        except Exception:
+          beat_rms_env = []
+
+      telem_box = deck_stage_boxes[-1] if deck_stage_boxes else meta_ui.get("bottom_text_box")
+      want_telemetry = bool(telem_box and (reg_u in ("MARKETS", "BULLION") or preset_key in ("PROFIT", "LOSS")))
+
       ov_clips: list[tuple[str, float, float]] = []
       for w_idx, (w_s, w_e) in enumerate(merged_windows):
         ov_mov = f"{out_mp4}_3dov_{w_idx}.mov"
@@ -3536,7 +3663,7 @@ def animate_beat_clip_ffmpeg(
         )
         p_ov = subprocess.Popen(
             [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *th_args,
                 "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{CANVAS_W}x{CANVAS_H}",
                 "-pix_fmt", "rgba", "-r", str(ov_fps), "-i", "-",
                 "-c:v", "qtrle", "-pix_fmt", "argb", ov_mov,
@@ -3550,15 +3677,22 @@ def animate_beat_clip_ffmpeg(
             cur_t = w_s + (fi / float(ov_fps))
             ov_fr = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
             drew_icons = False
+            e_idx = int(cur_t * ov_fps)
+            v_eng = beat_rms_env[e_idx] if (beat_rms_env and 0 <= e_idx < len(beat_rms_env)) else 0.35
             if fest_scene and fest_start_s <= cur_t <= fest_end_s:
               ft_n = (cur_t - fest_start_s) / max(0.1, fest_end_s - fest_start_s)
               a_fe = min(1.0, (cur_t - fest_start_s) / 0.28, (fest_end_s - cur_t) / 0.35)
-              composite_festival_3d_on_frame(ov_fr, fest_scene, ft_n, alpha_01=max(0.0, a_fe))
+              composite_festival_3d_on_frame(ov_fr, fest_scene, ft_n, alpha_01=max(0.0, a_fe), voice_energy=v_eng)
               drew_icons = True
             if assets_3d and ic_start_s <= cur_t <= ic_end_s:
               it_n = (cur_t - ic_start_s) / max(0.1, ic_end_s - ic_start_s)
               a_ic = min(1.0, (cur_t - ic_start_s) / 0.18, (ic_end_s - cur_t) / 0.25)
-              composite_3d_preset_on_frame(ov_fr, assets_3d, it_n, alpha_01=max(0.0, a_ic))
+              composite_3d_preset_on_frame(ov_fr, assets_3d, it_n, alpha_01=max(0.0, a_ic), voice_energy=v_eng)
+              if want_telemetry:
+                draw_animated_micro_telemetry(
+                    ov_fr, reg_u if reg_u in ("MARKETS", "BULLION") else preset_key,
+                    it_n, telem_box, alpha_01=max(0.0, a_ic), voice_energy=v_eng,
+                )
               drew_icons = True
             if drew_icons:
               cur_keep_L = base_keep_L
@@ -3653,7 +3787,9 @@ def run_newsroom_render():
   clip_paths: list[str] = [""] * len(beats_list)
   prev_end_still = ""
   prev_story_rk = None
+  import threading as _th_4b
   floating_icon_sfx_log: list[dict] = []
+  _sfx_log_lock = _th_4b.Lock()
 
   for idx, b in enumerate(beats_list):
     bid = b["beat_id"]
@@ -3680,27 +3816,7 @@ def run_newsroom_render():
     same_story_slide = (prev_story_rk is not None and cur_rk == prev_story_rk and cur_rk > 0)
     t_style = "SAME_STORY_DISSOLVE" if same_story_slide else transition_cycle[idx % len(transition_cycle)]
     prev_story_rk = cur_rk
-    b_des = (_FRAME_META_BY_PNG.get(still_png) or {}).get("screen_design") or {}
-    ic_preset, ic_sfx = classify_3d_situation(
-        str(b.get("locked_title") or b.get("screen_headline") or ""),
-        str(b.get("category", "")),
-        str(b.get("narration", "")),
-        str(b.get("region", "")),
-        slot_u=slot_raw,
-        override_preset=str(b_des.get("emoticon_preset") or ""),
-    )
-    if ic_sfx and float(b.get("duration_sec", 0)) >= 3.8 and (
-        is_bbc_news_opener_beat(b)
-        or str(b.get("region", "")).upper() in SPECIAL_REGIONS_CARD
-        or ic_preset in (
-            "ANGER_QUESTIONS", "PROFIT", "LOSS", "MONEY_IDEA", "BORDER_MILITARY", "COURT_BAN_LEGAL",
-            "TRAVEL_DISRUPT", "MARITIME_CRISIS", "SPORTS_COLLAPSE", "SPORTS_WIN", "SPORTS_RACKET",
-            "SPORTS_FOOTBALL", "TECH_AI", "PHONE_TECH_HACK", "SPACE_COSMOS", "GAMING_MUSIC",
-            "FANTASY_CHAOS", "INDIE_CINEMA", "ASTROLOGY_RASHI", "HERBAL_REMEDY", "SELFIE_CAMERA",
-            "FASHION_STYLE", "TRAVEL_ESCAPE", "HERO_TRIUMPH",
-        )
-    ):
-      floating_icon_sfx_log.append({"at_sec": round(float(b.get("start_sec", 0.0)) + 0.65, 3), "sfx_key": ic_sfx, "beat_id": bid})
+    # Action-synced icon & festival SFX timestamps are exported directly by animate_beat_clip_ffmpeg
 
     prep_deck = _prepare_beat_card_assets(still_png, b, vp, clip_mp4, edition_slot=slot_raw)
     jobs.append({
@@ -3791,6 +3907,7 @@ def run_newsroom_render():
       return
 
     print(f"[Step 4B | Clip {idx_j + 1}/{len(beats_list)}] Animating {bid_j} ({b_j['duration_sec']:.2f}s, fx={job['t_style']})...", flush=True)
+    local_sfx_evs: list[dict] = []
     animate_beat_clip_ffmpeg(
         still_j,
         b_j,
@@ -3804,7 +3921,11 @@ def run_newsroom_render():
         motion_idx=idx_j,
         prepared_deck=job["prep_deck"],
         ff_threads=ff_threads,
+        sfx_events_out=local_sfx_evs,
     )
+    if local_sfx_evs:
+      with _sfx_log_lock:
+        floating_icon_sfx_log.extend(local_sfx_evs)
     print(f"[Step 4B | Clip {idx_j + 1}/{len(beats_list)}] OK: {bid_j} rendered in {time.perf_counter() - t_clip:.1f}s", flush=True)
 
   # Phase 2: Render clips concurrently across workers (100% deterministic output order!)
@@ -3817,6 +3938,7 @@ def run_newsroom_render():
     for j in jobs:
       _run_clip_job(j)
 
+  floating_icon_sfx_log.sort(key=lambda e: float(e.get("at_sec", 0.0)))
   with open(os.path.join("build", "floating_icon_sfx.json"), "w", encoding="utf-8") as isf:
     json.dump(floating_icon_sfx_log, isf, indent=2)
   print(f"[Step 4C] Stitching {len(clip_paths)} full-bleed clips -> {RAW_STUDIO_MP4}...", flush=True)

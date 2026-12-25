@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T04:39:28.910552+00:00",
+  "updated_at": "2026-12-25T09:10:39.840712+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -245,9 +245,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
       "correction_rule": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-21_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
       "status": "ACTIVE"
     },
     {
@@ -446,6 +446,61 @@
       "hit_count": 1,
       "first_seen": "2026-12-25_MORNING",
       "last_seen": "2026-12-25_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L041",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_03_1: Kolkata's Gondhoraj lebu serves as the perfect 1.5x home swap",
+      "correction_rule": "Change '1.5x home swap' to 'ideal home swap' in beat_03_1 card_takeaways.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L042",
+      "scope": "ALL",
+      "pillar": "PR_LEGAL_SAFETY",
+      "mistake_seen": "beat_99_outro: Vote in our daily stories",
+      "correction_rule": "Replace 'Vote in our daily stories' in beat_99_outro card_takeaways with 'Join our daily weekend stories'.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L043",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_03_2: Follow The AI Newsroom, we have more.",
+      "correction_rule": "Remove the duplicate 'Follow The AI Newsroom, we have more.' line from beat_03_2 turn 5.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L044",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always check card takeaways for prompt-injected multipliers or engagement bait to protect card neutrality.",
+      "correction_rule": "Always check card takeaways for prompt-injected multipliers or engagement bait to protect card neutrality.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L045",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure lifestyle utility segments always provide concrete, actionable recipes and home fitness steps.",
+      "correction_rule": "Ensure lifestyle utility segments always provide concrete, actionable recipes and home fitness steps.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_PINK_BULLETIN",
+      "last_seen": "2026-12-25_PINK_BULLETIN",
       "status": "ACTIVE"
     }
   ]

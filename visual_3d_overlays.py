@@ -35,6 +35,198 @@ except Exception:
   YOLO = None
   YOLO_AVAILABLE = False
 
+try:
+  from opensimplex import OpenSimplex
+  OPENSIMPLEX_AVAILABLE = True
+except Exception:
+  OpenSimplex = None
+  OPENSIMPLEX_AVAILABLE = False
+
+try:
+  import pymunk
+  PYMUNK_AVAILABLE = True
+except Exception:
+  pymunk = None
+  PYMUNK_AVAILABLE = False
+
+try:
+  from rembg import new_session as rembg_new_session, remove as rembg_remove
+  REMBG_AVAILABLE = True
+except Exception:
+  rembg_new_session = None
+  rembg_remove = None
+  REMBG_AVAILABLE = False
+
+_SIMPLEX_CACHE: dict[int, object] = {}
+_REMBG_SESSION = None
+_REMBG_INIT_DONE = False
+_REMBG_LOCK = threading.Lock()
+
+
+def organic_noise_1d(seed: int, x: float) -> float:
+  """Smooth organic Simplex noise in [-1.0, 1.0] (falls back cleanly to multi-harmonic sine if opensimplex absent)."""
+  s_int = int(seed) & 0xFFFF
+  if OPENSIMPLEX_AVAILABLE and OpenSimplex is not None:
+    gen = _SIMPLEX_CACHE.get(s_int)
+    if gen is None:
+      gen = OpenSimplex(seed=s_int)
+      if len(_SIMPLEX_CACHE) < 128:
+        _SIMPLEX_CACHE[s_int] = gen
+    return float(gen.noise2(float(x), 0.37))
+  return 0.62 * math.sin(x * 1.15 + s_int * 0.13) + 0.38 * math.cos(x * 2.41 + s_int * 0.29)
+
+
+def _simulate_pymunk_cliff_fall(
+    start_x: float,
+    start_y: float,
+    t_dir: int,
+    floor_y: float,
+    n_samples: int = 36,
+) -> list[tuple[float, float, float]]:
+  """Pre-computes a real 2D rigid-body tumble & floor bounce using pymunk (<1ms); returns [(x, y, deg), ...]."""
+  if not PYMUNK_AVAILABLE or pymunk is None:
+    return []
+  try:
+    space = pymunk.Space()
+    space.gravity = (0.0, 1650.0)
+    floor = pymunk.Segment(space.static_body, (-200.0, floor_y), (CANVAS_W + 200.0, floor_y), 4.0)
+    floor.elasticity = 0.52
+    floor.friction = 0.45
+    space.add(floor)
+
+    mass, radius = 1.0, 56.0
+    body = pymunk.Body(mass, pymunk.moment_for_circle(mass, 0, radius))
+    body.position = (float(start_x), float(start_y))
+    body.velocity = (float(t_dir * 230.0), -85.0)
+    body.angular_velocity = float(t_dir * 7.5)
+    shape = pymunk.Circle(body, radius)
+    shape.elasticity = 0.56
+    shape.friction = 0.35
+    space.add(body, shape)
+
+    pts: list[tuple[float, float, float]] = []
+    dt = 1.15 / float(max(1, n_samples))
+    for _ in range(n_samples):
+      pts.append((float(body.position.x), float(body.position.y), float(math.degrees(body.angle))))
+      space.step(dt)
+    return pts
+  except Exception:
+    return []
+
+
+_MATTE_MEM_CACHE: dict[str, "np.ndarray"] = {}
+
+
+def extract_subject_parallax_layers(
+    bg_clean_rgb: Image.Image,
+    face_boxes: list[tuple[int, int, int, int]],
+    out_bg_inpaint_png: str,
+    out_fg_cutout_png: str,
+    cache_key: str = "",
+) -> tuple[bool, str, str]:
+  """
+  Splits portrait frames into an inpainted background + crisp foreground cutout for halo-free 3-plane parallax.
+  Caches the ONNX alpha matte per unique source artwork so multi-slide stories run rembg ONLY ONCE (~3x faster).
+  """
+  global _REMBG_SESSION, _REMBG_INIT_DONE
+  if not (REMBG_AVAILABLE and CV2_AVAILABLE and face_boxes and rembg_remove is not None):
+    return False, "", ""
+  if os.path.isfile(out_bg_inpaint_png) and os.path.isfile(out_fg_cutout_png):
+    return True, out_bg_inpaint_png, out_fg_cutout_png
+
+  with _REMBG_LOCK:
+    if not _REMBG_INIT_DONE:
+      _REMBG_INIT_DONE = True
+      if rembg_new_session is not None:
+        for m_name in ("isnet-general-use", "u2netp"):
+          try:
+            _REMBG_SESSION = rembg_new_session(m_name)
+            print(f"     [Step 4 | 3-Plane Parallax] Loaded rembg model '{m_name}'.", flush=True)
+            break
+          except Exception:
+            continue
+
+  try:
+    w, h = bg_clean_rgb.size
+    mw, mh = 384, 682  # ~2x faster CPU ONNX matting than 540x960 with identical feathered shoulder/hair edges
+    small_rgb = bg_clean_rgb.resize((mw, mh), Image.Resampling.BILINEAR)
+    alpha_small = _MATTE_MEM_CACHE.get(cache_key) if cache_key else None
+
+    if alpha_small is None:
+      cut_small = rembg_remove(small_rgb, session=_REMBG_SESSION) if _REMBG_SESSION is not None else rembg_remove(small_rgb)
+      if cut_small.mode != "RGBA":
+        cut_small = cut_small.convert("RGBA")
+      alpha_small = np.asarray(cut_small.getchannel("A"), dtype=np.uint8)
+      if cache_key:
+        _MATTE_MEM_CACHE[cache_key] = alpha_small
+
+    fg_ratio = float(np.mean(alpha_small > 128))
+    if not (0.10 <= fg_ratio <= 0.76):
+      return False, "", ""
+
+    alpha_full = cv2.resize(alpha_small, (w, h), interpolation=cv2.INTER_LINEAR)
+    alpha_full = cv2.GaussianBlur(alpha_full, (3, 3), 0.7)
+
+    fg_rgba = bg_clean_rgb.convert("RGBA")
+    fg_rgba.putalpha(Image.fromarray(alpha_full))
+    fg_rgba.save(out_fg_cutout_png)
+
+    bg_bgr_sm = cv2.cvtColor(np.asarray(small_rgb, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+    mask_dil = cv2.dilate((alpha_small > 72).astype(np.uint8) * 255, np.ones((15, 15), np.uint8), iterations=1)
+    inp_sm = cv2.inpaint(bg_bgr_sm, mask_dil, 6, cv2.INPAINT_TELEA)
+    inp_sm = cv2.GaussianBlur(inp_sm, (5, 5), 0.9)
+    inp_full = cv2.cvtColor(cv2.resize(inp_sm, (w, h), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
+    blend_m = cv2.GaussianBlur(cv2.resize(mask_dil, (w, h), interpolation=cv2.INTER_LINEAR), (21, 21), 0) / 255.0
+    bg_orig_np = np.asarray(bg_clean_rgb, dtype=np.float32)
+    bg_clean_out = np.clip(
+        bg_orig_np * (1.0 - blend_m[:, :, None]) + inp_full.astype(np.float32) * blend_m[:, :, None], 0, 255
+    ).astype(np.uint8)
+    Image.fromarray(bg_clean_out).save(out_bg_inpaint_png)
+    return True, out_bg_inpaint_png, out_fg_cutout_png
+  except Exception:
+    return False, "", ""
+
+
+def draw_animated_micro_telemetry(
+    frame_rgba: Image.Image,
+    kind: str,
+    t_norm: float,
+    anchor_box: tuple[int, int, int, int],
+    alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
+) -> None:
+  """Draws sleek 24fps audio-reactive micro-telemetry (live market sparkline / radial OTT glow) along active data cards."""
+  if alpha_01 <= 0.04 or not anchor_box:
+    return
+  x1, y1, x2, y2 = anchor_box
+  k_u = str(kind or "").upper()
+  if k_u in ("MARKETS", "BULLION", "PROFIT", "LOSS"):
+    w_s, h_s = min(220, max(120, (x2 - x1) // 3)), 46
+    ox, oy = min(CANVAS_W - w_s - 56, x2 - w_s - 12), max(220, y1 - h_s - 8)
+    col = (255, 78, 108) if k_u == "LOSS" else ((255, 214, 68) if k_u == "BULLION" else (64, 245, 152))
+    tile = Image.new("RGBA", (w_s, h_s), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tile)
+    td.rounded_rectangle([0, 0, w_s - 1, h_s - 1], radius=12, fill=(10, 18, 34, int(155 * alpha_01)), outline=(*col, int(140 * alpha_01)), width=1)
+    n_pts = 18
+    draw_n = max(2, int(round(n_pts * min(1.0, t_norm / 0.55))))
+    pts = []
+    for i in range(draw_n):
+      u = i / float(n_pts - 1)
+      trend = (0.75 - 0.55 * u) if k_u == "LOSS" else (0.72 - 0.45 * u)
+      if k_u == "LOSS":
+        trend = 0.25 + 0.55 * u
+      n_jit = 0.14 * organic_noise_1d(901 if k_u == "LOSS" else 707, u * 5.2 + t_norm * 1.4)
+      px = 12 + int((w_s - 24) * u)
+      py = max(8, min(h_s - 8, int(h_s * (trend + n_jit))))
+      pts.append((px, py))
+    if len(pts) >= 2:
+      td.line(pts, fill=(*col, int(235 * alpha_01)), width=3, joint="curve")
+      lx, ly = pts[-1]
+      pr = 4 + int(3 * voice_energy)
+      td.ellipse([lx - pr - 2, ly - pr - 2, lx + pr + 2, ly + pr + 2], fill=(*col, int(110 * alpha_01)))
+      td.ellipse([lx - 3, ly - 3, lx + 3, ly + 3], fill=(255, 255, 248, int(245 * alpha_01)))
+    _paste_with_alpha(frame_rgba, tile, ox, oy, 1.0)
+
 CANVAS_W = 1080
 CANVAS_H = 1920
 
@@ -508,6 +700,25 @@ def get_protected_boxes(
         focal_objs.append(px)
     focal_objs = _merge_overlapping_boxes(focal_objs, iou_thresh=0.45)[:6]
   return all_faces, focal_objs
+
+
+def expand_portrait_subject_boxes(
+    face_boxes: list[tuple[int, int, int, int]],
+    canvas_w: int = CANVAS_W,
+    canvas_h: int = CANVAS_H,
+) -> list[tuple[int, int, int, int]]:
+  """Protects the upper-torso portrait zone directly below each face so 3D icons frame the subject without covering her."""
+  protected: list[tuple[int, int, int, int]] = []
+  for (fx1, fy1, fx2, fy2) in (face_boxes or []):
+    fw = max(40, fx2 - fx1)
+    fh = max(40, fy2 - fy1)
+    tx1 = max(0, int(fx1 - fw * 0.42))
+    ty1 = max(0, int(fy2 - fh * 0.08))
+    tx2 = min(canvas_w, int(fx2 + fw * 0.42))
+    ty2 = min(canvas_h, int(fy2 + fh * 1.85))
+    if tx2 > tx1 + 20 and ty2 > ty1 + 20:
+      protected.append((tx1, ty1, tx2, ty2))
+  return protected
 
 
 def _edge_complexity_map(img_rgb: Image.Image, sw: int = 135, sh: int = 240) -> np.ndarray:
@@ -1378,7 +1589,8 @@ def find_safe_icon_spots(
 
   pad_block = 2 if relax_props else 4
   pad_pick = 6 if relax_props else 8
-  extra_blocks = [] if relax_props else v_objs
+  torso_blocks = [] if relax_props else expand_portrait_subject_boxes(all_faces, canvas_w, canvas_h)
+  extra_blocks = [] if relax_props else (v_objs + torso_blocks)
 
   hard_blocks = list(forbidden_boxes) + all_faces + extra_blocks + [
       (0, 0, canvas_w, 240),
@@ -1553,7 +1765,28 @@ def build_preset_3d_assets(
   else:
     sprites, cw, ch, choreo = [fetch_fluent_3d_icon("warning", 180), fetch_fluent_3d_icon("excl_red", 160), fetch_fluent_3d_icon("face_shocked", 150)], 296, 224, "STROBE_BEACON"
 
-  if motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
+  # Upgrade core storytelling presets to full-screen narrative paths (steps, cliff drop, full-width streaks & smashes!)
+  fullscreen_map = {
+      "PROFIT": "MONEY_STEPS",
+      "MONEY_IDEA": "MONEY_STEPS",
+      "BULLION_GOLD": "MONEY_STEPS",
+      "LOSS": "CLIFF_DROP_LOSS",
+      "SPORTS_COLLAPSE": "CLIFF_DROP_LOSS",
+      "TRAVEL_DISRUPT": "FULLSCREEN_STREAK",
+      "TRAVEL_ESCAPE": "FULLSCREEN_STREAK",
+      "SPACE_COSMOS": "FULLSCREEN_STREAK",
+      "MARITIME_CRISIS": "FULLSCREEN_STREAK",
+      "SPORTS_WIN": "FULLSCREEN_SMASH_ARC",
+      "SPORTS_RACKET": "FULLSCREEN_SMASH_ARC",
+      "SPORTS_FOOTBALL": "FULLSCREEN_SMASH_ARC",
+      "HERO_TRIUMPH": "FULLSCREEN_SMASH_ARC",
+      "WEATHER_COLD": "FULLSCREEN_WEATHER_SWEEP",
+      "WEATHER_RAIN": "FULLSCREEN_WEATHER_SWEEP",
+      "WEATHER_HOT": "FULLSCREEN_WEATHER_SWEEP",
+  }
+  if key in fullscreen_map:
+    choreo = fullscreen_map[key]
+  elif motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
     choreo = str(motion_override).upper()
 
   spots = find_safe_icon_spots(
@@ -1565,8 +1798,116 @@ def build_preset_3d_assets(
         bg_rgb, face_boxes or [], icon_w=cw, icon_h=ch, count=1, seed=seed + 19,
         face_boxes=face_boxes, vision_layout=vision_layout, relax_props=True,
     )
-  anchor = spots[0] if spots else (36, 1080)
-  return {"preset": key, "kinetic": kin, "choreography": choreo, "sprites": sprites, "anchor": anchor, "w": cw, "h": ch}
+  anchor = spots[0] if spots else (36, 1060)
+  all_faces_use = list(face_boxes or [])
+  corridor_y = _pick_open_sky_corridor_y(all_faces_use, forbidden_boxes, band_h=175)
+  # Pick left-to-right or right-to-left based on where faces sit so steps/cliffs frame the open side cleanly
+  face_mean_x = (sum((fb[0] + fb[2]) * 0.5 for fb in all_faces_use) / len(all_faces_use)) if all_faces_use else (CANVAS_W * 0.5)
+  travel_dir = 1 if (face_mean_x >= CANVAS_W * 0.52 or (abs(face_mean_x - CANVAS_W * 0.5) < 60 and seed % 2 == 0)) else -1
+  cliff_phys: list[tuple[float, float, float]] = []
+  if choreo == "CLIFF_DROP_LOSS":
+    cy_init = max(460, min(720, corridor_y + 150))
+    edge_init = 560 if travel_dir > 0 else 460
+    cliff_phys = _simulate_pymunk_cliff_fall(edge_init, cy_init, travel_dir, floor_y=1215.0, n_samples=40)
+
+  return {
+      "preset": key,
+      "kinetic": kin,
+      "choreography": choreo,
+      "sprites": sprites,
+      "anchor": anchor,
+      "w": cw,
+      "h": ch,
+      "corridor_y": corridor_y,
+      "travel_dir": travel_dir,
+      "seed": seed,
+      "cliff_physics_path": cliff_phys,
+  }
+
+
+def get_preset_action_sfx_events(
+    preset_key: str,
+    choreography: str,
+    start_sec: float,
+    duration_sec: float,
+) -> list[tuple[float, str, float]]:
+  """Returns exact [(abs_sec, sfx_key, vol)] cues timed to full-screen icon actions (step hops, cliff fall, smash, streak)."""
+  ch = str(choreography or "").upper()
+  pk = str(preset_key or "").upper()
+  dur = max(0.8, float(duration_sec))
+  if pk == "TRAGEDY_SOLEMN":
+    return [(round(start_sec + 0.15, 3), "heartbeat", 0.22)]
+  if ch == "MONEY_STEPS":
+    return [
+        (round(start_sec + dur * 0.14, 3), "coin", 0.28),
+        (round(start_sec + dur * 0.36, 3), "coin", 0.30),
+        (round(start_sec + dur * 0.58, 3), "coin", 0.32),
+        (round(start_sec + dur * 0.78, 3), "sparkle", 0.30),
+    ]
+  if ch == "CLIFF_DROP_LOSS":
+    return [
+        (round(start_sec + dur * 0.42, 3), "clock", 0.26),
+        (round(start_sec + dur * 0.72, 3), "thud", 0.36),
+        (round(start_sec + dur * 0.78, 3), "alert", 0.28),
+    ]
+  if ch == "FULLSCREEN_STREAK":
+    if pk == "TRAVEL_DISRUPT":
+      return [
+          (round(start_sec + dur * 0.12, 3), "whoosh", 0.30),
+          (round(start_sec + dur * 0.48, 3), "screech", 0.34),
+          (round(start_sec + dur * 0.54, 3), "slam", 0.32),
+      ]
+    return [
+        (round(start_sec + dur * 0.12, 3), "whoosh", 0.30),
+        (round(start_sec + dur * 0.68, 3), "sparkle", 0.28),
+    ]
+  if ch == "FULLSCREEN_SMASH_ARC":
+    return [
+        (round(start_sec + dur * 0.12, 3), "whoosh", 0.30),
+        (round(start_sec + dur * 0.66, 3), "impact", 0.34),
+        (round(start_sec + dur * 0.74, 3), "cheer", 0.30),
+    ]
+  if ch == "FULLSCREEN_WEATHER_SWEEP":
+    w_key = "rain" if pk == "WEATHER_RAIN" else "wind"
+    return [(round(start_sec + dur * 0.18, 3), w_key, 0.24)]
+  if ch == "STAMP_SLAM_SHOCKWAVE":
+    return [(round(start_sec + dur * 0.28, 3), "slam", 0.34)]
+  if ch == "SHUTTER_FLASH_BURST":
+    return [(round(start_sec + dur * 0.22, 3), "sparkle", 0.30)]
+  if ch in ("PORTAL_SWIRL", "ZODIAC_ORBIT"):
+    return [(round(start_sec + dur * 0.20, 3), "bells" if pk == "ASTROLOGY_RASHI" else "sparkle", 0.28)]
+  if ch == "RISING_STEAM_WISPS":
+    return [(round(start_sec + dur * 0.20, 3), "cooking" if pk == "FOOD_CULINARY" else "heartwarm", 0.28)]
+  if ch == "FURY_SCATTER":
+    return [(round(start_sec + dur * 0.14, 3), "gasp", 0.30), (round(start_sec + dur * 0.48, 3), "slam", 0.28)]
+  return [(round(start_sec + dur * 0.18, 3), "interface" if pk in ("TECH_AI", "PHONE_TECH_HACK") else "whoosh", 0.26)]
+
+
+def get_festival_action_sfx_events(
+    festival_key: str,
+    start_sec: float,
+    duration_sec: float,
+) -> list[tuple[float, str, float]]:
+  """Returns exact [(abs_sec, sfx_key, vol)] cues synced to running reindeer/sleigh, rockets, kites & festive sweeps."""
+  fk = str(festival_key or "").upper()
+  dur = max(1.0, float(duration_sec))
+  if fk == "CHRISTMAS":
+    return [
+        (round(start_sec + dur * 0.16, 3), "bells", 0.30),
+        (round(start_sec + dur * 0.56, 3), "bells", 0.28),
+    ]
+  if fk in ("DIWALI", "NEW_YEAR"):
+    return [
+        (round(start_sec + dur * 0.16, 3), "whoosh", 0.28),
+        (round(start_sec + dur * 0.72, 3), "sparkle", 0.32),
+    ]
+  if fk in ("DURGA_PUJA", "SARASWATI_PUJA"):
+    return [(round(start_sec + dur * 0.22, 3), "bells", 0.28)]
+  if fk == "MAKAR_SANKRANTI":
+    return [(round(start_sec + dur * 0.20, 3), "wind", 0.24)]
+  if fk:
+    return [(round(start_sec + dur * 0.22, 3), "chime", 0.26)]
+  return []
 
 
 def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, alpha_scale: float = 1.0) -> None:
@@ -1765,6 +2106,7 @@ def composite_3d_preset_on_frame(
     assets: dict,
     t_norm: float,
     alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
 ) -> None:
   """12 Dynamic 24fps Kinetic 3D Physics Choreographies (strictly behind text & face-safe)."""
   if not assets or alpha_01 <= 0.02:
@@ -1806,9 +2148,200 @@ def composite_3d_preset_on_frame(
   if not anchor or not sprites:
     return
   ax, ay = anchor
+  corr_y = int(assets.get("corridor_y", 260))
+  t_dir = int(assets.get("travel_dir", 1))
   beat_phase = t_c * 3.0
   sx_e, sy_e = _spring_squash_scale(t_c)
-  _draw_cluster_neon_backlight(frame_rgba, ax + assets.get("w", 280) // 2, ay + assets.get("h", 220) // 2, t_c, key, alpha_01)
+
+  # --- FULL-SCREEN NARRATIVE CHOREOGRAPHIES (COVERING THE ENTIRE 1080x1920 STAGE!) ---
+  if choreo == "MONEY_STEPS" and len(sprites) >= 3:
+    # Money/Gold hopping up 4 glowing translucent staircase steps across the full screen width!
+    hero_sp = sprites[0]
+    side_face = sprites[3] if len(sprites) >= 4 else sprites[-1]
+    peak_sp = sprites[4] if len(sprites) >= 5 else sprites[1]
+    base_y = max(760, min(1190, ay + 140))
+    step_pts = [
+        (95, base_y),
+        (320, base_y - 115),
+        (555, base_y - 230),
+        (775, base_y - 345),
+    ]
+    if t_dir < 0:
+      step_pts = [(CANVAS_W - 140 - x, y) for (x, y) in step_pts]
+
+    step_col = (64, 245, 152) if key == "PROFIT" else (255, 214, 68)
+    st_draw = ImageDraw.Draw(frame_rgba, "RGBA")
+    for si, (sx_p, sy_p) in enumerate(step_pts):
+      step_vis = max(0.0, min(1.0, (t_c - si * 0.08) / 0.14))
+      if step_vis > 0.02:
+        sa = int(175 * step_vis * alpha_01)
+        st_draw.rounded_rectangle([sx_p - 28, sy_p + 84, sx_p + 132, sy_p + 104], radius=10, fill=(10, 20, 38, int(sa * 0.85)), outline=(*step_col, sa), width=3)
+        st_draw.line([(sx_p - 18, sy_p + 86), (sx_p + 122, sy_p + 86)], fill=(255, 255, 245, int(sa * 0.9)), width=2)
+
+    # Hop from step 0 -> 1 -> 2 -> 3 with parabolic arc & squash-and-stretch on each step
+    hop_u = min(3.0, t_c * 3.85)
+    seg_i = min(2, int(hop_u))
+    loc_f = hop_u - seg_i
+    p_a, p_b = step_pts[seg_i], step_pts[seg_i + 1]
+    arc_h = 4.0 * loc_f * (1.0 - loc_f)
+    cx_h = int(p_a[0] + (p_b[0] - p_a[0]) * loc_f)
+    cy_h = int(p_a[1] + (p_b[1] - p_a[1]) * loc_f - 130 * arc_h)
+    sq_x = sx_e * (1.16 if (loc_f < 0.12 or loc_f > 0.88) else (0.92 if 0.35 < loc_f < 0.65 else 1.0))
+    sq_y = sy_e * (0.86 if (loc_f < 0.12 or loc_f > 0.88) else (1.12 if 0.35 < loc_f < 0.65 else 1.0))
+    if loc_f < 0.18:
+      _draw_ring_burst(frame_rgba, p_a[0] + 55, p_a[1] + 88, loc_f / 0.18, step_col, 95, alpha_01)
+    # Ghost trail behind jumping coin
+    if arc_h > 0.25:
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, 0.88, 0.88, 12.0 * t_dir), int(cx_h - 24 * t_dir), cy_h + 22, alpha_01 * 0.28)
+    _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sq_x, sq_y, 24.0 * math.sin(loc_f * math.pi) * t_dir), cx_h - 14, cy_h - 24, alpha_01)
+    if t_c >= 0.68:
+      pk_x, pk_y = step_pts[-1]
+      _draw_sparkle_particles(frame_rgba, pk_x + 60, pk_y + 10, t_c, step_col, 9, alpha_01)
+      pk_pop = min(1.0, (t_c - 0.68) / 0.18)
+      _paste_with_alpha(frame_rgba, _transform_sprite(peak_sp, pk_pop * 1.06, pk_pop * 1.06, 10.0 * math.sin(t_c * 14.0)), pk_x + 28, pk_y - 98, alpha_01 * pk_pop)
+    _paste_with_alpha(frame_rgba, _transform_sprite(side_face, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), step_pts[0][0] - 12, step_pts[0][1] - 48, alpha_01 * 0.95)
+    return
+
+  if choreo == "CLIFF_DROP_LOSS" and len(sprites) >= 2:
+    # Red coins / loss icon walks to a glowing crimson cliff edge, wobbles, and plunges down the screen!
+    hero_sp = sprites[0]
+    face_sp = sprites[3] if len(sprites) >= 4 else sprites[-1]
+    chart_sp = sprites[4] if len(sprites) >= 5 else (sprites[1] if len(sprites) > 1 else hero_sp)
+    cliff_y = max(460, min(720, corr_y + 150))
+    ledge_x1, ledge_x2 = (44, 560) if t_dir > 0 else (460, 960)
+    edge_x = ledge_x2 if t_dir > 0 else ledge_x1
+    st_draw = ImageDraw.Draw(frame_rgba, "RGBA")
+    la = int(185 * alpha_01)
+    st_draw.rounded_rectangle([ledge_x1, cliff_y + 92, ledge_x2, cliff_y + 114], radius=10, fill=(58, 12, 22, la), outline=(255, 68, 96, la), width=3)
+    st_draw.line([(edge_x, cliff_y + 112), (edge_x, min(1280, cliff_y + 390))], fill=(255, 68, 96, int(la * 0.45)), width=3)
+
+    if t_c < 0.40:
+      # Marching toward cliff edge
+      wp = t_c / 0.40
+      mx = int((ledge_x1 + 30) + (edge_x - ledge_x1 - 75) * wp) if t_dir > 0 else int((ledge_x2 - 90) - (ledge_x2 - edge_x - 45) * wp)
+      bob = abs(math.sin(wp * 4.0 * math.pi))
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e, sy_e, 14.0 * math.sin(wp * 8.0 * math.pi)), mx, cliff_y - int(22 * bob), alpha_01)
+    elif t_c < 0.56:
+      # Dramatic teeter / wobble right at the cliff precipice!
+      wb = (t_c - 0.40) / 0.16
+      shk = int(12 * math.sin(wb * 34.0))
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e, sy_e, 32.0 * math.sin(wb * 20.0) * t_dir), edge_x - 36 + shk, cliff_y - 4, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.06, sy_e * 1.06, -12.0 * math.sin(wb * 18.0)), edge_x - 160 * t_dir, cliff_y - 92, alpha_01)
+    else:
+      # Real pymunk 2D rigid-body tumble & floor bounce (falls back cleanly to parabolic gravity if pymunk absent)
+      fp = min(1.0, (t_c - 0.56) / 0.44)
+      phys_pts = assets.get("cliff_physics_path") or []
+      if phys_pts:
+        p_idx = min(len(phys_pts) - 1, int(fp * (len(phys_pts) - 1)))
+        fx, fy, fang = int(phys_pts[p_idx][0]), min(1215, int(phys_pts[p_idx][1])), -float(phys_pts[p_idx][2])
+      else:
+        fp_g = min(1.0, fp / 0.78)
+        fx, fy, fang = int(edge_x + t_dir * (95 * fp_g)), min(1210, int(cliff_y + 520 * (fp_g ** 2))), -165.0 * fp_g * t_dir
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e * 0.96, sy_e * 1.08, fang), fx - 42, fy - 42, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(chart_sp, sx_e, sy_e, -24.0 * fp * t_dir), edge_x - 135 * t_dir, cliff_y - 68, alpha_01 * 0.92)
+      if fp >= 0.58:
+        _draw_ring_burst(frame_rgba, fx + 20, min(1240, fy + 40), (fp - 0.58) / 0.42, (255, 58, 86), 145, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.08, sy_e * 1.08, 12.0 * math.sin(t_c * 44.0)), fx - 125 * t_dir, min(1150, fy - 65), alpha_01)
+    return
+
+  if choreo == "FULLSCREEN_STREAK" and len(sprites) >= 2:
+    # Plane / Train / Rocket / Ship streaks all the way across the open horizontal corridor!
+    lead_sp, mid_sp = sprites[0], sprites[1]
+    face_sp = sprites[2] if len(sprites) >= 3 else None
+    if t_dir < 0 and key in ("TRAVEL_DISRUPT", "TRAVEL_ESCAPE", "MARITIME_CRISIS"):
+      lead_sp = lead_sp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if key == "TRAVEL_DISRUPT":
+      # Flies across to mid-screen barrier, slams into red 🚫 and recoils!
+      if t_c < 0.48:
+        p1 = t_c / 0.48
+        lx = int(-120 + 540 * p1) if t_dir > 0 else int(1040 - 540 * p1)
+        ly = corr_y + int(18 * math.sin(p1 * 4.0 * math.pi))
+        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -6.0 * t_dir), lx, ly, alpha_01)
+      else:
+        p2 = (t_c - 0.48) / 0.52
+        rec = math.sin(min(1.0, p2 * 2.2) * math.pi)
+        lx = int(420 - t_dir * 130 * rec) if t_dir > 0 else int(500 + t_dir * 130 * rec)
+        ly = corr_y + int(45 * (p2 ** 1.5))
+        _draw_ring_burst(frame_rgba, 520, corr_y + 72, p2, (255, 58, 78), 145, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -28.0 * rec * t_dir), lx, ly, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, sx_e * (1.0 + 0.16 * abs(math.sin(t_c * 14.0))), sy_e * (1.0 + 0.16 * abs(math.sin(t_c * 14.0))), 0.0), 475, corr_y - 6, alpha_01)
+      if face_sp is not None:
+        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 8.0 * math.sin(t_c * 16.0)), ax, ay, alpha_01 * 0.92)
+    else:
+      # Clean edge-to-edge streak with luminous stardust trail + companion planet/destination
+      lx = int(-130 + 1140 * t_c) if t_dir > 0 else int(1020 - 1140 * t_c)
+      ly = corr_y + int(42 * math.sin(t_c * 2.0 * math.pi)) - (int(110 * t_c) if key == "SPACE_COSMOS" else 0)
+      ly = max(210, min(1180, ly))
+      _draw_sparkle_particles(frame_rgba, lx - t_dir * 45, ly + 72, t_c, (96, 226, 255), 8, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, 0.88, 0.88, -14.0 * t_dir), lx - t_dir * 34, ly + 10, alpha_01 * 0.28)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -14.0 * t_dir + 8.0 * math.sin(t_c * 14.0)), lx, ly, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, sx_e, sy_e, 14.0 * math.sin(t_c * 8.0)), ax, ay, alpha_01 * 0.95)
+    return
+
+  if choreo == "FULLSCREEN_SMASH_ARC" and len(sprites) >= 2:
+    # Full-width parabolic sports smash/trophy launch from one edge to the other -> landing burst + confetti!
+    ball_sp, sub_sp = sprites[0], sprites[1]
+    face_sp = sprites[2] if len(sprites) >= 3 else None
+    p_arc = min(1.0, t_c / 0.72)
+    x0, x1 = (70, 820) if t_dir > 0 else (820, 70)
+    y_ground = max(620, min(1120, ay + 60))
+    for gi in (3, 2, 1):
+      gp = max(0.0, p_arc - gi * 0.05)
+      ah = 4.0 * gp * (1.0 - gp)
+      gx = int(x0 + (x1 - x0) * gp)
+      gy = int(y_ground - 340 * ah)
+      _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, 0.84, 0.84, gp * 380.0 * t_dir), gx, gy, alpha_01 * (0.28 / gi))
+    ah_c = 4.0 * p_arc * (1.0 - p_arc)
+    bx = int(x0 + (x1 - x0) * p_arc)
+    by = int(y_ground - 340 * ah_c)
+    _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, sx_e, sy_e, p_arc * 380.0 * t_dir), bx, by, alpha_01)
+    if t_c >= 0.65:
+      bp = (t_c - 0.65) / 0.35
+      _draw_ring_burst(frame_rgba, x1 + 75, y_ground + 65, bp, (255, 214, 68), 160, alpha_01)
+      _draw_confetti_fountain(frame_rgba, x1 + 75, y_ground + 35, t_c, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sub_sp, sx_e * 1.12, sy_e * 1.12, 12.0 * math.sin(t_c * 18.0)), x1 - 24, y_ground - 90, alpha_01)
+    if face_sp is not None:
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.92)
+    return
+
+  if choreo == "FULLSCREEN_WEATHER_SWEEP" and len(sprites) >= 2:
+    # Sweeping weather atmosphere across the entire open frame + shivering/reactive anchor cluster!
+    face_sp, w_sp = sprites[0], sprites[1]
+    sm_fl = sprites[2] if len(sprites) >= 3 else w_sp
+    if key == "WEATHER_COLD":
+      sd_w = int(assets.get("seed", 42))
+      for si in range(9):
+        fp = (t_c * 1.25 + si * 0.13) % 1.0
+        gust = int(58 * organic_noise_1d(sd_w + si * 7, t_c * 2.6 + si))
+        fx = int(50 + ((si * 137 + int(t_c * 210) + gust) % 880))
+        fy = int(215 + 980 * fp)
+        _paste_with_alpha(frame_rgba, _transform_sprite(sm_fl, 0.72, 0.72, fp * 320.0 + si * 35), fx, fy, alpha_01 * 0.85 * math.sin(math.pi * fp))
+      shiv_x = int(9 * math.sin(t_c * 72.0))
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.04, sy_e * 0.96, 6.0 * math.sin(t_c * 44.0)), ax + shiv_x, ay + 12, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e, sy_e, t_c * 240.0), ax + 112, ay + 24, alpha_01)
+    elif key == "WEATHER_RAIN":
+      rd = ImageDraw.Draw(frame_rgba, "RGBA")
+      for ri in range(18):
+        rp = (t_c * 1.9 + ri * 0.09) % 1.0
+        rx_r = 60 + ((ri * 79) % 860) - int(42 * rp)
+        ry_r = 220 + int(980 * rp)
+        ra = int(175 * math.sin(math.pi * rp) * alpha_01)
+        if ra > 6:
+          rd.line([(rx_r, ry_r), (rx_r - 12, ry_r + 34)], fill=(124, 218, 255, ra), width=4)
+      cx_w = int(-80 + 1060 * t_c) if t_dir > 0 else int(980 - 1060 * t_c)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 6.0 * math.sin(t_c * 10.0)), cx_w, corr_y, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e, sy_e, -8.0 * math.sin(t_c * 12.0)), ax, ay, alpha_01)
+    else:
+      _draw_starburst_flash(frame_rgba, ax + 140, ay + 70, beat_phase, (255, 206, 72), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 8.0 * math.sin(t_c * 16.0)), ax, ay + 12, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * 1.06, sy_e * 1.06, t_c * 120.0), ax + 116, ay - 6, alpha_01)
+    return
+
+  ve_boost = max(0.0, min(1.0, float(voice_energy)))
+  _draw_cluster_neon_backlight(
+      frame_rgba, ax + assets.get("w", 280) // 2, ay + assets.get("h", 220) // 2,
+      t_c, key, min(1.0, alpha_01 * (0.88 + 0.34 * ve_boost)),
+  )
 
   if choreo == "ORBIT_SLINGSHOT" and len(sprites) >= 3:
     rocket, planet, face = sprites[:3]
@@ -2228,8 +2761,9 @@ def _pick_open_sky_corridor_y(
     forbidden_boxes: list[tuple[int, int, int, int]],
     band_h: int = 165,
 ) -> int:
-  """Finds the cleanest horizontal corridor (top headroom or lower foreground) for running reindeer, soaring kites & rockets."""
-  cands = (210, 260, 1140, 1190, 320, 1080)
+  """Finds the cleanest horizontal corridor avoiding faces, upper torsos & headlines for reindeer, planes, kites & rockets."""
+  cands = (210, 255, 1135, 1185, 315, 1065)
+  torso_boxes = expand_portrait_subject_boxes(face_boxes or [])
   best_y, best_pen = 225, 1e12
   for y in cands:
     band = (40, y, 930, y + band_h)
@@ -2237,11 +2771,15 @@ def _pick_open_sky_corridor_y(
     for fb in (face_boxes or []):
       ov = _overlap_area(band, fb)
       if ov > 0:
-        pen += 12000.0 + ov * 0.1
+        pen += 18000.0 + ov * 0.15
+    for tb in torso_boxes:
+      ov = _overlap_area(band, tb)
+      if ov > 0:
+        pen += 4500.0 + ov * 0.04
     for hb in (forbidden_boxes or []):
       ov = _overlap_area(band, hb)
       if ov > 0:
-        pen += 300.0 + ov * 0.005
+        pen += 320.0 + ov * 0.006
     if pen < best_pen:
       best_pen, best_y = pen, y
   return best_y
@@ -2394,15 +2932,20 @@ def build_festival_3d_scene(
   if runner_spec is not None:
     r_mot, r_lead_k, r_trail_k, r_sz, r_col = runner_spec
     ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=160)
+    r_dir_init = 1 if (seed % 2 == 0) else -1
     lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz)
     trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz * 0.88)) if r_trail_k else None
+    if r_dir_init > 0 and r_mot in ("GALLOP_DASH", "HOLI_SPLASH_DASH"):
+      lead_im = lead_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+      if trail_im is not None:
+        trail_im = trail_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     sky_runner = {
         "motion": r_mot,
         "lead_img": lead_im,
         "trail_img": trail_im,
         "y": ry,
         "color": r_col,
-        "dir": 1 if (seed % 2 == 0) else -1,
+        "dir": r_dir_init,
     }
 
   sm_snow = fetch_fluent_3d_icon("snowflake", 56) if particles[0] == "SNOW_GOLD" else None
@@ -2421,6 +2964,7 @@ def composite_festival_3d_on_frame(
     fest_scene: dict,
     t_norm: float,
     alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
 ) -> None:
   """Composites theatrical animated 3D festival objects (dancing Santa, running reindeer, swinging twinkling tree, etc.)."""
   if not fest_scene or alpha_01 <= 0.02:
@@ -2494,11 +3038,7 @@ def composite_festival_3d_on_frame(
     r_y = int(runner["y"])
     r_col = runner["color"]
     r_dir = int(runner.get("dir", 1))
-    # Flip sprite horizontally if running left->right so reindeer/rocket faces direction of travel
-    if r_dir > 0 and r_mot in ("GALLOP_DASH", "HOLI_SPLASH_DASH"):
-      lead_im = lead_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-      if trail_im is not None:
-        trail_im = trail_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    # Sprites are already oriented once in build_festival_3d_scene for zero per-frame flip overhead
 
     prog_r = (t_c * 1.15) % 1.0
     fade_r = math.sin(math.pi * prog_r) ** 0.35
@@ -2575,8 +3115,9 @@ def composite_festival_3d_on_frame(
       tw_ov = Image.new("RGBA", (220, 220), (0, 0, 0, 0))
       td = ImageDraw.Draw(tw_ov)
       bulb_pts = ((110, 48), (86, 88), (134, 92), (74, 134), (114, 128), (146, 138))
+      ve_f = max(0.0, min(1.0, float(voice_energy)))
       for bi_l, (bx_l, by_l) in enumerate(bulb_pts):
-        glow_on = max(0.0, math.sin(t_c * 14.0 + bi_l * 1.4))
+        glow_on = min(1.0, max(0.0, math.sin(t_c * 14.0 + bi_l * 1.4)) * (0.75 + 0.45 * ve_f) + 0.18 * ve_f)
         if glow_on > 0.25:
           bc = _PRISM_2050_PALETTE[(bi_l + int(t_c * 4)) % len(_PRISM_2050_PALETTE)]
           td.ellipse([bx_l - 10, by_l - 10, bx_l + 10, by_l + 10], fill=(*bc, int(155 * glow_on * alpha_01)))

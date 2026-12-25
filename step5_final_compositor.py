@@ -579,19 +579,25 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     except Exception:
       pass
 
-  # Mix crisp micro-SFX synced to Step 4's animated floating situational icons (₹ ₹ ₹, ? ? ?, ! ! !, ★ ★ ★, ✦ ✦ ✦, ⏱)
+  # Mix action-synced micro-SFX exported by Step 4 (coin step hops, cliff thud, reindeer bells, rocket pops, smashes)
   icon_sfx_json = os.path.join("build", "floating_icon_sfx.json")
   if os.path.isfile(icon_sfx_json):
     try:
       with open(icon_sfx_json, "r", encoding="utf-8") as isf:
-        for ev in (json.load(isf) or []):
+        last_ic_sec = -10.0
+        for ev in sorted((json.load(isf) or []), key=lambda x: float(x.get("at_sec", 0.0))):
+          ev_sec = float(ev.get("at_sec", 0.0))
+          if (ev_sec - last_ic_sec) < 0.22:
+            continue
           _, ic_fn = resolve_key_to_file(str(ev.get("sfx_key") or ""))
           arr = load_sfx(ic_fn) if ic_fn else None
           if arr is not None and len(arr) > 0:
-            pos = max(0, int(float(ev.get("at_sec", 0.0)) * sr))
+            ev_vol = min(0.40, max(0.18, float(ev.get("vol", 0.30))))
+            pos = max(0, int(ev_sec * sr))
             end = min(total_samples, pos + len(arr))
             if end > pos:
-              mix[pos:end] += arr[: end - pos] * 0.30
+              mix[pos:end] += arr[: end - pos] * ev_vol
+              last_ic_sec = ev_sec
               placed += 1
     except Exception:
       pass
@@ -676,6 +682,10 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
   - Gently fades in place (0.7s), holds calmly, then slowly vanishes one-by-one (0.9s).
   """
   slot_u = (edition_slot or "").upper()
+  # Remove top-right extra news notifications on Pink Bulletin & Owl's Box (clean uncluttered upper frame)
+  if slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
+    return False
+
   cleaned = []
   for h in (headlines or []):
     safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h or ""))
@@ -685,29 +695,29 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
   if not cleaned:
     return False
 
-  stack_w = 496
-  slot_h = 34
-  slot_gap = 3
-  stack_h = slot_h * 3 + slot_gap * 2  # 108px total (y=148..256, zero overlap even at 1.055x zoom!)
+  stack_w = 504
+  slot_h = 37
+  slot_gap = 4
+  stack_h = slot_h * 3 + slot_gap * 2  # 119px total (y=148..267, cleanly clear of main headline band)
   work_dir = os.path.join("build", "notif_toasts")
   os.makedirs(work_dir, exist_ok=True)
 
-  # Muted, non-eye-catching smoked translucency & soft slate ink
-  if slot_u == "PINK_BULLETIN":
-    bg_rgb, dot_rgb = (36, 18, 32), (210, 148, 178)
-  elif slot_u == "OWLS_BOX":
-    bg_rgb, dot_rgb = (18, 16, 38), (178, 158, 224)
+  # Crisp, distinct smoked-glass breaking-wire styling for Morning & Evening News
+  if slot_u == "EVENING":
+    bg_rgb, rim_rgb, rail_rgb, dot_rgb = (10, 22, 34), (255, 192, 148), (242, 108, 48), (255, 212, 72)
   else:
-    bg_rgb, dot_rgb = (12, 18, 30), (138, 168, 206)
+    bg_rgb, rim_rgb, rail_rgb, dot_rgb = (8, 16, 32), (164, 208, 255), (232, 38, 66), (255, 212, 72)
 
-  f_txt = load_font(16, bold=False)
+  f_txt = load_font(17, bold=True)
 
   def _render_single_row(txt: str) -> Image.Image:
     row = Image.new("RGBA", (stack_w, slot_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(row)
-    d.rounded_rectangle([1, 1, stack_w - 2, slot_h - 2], radius=14, fill=(*bg_rgb, 96), outline=(202, 216, 236, 46), width=1)
-    d.ellipse([13, (slot_h - 6) // 2, 19, (slot_h + 6) // 2], fill=(*dot_rgb, 175))
-    max_tw = stack_w - 42
+    d.rounded_rectangle([1, 1, stack_w - 2, slot_h - 2], radius=14, fill=(*bg_rgb, 198), outline=(*rim_rgb, 138), width=1)
+    d.line([(16, 2), (stack_w - 16, 2)], fill=(255, 255, 255, 92), width=1)
+    d.rounded_rectangle([7, 7, 12, slot_h - 7], radius=3, fill=(*rail_rgb, 255))
+    d.ellipse([18, (slot_h - 7) // 2, 25, (slot_h + 7) // 2], fill=(*dot_rgb, 255))
+    max_tw = stack_w - 48
     disp = txt
     if d.textlength(disp, font=f_txt) > max_tw:
       ws = disp.split()
@@ -716,7 +726,8 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
       disp = " ".join(ws).rstrip(",;:-") + "…"
     bb = d.textbbox((0, 0), disp, font=f_txt)
     ty = (slot_h - (bb[3] - bb[1])) // 2 - bb[1]
-    d.text((28, ty), disp, font=f_txt, fill=(214, 224, 238, 186))
+    d.text((34, ty + 1), disp, font=f_txt, fill=(4, 8, 16, 220))
+    d.text((33, ty), disp, font=f_txt, fill=(246, 250, 255, 250))
     return row
 
   def _compose_stack(slot_imgs: list[Image.Image | None], alphas: list[float]) -> Image.Image:
@@ -860,6 +871,73 @@ def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
   return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000
 
 
+def apply_spectral_vocal_ducking(
+    bgm_wav: str,
+    voice_mp3: str,
+    out_wav: str,
+    bgm_vol: float = 0.24,
+) -> bool:
+  """
+  Frequency-selective spectral ducking via scipy.signal: carves -8.5 dB ONLY from the 280Hz-3.2kHz vocal clash band
+  during speech while keeping sub-bass warmth and airy highs rich (-1.8 dB). Falls back cleanly if scipy absent.
+  """
+  try:
+    from scipy.signal import butter, sosfiltfilt
+  except Exception:
+    return False
+  try:
+    sr = 48000
+    raw_bgm = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-i", os.path.abspath(bgm_wav), "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", "2", "pipe:1"]
+    )
+    raw_vox = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-i", os.path.abspath(voice_mp3), "-f", "f32le", "-acodec", "pcm_f32le", "-ar", str(sr), "-ac", "1", "pipe:1"]
+    )
+    bgm = np.frombuffer(raw_bgm, dtype=np.float32).reshape(-1, 2)
+    vox = np.frombuffer(raw_vox, dtype=np.float32)
+    n = min(len(bgm), len(vox))
+    if n < sr:
+      return False
+    bgm = bgm[:n].copy()
+    vox = vox[:n].copy()
+    del raw_bgm, raw_vox
+
+    # Zero-phase vocal-pocket isolation (in-place subtraction keeps peak RAM lean on 10-min reels)
+    sos_mid = butter(4, [280.0, 3200.0], btype="bandpass", fs=sr, output="sos")
+    bgm_mid = np.column_stack([sosfiltfilt(sos_mid, bgm[:, 0]), sosfiltfilt(sos_mid, bgm[:, 1])]).astype(np.float32)
+    bgm -= bgm_mid
+    bgm_rest = bgm
+
+    # Fast 10ms RMS voice activity envelope smoothed with 120ms release
+    hop = 480  # 10ms at 48kHz
+    n_f = n // hop
+    v_rms = np.sqrt(np.mean(vox[: n_f * hop].reshape(n_f, hop) ** 2, axis=1) + 1e-10)
+    vad = np.clip((v_rms - 0.014) / 0.045, 0.0, 1.0)
+    # Asymmetric attack/release smoothing
+    env = np.empty_like(vad)
+    cur = 0.0
+    for i in range(len(vad)):
+      target = float(vad[i])
+      cur = cur + (target - cur) * (0.45 if target > cur else 0.085)
+      env[i] = cur
+    env_full = np.interp(np.arange(n, dtype=np.float32), np.arange(n_f, dtype=np.float32) * hop, env).astype(np.float32)
+
+    mid_gain = (1.0 - 0.62 * env_full)[:, None]   # -8.4 dB in vocal pocket when speaking
+    rest_gain = (1.0 - 0.19 * env_full)[:, None]  # -1.8 dB gentle tuck on bass & highs
+    ducked = (bgm_rest * rest_gain + bgm_mid * mid_gain) * float(bgm_vol)
+    pcm16 = (np.clip(ducked, -0.96, 0.96) * 32767.0).astype(np.int16)
+    with wave.open(out_wav, "wb") as wf:
+      wf.setnchannels(2)
+      wf.setsampwidth(2)
+      wf.setframerate(sr)
+      wf.writeframes(pcm16.tobytes())
+    print(f"[Step 5B | Spectral Ducking] Carved 280Hz-3.2kHz vocal pocket cleanly -> {out_wav}", flush=True)
+    return os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000
+  except Exception as exc:
+    print(f"[Step 5B | Spectral Ducking Fallback] Using FFmpeg sidechain ({str(exc)[:80]})", flush=True)
+    return False
+
+
 def render_final_broadcast():
   for required in (TIMELINE_JSON, RAW_STUDIO_MP4, MASTER_AUDIO_MP3, SUBTITLES_ASS):
     if not os.path.isfile(required):
@@ -941,9 +1019,14 @@ def render_final_broadcast():
 
   bgm_idx = None
   sfx_idx = None
+  bgm_vol_f = 0.22 if slot_u == "PINK_BULLETIN" else 0.24
+  spectral_bgm_wav = os.path.join("build", "master_bgm_spectral.wav")
+  used_spectral_duck = bool(
+      has_bgm and apply_spectral_vocal_ducking(MASTER_BGM_WAV, MASTER_AUDIO_MP3, spectral_bgm_wav, bgm_vol=bgm_vol_f)
+  )
   if has_bgm:
     bgm_idx = next_idx
-    cmd.extend(["-i", os.path.abspath(MASTER_BGM_WAV)])
+    cmd.extend(["-i", os.path.abspath(spectral_bgm_wav if used_spectral_duck else MASTER_BGM_WAV)])
     next_idx += 1
   if has_sfx:
     sfx_idx = next_idx
@@ -953,14 +1036,16 @@ def render_final_broadcast():
   mix_inputs = ["[vox_main]"]
   audio_parts = []
   if bgm_idx is not None:
-    bgm_vol = "0.22" if slot_u == "PINK_BULLETIN" else ("0.24" if slot_u == "OWLS_BOX" else "0.24")
-    audio_parts.append(
-        f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol}[bgm_base];"
-        f"[bgm_base][vox_sc]sidechaincompress=threshold=0.04:ratio=3.0:attack=14:release=110:makeup=1.05[bgm_ducked];"
-    )
+    if used_spectral_duck:
+      audio_parts.append(f"[vox_sc]anullsink;[{bgm_idx}:a]aformat=channel_layouts=stereo[bgm_ducked];")
+    else:
+      audio_parts.append(
+          f"[{bgm_idx}:a]aformat=channel_layouts=stereo,volume={bgm_vol_f:.2f}[bgm_base];"
+          f"[bgm_base][vox_sc]sidechaincompress=threshold=0.04:ratio=3.0:attack=14:release=110:makeup=1.05[bgm_ducked];"
+      )
     mix_inputs.append("[bgm_ducked]")
   else:
-    audio_parts.append(f"[vox_sc]anullsink;")
+    audio_parts.append("[vox_sc]anullsink;")
 
   if sfx_idx is not None:
     audio_parts.append(f"[{sfx_idx}:a]aformat=channel_layouts=stereo[sfx_st];")

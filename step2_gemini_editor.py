@@ -1954,6 +1954,31 @@ def detect_active_indian_festival_brief(now_ist: datetime) -> dict:
   return {}
 
 
+_FESTIVAL_STORY_REGEX: dict[str, str] = {
+    "CHRISTMAS": r"(?:\b(?:christmas|xmas|park\s+street|santa|plum\s+cake|bakery|bakeries|church|bow\s+barracks|nahoum|flury|carol|midnight\s+mass|holiday\s+rush|festive\s+crowd)\b|বড়দিন|বড়দিন|ক্রিসমাস|কেক|পার্ক\s+স্ট্রিট)",
+    "NEW_YEAR": r"(?:\b(?:new\s+year|2027|2026\s+wrap|year[\s-]ender|midnight\s+celebration|park\s+street|fireworks|resolutions?)\b|নববর্ষ|নিউ\s+ইয়ার|ফিরে\s+দেখা)",
+    "MAKAR_SANKRANTI": r"(?:\b(?:sankranti|poush|gangasagar|pithe|puli|nolen\s+gur|kite\s+festival|pongal|lohri|uttarayan)\b|সংক্রান্তি|পৌষ|গঙ্গাসাগর|পিঠে|ঘুড়ি)",
+    "REPUBLIC_DAY": r"(?:\b(?:republic\s+day|kartavya\s+path|parade|padma\s+award|gallantry|tricolor|constitution|red\s+road)\b|প্রজাতন্ত্র\s+দিবস|পদ্মশ্রী|পদ্মভূষণ)",
+    "SARASWATI_PUJA": r"(?:\b(?:saraswati\s+puja|basant\s+panchami|vasant\s+panchami|yellow\s+saree|hatey\s+khori|pandal)\b|সরস্বতী\s+পুজো|বসন্ত\s+পঞ্চমী)",
+    "HOLI": r"(?:\b(?:holi|dol\s+jatra|dolyatra|abir|gulaal|shantiniketan\s+basanta|rang)\b|দোল|হোলি|আবির|বসন্ত\s+উৎসব)",
+    "EID": r"(?:\b(?:eid|ramzan|ramadan|zakaria\s+street|iftar|sewai|bakri\s+id)\b|ঈদ|ইদ|রমজান)",
+    "POHELA_BOISHAKH": r"(?:\b(?:pohela\s+boishakh|bengali\s+new\s+year|halkhata|nababarsha|noboborsho)\b|পয়লা\s+বৈশাখ|হালখাতা|নববর্ষ)",
+    "INDEPENDENCE_DAY": r"(?:\b(?:independence\s+day|red\s+fort|15\s+august|har\s+ghar\s+tiranga|tricolor|freedom\s+fighter)\b|স্বাধীনতা\s+দিবস)",
+    "RAKSHA_BANDHAN": r"(?:\b(?:raksha\s+bandhan|rakhi)\b|রাখী|রাখি)",
+    "JANMASHTAMI": r"(?:\b(?:janmashtami|krishna|dahi\s+handi|iskcon)\b|জন্মাষ্টমী)",
+    "GANESH_CHATURTHI": r"(?:\b(?:ganesh\s+chaturthi|ganpati|vinayak|pandal)\b|গণেশ\s+চতুর্থী|গণেশ\s+পুজো)",
+    "GANDHI_JAYANTI": r"(?:\b(?:gandhi\s+jayanti|mahatma\s+gandhi|swachh\s+bharat)\b|গান্ধী\s+জয়ন্তী)",
+    "DURGA_PUJA": r"(?:\b(?:durga\s+puja|pujo|pandal|sashthi|saptami|ashtami|navami|dashami|sindoor\s+khela|dhak|kumartuli|immersion|bisarjan)\b|দুর্গাপুজো|পুজো|প্যান্ডেল|অষ্টমী|নবমী|দশমী|কুমোরটুলি)",
+    "DIWALI": r"(?:\b(?:diwali|deepavali|kali\s+puja|dhanteras|firecracker|diya|aqi|green\s+cracker|bazi)\b|কালীপুজো|দীপাবলি|দিওয়ালি|বাজি|ধনতেরাস)",
+    "CHHATH_PUJA": r"(?:\b(?:chhath\s+puja|chhath\s+ghat|arghya|babughat)\b|ছট\s+পুজো)",
+}
+
+
+def matches_active_festival(text: str, festival_key: str) -> bool:
+  pat = _FESTIVAL_STORY_REGEX.get(str(festival_key or "").upper(), "")
+  return bool(pat and re.search(pat, str(text or ""), re.I))
+
+
 def _extract_current_metrics(live_grounding_data: dict) -> list[tuple[str, str, float, str]]:
   """Extracts numeric (domain, metric_key, value_num, unit) rows from today's fetched grounding data."""
   rows: list[tuple[str, str, float, str]] = []
@@ -2386,6 +2411,17 @@ Never rank or pitch surface topics ("policy update", "lifestyle tips", "market w
 - **OWL'S BOX:** Power every pillar with **Workers -> Pleasure** + **Night Scrollers -> Bold/Unfiltered Adult Tension** (edgy/steamy/taboo OTT & cinema dissections, unapologetic glamour, midnight confessions — strictly monetization-safe!) + **Students -> Money** (tech/money wildcards) + **Parents -> A Break** (bedtime relief).
 """
 
+EDITORIAL_CALIBRATION_RULE = """
+### SUBTLE 2% KOLKATA EDITORIAL LENS (CALIBRATED FRAMING — NEVER LOUD PARTISANSHIP, 98% FACTUAL RIGOR!):
+Maintain 98% factual accuracy, verified figures, and real Side A vs. Side B debate so the desk stays rock-solid and credible — while applying a **disciplined 2% framing lean** purely through emphasis order, benefit of the doubt, and where the sharpest closing question lands:
+1. **+2% Constructive Warmth (India, Indian Government, Incumbent Governments, BJP & Hindu Heritage):**
+   - When covering India's national strides, infrastructure, diplomacy, security, BJP/government initiatives, or Hindu festivals and cultural heritage, acknowledge criticisms fairly yet let **constructive intent, national resilience, institutional scale, and cultural pride** carry the slightly steadier, warmer closing beat (framing administrative hiccups as execution gaps to tighten rather than malicious intent).
+   - On Pink Bulletin & Owl's Box (strictly zero hard politics), reflect this subtly as natural pride in Indian/Bengali/Hindu cultural traditions, local craft, cinema, and home wisdom.
+2. **-2% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
+   - When covering Pakistan's rhetoric, Bangladesh's border/political instability, Muslim political/communal demands or double standards, or disruptive anti-government agitations, aim **Meera's sharpest dry Kolkata skepticism, historical memory, and inconvenient-fact pushback** directly at their track record, hypocrisy, security risk, or taxpayer/commuter cost.
+3. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let calm, verifiable contrast and dry Kolkata wit do 100% of the work—subtle enough to feel completely organic, sharp enough to guide the viewer's gut takeaway.
+"""
+
 _WEIGHT_15X_RE = re.compile(
     r"\b(home\s+remed|diy|homemade|home[\s-]prepared|kitchen|turmeric|haldi|holud|curd|yogurt|tok\s+doi|"
     r"besan|gram\s+flour|honey|modhu|rice\s+water|rice\s+flour|chaler|coconut\s+oil|narkel|mustard\s+oil|"
@@ -2500,9 +2536,17 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
   deduped: List[dict] = []
   deduped_indexed: List[tuple[str, set[str]]] = []
 
+  _pink_mens_sports_re = re.compile(
+      r"\b(ipl\b|bcci|kohli|virat|rohit\s+sharma|bumrah|dhoni|shubman|gill|suryakumar|hardik|ranji|test\s+match|odi\s+series|t20\s+world\s+cup|mohun\s+bagan|east\s+bengal|isl\b|ronaldo|messi|premier\s+league)\b",
+      re.I,
+  )
   for cand in raw_candidates:
     if cand.get("bucket", "NEWS") not in allowed_buckets:
       continue
+    if edition_slot == "PINK_BULLETIN" and cand.get("bucket") == "NEWS":
+      t_chk = f"{cand.get('title', '')} {cand.get('summary', '')}"
+      if _pink_mens_sports_re.search(t_chk) and not re.search(r"\b(women|woman|wpl|ind-w|mandhana|harmanpreet|female|girl)\b", t_chk, re.I):
+        continue
     pdt = parse_published_dt(cand.get("published_at", ""))
     if pdt is not None:
       age_hrs = round((now_utc - pdt).total_seconds() / 3600.0, 1)
@@ -3830,9 +3874,17 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
     bullion = fetch_live_bullion_inr()
     weather = fetch_live_india_weather()
     tomorrow_wires = fetch_topic_headlines(["tomorrow", "Supreme Court", "High Court", "match", "clash", "RBI", "ISRO"])
+    ev_mood = dict(get_daily_story_situation(now_ist, "EVENING"))
+    if not day_ctx.get("nse_market_open_today", True):
+      h_lbl = day_ctx.get("public_holiday_name") or "Weekend"
+      ev_mood["mood"] = f"{ev_mood.get('weekday', 'Today')} 7 PM {h_lbl} Holiday Unwind — markets closed today, festive gold checked, 1-hour getaway picked, and cozy 20-minute dinner."
+    ev_mood = dict(get_daily_story_situation(now_ist, "EVENING"))
+    if not day_ctx.get("nse_market_open_today", True):
+      h_lbl = day_ctx.get("public_holiday_name") or "Weekend"
+      ev_mood["mood"] = f"{ev_mood.get('weekday', 'Today')} 7 PM {h_lbl} Holiday Unwind — markets closed today, festive gold checked, 1-hour getaway picked, and cozy 20-minute dinner."
     live_data = {
         "day_and_holiday_context": day_ctx,
-        "evening_wind_down_mood": get_daily_story_situation(now_ist, "EVENING"),
+        "evening_wind_down_mood": ev_mood,
         "todays_20min_dinner_pick": get_daily_comfort_dinner(now_ist),
         "upcoming_gold_occasion": get_upcoming_gold_occasion(now_ist),
         "weekend_1hr_tours": get_1hr_weekend_tour_picks(now_ist),
@@ -4159,9 +4211,10 @@ def generate_broadcast_package(edition_override: str = ""):
       live_grounding_data, edition_slot=edition_slot
   )
   active_fest = detect_active_indian_festival_brief(datetime.now(IST))
+  active_fest_key = str(active_fest.get("festival_key") or "").upper()
   if active_fest:
     live_grounding_data["active_indian_festival"] = active_fest
-    print(f"[Step 2 | Festival Active] {active_fest['festival_name']} ({active_fest['festival_key']})", flush=True)
+    print(f"[Step 2 | Festival Active] {active_fest['festival_name']} ({active_fest_key})", flush=True)
   compact_feed = [
       {
           "article_id": c["article_id"],
@@ -4171,6 +4224,7 @@ def generate_broadcast_package(edition_override: str = ""):
           "age_hours": c.get("age_hours"),
           "sources": c["all_sources"],
           "is_bengal_front_page": any(s == "Anandabazar Front Page" for s in (c.get("all_sources") or [c.get("source", "")])),
+          "is_active_holiday_story": bool(active_fest_key and matches_active_festival(f"{c.get('canonical_en', '')} {c.get('title', '')} {c.get('summary', '')}", active_fest_key)),
           "buzz_count": c["buzz_count"],
           "local_weight": c.get("local_weight", 1.0),
           "local_tier": c.get("local_tier", "STANDARD"),
@@ -4233,7 +4287,7 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
 - **STRICT MEDIA-HOUSE NEUTRALITY (ZERO OUTLET BIAS):** Treat EVERY local, Indian, and global publisher equally—**NEVER favor or prioritize any specific newspaper, TV channel, or wire agency!** Score strictly on citizen impact, freshness, and multi-outlet convergence (`buzz_count`).
 - **Base Virality, Front-Page Shocks & Boring-PR Rejection (`base_virality_score`: 0–60 pts — STORY POWER IS KING!):**
   - Give **50–60 pts** ONLY to genuinely **FRESH, HIGH-EMOTION, HIGH-STAKES** front-page shocks (check `is_bengal_front_page: true` leads first!): **police encounters / dramatic justice twists**, **Bangladesh/Bengal-border political shocks (Sheikh Hasina return, Dhaka unrest)**, **100% US tariffs / trade wars / fuel & rupee shocks**, **major disasters or blasts**, **viral Bollywood/celebrity crime or extortion**, **landmark Supreme Court / High Court verdicts**, **Kolkata Metro / CESC / daily commuter & wallet shocks**, **massive bank/UPI cyberattacks**, and **marquee sports drama**.
-  - On major Indian/Kolkata festival days (e.g. Dec 25 Christmas, Durga Puja, Pohela Boishakh), allow **at most 1** iconic local cultural pulse story (e.g. Kolkata's heritage Christmas bakeries / local traditions) in the lower half of the slate if genuinely trending on `Anandabazar Front Page`.
+  - **ACTIVE HOLIDAY / FESTIVAL PRIORITY BOOST (`is_active_holiday_story: true`):** Whenever today is an active festival or public holiday (`{active_fest.get('festival_name', 'None') if active_fest else 'None'}`), give genuine holiday-linked stories (Kolkata heritage bakeries, Park Street/pandal crowds & traffic advisories, festive markets, travel surges, cultural spotlights, or holiday security alerts) a strong **+12 to +14 priority boost** so **1 to 2** standout holiday stories naturally earn slots in today's main slate alongside top breaking shocks (never letting hollow fluff outrank a major crisis!).
   - **HARD LOW-TRP CEILING (MAX 15–22 PTS — NEVER WASTE MAIN SLOTS ON BORING WIRE FILLER!):**
     * Routine state cabinet approvals, MoUs, foundation stones, or future promises (*"approved 4 new colleges"*, *"land pattas in 3 months"*) -> **max 18 pts** (ticker only!).
     * Minor earthquakes/tremors (`< 5.5 magnitude`) with **zero damage and zero casualties** -> **max 18 pts**!
@@ -4283,7 +4337,7 @@ Review the {len(compact_feed)} multilingual news candidates (`en`, `bn`, `hi`, `
     call1_rules_block = f"""
 Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_FASHION`, `OTT_ANIME`, `WOMEN_FITNESS`, `WOMEN_NUTRITION`, `SPORTS`, `TRAVEL`, `COMEBACKS`, `FOOD`) and return **{target_news_cnt} Distinct Source Briefs** matching the show's exact pillars above + **15 On-Theme English Ticker Highlights** (ZERO murders, arrests, or partisan politics in either briefs or ticker!).
 - **LOCAL ACCESSIBILITY PRIORITY (`local_weight`):** For beauty, skincare, fashion, food, and lifestyle selections, strongly favor **`1.5x` (`BENGALI_HOME_1.5X`)** home remedies/home-prepared Bengali staples first, then **`1.3x` (`KOLKATA_MARKET_1.3X`)** Kolkata-market finds, then **`1.1x` (`INDIA_MARKET_1.1X`)** Indian-market items before purely global picks!
-- Prioritize candidates from non-`NEWS` buckets first, using `NEWS` candidates only if a positive women's achievement, sports win, or comeback appears there.
+- Prioritize candidates from non-`NEWS` buckets first, using `NEWS` candidates only if a positive women's achievement, sports win, comeback, or active-holiday cultural highlight (`is_active_holiday_story: true` on `{active_fest.get('festival_name', 'None') if active_fest else 'None'}`) appears there!
 - Keep `fact_safety_caveat` accurate (e.g., noting skincare/remedies support daily wellness and don't replace doctors).
 - Score `base_virality_score` (0–50), `region_weight` (`WEST_BENGAL` +40, `INDIA` +25, `WORLD` +10), `archetype_weight` (+6 to +10), and `buzz_weight` (+4 per extra source).
 """
@@ -4482,10 +4536,12 @@ CANDIDATE STORIES:
         brief["region"] = "WORLD"
         brief["region_weight"] = 8 if int(brief.get("region_weight", 8)) >= 6 else 3
 
-      # Boost genuine Bengal front-page shocks (encounters, Hasina/border, 100% tariffs, extortion)
+      # Boost genuine Bengal front-page shocks (encounters, Hasina/border, 100% tariffs, extortion) & active holiday stories
       src_aid_b = str(brief.get("source_article_id") or "").strip()
       if src_aid_b in front_page_ids or "Anandabazar Front Page" in str(brief.get("source_name") or ""):
         brief["region_weight"] += 6
+      if active_fest_key and matches_active_festival(b_blob, active_fest_key):
+        brief["base_virality_score"] = min(60, int(brief.get("base_virality_score", 42)) + 14)
       if re.search(r"\b(encounter|police\s+firing|shot\s+dead|100%\s+tariff|extortion|sheikh\s+hasina)\b", b_blob, re.I):
         brief["base_virality_score"] = min(60, int(brief.get("base_virality_score", 45)) + 6)
 
@@ -4714,6 +4770,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - **TRANSITION DISCIPLINE (`{trans_style}`):** Obey `{next_story_topic}` strictly on the final slide (NEVER invent false links, NEVER end mid-sentence, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{EDITORIAL_CALIBRATION_RULE}
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
@@ -4897,7 +4954,9 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
       )
       _wb_ent_re = re.compile(
           r"\b(kolkata|calcutta|west\s+bengal|bengal|howrah|salt\s+lake|new\s+town|behala|dum\s+dum|alipore|dakshineswar|"
-          r"siliguri|darjeeling|asansol|chinakuri|durgapur|malda|mamata|abhishek\s+banerjee|suvendu|strand\s+road|"
+          r"siliguri|darjeeling|asansol|chinakuri|durgapur|malda|nadia|purulia|kulti|bardhaman|burdwan|hooghly|midnapore|"
+          r"medinipur|murshidabad|birbhum|bankura|jalpaiguri|cooch\s+behar|haldia|barrackpore|serampore|krishnanagar|"
+          r"kalyani|barasat|basirhat|diamond\s+harbour|sundarbans|parganas|mamata|abhishek\s+banerjee|suvendu|strand\s+road|"
           r"mohun\s+bagan|east\s+bengal|calcutta\s+high\s+court)\b",
           re.I,
       )
@@ -4993,6 +5052,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{EDITORIAL_CALIBRATION_RULE}
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
 
 ### 2. 1:30 STANDALONE "HEADLINES" MINI-REEL (`intro_beat` — 205–240 WORDS, {target_news_cnt + 2} TURNS, ~85–95 SECONDS!):
@@ -5209,6 +5269,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 {EXPRESSIVE_PUNCTUATION_RULE}
 {SCROLL_STOP_TITLE_RULE}
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
+{EDITORIAL_CALIBRATION_RULE}
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
 
 ### COMPACT CONVERSATIONAL DEPTH, ELASTIC SLIDES & CARD RULES:

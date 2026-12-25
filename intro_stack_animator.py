@@ -49,6 +49,7 @@ from visual_3d_overlays import (
     detect_face_and_saliency_boxes,
     get_protected_boxes,
     is_festival_muted_for_beat,
+    organic_noise_1d,
     pick_2050_text_anim_style,
     pick_best_headline_zone,
     render_2050_kinetic_fg_frame,
@@ -863,10 +864,12 @@ def render_stacked_intro_clip(
           cw_c = max(2, int(round(canvas_w / hz)))
           ch_c = max(2, int(round(canvas_h / hz)))
           pan_max = max(0, canvas_w - cw_c)
-          cx_o = max(0, min(pan_max, pan_max // 2 + int(pan_dir * pan_max * 0.35 * hold_p) + int(round(shake_x / hz))))
-          cy_o = max(0, min(canvas_h - ch_c, (canvas_h - ch_c) // 2))
+          drift_x = int(5 * organic_noise_1d((seed or 42) + top_active_idx * 17, f * 0.035))
+          drift_y = int(5 * organic_noise_1d((seed or 42) + top_active_idx * 31, f * 0.030))
+          cx_o = max(0, min(pan_max, pan_max // 2 + int(pan_dir * pan_max * 0.35 * hold_p) + int(round(shake_x / hz)) + drift_x))
+          cy_o = max(0, min(canvas_h - ch_c, (canvas_h - ch_c) // 2 + drift_y))
           frame = Image.fromarray(
-              cv2.resize(src_np[cy_o : cy_o + ch_c, cx_o : cx_o + cw_c], (canvas_w, canvas_h), interpolation=cv2.INTER_LINEAR)
+              cv2.resize(src_np[cy_o : cy_o + ch_c, cx_o : cx_o + cw_c], (canvas_w, canvas_h), interpolation=cv2.INTER_CUBIC)
           ).convert("RGBA")
         else:
           zw, zh = int(canvas_w * hz), int(canvas_h * hz)
@@ -884,16 +887,17 @@ def render_stacked_intro_clip(
           gx = int(-320 + (canvas_w + 460) * gl_p)
           _safe_alpha_paste(frame, glare_img, gx, -120)
 
-        # 2. Large Multi-Object Festival 3D Props + 10x Kinetic Story Emoticons (strictly BEHIND text!)
+        # 2. Audio-Reactive Large Festival 3D Props + 10x Kinetic Story Emoticons (strictly BEHIND text!)
+        amp_cur = eq_env[f] if f < len(eq_env) else 0.35
         if meta.get("fest_3d") and 0.04 <= hold_p <= 0.96:
           ft_i = (hold_p - 0.04) / 0.92
           a_fi = min(1.0, ft_i / 0.12, (1.0 - ft_i) / 0.12)
-          composite_festival_3d_on_frame(frame, meta["fest_3d"], ft_i, alpha_01=max(0.0, a_fi))
+          composite_festival_3d_on_frame(frame, meta["fest_3d"], ft_i, alpha_01=max(0.0, a_fi), voice_energy=amp_cur)
         if 0.10 <= hold_p <= 0.95:
           ic_t = (hold_p - 0.10) / 0.85
           fade_in_ic = min(1.0, ic_t / 0.10)
           fade_out_ic = min(1.0, (1.0 - ic_t) / 0.14)
-          composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic))
+          composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic), voice_energy=amp_cur)
 
         # 3. Randomized 2050 kinetic entrance on headline + lowered 01/XX badge ONLY (ZERO scrim flash!)
         post_drop_f = int(rel_f) - drop_anim_frames
@@ -910,9 +914,9 @@ def render_stacked_intro_clip(
               flush=True,
           )
 
-        # 4. Subtle low-contrast top whisper fading gently in place during final 1.25s (no clipping, no scroll)
+        # 4. Subtle top-right "Up next" whisper on News editions only (kept off Pink Bulletin & Owl's Box)
         rem_sec = (next_f - f) / float(fps)
-        if meta["next_label"] and 0.05 < rem_sec <= 1.25:
+        if slot_u not in ("PINK_BULLETIN", "OWLS_BOX") and meta["next_label"] and 0.05 < rem_sec <= 1.25:
           a_in = min(1.0, (1.25 - rem_sec) / 0.30)
           a_out = min(1.0, (rem_sec - 0.05) / 0.30)
           _draw_subtle_intro_next_whisper(frame, meta["next_label"], alpha_01=min(a_in, a_out), canvas_w=canvas_w)
@@ -923,10 +927,10 @@ def render_stacked_intro_clip(
         frame.alpha_composite(rb_im, (rb_x, rb_y))
       hud_d = ImageDraw.Draw(frame)
 
-      for mx0, my0, mr, mspd in motes:
+      for mi_m, (mx0, my0, mr, mspd) in enumerate(motes):
         my_cur = int((my0 - f * mspd) % 1420) + 120
-        mx_cur = int(mx0 + 10 * math.sin(f * 0.04 + mr))
-        hud_d.ellipse([mx_cur - mr, my_cur - mr, mx_cur + mr, my_cur + mr], fill=(*mote_rgb, 62))
+        mx_cur = int(mx0 + 18 * organic_noise_1d((seed or 42) + mi_m * 19, f * 0.025 + mr))
+        hud_d.ellipse([mx_cur - mr, my_cur - mr, mx_cur + mr, my_cur + mr], fill=(*mote_rgb, 66))
 
       amp = eq_env[f] if f < len(eq_env) else 0.4
       eq_x0, eq_mid_y = canvas_w - 118, 1571

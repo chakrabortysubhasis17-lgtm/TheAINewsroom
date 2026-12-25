@@ -102,13 +102,13 @@ def generate_silence_mp3(duration_sec: float, out_path: str):
           "-f",
           "lavfi",
           "-i",
-          "anullsrc=r=24000:cl=mono",
+          "anullsrc=r=24000:cl=stereo",
           "-t",
           f"{duration_sec:.3f}",
           "-c:a",
           "libmp3lame",
           "-b:a",
-          "128k",
+          "192k",
           out_path,
       ],
       stdout=subprocess.DEVNULL,
@@ -187,19 +187,108 @@ def _decode_mp3_bytes_to_pcm(mp3_bytes: bytes) -> "np.ndarray":
   return np.frombuffer(proc.stdout, dtype=np.float32).copy()
 
 
+SPEAKER_STEREO_PAN: dict[str, float] = {
+    "ANANYA": -0.14,
+    "MEERA": +0.14,
+    "NANDINI": -0.15,
+    "SOHINI": +0.15,
+    "SHREYA": -0.18,
+    "KOEL": -0.06,
+    "MOHUA": +0.06,
+    "RIYA": +0.18,
+    "DIDI": 0.0,
+    "ANCHOR": 0.0,
+}
+
+
+def _pan_mono_to_stereo(pcm_mono: "np.ndarray", speaker: str = "ANCHOR", is_guest: bool = False) -> "np.ndarray":
+  """Constant-power gentle studio seating pan (mono-safe on phones, spacious stereo presence on headphones)."""
+  if pcm_mono.ndim == 2 and pcm_mono.shape[1] == 2:
+    return pcm_mono
+  pan = 0.20 if is_guest else SPEAKER_STEREO_PAN.get(str(speaker or "ANCHOR").upper(), 0.0)
+  pan = max(-0.24, min(0.24, float(pan)))
+  ang = (pan + 1.0) * (float(np.pi) * 0.25)
+  g_l = float(np.cos(ang) * np.sqrt(2.0))
+  g_r = float(np.sin(ang) * np.sqrt(2.0))
+  return np.column_stack([pcm_mono * g_l, pcm_mono * g_r]).astype(np.float32)
+
+
+def _align_display_words_to_boundaries(
+    clean_text: str,
+    speech_dur: float,
+    w_bounds: list[dict],
+) -> List[dict]:
+  """Locks display words to exact Edge-TTS WordBoundary milliseconds (interpolating only respelled phonetics)."""
+  words = str(clean_text or "").split()
+  if not words:
+    return []
+  if not w_bounds:
+    return estimate_word_events(clean_text, speech_dur)
+
+  clean_b = [
+      {
+          "norm": re.sub(r"[^\w]", "", str(wb.get("text") or "").lower()),
+          "start": max(0.0, min(speech_dur, float(wb.get("start", 0.0)))),
+          "end": max(0.02, min(speech_dur, float(wb.get("end", 0.0)))),
+      }
+      for wb in w_bounds
+      if str(wb.get("text") or "").strip()
+  ]
+  if not clean_b:
+    return estimate_word_events(clean_text, speech_dur)
+
+  if len(clean_b) == len(words):
+    return [
+        {"word": w, "start": b["start"], "end": max(b["start"] + 0.03, b["end"])}
+        for w, b in zip(words, clean_b)
+    ]
+
+  # Anchor matching words via SequenceMatcher and distribute respelled spans proportionally between anchors
+  w_norms = [re.sub(r"[^\w]", "", w.lower()) for w in words]
+  b_norms = [b["norm"] for b in clean_b]
+  sm = SequenceMatcher(None, w_norms, b_norms)
+  events: List[dict] = []
+  last_t = 0.0
+  for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    if i1 == i2:
+      continue
+    sub_words = words[i1:i2]
+    if tag == "equal" and (i2 - i1) == (j2 - j1):
+      for k, w in enumerate(sub_words):
+        b_ref = clean_b[j1 + k]
+        s_t = max(last_t, b_ref["start"])
+        e_t = max(s_t + 0.03, b_ref["end"])
+        events.append({"word": w, "start": s_t, "end": e_t})
+        last_t = e_t
+    else:
+      span_start = clean_b[j1]["start"] if j1 < len(clean_b) else last_t
+      span_end = clean_b[j2 - 1]["end"] if (j2 > j1 and j2 - 1 < len(clean_b)) else (
+          clean_b[j2]["start"] if j2 < len(clean_b) else speech_dur
+      )
+      span_start = max(last_t, min(speech_dur - 0.05, span_start))
+      span_end = max(span_start + 0.04 * len(sub_words), min(speech_dur, span_end))
+      sub_evs = estimate_word_events(" ".join(sub_words), max(0.05, span_end - span_start))
+      for ev in sub_evs:
+        events.append({"word": ev["word"], "start": span_start + ev["start"], "end": span_start + ev["end"]})
+      last_t = span_end
+  return events if len(events) == len(words) else estimate_word_events(clean_text, speech_dur)
+
+
 def _encode_pcm_to_mp3(pcm: "np.ndarray", out_mp3: str, extra_af: str = ""):
-  """Encodes mono float32 PCM to high-bitrate MP3 with optional gentle FFmpeg EQ."""
+  """Encodes mono or stereo float32 PCM to uniform 24kHz stereo MP3 with optional gentle FFmpeg EQ."""
   if pcm is None or len(pcm) == 0:
     generate_silence_mp3(0.25, out_mp3)
     return
-  clipped = np.clip(pcm.astype(np.float32), -0.98, 0.98)
+  if pcm.ndim == 1:
+    pcm = np.column_stack([pcm, pcm]).astype(np.float32)
+  clipped = np.ascontiguousarray(np.clip(pcm.astype(np.float32), -0.98, 0.98))
   cmd = [
       "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-      "-f", "f32le", "-ar", str(PCM_SR), "-ac", "1", "-i", "pipe:0",
+      "-f", "f32le", "-ar", str(PCM_SR), "-ac", "2", "-i", "pipe:0",
   ]
   if extra_af:
     cmd.extend(["-af", extra_af])
-  cmd.extend(["-ar", str(PCM_SR), "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", out_mp3])
+  cmd.extend(["-ar", str(PCM_SR), "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", out_mp3])
   subprocess.run(cmd, input=clipped.tobytes(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 
 
@@ -284,16 +373,20 @@ def _crossfade_join_pcm(
   if pause_ms <= 25.0:
     ov = min(len(seg_a) // 3, len(b_use) // 3, int(PCM_SR * xfade_ms / 1000.0))
     if ov < 8:
-      return np.concatenate([seg_a, b_use])
+      return np.concatenate([seg_a, b_use], axis=0)
     t = np.linspace(0.0, np.pi * 0.5, ov, dtype=np.float32)
-    out = np.empty(len(seg_a) + len(b_use) - ov, dtype=np.float32)
+    c_w = np.cos(t)[:, None] if seg_a.ndim == 2 else np.cos(t)
+    s_w = np.sin(t)[:, None] if seg_a.ndim == 2 else np.sin(t)
+    out_shape = (len(seg_a) + len(b_use) - ov,) + seg_a.shape[1:]
+    out = np.empty(out_shape, dtype=np.float32)
     out[: len(seg_a) - ov] = seg_a[:-ov]
-    out[len(seg_a) - ov : len(seg_a)] = seg_a[-ov:] * np.cos(t) + b_use[:ov] * np.sin(t)
+    out[len(seg_a) - ov : len(seg_a)] = seg_a[-ov:] * c_w + b_use[:ov] * s_w
     out[len(seg_a) :] = b_use[ov:]
     return out
 
   gap_samples = int(PCM_SR * pause_ms / 1000.0)
-  return np.concatenate([seg_a, np.zeros(gap_samples, dtype=np.float32), b_use])
+  gap_arr = np.zeros((gap_samples,) + seg_a.shape[1:], dtype=np.float32)
+  return np.concatenate([seg_a, gap_arr, b_use], axis=0)
 
 
 def _apply_word_accents_pcm(
@@ -348,18 +441,24 @@ def _apply_word_accents_pcm(
 
 
 def _add_studio_room_tone_pcm(pcm: "np.ndarray", level_dbfs: float = -52.0, seed: int = 42) -> "np.ndarray":
-  """Lays a barely audible warm room-tone floor underneath stitched clips so separate TTS calls share one physical room."""
+  """Lays a barely audible warm studio room-tone floor underneath stitched mono or stereo clips."""
   if len(pcm) < 64:
     return pcm
   rng = np.random.default_rng(seed)
-  white = rng.standard_normal(len(pcm)).astype(np.float32)
-  # Simple 2-stage leaky low-pass for warm studio air (zero bright hiss)
   k = np.array([0.08, 0.16, 0.26, 0.26, 0.16, 0.08], dtype=np.float32)
-  warm = np.convolve(white, k, mode="same")
-  warm = np.convolve(warm, k, mode="same")
-  cur_rms = float(np.sqrt(np.mean(warm ** 2) + 1e-12))
   target_rms = 10.0 ** (level_dbfs / 20.0)
-  return pcm + warm * (target_rms / cur_rms)
+
+  def _make_warm(n_len: int) -> "np.ndarray":
+    w = np.convolve(rng.standard_normal(n_len).astype(np.float32), k, mode="same")
+    w = np.convolve(w, k, mode="same")
+    return w * (target_rms / float(np.sqrt(np.mean(w ** 2) + 1e-12)))
+
+  if pcm.ndim == 2 and pcm.shape[1] == 2:
+    out = pcm.copy()
+    out[:, 0] += _make_warm(len(pcm))
+    out[:, 1] += _make_warm(len(pcm))
+    return out
+  return pcm + _make_warm(len(pcm))
 
 # Verified Free All-Female Global Edge-TTS Voice Roster (ONLY used for PINK_BULLETIN & OWLS_BOX guests)
 # Each accent maps to ordered candidates (primary -> clean regional English fallback) + (rate_offset, pitch_offset)
@@ -810,6 +909,7 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
       chain.append(Compressor(threshold_db=-22.0, ratio=2.0, attack_ms=22.0, release_ms=140.0))
 
     chain.extend([
+        Reverb(room_size=0.14, damping=0.82, wet_level=0.038, dry_level=0.985, width=0.72),
         Gain(gain_db=0.8),
         Limiter(threshold_db=-1.2, release_ms=90.0),
     ])
@@ -819,15 +919,15 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
     with AudioFile(input_mp3) as f:
       sr = f.samplerate
       audio = f.read(f.frames)
-      mono = audio[0] if audio.ndim > 1 else audio
-      proc_mid = board(mono[np.newaxis, :], sr, reset=True)[0]
-      if NUMPY_AVAILABLE and np is not None:
-        stereo_out = np.clip(np.vstack([proc_mid, proc_mid]), -0.98, 0.98)
-        with AudioFile(output_wav, "w", sr, 2) as o:
-          o.write(stereo_out)
+      if audio.ndim == 1:
+        stereo_in = np.vstack([audio, audio])
+      elif audio.shape[0] == 1:
+        stereo_in = np.vstack([audio[0], audio[0]])
       else:
-        with AudioFile(output_wav, "w", sr, 1) as o:
-          o.write(proc_mid[np.newaxis, :])
+        stereo_in = audio[:2]
+      proc_st = np.clip(board(stereo_in, sr, reset=True), -0.98, 0.98)
+      with AudioFile(output_wav, "w", sr, 2) as o:
+        o.write(proc_st)
 
     return os.path.isfile(output_wav) and os.path.getsize(output_wav) > 1000
   except Exception as exc:
@@ -1520,7 +1620,7 @@ async def synthesize_beat_with_acting(
 ) -> List[dict]:
   clean_text = sanitize_tts_text(text)
   use_txt = spoken_override if spoken_override else clean_text
-  pcm, _ = await _synthesize_context_buffered_segment_pcm(
+  pcm, solo_wb = await _synthesize_context_buffered_segment_pcm(
       seg_text=use_txt,
       lookahead_text="",
       rate_str=voice_rate,
@@ -1533,11 +1633,11 @@ async def synthesize_beat_with_acting(
     raise RuntimeError(f"Failed to synthesize beat: {clean_text[:60]}...")
 
   seed_i = int(hashlib.md5((beat_id or "solo").encode("utf-8")).hexdigest()[:8], 16)
-  pcm = _add_studio_room_tone_pcm(pcm, level_dbfs=-64.0, seed=seed_i)
-  await asyncio.to_thread(_encode_pcm_to_mp3, pcm, out_mp3, _build_gentle_vocal_eq_filter(False))
+  pcm_st = _add_studio_room_tone_pcm(_pan_mono_to_stereo(pcm, "ANCHOR"), level_dbfs=-64.0, seed=seed_i)
+  await asyncio.to_thread(_encode_pcm_to_mp3, pcm_st, out_mp3, _build_gentle_vocal_eq_filter(False))
 
   clip_dur = get_audio_duration(out_mp3)
-  return estimate_word_events(clean_text, clip_dur)
+  return _align_display_words_to_boundaries(clean_text, clip_dur, solo_wb)
 
 
 async def synthesize_dialogue_beat(
@@ -1552,7 +1652,7 @@ async def synthesize_dialogue_beat(
   is_cozy = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   is_intro_mini_reel = (beat_id == "beat_00_intro")
   # 0.45s open sonic pocket at 0:00.0 so opening alarm/sigh + high-drive BGM hit boldly before the first word
-  beat_pcm = np.zeros(int(PCM_SR * 0.45), dtype=np.float32) if is_intro_mini_reel else np.zeros(0, dtype=np.float32)
+  beat_pcm = np.zeros((int(PCM_SR * 0.45), 2), dtype=np.float32) if is_intro_mini_reel else np.zeros((0, 2), dtype=np.float32)
   word_events: list[dict] = []
 
   async def _synth_seg_with_fallback(
@@ -1643,6 +1743,7 @@ async def synthesize_dialogue_beat(
 
     tts_phrases = turn.get("tts_phrases") or []
     turn_pcm = np.zeros(0, dtype=np.float32)
+    turn_wb: list[dict] = []
 
     if 2 <= len(tts_phrases) <= 3:
       p_ok = True
@@ -1657,7 +1758,7 @@ async def synthesize_dialogue_beat(
 
         pr = max(r_min, min(r_max, int(ph.get("rate_pct", t_rate))))
         pp = max(p_min, min(p_max, int(ph.get("pitch_hz", t_pitch))))
-        seg_pcm, _ = await _synth_seg_with_fallback(
+        seg_pcm, seg_wb = await _synth_seg_with_fallback(
             seg_txt=p_txt,
             la_txt=(next_p_txt if cont_end else ""),
             r_s=f"{pr:+d}%",
@@ -1676,9 +1777,11 @@ async def synthesize_dialogue_beat(
           p_ok = False
           break
         if len(turn_pcm) == 0:
+          seg_offset = 0.0
           turn_pcm = seg_pcm
         else:
           prev_p_gap = float(tts_phrases[p_i - 1].get("pause_after_ms", 0))
+          seg_offset = (len(turn_pcm) / PCM_SR) + (prev_p_gap / 1000.0 if prev_p_gap > 25.0 else -0.011)
           turn_pcm = _crossfade_join_pcm(
               turn_pcm,
               seg_pcm,
@@ -1686,11 +1789,18 @@ async def synthesize_dialogue_beat(
               xfade_ms=22.0,
               match_boundary_rms=True,
           )
+        for wb_i in seg_wb:
+          turn_wb.append({
+              "text": wb_i["text"],
+              "start": max(0.0, seg_offset + float(wb_i["start"])),
+              "end": max(0.02, seg_offset + float(wb_i["end"])),
+          })
       if not p_ok:
         turn_pcm = np.zeros(0, dtype=np.float32)
+        turn_wb = []
 
     if len(turn_pcm) == 0:
-      turn_pcm, _ = await _synth_seg_with_fallback(
+      turn_pcm, turn_wb = await _synth_seg_with_fallback(
           seg_txt=spoken_line,
           la_txt="",
           r_s=f"{t_rate:+d}%",
@@ -1703,46 +1813,47 @@ async def synthesize_dialogue_beat(
           cont_s=False,
           cont_e=False,
           g_db=0.0,
-          w_acc=(turn.get("word_accents") or []),
+          w_acc=(turn.get("tts_word_accents") or turn.get("word_accents") or []),
       )
     if len(turn_pcm) < 300:
       raise RuntimeError(f"Failed to synthesize {spk} turn: {clean_line[:50]}")
 
     turn_pcm = _apply_subtle_mic_color(turn_pcm, spk)
+    turn_st = _pan_mono_to_stereo(turn_pcm, speaker=spk, is_guest=is_pink_guest)
 
-    # Track exact subtitle & open-air SFX pocket timestamps before stitching into beat_pcm
+    # Track exact subtitle & open-air SFX pocket timestamps before stitching into stereo beat_pcm
     has_turn_sfx = bool(str(turn.get("sfx_cue") or "").strip())
     if not prev_spk:
       if is_intro_mini_reel:
         turn["sfx_pocket_sec_in_beat"] = 0.0
         t_start_sec = len(beat_pcm) / PCM_SR
-        beat_pcm = np.concatenate([beat_pcm, turn_pcm])
+        beat_pcm = np.concatenate([beat_pcm, turn_st], axis=0)
       else:
         t_start_sec = 0.0
-        beat_pcm = turn_pcm
+        beat_pcm = turn_st
     elif is_intro_mini_reel:
       # Carve a crisp 440ms open-air SFX pocket before every headline in the 1:30 Mini-Reel
       pocket_ms = max(440.0, pending_gap_ms)
       turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
-      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
+      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_st, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
     elif has_turn_sfx:
       # Carve a 340ms sonic pocket before dramatic mid-story SFX turns
       pocket_ms = max(340.0, pending_gap_ms)
       turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
-      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_pcm, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
+      beat_pcm = _crossfade_join_pcm(beat_pcm, turn_st, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
     else:
       # Clean non-overlapping speaker handoff (45ms minimum floor prevents voice-on-voice clipping)
       safe_gap_ms = max(45.0, pending_gap_ms)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (safe_gap_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(
-          beat_pcm, turn_pcm, pause_ms=safe_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
+          beat_pcm, turn_st, pause_ms=safe_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
       )
 
     turn["start_sec_in_beat"] = round(float(t_start_sec), 3)
     speech_dur = len(turn_pcm) / PCM_SR
-    for ev in estimate_word_events(clean_line, max(0.12, speech_dur)):
+    for ev in _align_display_words_to_boundaries(clean_line, max(0.12, speech_dur), turn_wb):
       word_events.append({
           "word": ev["word"],
           "start": t_start_sec + ev["start"],
@@ -1759,7 +1870,7 @@ async def synthesize_dialogue_beat(
 
   # Append 1.80s post-headlines breather for the branded THE AI NEWSROOM / show bumper before Story #1
   if is_intro_mini_reel:
-    beat_pcm = np.concatenate([beat_pcm, np.zeros(int(PCM_SR * 1.80), dtype=np.float32)])
+    beat_pcm = np.concatenate([beat_pcm, np.zeros((int(PCM_SR * 1.80), 2), dtype=np.float32)], axis=0)
 
   # Unbroken subtle studio room-tone bed glues every voice & turn into one real physical room
   seed_i = int(hashlib.md5((beat_id or out_mp3).encode("utf-8")).hexdigest()[:8], 16)
@@ -1838,18 +1949,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   if current:
     chunks.append(current)
 
+  _red_cap_re = re.compile(r"^(?:scam|looted|war|blast|dead|killed|fake|trap|avoid|bleeds|poison|danger|banned|fraud|heist|stop|fire|panic|wrong|riots?)$", re.I)
+  _blue_cap_re = re.compile(r"^(?:buy|save|savings|relief|win|won|fixed|free|safe|verify|clean|1930|100|cure|glow|smart|freehand)$", re.I)
+  active_word_col = "&H9CE6FF&" if slot_u == "PINK_BULLETIN" else ("&H4CE4FF&" if slot_u == "OWLS_BOX" else "&H00DFFF&")
+
   for idx, grp in enumerate(chunks):
     start_t = grp[0]["start"]
     if idx + 1 < len(chunks):
       end_t = min(grp[-1]["end"] + 0.30, chunks[idx + 1][0]["start"])
     else:
       end_t = grp[-1]["end"] + 0.25
-    _red_cap_re = re.compile(r"^(?:scam|looted|war|blast|dead|killed|fake|trap|avoid|bleeds|poison|danger|banned|fraud|heist|stop|fire|panic|wrong|riots?)$", re.I)
-    _blue_cap_re = re.compile(r"^(?:buy|save|savings|relief|win|won|fixed|free|safe|verify|clean|1930|100|cure|glow|smart|freehand)$", re.I)
-    styled_toks = []
+    if end_t <= start_t + 0.02:
+      continue
+
+    fmt_toks: list[tuple[str, str]] = []
     for wi_g, item in enumerate(grp):
       raw_tok = item["word"].replace("{", "(").replace("}", ")")
-      # Format stray unformatted 'rupees 4679.3' cleanly with commas in subtitles
       if wi_g > 0 and grp[wi_g - 1]["word"].strip(".,").lower() == "rupees":
         m_num = re.match(r"^(\d{4,6})(\.\d+)?([.,!?]*)$", raw_tok)
         if m_num:
@@ -1857,22 +1972,39 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           raw_tok = (f"{val_f:,.1f}" if m_num.group(2) else f"{int(val_f):,}") + m_num.group(3)
       core_tok = raw_tok.strip(".,!?:;\"'—–-")
       if _red_cap_re.match(core_tok):
-        styled_toks.append(f"{{\\c&H4834FF&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+        base_c = "&H4834FF&"
       elif _blue_cap_re.match(core_tok):
-        styled_toks.append(f"{{\\c&HFFA82A&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+        base_c = "&HFFA82A&"
       elif re.search(r"(?:₹|\d+%|\d+/10|\d+°|crore|lakh)", raw_tok, re.I):
-        styled_toks.append(f"{{\\c&H22C6FA&}}{raw_tok}{{\\c&H00FFFFFF&}}")
+        base_c = "&H22C6FA&"
       else:
-        styled_toks.append(raw_tok)
-    caption_text = " ".join(styled_toks)
+        base_c = "&H00FFFFFF&"
+      fmt_toks.append((raw_tok, base_c))
+
     spk = grp[0].get("speaker", "")
-    if spk and spk != "ANCHOR":
-      c_hex = get_speaker_ass_color(spk)
-      caption_text = f"{{\\c{c_hex}}}{spk.title()}:{{\\c&H00FFFFFF&}} {caption_text}"
+    spk_prefix = f"{{\\c{get_speaker_ass_color(spk)}}}{spk.title()}:{{\\c&H00FFFFFF&}} " if (spk and spk != "ANCHOR") else ""
     cap_style = "IntroCap" if grp[0].get("beat_id") == "beat_00_intro" else "NewsCap"
-    lines.append(
-        f"Dialogue: 0,{format_ass_time(start_t)},{format_ass_time(end_t)},{cap_style},,0,0,0,,{caption_text}"
-    )
+
+    # Emit millisecond-synced active-word karaoke states (pure color highlight — zero line-wrap jump!)
+    for act_i, item_a in enumerate(grp):
+      w_s = start_t if act_i == 0 else max(start_t, item_a["start"])
+      w_e = end_t if act_i == len(grp) - 1 else min(end_t, max(w_s + 0.04, grp[act_i + 1]["start"]))
+      if w_e <= w_s + 0.01:
+        continue
+      parts_k = []
+      for wi_k, (tok_s, b_col) in enumerate(fmt_toks):
+        if wi_k == act_i:
+          hi_c = active_word_col if b_col == "&H00FFFFFF&" else b_col
+          parts_k.append(f"{{\\c{hi_c}\\3c&H000818&}}{tok_s}{{\\c&H00FFFFFF&\\3c&H00060A14&}}")
+        elif b_col != "&H00FFFFFF&":
+          parts_k.append(f"{{\\c{b_col}}}{tok_s}{{\\c&H00FFFFFF&}}")
+        elif wi_k < act_i:
+          parts_k.append(f"{{\\c&H00D8E4F0&}}{tok_s}{{\\c&H00FFFFFF&}}")
+        else:
+          parts_k.append(tok_s)
+      lines.append(
+          f"Dialogue: 0,{format_ass_time(w_s)},{format_ass_time(w_e)},{cap_style},,0,0,0,,{spk_prefix}{' '.join(parts_k)}"
+      )
 
   with open(out_ass_path, "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
@@ -1981,7 +2113,7 @@ async def synthesize_cold_open_beat(beat: dict, out_mp3: str, voice: str) -> Lis
 
   def _trim_and_polish_opener(src_p: str, dst_p: str):
     af = (
-        "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono,"
+        "aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=stereo,"
         "silenceremove=start_periods=1:start_duration=0.015:start_threshold=-55dB,"
         "areverse,silenceremove=start_periods=1:start_duration=0.020:start_threshold=-55dB,areverse,"
         f"apad=pad_dur=0.025,afade=t=in:st=0:d=0.006,areverse,afade=t=in:st=0:d=0.012,areverse,"
@@ -1989,7 +2121,7 @@ async def synthesize_cold_open_beat(beat: dict, out_mp3: str, voice: str) -> Lis
     )
     subprocess.run(
         ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", src_p, "-af", af,
-         "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "192k", dst_p],
+         "-ar", "24000", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", dst_p],
         check=True,
     )
 
@@ -2027,7 +2159,7 @@ async def synthesize_cold_open_beat(beat: dict, out_mp3: str, voice: str) -> Lis
   await asyncio.to_thread(
       subprocess.run,
       ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", c_list,
-       "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "24000", "-ac", "1", out_mp3],
+       "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "24000", "-ac", "2", out_mp3],
       check=True,
   )
   for tmp in parts + [c_list]:

@@ -1573,53 +1573,53 @@
       {
         "id": "art_news_01",
         "bad": "A smiling TV news anchor sitting behind a glowing breaking-news desk with text screens showing 'MINE BLAST'.",
-        "good": "Medium-wide documentary photograph of male Indian disaster rescue workers in plain solid orange-and-navy unmarked coveralls and yellow hard hats standing beside a misty coal mine shaft entrance at dawn, dramatic beams of flashlight cutting through fog, generous open sky headroom above, zero text or signs.",
-        "why": "Ground-level photojournalism, strict gender/attire lock, zero anchor desks, clean headroom for card overlays."
+        "good": "Wide documentary photograph of male Indian disaster rescue workers in plain solid orange-and-navy unmarked coveralls and yellow hard hats standing beside a misty coal mine shaft entrance at dawn, dramatic flashlight beams cutting through fog, generous tall open sky headroom filling the upper third.",
+        "why": "Ground-level photojournalism for fatal disasters, strict attire lock, clean headroom for card overlays."
       },
       {
         "id": "art_news_02",
-        "bad": "Politicians arguing in a crowded room with Indian flags and big banners.",
-        "good": "Medium-wide cinematic editorial shot of an Indian middle-class household kitchen table with a crisp unmarked electricity meter box softly out of focus beside a warm morning cup and notebook, natural sunlit depth, generous uncluttered wall headroom above, zero text or labels.",
-        "why": "Illustrates the human household stake cleanly when a policy bill has no dramatic outdoor photo."
+        "bad": "An empty wooden office table with teapots or an airbrushed runway supermodel in a designer ballgown.",
+        "good": "Wide three-quarter mid-thigh-up candid photograph with tall sunlit apartment headroom above, featuring a relatable girl-next-door 22-year-old fair Bengali woman with soft natural cheeks, light everyday kajal, loose dark waves, and a healthy voluptuous hourglass figure—full natural bust with deep distinct cleavage, flat smooth waist, and rounded hips—leaning casually against a sunlit Kolkata apartment balcony railing in a deeply unbuttoned everyday pastel cotton shirt slipped off one bare shoulder over a low-cut plunging cotton camisole and short casual cotton shorts.",
+        "why": "Uses a relatable common fair face and pulled-down/pulled-up everyday clothes with crisp 2026 lighting instead of empty tables or artificial runway models."
       },
       {
         "id": "art_news_03",
         "bad": "Close-up face of a soccer player in a green jersey holding a trophy.",
-        "good": "Medium-wide action shot inside a roaring floodlit Kolkata stadium showing a footballer in the verified winning club's exact jersey colors celebrating a stoppage-time strike in front of blurred ecstatic stands, generous dark night-sky headroom above, zero logos or text.",
+        "good": "Medium-wide action shot inside a roaring floodlit Kolkata stadium showing a footballer in the verified winning club's exact jersey colors celebrating a stoppage-time strike in front of blurred ecstatic stands, generous dark night-sky headroom filling the upper third.",
         "why": "Binds jersey colors strictly to the verified winner and preserves clean framing."
       },
       {
         "id": "art_news_04",
-        "bad": "A cluttered stock market trading floor full of glowing numbers and green arrows.",
-        "good": "Sleek glowing emerald-green and ruby-red 3D glass candlestick bars rising over a clean dark obsidian grid with subtle golden rim light, minimalist wide composition with generous dark headroom above, strictly zero text or numbers.",
-        "why": "Matches the clean 2050 full-bleed Markets aesthetic without garbled AI digits."
+        "bad": "A stiff stock photo of a suited banker or an empty trading room.",
+        "good": "Wide three-quarter mid-thigh-up modern candid photograph with generous sunlit glass-office headroom above, featuring a relatable common 22-year-old fair Indian working woman with soft natural facial features, expressive dark eyes, and a healthy voluptuous hourglass silhouette standing beside a bright modern desk, wearing a fitted everyday deep-V wrap kurti with buttons undone slightly lower to reveal distinct sculpted cleavage and a narrow cinched waist, softly blurred emerald-and-cyan market bokeh behind her.",
+        "why": "Pairs modern crisp lighting with a reachable everyday Indian woman and bold natural silhouette."
       }
     ],
 
     "ART_PINK_OWLS": [
       {
         "id": "art_show_01",
-        "bad": "A woman applying messy yellow paste to her face in a cluttered bathroom with branded shampoo bottles.",
-        "good": "Luminous sunlit lifestyle photograph of a smiling 26-year-old Bengali woman in a soft pastel cotton kurta sitting near a sunlit Kolkata balcony table holding a small terracotta bowl of besan and fresh curd, warm cream bokeh, generous open headroom above, zero text or brand labels.",
-        "why": "Editorial magazine beauty matching Pink Bulletin's warm rose-cream aesthetic."
+        "bad": "A stiff studio model in a high-neck dress or a cluttered bathroom with branded bottles.",
+        "good": "Wide three-quarter sunlit candid photograph with generous bright tiled-balcony headroom above, featuring a relatable girl-next-door 21-year-old fair Bengali woman with soft natural cheeks, tiny black bindi, loose wavy dark hair pinned up with stray temple wisps, and a healthy voluptuous hourglass figure—full natural bust with deep sculpted cleavage and smooth bare shoulders—wrapped snugly in an everyday white cotton bath towel tucked low across her upper bust contour beside a sunlit Kolkata vanity mirror and terracotta bowl of curd.",
+        "why": "Everyday Bengali home intimacy with authentic skin texture, common face, and crisp natural daylight."
       },
       {
         "id": "art_show_02",
-        "bad": "A dark gym with heavy barbells and a woman bent into an awkward yoga contortion.",
-        "good": "Bright sunlit modern bedroom studio with a cheerful 27-year-old Indian woman in a modest athletic tee and leggings standing upright with natural straight posture holding light dumbbells at waist level, clean cream wall headroom above, natural anatomy, zero text.",
-        "why": "Prevents Flux anatomy distortions while keeping the frame clean and relatable."
+        "bad": "A dark gym with heavy barbells and a woman in a baggy high-neck tee.",
+        "good": "Wide three-quarter bright sunlit Kolkata bedroom photograph with clean matte wall headroom above, featuring a relatable everyday 21-year-old fair Indian woman with soft natural features and a healthy voluptuous hourglass figure—full natural bust with distinct cleavage, flat bare midriff, narrow waist, and rounded hips—standing upright with light dumbbells in a snug low-scoop cropped cotton workout top riding cleanly above her bare navel and short fitted lounge shorts.",
+        "why": "Clean natural anatomy, everyday relatable home setting, and authentic curvy silhouette."
       },
       {
         "id": "art_show_03",
-        "bad": "Movie posters plastered across a bedroom wall behind people watching TV.",
-        "good": "Cozy late-night South Kolkata living room bathed in warm golden table-lamp glow and midnight indigo bokeh, three cheerful young Indian women friends relaxing on floor cushions chatting animatedly against a clean smooth unadorned wall, generous headroom above, zero posters or text.",
-        "why": "Avoids Flux garbled poster text and preserves Owl's Box cozy midnight atmosphere."
+        "bad": "Movie posters plastered across a bedroom wall behind stiffly posed models.",
+        "good": "Wide candid late-night South Kolkata bedroom photograph with generous smooth matte-wall headroom above under warm bedside lamp glow and indigo night rim-light, four relatable everyday fair 21-year-old Indian women friends with healthy voluptuous hourglass figures lounging comfortably on cotton floor cushions in minimal everyday home nightwear—low plunging thin-strap cotton camisoles with straps slipping off bare shoulders, knotted cropped home tees showing bare midriffs, and short cotton sleep shorts showing smooth thighs.",
+        "why": "Authentic late-night Indian apartment intimacy with relatable everyday faces and crisp modern night lighting."
       },
       {
         "id": "art_show_04",
-        "bad": "A crowded tourist bus parking lot in front of a hotel billboard.",
-        "good": "Atmospheric sunrise photograph of a quiet misty Himalayan ridge village in North Bengal with wooden homestays, terracotta roofs, orange trees, and golden clouds drifting across distant peaks, generous open sky headroom above, zero text or signs.",
-        "why": "Evokes authentic offbeat travel wanderlust cleanly behind the card."
+        "bad": "A crowded tourist bus parking lot or a woman bundled head-to-toe in a bulky winter shawl.",
+        "good": "Wide three-quarter sunrise photograph with tall misty Himalayan sky headroom above, featuring a relatable everyday 21-year-old fair Bengali woman with candid warm smile, light kajal, and a healthy voluptuous hourglass figure leaning on a wooden homestay balcony railing, wearing a low-draped everyday cotton saree with the pallu slipping low across her forearms to reveal a deeply cut sleeveless sweetheart blouse, distinct sculpted cleavage, and bare waist against misty golden peaks.",
+        "why": "Blends authentic everyday Bengali travel vibes with wide scenic depth and natural allure."
       }
     ]
   },
