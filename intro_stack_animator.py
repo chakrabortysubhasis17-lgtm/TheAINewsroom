@@ -39,10 +39,12 @@ def _split_scrim_strips(scrim_ov: Image.Image, title_place: str) -> list[tuple[I
   return strips
 
 from visual_3d_overlays import (
+    apply_screen_fx_on_frame,
     build_festival_3d_scene,
     build_preset_3d_assets,
     can_place_left_headline,
     classify_3d_situation,
+    classify_screen_fx,
     composite_3d_preset_on_frame,
     composite_festival_3d_on_frame,
     detect_active_indian_festival,
@@ -710,6 +712,9 @@ def render_stacked_intro_clip(
         hl_ttl, sec_lbl, "", sec_reg,
         slot_u=slot_u, override_preset=str(c_des.get("emoticon_preset") or ""),
     )
+    screen_fx_key = classify_screen_fx(
+        hl_ttl, sec_lbl, "", sec_reg, slot_u=slot_u, preset_key=preset_key,
+    )
     intro_forb = list(forbidden_boxes) + list(focal_objs_intro)
     icon_3d_assets = build_preset_3d_assets(
         preset_key, bg_fit_for_spots, intro_forb,
@@ -743,6 +748,7 @@ def render_stacked_intro_clip(
         "stamp_anim": pick_2050_text_anim_style((seed or 42) + idx * 19),
         "icon_3d": icon_3d_assets,
         "fest_3d": fest_intro_scene,
+        "screen_fx": screen_fx_key,
         "next_label": next_label_txt,
         "is_shock": bool(not is_casual and re.search(r"\b(blast|war|dead|shut|summoned|looted|scam|burns|fire|crash)\b", hl_ttl, re.I)),
         "slab_w": sw_use,
@@ -879,6 +885,17 @@ def render_stacked_intro_clip(
           ly = max(0, min(zh - canvas_h, (zh - canvas_h) // 2))
           frame = base_s.crop((lx, ly, lx + canvas_w, ly + canvas_h)).convert("RGBA")
 
+        # 0. Initial/extended screen-wide FX (earthquake shake, tsunami splash, flames, crown spotlight, etc.) BEFORE text scrims!
+        amp_cur = eq_env[f] if f < len(eq_env) else 0.35
+        if meta.get("screen_fx") and 0.0 <= hold_p <= 0.88:
+          sf_t = hold_p / 0.88
+          a_sf = min(1.0, sf_t / 0.12, (1.0 - sf_t) / 0.18)
+          apply_screen_fx_on_frame(
+              frame, meta["screen_fx"], sf_t,
+              alpha_01=max(0.0, a_sf), voice_energy=amp_cur,
+              seed=(seed or 42) + top_active_idx * 97, apply_pixel_warp=True,
+          )
+
         # 1. Steady scrim strips + diagonal glass light-sweep right after card lands
         for s_im, sx_p, sy_p in meta["scrim_strips"]:
           frame.alpha_composite(s_im, (sx_p, sy_p))
@@ -921,16 +938,17 @@ def render_stacked_intro_clip(
           a_out = min(1.0, (rem_sec - 0.05) / 0.30)
           _draw_subtle_intro_next_whisper(frame, meta["next_label"], alpha_01=min(a_in, a_out), canvas_w=canvas_w)
 
-      # Live peripheral HUD: ambient bokeh motes + glassy bottom banner + live EQ bars + story dots + sweeping progress bar
+      # Live peripheral HUD: properly alpha-composited translucent bokeh motes + glassy banner + live EQ + progress bar + dots
       if red_banner_crop is not None:
         rb_im, rb_x, rb_y = red_banner_crop
         frame.alpha_composite(rb_im, (rb_x, rb_y))
-      hud_d = ImageDraw.Draw(frame)
+      hud_ov = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+      hud_d = ImageDraw.Draw(hud_ov)
 
       for mi_m, (mx0, my0, mr, mspd) in enumerate(motes):
         my_cur = int((my0 - f * mspd) % 1420) + 120
         mx_cur = int(mx0 + 18 * organic_noise_1d((seed or 42) + mi_m * 19, f * 0.025 + mr))
-        hud_d.ellipse([mx_cur - mr, my_cur - mr, mx_cur + mr, my_cur + mr], fill=(*mote_rgb, 66))
+        hud_d.ellipse([mx_cur - mr, my_cur - mr, mx_cur + mr, my_cur + mr], fill=(*mote_rgb, 56))
 
       amp = eq_env[f] if f < len(eq_env) else 0.4
       eq_x0, eq_mid_y = canvas_w - 118, 1571
@@ -941,7 +959,7 @@ def render_stacked_intro_clip(
 
       prog_ratio = min(1.0, f / max(1.0, float(bumper_start_frame)))
       bar_x1, bar_x2, bar_y = 52, canvas_w - 52, 1608
-      hud_d.rounded_rectangle([bar_x1, bar_y, bar_x2, bar_y + 6], radius=3, fill=(255, 255, 255, 58))
+      hud_d.rounded_rectangle([bar_x1, bar_y, bar_x2, bar_y + 6], radius=3, fill=(255, 255, 255, 68))
       fill_x2 = bar_x1 + max(10, int((bar_x2 - bar_x1) * prog_ratio))
       hud_d.rounded_rectangle([bar_x1, bar_y, fill_x2, bar_y + 6], radius=3, fill=(*accent_rgb, 245))
       dot_y, dot_gap, dot_x0 = 1626, 22, 52
@@ -950,8 +968,9 @@ def render_stacked_intro_clip(
         is_cur = (di == top_active_idx)
         is_done = (di < top_active_idx)
         dr = 6 if is_cur else 4
-        d_col = (*accent_rgb, 255) if is_cur else ((255, 255, 255, 215) if is_done else (255, 255, 255, 78))
+        d_col = (*accent_rgb, 255) if is_cur else ((255, 255, 255, 215) if is_done else (255, 255, 255, 86))
         hud_d.ellipse([dx_c - dr, dot_y - dr, dx_c + dr, dot_y + dr], fill=d_col)
+      frame.alpha_composite(hud_ov)
 
       rgb_out = frame.convert("RGB")
       if f == bumper_start_frame - 1:

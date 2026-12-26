@@ -1375,74 +1375,6 @@
   },
   {
     "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "OTT",
-    "subjects": [
-      "Dungeon Crawler Carl",
-      "DUNGEON CRAWLER CARL: CHAOS?",
-      "Indian Indie Cinema",
-      "INDIE CINEMA'S QUIET RISE"
-    ]
-  },
-  {
-    "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "ANIME",
-    "subjects": [
-      "Fall in Love, You False Angels",
-      "MAPPA'S NEW FANTASY HIT"
-    ]
-  },
-  {
-    "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "CULINARY",
-    "subjects": [
-      "Puchka-Style Chaat",
-      "Tamarind Base",
-      "MIDNIGHT CHAAT HACK",
-      "Flavor Tweaks",
-      "Chaat Enhancer",
-      "Roasted Cumin",
-      "FLAVOR TWEAKS THAT POP"
-    ]
-  },
-  {
-    "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "WELLNESS",
-    "subjects": [
-      "Phone Battery & Storage Performance",
-      "BepiColombo Spacecraft at Mercury",
-      "Grand Theft Auto 6 Music & Welsh Duo"
-    ]
-  },
-  {
-    "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "REMEDY",
-    "subjects": [
-      "Throat Soothing & Winter Cough Comfort",
-      "GINGER & TULSI"
-    ]
-  },
-  {
-    "date": "2026-12-25",
-    "edition_slot": "OWLS_BOX",
-    "region": "BONE_CATEGORY",
-    "subjects": [
-      "Indian Indie, Festival & Art-House Films",
-      "Late-Night Mood Matchers",
-      "System & Status-Screen LitRPG",
-      "Form, Slumps & Injury Returns",
-      "Street Food & Chaat Classics",
-      "Throat Soothing & Winter Cough Comfort",
-      "Phone Battery, Storage & Performance",
-      "Space, ISRO, Science & Why It Happens"
-    ]
-  },
-  {
-    "date": "2026-12-25",
     "edition_slot": "MORNING",
     "region": "WEATHER",
     "subjects": [
@@ -1558,6 +1490,224 @@
       "Candid & Group Shot Framing",
       "Budget Train, Road Trips & Offbeat Escapes",
       "Travel Safety for Women"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Survived the day... now let's unpack what moved while you worked."
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "EVENING",
+    "region": "WEATHER",
+    "subjects": [
+      "Chandraketugarh"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Thor Ghonto Banana Stem Stir-Fry",
+      "Coconut",
+      "Peanuts",
+      "THOR GHONTO TONIGHT"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Promised you'd sleep early tonight? Yeah, us too... let's chat."
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Kolkata Burradin Picnic",
+      "Alipore Zoo",
+      "BURRADIN PICNICS LIGHT UP KOLKATA",
+      "Indian Indie, Festival & Art-House Films",
+      "Late-Night Mood Matchers",
+      "INDIE CINEMA'S QUIET RISE"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "System & Status-Screen LitRPG",
+      "Dungeon Crawler Carl",
+      "DUNGEON CRAWLER CARL: CHAOS?"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Black Bean Soup",
+      "Caramelized Onions",
+      "Lemon Kick",
+      "MIDNIGHT BLACK BEAN SOUP HACK",
+      "Flavor Tweaks",
+      "Quick Quesadillas",
+      "Pantry Warmth",
+      "FLAVOR TWEAKS THAT POP"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "AI Voice Clones & Hoaxes",
+      "Palong Masoor Dal Soup",
+      "Midnight Black Bean Soup"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Moroccan Rhassoul Clay",
+      "Breast Milk Science"
+    ]
+  },
+  {
+    "date": "2026-12-25",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Indian Indie, Festival & Art-House Films",
+      "Late-Night Mood Matchers",
+      "System & Status-Screen LitRPG",
+      "Form, Slumps & Injury Returns",
+      "Street Food & Chaat Classics",
+      "Throat Soothing & Winter Cough Comfort",
+      "Kolkata Streets, Cafes, Landmarks & Local Lore",
+      "Spotting Deepfakes, AI Voice Clones & Hoaxes"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Before the office emails pile up... let's check the real score."
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Who said self-care needs a salon bill? Pull up a chair."
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Bedroom & Desk Makeovers"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Breathable Cotton & Mulmul Homewear"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Japanese Rice-Water & Camellia Hair Care"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Home Freehand Workouts"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Breathable Cotton and Mulmul Homewear",
+      "Cotton Layering and Local Markets",
+      "Home Wardrobe Summary"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Home Freehand Workouts",
+      "Consistency and Warm-up Routine"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Bedroom and Desk Sanctuary",
+      "DESK CLUTTER TO CALM SANCTUARY"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "ANIME",
+    "subjects": [
+      "Minimalist Habits and Focus",
+      "MINIMALIST ROOM INSPIRATION"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Natural Window Lighting and Angles",
+      "NATURAL WINDOW LIGHT PORTRAIT",
+      "Portrait Detail Framing and Privacy",
+      "DETAIL SHOTS & PRIVACY TIPS"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Bedroom & Desk Makeovers",
+      "Breathable Cotton & Mulmul Homewear",
+      "Japanese Rice-Water & Camellia Hair Care",
+      "Home Freehand Workouts",
+      "Sugar-Crash & 4 PM Slump Fixes",
+      "Selfie Framing & Angles",
+      "Korean Dramas & Asian Series",
+      "Resume & Interview Prep"
     ]
   }
 ]

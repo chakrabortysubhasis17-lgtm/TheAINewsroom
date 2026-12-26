@@ -194,15 +194,38 @@ def draw_animated_micro_telemetry(
     anchor_box: tuple[int, int, int, int],
     alpha_01: float = 1.0,
     voice_energy: float = 0.0,
+    forbidden_boxes: list[tuple[int, int, int, int]] | None = None,
+    face_boxes: list[tuple[int, int, int, int]] | None = None,
 ) -> None:
-  """Draws sleek 24fps audio-reactive micro-telemetry (live market sparkline / radial OTT glow) along active data cards."""
+  """Draws sleek 24fps audio-reactive micro-telemetry strictly in an unused pocket (never over tickers, text, or faces)."""
   if alpha_01 <= 0.04 or not anchor_box:
     return
   x1, y1, x2, y2 = anchor_box
   k_u = str(kind or "").upper()
   if k_u in ("MARKETS", "BULLION", "PROFIT", "LOSS"):
-    w_s, h_s = min(220, max(120, (x2 - x1) // 3)), 46
-    ox, oy = min(CANVAS_W - w_s - 56, x2 - w_s - 12), max(220, y1 - h_s - 8)
+    w_s, h_s = min(210, max(126, (x2 - x1) // 3)), 46
+    blocks = [(0, 0, CANVAS_W, 236), (0, 1300, CANVAS_W, CANVAS_H)]
+    for b in (forbidden_boxes or []):
+      blocks.append((int(b[0]) - 10, int(b[1]) - 10, int(b[2]) + 10, int(b[3]) + 10))
+    for fc in (face_boxes or []):
+      blocks.append((int(fc[0]) - 16, int(fc[1]) - 16, int(fc[2]) + 16, int(fc[3]) + 16))
+    cands = [
+        (min(CANVAS_W - w_s - 56, x2 - w_s - 12), y1 - h_s - 10),
+        (x1, y1 - h_s - 10),
+        (min(CANVAS_W - w_s - 56, x2 - w_s - 12), y2 + 10),
+        (x1, y2 + 10),
+    ]
+    chosen_xy = None
+    for cx, cy in cands:
+      if cx < 36 or cx + w_s > CANVAS_W - 44 or cy < 240 or cy + h_s > 1292:
+        continue
+      r_t = (cx, cy, cx + w_s, cy + h_s)
+      if not any(not (r_t[2] <= b[0] or r_t[0] >= b[2] or r_t[3] <= b[1] or r_t[1] >= b[3]) for b in blocks):
+        chosen_xy = (cx, cy)
+        break
+    if chosen_xy is None:
+      return
+    ox, oy = chosen_xy
     col = (255, 78, 108) if k_u == "LOSS" else ((255, 214, 68) if k_u == "BULLION" else (64, 245, 152))
     tile = Image.new("RGBA", (w_s, h_s), (0, 0, 0, 0))
     td = ImageDraw.Draw(tile)
@@ -815,6 +838,156 @@ def expand_portrait_subject_boxes(
   return protected
 
 
+def find_exact_unused_icon_spot(
+    bg_rgb: Image.Image,
+    req_w: int,
+    req_h: int,
+    forbidden_boxes: list[tuple[int, int, int, int]],
+    face_boxes: list[tuple[int, int, int, int]],
+    seed: int = 42,
+    canvas_w: int = CANVAS_W,
+    canvas_h: int = CANVAS_H,
+) -> tuple[int, int, int, int, float]:
+  """
+  Always returns a verified (ax, ay, fit_w, fit_h, fit_scale) that NEVER overlaps text/UI slabs:
+    Tier 1: Open unused background (zero text, zero face, zero shoulders/chest)
+    Tier 2: Over shoulders/chest allowed (zero text, zero face)
+    Tier 3: Over shoulders/chest/face allowed (strictly zero text)
+    Tier 4: Tight 4px text margin fallback (over subject if needed — icons are NEVER skipped!)
+  """
+  sw, sh = 135, 240
+  sx, sy = canvas_w / float(sw), canvas_h / float(sh)
+  edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
+  rng = random.Random(int(seed) + 733)
+
+  def _build_text_blocks(pad: int) -> list[tuple[int, int, int, int]]:
+    blks: list[tuple[int, int, int, int]] = [
+        (0, 0, canvas_w, 232),             # Top brand pill & breaking ticker
+        (0, 1300, canvas_w, canvas_h),     # Bottom ASS subtitle zone
+        (920, 960, canvas_w, canvas_h),    # Bottom-right Reels/Shorts action rail
+    ]
+    for fb in (forbidden_boxes or []):
+      blks.append((max(0, int(fb[0]) - pad), max(0, int(fb[1]) - pad), min(canvas_w, int(fb[2]) + pad), min(canvas_h, int(fb[3]) + pad)))
+    return blks
+
+  text_blocks_padded = _build_text_blocks(16)
+  text_blocks_tight = _build_text_blocks(4)
+
+  face_blocks = [
+      (max(0, int(fc[0]) - 18), max(0, int(fc[1]) - 20), min(canvas_w, int(fc[2]) + 18), min(canvas_h, int(fc[3]) + 20))
+      for fc in (face_boxes or [])
+  ]
+  torso_blocks: list[tuple[int, int, int, int]] = []
+  for (fx1, fy1, fx2, fy2) in (face_boxes or []):
+    fw = max(48, fx2 - fx1)
+    fh = max(48, fy2 - fy1)
+    torso_blocks.append((max(0, int(fx1 - fw * 0.42)), max(0, int(fy2)), min(canvas_w, int(fx2 + fw * 0.42)), min(canvas_h, int(fy2 + fh * 1.95))))
+
+  def _hits_any(r: tuple[int, int, int, int], boxes: list[tuple[int, int, int, int]]) -> bool:
+    return any(not (r[2] <= b[0] or r[0] >= b[2] or r[3] <= b[1] or r[1] >= b[3]) for b in boxes)
+
+  def _pick_from_pool(pool: list[tuple[float, int, int]], cw_c: int, ch_c: int, fit_sc: float) -> tuple[int, int, int, int, float]:
+    pool.sort(key=lambda it: it[0])
+    best_c = pool[0][0]
+    near_best = [it for it in pool if it[0] <= best_c + 24.0]
+    _, bx, by = rng.choice(near_best[:16])
+    return bx, by, cw_c, ch_c, fit_sc
+
+  # Tier 1: Unused background (zero text, zero face, zero shoulders/chest)
+  for fit_sc in (1.00, 0.88, 0.78):
+    cw_c, ch_c = max(140, int(round(req_w * fit_sc))), max(112, int(round(req_h * fit_sc)))
+    pool_t1: list[tuple[float, int, int]] = []
+    for y in range(236, max(236, 1296 - ch_c) + 1, 20):
+      x_lim = (916 - cw_c) if (y + ch_c > 955) else (canvas_w - 36 - cw_c)
+      for x in range(36, max(36, x_lim) + 1, 20):
+        rect = (x, y, x + cw_c, y + ch_c)
+        if _hits_any(rect, text_blocks_padded) or _hits_any(rect, face_blocks) or _hits_any(rect, torso_blocks):
+          continue
+        gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
+        gx2, gy2 = min(sw, max(gx1 + 1, int((x + cw_c) / sx))), min(sh, max(gy1 + 1, int((y + ch_c) / sy)))
+        pool_t1.append((float(np.mean(edge_arr[gy1:gy2, gx1:gx2])), x, y))
+    if pool_t1:
+      return _pick_from_pool(pool_t1, cw_c, ch_c, fit_sc)
+
+  # Tier 2: Over shoulders/chest allowed (strictly zero text, zero face)
+  for fit_sc in (0.94, 0.84, 0.74):
+    cw_c, ch_c = max(140, int(round(req_w * fit_sc))), max(112, int(round(req_h * fit_sc)))
+    pool_t2: list[tuple[float, int, int]] = []
+    for y in range(236, max(236, 1296 - ch_c) + 1, 20):
+      x_lim = (916 - cw_c) if (y + ch_c > 955) else (canvas_w - 36 - cw_c)
+      for x in range(36, max(36, x_lim) + 1, 20):
+        rect = (x, y, x + cw_c, y + ch_c)
+        if _hits_any(rect, text_blocks_padded) or _hits_any(rect, face_blocks):
+          continue
+        gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
+        gx2, gy2 = min(sw, max(gx1 + 1, int((x + cw_c) / sx))), min(sh, max(gy1 + 1, int((y + ch_c) / sy)))
+        t_ratio = sum(_overlap_area(rect, tb) for tb in torso_blocks) / float(max(1, cw_c * ch_c))
+        pool_t2.append((float(np.mean(edge_arr[gy1:gy2, gx1:gx2])) + 280.0 * t_ratio, x, y))
+    if pool_t2:
+      return _pick_from_pool(pool_t2, cw_c, ch_c, fit_sc)
+
+  # Tier 3: Over shoulders, chest, OR face allowed (strictly zero text with 16px margin, then 4px margin)
+  for blk_set, scales in ((text_blocks_padded, (0.88, 0.76, 0.66)), (text_blocks_tight, (0.82, 0.70, 0.58))):
+    for fit_sc in scales:
+      cw_c, ch_c = max(136, int(round(req_w * fit_sc))), max(108, int(round(req_h * fit_sc)))
+      pool_t3: list[tuple[float, int, int]] = []
+      for y in range(236, max(236, 1296 - ch_c) + 1, 20):
+        x_lim = (916 - cw_c) if (y + ch_c > 955) else (canvas_w - 36 - cw_c)
+        for x in range(36, max(36, x_lim) + 1, 20):
+          rect = (x, y, x + cw_c, y + ch_c)
+          if _hits_any(rect, blk_set):
+            continue
+          gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
+          gx2, gy2 = min(sw, max(gx1 + 1, int((x + cw_c) / sx))), min(sh, max(gy1 + 1, int((y + ch_c) / sy)))
+          f_ratio = sum(_overlap_area(rect, fc) for fc in face_blocks) / float(max(1, cw_c * ch_c))
+          t_ratio = sum(_overlap_area(rect, tb) for tb in torso_blocks) / float(max(1, cw_c * ch_c))
+          pool_t3.append((float(np.mean(edge_arr[gy1:gy2, gx1:gx2])) + 420.0 * f_ratio + 120.0 * t_ratio, x, y))
+      if pool_t3:
+        return _pick_from_pool(pool_t3, cw_c, ch_c, fit_sc)
+
+  # Tier 4: Absolute guaranteed fallback — minimum possible text overlap anywhere in safe frame (never drops icon)
+  fit_sc = 0.60
+  cw_c, ch_c = max(136, int(round(req_w * fit_sc))), max(108, int(round(req_h * fit_sc)))
+  best_fallback = (1e18, 44, 240)
+  for y in range(236, max(236, 1296 - ch_c) + 1, 24):
+    x_lim = (916 - cw_c) if (y + ch_c > 955) else (canvas_w - 36 - cw_c)
+    for x in range(36, max(36, x_lim) + 1, 24):
+      rect = (x, y, x + cw_c, y + ch_c)
+      txt_ov = sum(_overlap_area(rect, tb) for tb in text_blocks_tight)
+      if txt_ov < best_fallback[0]:
+        best_fallback = (txt_ov, x, y)
+  return best_fallback[1], best_fallback[2], cw_c, ch_c, fit_sc
+
+
+def find_clear_horizontal_corridor(
+    forbidden_boxes: list[tuple[int, int, int, int]],
+    face_boxes: list[tuple[int, int, int, int]],
+    band_h: int = 165,
+    canvas_w: int = CANVAS_W,
+    canvas_h: int = CANVAS_H,
+) -> int:
+  """Returns a full-width y corridor with ZERO text & face overlap, or -1 if every horizontal lane hits text/faces."""
+  blocks = [
+      (0, 0, canvas_w, 232),
+      (0, 1300, canvas_w, canvas_h),
+  ]
+  for fb in (forbidden_boxes or []):
+    blocks.append((max(0, int(fb[0]) - 12), max(0, int(fb[1]) - 12), min(canvas_w, int(fb[2]) + 12), min(canvas_h, int(fb[3]) + 12)))
+  for fc in (face_boxes or []):
+    blocks.append((max(0, int(fc[0]) - 18), max(0, int(fc[1]) - 18), min(canvas_w, int(fc[2]) + 18), min(canvas_h, int(fc[3]) + 18)))
+
+  torso = expand_portrait_subject_boxes(face_boxes or [], canvas_w, canvas_h)
+  best_y, best_pen = -1, 1e12
+  for y in range(236, max(236, 1292 - band_h) + 1, 24):
+    band = (36, y, canvas_w - 36, y + band_h)
+    if any(not (band[2] <= b[0] or band[0] >= b[2] or band[3] <= b[1] or band[1] >= b[3]) for b in blocks):
+      continue
+    t_pen = sum(_overlap_area(band, tb) for tb in torso)
+    if t_pen < best_pen:
+      best_pen, best_y = t_pen, y
+  return best_y
+
+
 def _edge_complexity_map(img_rgb: Image.Image, sw: int = 135, sh: int = 240) -> np.ndarray:
   gray = img_rgb.convert("L").resize((sw, sh), Image.Resampling.BILINEAR)
   return np.asarray(gray.filter(ImageFilter.FIND_EDGES), dtype=np.float32)
@@ -1067,30 +1240,30 @@ def _extract_vibrant_neon_rgb(rgba_img: Image.Image) -> tuple[int, int, int]:
 def _stylize_modern_3d_icon(
     rgba_img: Image.Image,
     glow_rgb: Optional[tuple[int, int, int]] = None,
-    sat_boost: float = 1.44,
-    contrast_boost: float = 1.14,
+    sat_boost: float = 1.54,
+    contrast_boost: float = 1.18,
 ) -> Image.Image:
   """
-  Upgrades any 3D emoji into a 2050 hyper-vibrant VisionOS/Pixar look (runs once per cached icon):
-  1. Vivid color saturation + crisp contrast pop
-  2. Top-left liquid-glass specular sheen masked to the icon silhouette
-  3. Dual-layer soft neon backglow + crisp luminous rim-light + floating elevation shadow
+  Preserves and boosts each 3D icon's rich authentic full colors without whitewashing:
+  1. Deep natural color saturation + crisp micro-contrast + sharpness pop
+  2. Delicate top-left specular highlight (never washes out vivid hues)
+  3. Clean floating elevation shadow + hue-matched subtle neon backglow + thin crisp separation rim
   """
   w, h = rgba_img.size
   a_orig = rgba_img.getchannel("A")
   rgb_im = rgba_img.convert("RGB")
   rgb_im = ImageEnhance.Color(rgb_im).enhance(sat_boost)
   rgb_im = ImageEnhance.Contrast(rgb_im).enhance(contrast_boost)
-  rgb_im = ImageEnhance.Brightness(rgb_im).enhance(1.05)
+  rgb_im = ImageEnhance.Sharpness(rgb_im).enhance(1.16)
   vivid = rgb_im.convert("RGBA")
   vivid.putalpha(a_orig)
 
-  # Subtle top-left glossy specular glaze masked cleanly inside the icon alpha
+  # Delicate glossy highlight (kept light so vibrant reds, blues, greens & golds stay rich)
   yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
   u = xx / float(max(1, w - 1))
   v = yy / float(max(1, h - 1))
-  glaze = np.exp(-(((u - 0.30) / 0.34) ** 2 + ((v - 0.24) / 0.24) ** 2))
-  glaze_a = np.clip(glaze * 64.0 * (np.asarray(a_orig, dtype=np.float32) / 255.0), 0, 255).astype(np.uint8)
+  glaze = np.exp(-(((u - 0.28) / 0.30) ** 2 + ((v - 0.22) / 0.22) ** 2))
+  glaze_a = np.clip(glaze * 28.0 * (np.asarray(a_orig, dtype=np.float32) / 255.0), 0, 255).astype(np.uint8)
   glaze_arr = np.zeros((h, w, 4), dtype=np.uint8)
   glaze_arr[:, :, :3] = 255
   glaze_arr[:, :, 3] = glaze_a
@@ -1100,25 +1273,25 @@ def _stylize_modern_3d_icon(
   pad = 28
   out = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
 
-  # 1. Deep floating drop shadow
+  # 1. Clean elevation drop shadow
   sh = Image.new("RGBA", out.size, (0, 0, 0, 0))
-  sh.paste(Image.new("RGBA", (w, h), (4, 8, 20, 140)), (pad + 5, pad + 11), a_orig.point(lambda p: int(p * 0.56)))
-  out = Image.alpha_composite(out, sh.filter(ImageFilter.GaussianBlur(11)))
+  sh.paste(Image.new("RGBA", (w, h), (4, 8, 20, 145)), (pad + 5, pad + 10), a_orig.point(lambda p: int(p * 0.58)))
+  out = Image.alpha_composite(out, sh.filter(ImageFilter.GaussianBlur(10)))
 
-  # 2. Luminous neon backglow aura matching the icon's vivid hue
+  # 2. Hue-matched vibrant backglow aura (soft & feathered — never a hard blob)
   aura = Image.new("RGBA", out.size, (0, 0, 0, 0))
-  aura_mask = a_orig.filter(ImageFilter.MaxFilter(7)).point(lambda p: int(p * 0.52))
+  aura_mask = a_orig.filter(ImageFilter.MaxFilter(5)).point(lambda p: int(p * 0.42))
   aura.paste(Image.new("RGBA", (w, h), (*neon_c, 255)), (pad, pad), aura_mask)
-  out = Image.alpha_composite(out, aura.filter(ImageFilter.GaussianBlur(13)))
+  out = Image.alpha_composite(out, aura.filter(ImageFilter.GaussianBlur(12)))
 
-  # 3. Tight crisp pastel-neon rim edge separating the icon from dark/busy photos
-  rim_c = tuple(min(255, int(c * 0.55 + 115)) for c in neon_c)
+  # 3. Thin vivid rim edge separating icon cleanly from dark or bright backgrounds
+  rim_c = tuple(min(255, int(c * 0.75 + 64)) for c in neon_c)
   rim = Image.new("RGBA", out.size, (0, 0, 0, 0))
-  rim_mask = a_orig.filter(ImageFilter.MaxFilter(5)).point(lambda p: int(p * 0.72))
+  rim_mask = a_orig.filter(ImageFilter.MaxFilter(3)).point(lambda p: int(p * 0.62))
   rim.paste(Image.new("RGBA", (w, h), (*rim_c, 255)), (pad, pad), rim_mask)
-  out = Image.alpha_composite(out, rim.filter(ImageFilter.GaussianBlur(2)))
+  out = Image.alpha_composite(out, rim.filter(ImageFilter.GaussianBlur(1.5)))
 
-  # 4. Crisp hyper-vibrant 3D icon on top
+  # 4. Crisp full-color 3D icon on top
   out.alpha_composite(vivid, (pad, pad))
   return out
 
@@ -1233,7 +1406,15 @@ def _fetch_fluent_3d_icon_unlocked(key: str, size: int = 200) -> Image.Image:
       pass
 
   _FAILED_ICON_KEYS.add(key)
-  fb = _render_glossy_vector_star_orb(size, (255, 228, 120), (228, 152, 24))
+  _fb_palettes = (
+      ((255, 118, 168), (224, 34, 98)),   # Vivid Rose
+      ((98, 232, 255), (18, 136, 228)),   # Electric Cyan
+      ((124, 252, 168), (18, 174, 88)),   # Emerald Mint
+      ((255, 224, 96), (228, 146, 18)),   # Solar Gold
+      ((198, 138, 255), (118, 52, 234)),  # Vivid Violet
+  )
+  top_fb, bot_fb = _fb_palettes[sum(ord(c) for c in str(key)) % len(_fb_palettes)]
+  fb = _render_glossy_vector_star_orb(size, top_fb, bot_fb)
   _ICON_MEM_CACHE[cache_k] = fb
   return fb
 
@@ -1851,7 +2032,7 @@ def build_preset_3d_assets(
           "img": sp.rotate(rng.uniform(-16.0, 16.0), resample=Image.Resampling.BICUBIC, expand=True),
           "x": sx, "y": sy, "delay": round(idx * 0.055, 3),
       })
-    return {"preset": key, "kinetic": kin, "choreography": "FURY_SCATTER", "scatter_items": items}
+    return {"preset": key, "kinetic": kin, "choreography": "FURY_SCATTER", "scatter_items": items, "anchor": (44, 240), "w": 280, "h": 220}
 
   if key == "MONEY_IDEA":
     coin = render_glossy_rupee_coin("GOLD", 124)
@@ -2042,54 +2223,112 @@ def build_preset_3d_assets(
   else:
     sprites, cw, ch, choreo = [fetch_fluent_3d_icon("warning", 180), fetch_fluent_3d_icon("excl_red", 160), fetch_fluent_3d_icon("face_shocked", 150)], 296, 224, "STROBE_BEACON"
 
-  # Multi-variant seed rotation across existing + new full-screen narrative paths (keeps old choreos + adds rich variety!)
+  # 100% Screen-Wide Multi-Variant Rotation Pools (every single preset animates across the full 1080x1920 frame!)
   variant_pools = {
-      "PROFIT": ("MONEY_STEPS", "BAR_GRAPH_RISE", "ROCKET_VERTICAL_BLAST", "MAGNET_COIN_PULL"),
-      "MONEY_IDEA": ("MONEY_STEPS", "KEY_UNLOCK_FLASH", "BAR_GRAPH_RISE"),
-      "BULLION_GOLD": ("MONEY_STEPS", "SHUTTER_FLASH_BURST", "MAGNET_COIN_PULL"),
-      "LOSS": ("CLIFF_DROP_LOSS", "SAFE_DROP_SLAM", "ZIGZAG_BEAM_SWOOP"),
-      "SPORTS_COLLAPSE": ("CLIFF_DROP_LOSS", "SAFE_DROP_SLAM"),
-      "TRAVEL_DISRUPT": ("FULLSCREEN_STREAK", "TRAFFIC_LIGHT_CYCLE"),
-      "TRAVEL_ESCAPE": ("FULLSCREEN_STREAK", "RAINBOW_ARCH_SWEEP", "ZIGZAG_BEAM_SWOOP"),
-      "SPACE_COSMOS": ("FULLSCREEN_STREAK", "ROCKET_VERTICAL_BLAST", "GLOBE_ZOOM_ORBIT", "ZIGZAG_BEAM_SWOOP"),
-      "MARITIME_CRISIS": ("FULLSCREEN_STREAK", "MAGNIFY_SWEEP_SCAN"),
-      "SPORTS_WIN": ("FULLSCREEN_SMASH_ARC", "CLASH_COLLIDE_BURST", "CONFETTI_FOUNTAIN"),
-      "SPORTS_RACKET": ("FULLSCREEN_SMASH_ARC", "PARABOLIC_SMASH_TRAIL"),
-      "SPORTS_FOOTBALL": ("FULLSCREEN_SMASH_ARC", "RAINBOW_ARCH_SWEEP"),
-      "HERO_TRIUMPH": ("FULLSCREEN_SMASH_ARC", "ROCKET_VERTICAL_BLAST", "CLASH_COLLIDE_BURST"),
-      "WEATHER_COLD": ("FULLSCREEN_WEATHER_SWEEP", "DIGITAL_RAIN_CASCADE"),
-      "WEATHER_RAIN": ("FULLSCREEN_WEATHER_SWEEP", "RAINBOW_ARCH_SWEEP"),
-      "WEATHER_HOT": ("FULLSCREEN_WEATHER_SWEEP", "GLOBE_ZOOM_ORBIT"),
-      "TECH_AI": ("CHARGE_SURGE", "DIGITAL_RAIN_CASCADE", "LIGHTNING_ZIGZAG_FLASH"),
-      "PHONE_TECH_HACK": ("CHARGE_SURGE", "LIGHTNING_ZIGZAG_FLASH", "KEY_UNLOCK_FLASH"),
-      "COURT_BAN_LEGAL": ("STAMP_SLAM_SHOCKWAVE", "SAFE_DROP_SLAM"),
-      "OTT_CINEMA": ("SPOTLIGHT_CLAP", "FILMSTRIP_POPCORN_SHOW"),
-      "INDIE_CINEMA": ("SPOTLIGHT_CLAP", "FILMSTRIP_POPCORN_SHOW"),
-      "FASHION_STYLE": ("SHUTTER_FLASH_BURST", "RAINBOW_ARCH_SWEEP", "LIPSTICK_SPARKLE_GLIDE"),
-      "ASTROLOGY_RASHI": ("ZODIAC_ORBIT", "GLOBE_ZOOM_ORBIT", "ZIGZAG_BEAM_SWOOP"),
-      "URGENT_ALERT": ("STROBE_BEACON", "MEGAPHONE_WAVE_BLAST", "LIGHTNING_ZIGZAG_FLASH"),
+      "PROFIT": ("MONEY_STEPS", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE", "SCREEN_VORTEX_MAGNET_PULL"),
+      "MONEY_IDEA": ("MONEY_STEPS", "SCREEN_CASCADE_BOUNCE", "SCREEN_EDGE_COLLISION", "SCREEN_EMOTICON_ESCORT_CHASE"),
+      "BULLION_GOLD": ("MONEY_STEPS", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_CASCADE_BOUNCE"),
+      "LOSS": ("CLIFF_DROP_LOSS", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_CASCADE_BOUNCE", "SCREEN_DIAGONAL_FLYBY"),
+      "SPORTS_COLLAPSE": ("CLIFF_DROP_LOSS", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_PARABOLIC_SMASH"),
+      "TRAVEL_DISRUPT": ("FULLSCREEN_STREAK", "SCREEN_PERIMETER_CHASER", "SCREEN_HEAVY_TOP_SLAM"),
+      "TRAVEL_ESCAPE": ("SCREEN_DIAGONAL_FLYBY", "FULLSCREEN_STREAK", "SCREEN_SCURVE_RIBBON_GLIDE", "RAINBOW_ARCH_SWEEP"),
+      "SPACE_COSMOS": ("SCREEN_DIAGONAL_FLYBY", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VORTEX_MAGNET_PULL"),
+      "MARITIME_CRISIS": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "FULLSCREEN_STREAK"),
+      "SPORTS_WIN": ("SCREEN_PARABOLIC_SMASH", "SCREEN_EMOTICON_ESCORT_CHASE", "FULLSCREEN_SMASH_ARC"),
+      "SPORTS_RACKET": ("SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC", "SCREEN_DIAGONAL_FLYBY"),
+      "SPORTS_FOOTBALL": ("SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC", "RAINBOW_ARCH_SWEEP"),
+      "HERO_TRIUMPH": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_EMOTICON_ESCORT_CHASE", "SCREEN_PARABOLIC_SMASH"),
+      "WEATHER_COLD": ("FULLSCREEN_WEATHER_SWEEP", "SCREEN_CASCADE_BOUNCE", "SCREEN_DIAGONAL_FLYBY"),
+      "WEATHER_RAIN": ("FULLSCREEN_WEATHER_SWEEP", "SCREEN_SCURVE_RIBBON_GLIDE", "RAINBOW_ARCH_SWEEP"),
+      "WEATHER_HOT": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VERTICAL_LIFTOFF"),
+      "TECH_AI": ("SCREEN_CASCADE_BOUNCE", "SCREEN_BEAM_RADAR_SWEEP", "LIGHTNING_ZIGZAG_FLASH", "SCREEN_PERIMETER_CHASER"),
+      "PHONE_TECH_HACK": ("SCREEN_PERIMETER_CHASER", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EDGE_COLLISION"),
+      "COURT_BAN_LEGAL": ("SCREEN_HEAVY_TOP_SLAM", "SCREEN_EDGE_COLLISION", "SCREEN_BEAM_RADAR_SWEEP"),
+      "BORDER_MILITARY": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EDGE_COLLISION", "SCREEN_PERIMETER_CHASER"),
+      "OTT_CINEMA": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_CASCADE_BOUNCE", "FILMSTRIP_POPCORN_SHOW"),
+      "INDIE_CINEMA": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_LENS_ZOOM_SWOOP"),
+      "GAMING_MUSIC": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EMOTICON_ESCORT_CHASE"),
+      "FANTASY_CHAOS": ("SCREEN_VORTEX_MAGNET_PULL", "SCREEN_EDGE_COLLISION", "SCREEN_DIAGONAL_FLYBY"),
+      "BEAUTY_GLOW": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_DIAGONAL_FLYBY", "SCREEN_EMOTICON_ESCORT_CHASE"),
+      "FASHION_STYLE": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_PERIMETER_CHASER", "SCREEN_BEAM_RADAR_SWEEP", "RAINBOW_ARCH_SWEEP"),
+      "SELFIE_CAMERA": ("SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EMOTICON_ESCORT_CHASE"),
+      "FOOD_CULINARY": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "HERBAL_REMEDY": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_DIAGONAL_FLYBY"),
+      "ASTROLOGY_RASHI": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_DIAGONAL_FLYBY", "SCREEN_LENS_ZOOM_SWOOP"),
+      "CHEEKY_SNUB": ("SCREEN_EMOTICON_ESCORT_CHASE", "SCREEN_PARABOLIC_SMASH", "SCREEN_DIAGONAL_FLYBY"),
+      "URGENT_ALERT": ("SCREEN_BEAM_RADAR_SWEEP", "MEGAPHONE_WAVE_BLAST", "SCREEN_HEAVY_TOP_SLAM", "LIGHTNING_ZIGZAG_FLASH"),
+      "TRAGEDY_SOLEMN": ("SCREEN_CANDLE_LIGHT_EXPAND",),
+      "GLOBAL_BROADCAST": ("SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_DIAGONAL_FLYBY"),
+      "MEDIA_VIRAL_BUZZ": ("MEGAPHONE_WAVE_BLAST", "SCREEN_CASCADE_BOUNCE", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "SCIENCE_DNA_DISCOVERY": ("SCREEN_LENS_ZOOM_SWOOP", "SCREEN_CASCADE_BOUNCE", "LIGHTNING_ZIGZAG_FLASH"),
+      "TRAFFIC_TRANSIT_ALERT": ("SCREEN_PERIMETER_CHASER", "SCREEN_HEAVY_TOP_SLAM", "BULL_CHARGE_SWEEP"),
+      "BANK_VAULT_HEIST": ("SCREEN_HEAVY_TOP_SLAM", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_EDGE_COLLISION", "SCREEN_CASCADE_BOUNCE"),
+      "BULL_BEAR_MARKET": ("SCREEN_PERIMETER_CHASER", "SCREEN_VERTICAL_LIFTOFF", "MONEY_STEPS"),
+      "BUDGET_WALLET_SQUEEZE": ("SCREEN_DIAGONAL_FLYBY", "CLIFF_DROP_LOSS", "SCREEN_EDGE_COLLISION"),
+      "SPORTS_BOXING_COMBAT": ("SCREEN_EDGE_COLLISION", "SCREEN_PARABOLIC_SMASH"),
+      "SPORTS_RACING_SPEED": ("SCREEN_PERIMETER_CHASER", "SCREEN_PARABOLIC_SMASH", "BULL_CHARGE_SWEEP"),
+      "COSMIC_ECLIPSE_TAROT": ("SCREEN_DIAGONAL_FLYBY", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_BEAM_RADAR_SWEEP"),
+      "BEAUTY_MAKEUP_GLAM": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_VORTEX_MAGNET_PULL"),
+      "FASHION_RUNWAY_DRAPE": ("SCREEN_PERIMETER_CHASER", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP"),
+      "CINEMA_THEATRE_NIGHT": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_CASCADE_BOUNCE", "SCREEN_EDGE_COLLISION", "FILMSTRIP_POPCORN_SHOW"),
+      "HERO_RISING_PHOENIX": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_DIAGONAL_FLYBY", "SCREEN_EDGE_COLLISION", "SCREEN_EMOTICON_ESCORT_CHASE"),
   }
-  if motion_override and str(motion_override).upper() != "AUTO" and key != "TRAGEDY_SOLEMN":
+
+  # Upgrade ONLY legacy pocket-only names — all 18 expanded choreos are now full 1080x1920 screen-wide too!
+  legacy_to_screenwide = {
+      "POCKET_CONFINED": "SCREEN_EMOTICON_ESCORT_CHASE",
+      "ORBIT_SLINGSHOT": "SCREEN_DIAGONAL_FLYBY",
+      "BASS_BOUNCE_EQ": "SCREEN_BEAM_RADAR_SWEEP",
+      "CHARGE_SURGE": "LIGHTNING_ZIGZAG_FLASH",
+      "PORTAL_SWIRL": "SCREEN_VORTEX_MAGNET_PULL",
+      "SPOTLIGHT_CLAP": "FILMSTRIP_POPCORN_SHOW",
+      "ZODIAC_ORBIT": "SCREEN_BEAM_RADAR_SWEEP",
+      "RISING_STEAM_WISPS": "RISING_BUBBLES_POP",
+      "PARABOLIC_SMASH_TRAIL": "SCREEN_PARABOLIC_SMASH",
+      "SHUTTER_FLASH_BURST": "SCREEN_LENS_ZOOM_SWOOP",
+      "CONFETTI_FOUNTAIN": "SCREEN_EMOTICON_ESCORT_CHASE",
+      "TWIN_BANTER_PINGPONG": "SCREEN_EMOTICON_ESCORT_CHASE",
+      "MONEY_CLINK": "SCREEN_CASCADE_BOUNCE",
+      "COIN_FOUNTAIN": "ROCKET_VERTICAL_BLAST",
+      "COIN_TUMBLE": "SCREEN_CASCADE_BOUNCE",
+      "STROBE_BEACON": "SCREEN_BEAM_RADAR_SWEEP",
+      "STAMP_SLAM_SHOCKWAVE": "SAFE_DROP_SLAM",
+      "STALL_RECOIL": "CLASH_COLLIDE_BURST",
+      "WAVE_PITCH_RADAR": "SCREEN_SCURVE_RIBBON_GLIDE",
+      "COLLAPSE_SHOCK": "SAFE_DROP_SLAM",
+      "SHIVER_SNOWFALL": "FULLSCREEN_WEATHER_SWEEP",
+      "CANDLE_HALO": "SCREEN_CANDLE_LIGHT_EXPAND",
+  }
+
+  if key == "TRAGEDY_SOLEMN":
+    choreo = "SCREEN_CANDLE_LIGHT_EXPAND"
+  elif motion_override and str(motion_override).upper() != "AUTO":
     choreo = str(motion_override).upper()
   elif key in variant_pools:
     vp = variant_pools[key]
     choreo = vp[abs(int(seed)) % len(vp)]
+  choreo = legacy_to_screenwide.get(choreo, choreo)
 
-  spots = find_safe_icon_spots(
-      bg_rgb, forbidden_boxes, icon_w=cw, icon_h=ch, count=1, seed=seed,
-      face_boxes=face_boxes, vision_layout=vision_layout,
-  )
-  if not spots:
-    spots = find_safe_icon_spots(
-        bg_rgb, face_boxes or [], icon_w=cw, icon_h=ch, count=1, seed=seed + 19,
-        face_boxes=face_boxes, vision_layout=vision_layout, relax_props=True,
-    )
-  anchor = spots[0] if spots else (36, 1060)
   all_faces_use = list(face_boxes or [])
-  corridor_y = _pick_open_sky_corridor_y(all_faces_use, forbidden_boxes, band_h=175)
-  # Pick left-to-right or right-to-left based on where faces sit so steps/cliffs frame the open side cleanly
+  clear_cy = find_clear_horizontal_corridor(forbidden_boxes or [], all_faces_use, band_h=168)
+  corridor_y = clear_cy if clear_cy >= 0 else _pick_open_sky_corridor_y(all_faces_use, forbidden_boxes, band_h=168)
   face_mean_x = (sum((fb[0] + fb[2]) * 0.5 for fb in all_faces_use) / len(all_faces_use)) if all_faces_use else (CANVAS_W * 0.5)
   travel_dir = 1 if (face_mean_x >= CANVAS_W * 0.52 or (abs(face_mean_x - CANVAS_W * 0.5) < 60 and seed % 2 == 0)) else -1
+
+  # Pick cleanest unused spot as focal burst/landing anchor without shrinking or locking sprites to a tiny corner!
+  spot_exact = find_exact_unused_icon_spot(
+      bg_rgb, cw, ch, forbidden_boxes or [], all_faces_use, seed=seed,
+  )
+  ax_ex, ay_ex, cw_ex, ch_ex, fit_sc = spot_exact
+  anchor = (ax_ex, ay_ex)
+  cw, ch = cw_ex, ch_ex
+  use_sc = max(0.86, min(1.0, fit_sc))
+  if use_sc < 0.99:
+    sprites = [
+        sp.resize((max(64, int(round(sp.width * use_sc))), max(64, int(round(sp.height * use_sc)))), Image.Resampling.LANCZOS)
+        for sp in sprites
+    ]
+
   cliff_phys: list[tuple[float, float, float]] = []
   if choreo == "CLIFF_DROP_LOSS":
     cy_init = max(460, min(720, corridor_y + 150))
@@ -2107,6 +2346,7 @@ def build_preset_3d_assets(
       "corridor_y": corridor_y,
       "travel_dir": travel_dir,
       "seed": seed,
+      "fit_scale": use_sc,
       "cliff_physics_path": cliff_phys,
   }
 
@@ -2188,8 +2428,32 @@ def get_preset_action_sfx_events(
     return [(round(start_sec + dur * 0.20, 3), "sparkle", 0.28)]
   if ch == "FILMSTRIP_POPCORN_SHOW":
     return [(round(start_sec + dur * 0.18, 3), "slam", 0.28), (round(start_sec + dur * 0.52, 3), "sparkle", 0.28)]
-  if ch in ("GLOBE_ZOOM_ORBIT", "MEGAPHONE_WAVE_BLAST", "MAGNIFY_SWEEP_SCAN", "DIGITAL_RAIN_CASCADE"):
+  if ch in ("GLOBE_ZOOM_ORBIT", "MEGAPHONE_WAVE_BLAST", "MAGNIFY_SWEEP_SCAN", "DIGITAL_RAIN_CASCADE", "SCREEN_BEAM_RADAR_SWEEP"):
     return [(round(start_sec + dur * 0.16, 3), "interface", 0.28)]
+  if ch == "SCREEN_DIAGONAL_FLYBY":
+    return [(round(start_sec + dur * 0.14, 3), "whoosh", 0.32), (round(start_sec + dur * 0.56, 3), "sparkle", 0.26)]
+  if ch == "SCREEN_PERIMETER_CHASER":
+    return [(round(start_sec + dur * 0.12, 3), "whoosh", 0.30), (round(start_sec + dur * 0.55, 3), "rumble", 0.26)]
+  if ch == "SCREEN_PARABOLIC_SMASH":
+    return [(round(start_sec + dur * 0.12, 3), "whoosh", 0.30), (round(start_sec + dur * 0.66, 3), "impact", 0.35), (round(start_sec + dur * 0.74, 3), "cheer", 0.28)]
+  if ch == "SCREEN_CASCADE_BOUNCE":
+    return [(round(start_sec + dur * 0.22, 3), "coin" if pk in ("PROFIT", "MONEY_IDEA", "BULLION_GOLD", "BANK_VAULT_HEIST") else "sparkle", 0.28), (round(start_sec + dur * 0.58, 3), "thud", 0.26)]
+  if ch == "SCREEN_VERTICAL_LIFTOFF":
+    return [(round(start_sec + dur * 0.14, 3), "whoosh", 0.32), (round(start_sec + dur * 0.62, 3), "sparkle", 0.30)]
+  if ch == "SCREEN_EDGE_COLLISION":
+    return [(round(start_sec + dur * 0.14, 3), "whoosh", 0.28), (round(start_sec + dur * 0.44, 3), "impact", 0.36)]
+  if ch == "SCREEN_SCURVE_RIBBON_GLIDE":
+    return [(round(start_sec + dur * 0.18, 3), "sparkle", 0.28)]
+  if ch == "SCREEN_LENS_ZOOM_SWOOP":
+    return [(round(start_sec + dur * 0.15, 3), "whoosh", 0.30), (round(start_sec + dur * 0.48, 3), "sparkle", 0.32)]
+  if ch == "SCREEN_VORTEX_MAGNET_PULL":
+    return [(round(start_sec + dur * 0.18, 3), "whoosh", 0.30), (round(start_sec + dur * 0.52, 3), "coin" if pk in ("PROFIT", "BULLION_GOLD", "BANK_VAULT_HEIST") else "sparkle", 0.28)]
+  if ch == "SCREEN_HEAVY_TOP_SLAM":
+    return [(round(start_sec + dur * 0.28, 3), "slam", 0.36), (round(start_sec + dur * 0.36, 3), "thud", 0.30)]
+  if ch == "SCREEN_EMOTICON_ESCORT_CHASE":
+    return [(round(start_sec + dur * 0.16, 3), "whoosh", 0.28), (round(start_sec + dur * 0.58, 3), "sparkle", 0.30)]
+  if ch == "SCREEN_CANDLE_LIGHT_EXPAND":
+    return [(round(start_sec + 0.18, 3), "heartbeat", 0.20)]
   return [(round(start_sec + dur * 0.18, 3), "interface" if pk in ("TECH_AI", "PHONE_TECH_HACK") else "whoosh", 0.26)]
 
 
@@ -2271,6 +2535,27 @@ _PRISM_2050_PALETTE = (
     (96, 252, 168),   # Neon Mint
     (184, 118, 255),  # Vivid Violet
 )
+
+
+def _alpha_fx_canvas(frame_rgba: Image.Image) -> tuple[Image.Image, ImageDraw.ImageDraw]:
+  """Creates a transparent RGBA overlay layer so translucent FX alpha-blend properly (NEVER overwrite RGB pixels!)."""
+  layer = Image.new("RGBA", frame_rgba.size, (0, 0, 0, 0))
+  return layer, ImageDraw.Draw(layer)
+
+
+def _commit_fx_layer(frame_rgba: Image.Image, layer: Image.Image, blur_r: float = 0.0) -> None:
+  """Safely composites a localized bounding-box slice of a translucent FX layer onto frame_rgba."""
+  bb = layer.getbbox()
+  if not bb:
+    return
+  pad = int(math.ceil(blur_r * 2.5)) + 2
+  fw, fh = frame_rgba.size
+  x1, y1 = max(0, bb[0] - pad), max(0, bb[1] - pad)
+  x2, y2 = min(fw, bb[2] + pad), min(fh, bb[3] + pad)
+  sub = layer.crop((x1, y1, x2, y2))
+  if blur_r >= 0.5:
+    sub = sub.filter(ImageFilter.GaussianBlur(blur_r))
+  frame_rgba.alpha_composite(sub, (x1, y1))
 
 
 def _draw_ring_burst(frame_rgba: Image.Image, cx: int, cy: int, prog: float, rgb: tuple[int, int, int], max_r: int = 120, alpha_01: float = 1.0):
@@ -2418,38 +2703,43 @@ def composite_3d_preset_on_frame(
     alpha_01: float = 1.0,
     voice_energy: float = 0.0,
 ) -> None:
-  """12 Dynamic 24fps Kinetic 3D Physics Choreographies (strictly behind text & face-safe)."""
+  """Screen-wide 24fps Kinetic 3D Physics Choreographies (dance, beep/pump, rush, jump, drop, bounce — zero solid blobs)."""
   if not assets or alpha_01 <= 0.02:
     return
   t_c = max(0.0, min(1.0, float(t_norm)))
   key = assets.get("preset", "")
   choreo = str(assets.get("choreography") or "").upper()
   kin = assets.get("kinetic", "MAX_10X")
-  amp = 0.45 if kin == "SERENE" else (0.78 if kin == "DYNAMIC" else 1.0)
+  ve_boost = max(0.0, min(1.0, float(voice_energy)))
+  beat_phase = t_c * 3.0
+  sx_e, sy_e = _spring_squash_scale(t_c)
+  # Voice-synced rhythmic pump/beep pulse + lively dance groove shared across screen-wide moves
+  beep_pulse = 1.0 + (0.12 + 0.14 * ve_boost) * abs(math.sin(t_c * 14.0))
+  dance_sway = 18.0 * math.sin(t_c * 16.0)
 
   if key == "ANGER_QUESTIONS":
-    for idx, it in enumerate(assets.get("scatter_items") or []):
+    # Full 1080x1920 rushing barrage: angry/thinking emoticons & !/? jump, pump, beep & race from opposite edges!
+    items_aq = assets.get("scatter_items") or []
+    _draw_ring_burst(frame_rgba, CANVAS_W // 2, 720, t_c * 2.5, (255, 58, 78), 380, alpha_01 * 0.72)
+    for idx, it in enumerate(items_aq):
       loc = (t_c - it["delay"]) / max(0.25, 1.0 - it["delay"])
       if loc <= 0.0:
         continue
-      sx_e, sy_e = _spring_squash_scale(loc)
       sp = it["img"]
-      if it["kind"] == "EXCL":
-        dx = int(11 * amp * math.sin(loc * 56.0 + idx))
-        dy = int(5 * amp * math.cos(loc * 44.0))
-        ang = 9.0 * amp * math.sin(loc * 40.0 + idx)
-        if idx == 0:
-          _draw_ring_burst(frame_rgba, it["x"] + sp.width // 2, it["y"] + sp.height // 2, loc * 3.0, (255, 62, 78), 115, alpha_01)
-      else:
-        ang = 18.0 * amp * math.sin(loc * 18.0 + idx)
-        dx = int(8 * amp * math.cos(loc * 14.0 + idx))
-        dy = int(12 * amp * math.sin(loc * 14.0 + idx))
-      sp_use = _transform_sprite(sp, sx_e, sy_e, ang)
+      lsx, lsy = _spring_squash_scale(loc)
+      from_left = (idx % 2 == 0)
+      y_lane = 250 + ((idx * 178) % 940)
+      x_sweep = int(-140 + (CANVAS_W + 280) * loc) if from_left else int(CANVAS_W + 140 - (CANVAS_W + 280) * loc)
+      hop_q = abs(math.sin(loc * 4.0 * math.pi + idx))
+      y_wave = y_lane - int(74 * hop_q)
+      pump_q = 1.0 + 0.16 * abs(math.sin(loc * 18.0 + idx))
+      ang = (26.0 * math.sin(loc * 28.0 + idx)) if it["kind"] == "EXCL" else (30.0 * math.cos(loc * 18.0 + idx))
+      sp_use = _transform_sprite(sp, lsx * pump_q, lsy * pump_q, ang)
       _paste_with_alpha(
           frame_rgba, sp_use,
-          it["x"] + (sp.width - sp_use.width) // 2 + dx,
-          it["y"] + (sp.height - sp_use.height) // 2 + dy,
-          alpha_scale=alpha_01 * min(1.0, loc / 0.08),
+          x_sweep - sp_use.width // 2,
+          y_wave - sp_use.height // 2,
+          alpha_scale=alpha_01 * (math.sin(math.pi * min(0.98, max(0.02, loc))) ** 0.25),
       )
     return
 
@@ -2460,85 +2750,81 @@ def composite_3d_preset_on_frame(
   ax, ay = anchor
   corr_y = int(assets.get("corridor_y", 260))
   t_dir = int(assets.get("travel_dir", 1))
-  beat_phase = t_c * 3.0
-  sx_e, sy_e = _spring_squash_scale(t_c)
 
   # --- FULL-SCREEN NARRATIVE CHOREOGRAPHIES (COVERING THE ENTIRE 1080x1920 STAGE!) ---
   if choreo == "MONEY_STEPS" and len(sprites) >= 3:
-    # Money/Gold hopping up 4 glowing translucent staircase steps across the full screen width!
+    # Coins & emoticon jump and pump up 4 glowing frosted-glass steps across the full screen width!
     hero_sp = sprites[0]
     side_face = sprites[3] if len(sprites) >= 4 else sprites[-1]
     peak_sp = sprites[4] if len(sprites) >= 5 else sprites[1]
     base_y = max(760, min(1190, ay + 140))
-    step_pts = [
-        (95, base_y),
-        (320, base_y - 115),
-        (555, base_y - 230),
-        (775, base_y - 345),
-    ]
+    step_pts = [(95, base_y), (320, base_y - 115), (555, base_y - 230), (775, base_y - 345)]
     if t_dir < 0:
       step_pts = [(CANVAS_W - 140 - x, y) for (x, y) in step_pts]
 
     step_col = (64, 245, 152) if key == "PROFIT" else (255, 214, 68)
-    st_draw = ImageDraw.Draw(frame_rgba, "RGBA")
+    fx_l, st_draw = _alpha_fx_canvas(frame_rgba)
     for si, (sx_p, sy_p) in enumerate(step_pts):
       step_vis = max(0.0, min(1.0, (t_c - si * 0.08) / 0.14))
       if step_vis > 0.02:
         sa = int(175 * step_vis * alpha_01)
-        st_draw.rounded_rectangle([sx_p - 28, sy_p + 84, sx_p + 132, sy_p + 104], radius=10, fill=(10, 20, 38, int(sa * 0.85)), outline=(*step_col, sa), width=3)
+        st_draw.rounded_rectangle([sx_p - 28, sy_p + 84, sx_p + 132, sy_p + 104], radius=10, fill=(10, 20, 38, int(sa * 0.72)), outline=(*step_col, sa), width=3)
         st_draw.line([(sx_p - 18, sy_p + 86), (sx_p + 122, sy_p + 86)], fill=(255, 255, 245, int(sa * 0.9)), width=2)
+    _commit_fx_layer(frame_rgba, fx_l)
 
-    # Hop from step 0 -> 1 -> 2 -> 3 with parabolic arc & squash-and-stretch on each step
     hop_u = min(3.0, t_c * 3.85)
     seg_i = min(2, int(hop_u))
     loc_f = hop_u - seg_i
     p_a, p_b = step_pts[seg_i], step_pts[seg_i + 1]
     arc_h = 4.0 * loc_f * (1.0 - loc_f)
     cx_h = int(p_a[0] + (p_b[0] - p_a[0]) * loc_f)
-    cy_h = int(p_a[1] + (p_b[1] - p_a[1]) * loc_f - 130 * arc_h)
-    sq_x = sx_e * (1.16 if (loc_f < 0.12 or loc_f > 0.88) else (0.92 if 0.35 < loc_f < 0.65 else 1.0))
-    sq_y = sy_e * (0.86 if (loc_f < 0.12 or loc_f > 0.88) else (1.12 if 0.35 < loc_f < 0.65 else 1.0))
+    cy_h = int(p_a[1] + (p_b[1] - p_a[1]) * loc_f - 148 * arc_h)
+    sq_x = sx_e * (1.20 if (loc_f < 0.12 or loc_f > 0.88) else (0.90 if 0.35 < loc_f < 0.65 else 1.0)) * beep_pulse
+    sq_y = sy_e * (0.84 if (loc_f < 0.12 or loc_f > 0.88) else (1.16 if 0.35 < loc_f < 0.65 else 1.0)) * beep_pulse
     if loc_f < 0.18:
-      _draw_ring_burst(frame_rgba, p_a[0] + 55, p_a[1] + 88, loc_f / 0.18, step_col, 95, alpha_01)
-    # Ghost trail behind jumping coin
-    if arc_h > 0.25:
+      _draw_ring_burst(frame_rgba, p_a[0] + 55, p_a[1] + 88, loc_f / 0.18, step_col, 110, alpha_01)
+    if arc_h > 0.22:
       _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, 0.88, 0.88, 12.0 * t_dir), int(cx_h - 24 * t_dir), cy_h + 22, alpha_01 * 0.28)
-    _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sq_x, sq_y, 24.0 * math.sin(loc_f * math.pi) * t_dir), cx_h - 14, cy_h - 24, alpha_01)
-    if t_c >= 0.68:
+    _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sq_x, sq_y, 28.0 * math.sin(loc_f * math.pi) * t_dir), cx_h - 14, cy_h - 24, alpha_01)
+    if t_c >= 0.66:
       pk_x, pk_y = step_pts[-1]
       _draw_sparkle_particles(frame_rgba, pk_x + 60, pk_y + 10, t_c, step_col, 9, alpha_01)
-      pk_pop = min(1.0, (t_c - 0.68) / 0.18)
-      _paste_with_alpha(frame_rgba, _transform_sprite(peak_sp, pk_pop * 1.06, pk_pop * 1.06, 10.0 * math.sin(t_c * 14.0)), pk_x + 28, pk_y - 98, alpha_01 * pk_pop)
-    _paste_with_alpha(frame_rgba, _transform_sprite(side_face, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), step_pts[0][0] - 12, step_pts[0][1] - 48, alpha_01 * 0.95)
+      pk_pop = min(1.0, (t_c - 0.66) / 0.18)
+      _paste_with_alpha(frame_rgba, _transform_sprite(peak_sp, pk_pop * 1.10 * beep_pulse, pk_pop * 1.10 * beep_pulse, dance_sway), pk_x + 28, pk_y - 102, alpha_01 * pk_pop)
+    hop_f = max(0.0, hop_u - 0.50)
+    sf_i = min(2, int(hop_f))
+    lf_f = hop_f - sf_i
+    fa, fb = step_pts[sf_i], step_pts[sf_i + 1]
+    fx_s = int(fa[0] + (fb[0] - fa[0]) * lf_f)
+    fy_s = int(fa[1] + (fb[1] - fa[1]) * lf_f - 118 * (4.0 * lf_f * (1.0 - lf_f)))
+    _paste_with_alpha(frame_rgba, _transform_sprite(side_face, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), fx_s - 12, fy_s - 42, alpha_01 * 0.98)
     return
 
   if choreo == "CLIFF_DROP_LOSS" and len(sprites) >= 2:
-    # Red coins / loss icon walks to a glowing crimson cliff edge, wobbles, and plunges down the screen!
+    # Red coins / loss icon marches, wobbles at a translucent crimson cliff ledge, drops & bounces across the floor!
     hero_sp = sprites[0]
     face_sp = sprites[3] if len(sprites) >= 4 else sprites[-1]
     chart_sp = sprites[4] if len(sprites) >= 5 else (sprites[1] if len(sprites) > 1 else hero_sp)
     cliff_y = max(460, min(720, corr_y + 150))
     ledge_x1, ledge_x2 = (44, 560) if t_dir > 0 else (460, 960)
     edge_x = ledge_x2 if t_dir > 0 else ledge_x1
-    st_draw = ImageDraw.Draw(frame_rgba, "RGBA")
-    la = int(185 * alpha_01)
-    st_draw.rounded_rectangle([ledge_x1, cliff_y + 92, ledge_x2, cliff_y + 114], radius=10, fill=(58, 12, 22, la), outline=(255, 68, 96, la), width=3)
+    fx_l, st_draw = _alpha_fx_canvas(frame_rgba)
+    la = int(175 * alpha_01)
+    st_draw.rounded_rectangle([ledge_x1, cliff_y + 92, ledge_x2, cliff_y + 114], radius=10, fill=(58, 12, 22, int(la * 0.78)), outline=(255, 68, 96, la), width=3)
     st_draw.line([(edge_x, cliff_y + 112), (edge_x, min(1280, cliff_y + 390))], fill=(255, 68, 96, int(la * 0.45)), width=3)
+    _commit_fx_layer(frame_rgba, fx_l)
 
     if t_c < 0.40:
-      # Marching toward cliff edge
       wp = t_c / 0.40
       mx = int((ledge_x1 + 30) + (edge_x - ledge_x1 - 75) * wp) if t_dir > 0 else int((ledge_x2 - 90) - (ledge_x2 - edge_x - 45) * wp)
-      bob = abs(math.sin(wp * 4.0 * math.pi))
-      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e, sy_e, 14.0 * math.sin(wp * 8.0 * math.pi)), mx, cliff_y - int(22 * bob), alpha_01)
+      bob = abs(math.sin(wp * 5.0 * math.pi))
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e * beep_pulse, sy_e * beep_pulse, 16.0 * math.sin(wp * 10.0 * math.pi)), mx, cliff_y - int(32 * bob), alpha_01)
     elif t_c < 0.56:
-      # Dramatic teeter / wobble right at the cliff precipice!
       wb = (t_c - 0.40) / 0.16
-      shk = int(12 * math.sin(wb * 34.0))
-      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e, sy_e, 32.0 * math.sin(wb * 20.0) * t_dir), edge_x - 36 + shk, cliff_y - 4, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.06, sy_e * 1.06, -12.0 * math.sin(wb * 18.0)), edge_x - 160 * t_dir, cliff_y - 92, alpha_01)
+      shk = int(14 * math.sin(wb * 38.0))
+      _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e * beep_pulse, sy_e * beep_pulse, 36.0 * math.sin(wb * 22.0) * t_dir), edge_x - 36 + shk, cliff_y - 4, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.10, sy_e * 1.10, -16.0 * math.sin(wb * 20.0)), edge_x - 160 * t_dir, cliff_y - 92, alpha_01)
     else:
-      # Real pymunk 2D rigid-body tumble & floor bounce (falls back cleanly to parabolic gravity if pymunk absent)
       fp = min(1.0, (t_c - 0.56) / 0.44)
       phys_pts = assets.get("cliff_physics_path") or []
       if phys_pts:
@@ -2548,48 +2834,50 @@ def composite_3d_preset_on_frame(
         fp_g = min(1.0, fp / 0.78)
         fx, fy, fang = int(edge_x + t_dir * (95 * fp_g)), min(1210, int(cliff_y + 520 * (fp_g ** 2))), -165.0 * fp_g * t_dir
       _paste_with_alpha(frame_rgba, _transform_sprite(hero_sp, sx_e * 0.96, sy_e * 1.08, fang), fx - 42, fy - 42, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(chart_sp, sx_e, sy_e, -24.0 * fp * t_dir), edge_x - 135 * t_dir, cliff_y - 68, alpha_01 * 0.92)
+      _paste_with_alpha(frame_rgba, _transform_sprite(chart_sp, sx_e * beep_pulse, sy_e * beep_pulse, -26.0 * fp * t_dir), edge_x - 135 * t_dir, cliff_y - 68, alpha_01 * 0.94)
       if fp >= 0.58:
-        _draw_ring_burst(frame_rgba, fx + 20, min(1240, fy + 40), (fp - 0.58) / 0.42, (255, 58, 86), 145, alpha_01)
-        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.08, sy_e * 1.08, 12.0 * math.sin(t_c * 44.0)), fx - 125 * t_dir, min(1150, fy - 65), alpha_01)
+        _draw_ring_burst(frame_rgba, fx + 20, min(1240, fy + 40), (fp - 0.58) / 0.42, (255, 58, 86), 165, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.10, sy_e * 1.10, 14.0 * math.sin(t_c * 44.0)), fx - 125 * t_dir, min(1150, fy - 65), alpha_01)
     return
 
   if choreo == "FULLSCREEN_STREAK" and len(sprites) >= 2:
-    # Plane / Train / Rocket / Ship streaks all the way across the open horizontal corridor!
+    # Plane / Train / Rocket / Ship rushes edge-to-edge with pumping recoil or stardust bounce!
     lead_sp, mid_sp = sprites[0], sprites[1]
     face_sp = sprites[2] if len(sprites) >= 3 else None
     if t_dir < 0 and key in ("TRAVEL_DISRUPT", "TRAVEL_ESCAPE", "MARITIME_CRISIS"):
       lead_sp = lead_sp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     if key == "TRAVEL_DISRUPT":
-      # Flies across to mid-screen barrier, slams into red 🚫 and recoils!
       if t_c < 0.48:
         p1 = t_c / 0.48
         lx = int(-120 + 540 * p1) if t_dir > 0 else int(1040 - 540 * p1)
-        ly = corr_y + int(18 * math.sin(p1 * 4.0 * math.pi))
-        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -6.0 * t_dir), lx, ly, alpha_01)
+        ly = corr_y + int(22 * math.sin(p1 * 5.0 * math.pi))
+        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e * beep_pulse, sy_e * beep_pulse, -8.0 * t_dir), lx, ly, alpha_01)
       else:
         p2 = (t_c - 0.48) / 0.52
         rec = math.sin(min(1.0, p2 * 2.2) * math.pi)
-        lx = int(420 - t_dir * 130 * rec) if t_dir > 0 else int(500 + t_dir * 130 * rec)
-        ly = corr_y + int(45 * (p2 ** 1.5))
-        _draw_ring_burst(frame_rgba, 520, corr_y + 72, p2, (255, 58, 78), 145, alpha_01)
-        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -28.0 * rec * t_dir), lx, ly, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, sx_e * (1.0 + 0.16 * abs(math.sin(t_c * 14.0))), sy_e * (1.0 + 0.16 * abs(math.sin(t_c * 14.0))), 0.0), 475, corr_y - 6, alpha_01)
+        lx = int(420 - t_dir * 145 * rec) if t_dir > 0 else int(500 + t_dir * 145 * rec)
+        ly = corr_y + int(52 * (p2 ** 1.5))
+        _draw_ring_burst(frame_rgba, 520, corr_y + 72, p2, (255, 58, 78), 165, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -32.0 * rec * t_dir), lx, ly, alpha_01)
+      beep_s = 1.0 + 0.20 * abs(math.sin(t_c * 16.0))
+      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, sx_e * beep_s, sy_e * beep_s, 0.0), 475, corr_y - 6, alpha_01)
       if face_sp is not None:
-        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 8.0 * math.sin(t_c * 16.0)), ax, ay, alpha_01 * 0.92)
+        fx_td = int(CANVAS_W + 100 - (CANVAS_W + 240) * t_c) if t_dir > 0 else int(-140 + (CANVAS_W + 240) * t_c)
+        _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), fx_td, 1105 - int(68 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01 * 0.96)
     else:
-      # Clean edge-to-edge streak with luminous stardust trail + companion planet/destination
-      lx = int(-130 + 1140 * t_c) if t_dir > 0 else int(1020 - 1140 * t_c)
-      ly = corr_y + int(42 * math.sin(t_c * 2.0 * math.pi)) - (int(110 * t_c) if key == "SPACE_COSMOS" else 0)
-      ly = max(210, min(1180, ly))
-      _draw_sparkle_particles(frame_rgba, lx - t_dir * 45, ly + 72, t_c, (96, 226, 255), 8, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, 0.88, 0.88, -14.0 * t_dir), lx - t_dir * 34, ly + 10, alpha_01 * 0.28)
-      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e, sy_e, -14.0 * t_dir + 8.0 * math.sin(t_c * 14.0)), lx, ly, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, sx_e, sy_e, 14.0 * math.sin(t_c * 8.0)), ax, ay, alpha_01 * 0.95)
+      lx = int(-150 + (CANVAS_W + 300) * t_c) if t_dir > 0 else int(CANVAS_W + 120 - (CANVAS_W + 300) * t_c)
+      ly = max(210, min(1160, corr_y + int(85 * math.sin(t_c * 3.0 * math.pi)) - (int(160 * t_c) if key == "SPACE_COSMOS" else 0)))
+      _draw_sparkle_particles(frame_rgba, lx - t_dir * 45, ly + 72, t_c, (96, 226, 255), 9, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, 0.88, 0.88, -14.0 * t_dir), lx - t_dir * 38, ly + 10, alpha_01 * 0.28)
+      _paste_with_alpha(frame_rgba, _transform_sprite(lead_sp, sx_e * beep_pulse, sy_e * beep_pulse, -14.0 * t_dir + 10.0 * math.sin(t_c * 16.0)), lx, ly, alpha_01)
+      ep_s = max(0.0, t_c - 0.12)
+      ex_s = int(-150 + (CANVAS_W + 300) * ep_s) if t_dir > 0 else int(CANVAS_W + 120 - (CANVAS_W + 300) * ep_s)
+      ey_s = max(210, min(1160, corr_y + int(85 * math.sin(ep_s * 3.0 * math.pi)) + 68))
+      _paste_with_alpha(frame_rgba, _transform_sprite(mid_sp, 0.92 * beep_pulse, 0.92 * beep_pulse, dance_sway), ex_s, ey_s, alpha_01 * 0.96)
     return
 
   if choreo == "FULLSCREEN_SMASH_ARC" and len(sprites) >= 2:
-    # Full-width parabolic sports smash/trophy launch from one edge to the other -> landing burst + confetti!
+    # Full-width parabolic launch -> landing burst + confetti + jumping cheering emoticon!
     ball_sp, sub_sp = sprites[0], sprites[1]
     face_sp = sprites[2] if len(sprites) >= 3 else None
     p_arc = min(1.0, t_c / 0.72)
@@ -2598,53 +2886,55 @@ def composite_3d_preset_on_frame(
     for gi in (3, 2, 1):
       gp = max(0.0, p_arc - gi * 0.05)
       ah = 4.0 * gp * (1.0 - gp)
-      gx = int(x0 + (x1 - x0) * gp)
-      gy = int(y_ground - 340 * ah)
-      _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, 0.84, 0.84, gp * 380.0 * t_dir), gx, gy, alpha_01 * (0.28 / gi))
+      _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, 0.84, 0.84, gp * 420.0 * t_dir), int(x0 + (x1 - x0) * gp), int(y_ground - 360 * ah), alpha_01 * (0.28 / gi))
     ah_c = 4.0 * p_arc * (1.0 - p_arc)
-    bx = int(x0 + (x1 - x0) * p_arc)
-    by = int(y_ground - 340 * ah_c)
-    _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, sx_e, sy_e, p_arc * 380.0 * t_dir), bx, by, alpha_01)
+    bx, by = int(x0 + (x1 - x0) * p_arc), int(y_ground - 360 * ah_c)
+    _paste_with_alpha(frame_rgba, _transform_sprite(ball_sp, sx_e * beep_pulse, sy_e * beep_pulse, p_arc * 420.0 * t_dir), bx, by, alpha_01)
     if t_c >= 0.65:
       bp = (t_c - 0.65) / 0.35
-      _draw_ring_burst(frame_rgba, x1 + 75, y_ground + 65, bp, (255, 214, 68), 160, alpha_01)
+      _draw_ring_burst(frame_rgba, x1 + 75, y_ground + 65, bp, (255, 214, 68), 210, alpha_01)
       _draw_confetti_fountain(frame_rgba, x1 + 75, y_ground + 35, t_c, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sub_sp, sx_e * 1.12, sy_e * 1.12, 12.0 * math.sin(t_c * 18.0)), x1 - 24, y_ground - 90, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sub_sp, sx_e * 1.14 * beep_pulse, sy_e * 1.14 * beep_pulse, dance_sway), x1 - 24, y_ground - 90, alpha_01)
     if face_sp is not None:
-      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.92)
+      fx_sm = int(x0 + (x1 - x0) * min(1.0, t_c * 1.08))
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), fx_sm, 1135 - int(95 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01 * 0.96)
     return
 
   if choreo == "FULLSCREEN_WEATHER_SWEEP" and len(sprites) >= 2:
-    # Sweeping weather atmosphere across the entire open frame + shivering/reactive anchor cluster!
     face_sp, w_sp = sprites[0], sprites[1]
     sm_fl = sprites[2] if len(sprites) >= 3 else w_sp
     if key == "WEATHER_COLD":
       sd_w = int(assets.get("seed", 42))
-      for si in range(9):
-        fp = (t_c * 1.25 + si * 0.13) % 1.0
-        gust = int(58 * organic_noise_1d(sd_w + si * 7, t_c * 2.6 + si))
-        fx = int(50 + ((si * 137 + int(t_c * 210) + gust) % 880))
-        fy = int(215 + 980 * fp)
-        _paste_with_alpha(frame_rgba, _transform_sprite(sm_fl, 0.72, 0.72, fp * 320.0 + si * 35), fx, fy, alpha_01 * 0.85 * math.sin(math.pi * fp))
-      shiv_x = int(9 * math.sin(t_c * 72.0))
-      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.04, sy_e * 0.96, 6.0 * math.sin(t_c * 44.0)), ax + shiv_x, ay + 12, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e, sy_e, t_c * 240.0), ax + 112, ay + 24, alpha_01)
+      for si in range(11):
+        fp = (t_c * 1.25 + si * 0.11) % 1.0
+        gust = int(68 * organic_noise_1d(sd_w + si * 7, t_c * 2.6 + si))
+        fx = int(20 + ((si * 112 + int(t_c * 240) + gust) % (CANVAS_W - 80)))
+        fy = int(175 + 1080 * fp)
+        _paste_with_alpha(frame_rgba, _transform_sprite(sm_fl, 0.78, 0.78, fp * 340.0 + si * 35), fx, fy, alpha_01 * 0.88 * math.sin(math.pi * fp))
+      wx_f = int(-130 + (CANVAS_W + 260) * t_c) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * t_c)
+      shiv_x = int(11 * math.sin(t_c * 72.0))
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * 1.06 * beep_pulse, sy_e * 0.96 * beep_pulse, 10.0 * math.sin(t_c * 44.0)), wx_f + shiv_x, corr_y + int(72 * math.sin(t_c * 3.5 * math.pi)), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * beep_pulse, sy_e * beep_pulse, t_c * 280.0), wx_f - 125 * t_dir, corr_y + 52 - int(62 * math.sin(t_c * 3.5 * math.pi)), alpha_01)
     elif key == "WEATHER_RAIN":
-      rd = ImageDraw.Draw(frame_rgba, "RGBA")
-      for ri in range(18):
-        rp = (t_c * 1.9 + ri * 0.09) % 1.0
-        rx_r = 60 + ((ri * 79) % 860) - int(42 * rp)
-        ry_r = 220 + int(980 * rp)
-        ra = int(175 * math.sin(math.pi * rp) * alpha_01)
+      fx_l, rd = _alpha_fx_canvas(frame_rgba)
+      for ri in range(24):
+        rp = (t_c * 1.95 + ri * 0.07) % 1.0
+        rx_r = 30 + ((ri * 67) % (CANVAS_W - 60)) - int(65 * rp)
+        ry_r = 180 + int(1080 * rp)
+        ra = int(185 * math.sin(math.pi * rp) * alpha_01)
         if ra > 6:
-          rd.line([(rx_r, ry_r), (rx_r - 12, ry_r + 34)], fill=(124, 218, 255, ra), width=4)
-      cx_w = int(-80 + 1060 * t_c) if t_dir > 0 else int(980 - 1060 * t_c)
-      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 6.0 * math.sin(t_c * 10.0)), cx_w, corr_y, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e, sy_e, -8.0 * math.sin(t_c * 12.0)), ax, ay, alpha_01)
+          rd.line([(rx_r, ry_r), (rx_r - 16, ry_r + 42)], fill=(104, 218, 255, ra), width=4)
+      _commit_fx_layer(frame_rgba, fx_l)
+      cx_w = int(-140 + (CANVAS_W + 280) * t_c) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * t_c)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * beep_pulse, sy_e * beep_pulse, 12.0 * math.sin(t_c * 14.0)), cx_w, corr_y - int(35 * abs(math.sin(t_c * 4.0 * math.pi))), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * beep_pulse, sy_e * beep_pulse, -14.0 * math.sin(t_c * 16.0)), cx_w - 130 * t_dir, corr_y + 85, alpha_01)
     else:
-      _draw_starburst_flash(frame_rgba, ax + 140, ay + 70, beat_phase, (255, 206, 72), alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e, sy_e, 8.0 * math.sin(t_c * 16.0)), ax, ay + 12, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * 1.06, sy_e * 1.06, t_c * 120.0), ax + 116, ay - 6, alpha_01)
+      sx_sun = int(80 + (CANVAS_W - 320) * t_c)
+      sy_sun = int(1180 - 940 * (1.0 - (1.0 - t_c) ** 1.6))
+      _draw_ring_burst(frame_rgba, sx_sun + 85, sy_sun + 85, (t_c * 2.2) % 1.0, (255, 212, 72), 360, alpha_01 * 0.78)
+      _draw_starburst_flash(frame_rgba, sx_sun + 85, sy_sun + 85, beat_phase, (255, 218, 86), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(w_sp, sx_e * 1.14 * beep_pulse, sy_e * 1.14 * beep_pulse, t_c * 160.0), sx_sun, sy_sun, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(face_sp, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), int(CANVAS_W - 140 - (CANVAS_W - 120) * t_c), 1080 - int(95 * abs(math.sin(t_c * 4.0 * math.pi))), alpha_01)
     return
 
   # --- 18 EXPANDED FULL-LIBRARY KINETIC CHOREOGRAPHIES (NEWS, MONEY, SPORTS, COSMIC, BEAUTY, OTT & HEROES) ---
@@ -2653,288 +2943,590 @@ def composite_3d_preset_on_frame(
   sp2 = sprites[2] if len(sprites) > 2 else sp1
 
   if choreo == "GLOBE_ZOOM_ORBIT":
-    # Zooms in smoothly along the open corridor with concentric pulse rings and orbiting satellite/moon
-    z_sc = 0.65 + 0.55 * math.sin(math.pi * t_c)
-    gx = int(70 + 720 * t_c) if t_dir > 0 else int(790 - 720 * t_c)
-    gy = corr_y + int(36 * math.sin(t_c * 2.0 * math.pi))
-    _draw_ring_burst(frame_rgba, gx + 80, gy + 80, t_c * 3.0, (64, 224, 255), 140, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * z_sc, sy_e * z_sc, 18.0 * math.sin(t_c * 3.0 * math.pi)), gx, gy, alpha_01)
-    orb_a = t_c * 4.0 * math.pi
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.72, 0.72, -22.0 * math.cos(orb_a)), gx + 65 + int(95 * math.cos(orb_a)), gy + 45 + int(48 * math.sin(orb_a)), alpha_01 * 0.92)
+    x0_g, x1_g = (-80, CANVAS_W - 100) if t_dir > 0 else (CANVAS_W - 100, -80)
+    z_sc = (0.56 + 0.96 * math.sin(math.pi * t_c)) * beep_pulse
+    gx = int(x0_g + (x1_g - x0_g) * t_c)
+    gy = int(220 + 920 * t_c - 150 * math.sin(math.pi * t_c))
+    _draw_ring_burst(frame_rgba, gx + 80, gy + 80, (t_c * 2.8) % 1.0, (64, 224, 255), 340, alpha_01)
+    ts_g = _transform_sprite(sp0, sx_e * z_sc, sy_e * z_sc, 24.0 * math.sin(t_c * 3.0 * math.pi))
+    _paste_with_alpha(frame_rgba, ts_g, gx + 80 - ts_g.width // 2, gy + 80 - ts_g.height // 2, alpha_01)
+    orb_a = t_c * 4.5 * math.pi
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.88 * beep_pulse, 0.88 * beep_pulse, -26.0 * math.cos(orb_a)), gx + 80 + int(245 * math.cos(orb_a)) - 65, gy + 80 + int(145 * math.sin(orb_a)) - 65, alpha_01 * 0.96)
     return
 
   if choreo == "MEGAPHONE_WAVE_BLAST":
-    # Megaphone / broadcast tower slides in from open edge and blasts expanding soundwave arcs across the corridor
-    in_p = min(1.0, t_c / 0.22)
-    mx = int(-140 + 205 * (1.0 - (1.0 - in_p) ** 3))
-    my = corr_y
-    vib = int(6 * math.sin(t_c * 42.0))
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    for wi in range(4):
-      wp = (t_c * 2.2 + wi * 0.25) % 1.0
-      rad = int(65 + 520 * wp)
-      wa = int(210 * (1.0 - wp) * alpha_01)
+    in_p = min(1.0, t_c / 0.20)
+    mx = int(-160 + 210 * (1.0 - (1.0 - in_p) ** 3))
+    my = max(320, min(920, corr_y + 120))
+    vib = int(10 * math.sin(t_c * 48.0))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    for wi in range(5):
+      wp = (t_c * 2.2 + wi * 0.20) % 1.0
+      rad = int(80 + 880 * wp)
+      wa = int(205 * (1.0 - wp) * alpha_01)
       if wa > 8:
         bx_c, by_c = mx + 145, my + 82
-        od.arc([bx_c - rad, by_c - int(rad * 0.55), bx_c + rad, by_c + int(rad * 0.55)], start=-42, end=42, fill=(255, 212, 72, wa), width=7)
-        od.arc([bx_c - rad + 4, by_c - int(rad * 0.55) + 4, bx_c + rad - 4, by_c + int(rad * 0.55) - 4], start=-38, end=38, fill=(64, 224, 255, int(wa * 0.8)), width=3)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * (1.0 + 0.08 * abs(math.sin(t_c * 22.0))), sy_e, 10.0 * math.sin(t_c * 22.0)), mx + vib, my, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -10.0 * math.sin(t_c * 14.0)), ax, ay, alpha_01 * 0.92)
+        od.arc([bx_c - rad, by_c - int(rad * 0.62), bx_c + rad, by_c + int(rad * 0.62)], start=-45, end=45, fill=(255, 212, 72, wa), width=8)
+        od.arc([bx_c - rad + 5, by_c - int(rad * 0.62) + 5, bx_c + rad - 5, by_c + int(rad * 0.62) - 5], start=-40, end=40, fill=(64, 224, 255, int(wa * 0.85)), width=4)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, 16.0 * math.sin(t_c * 26.0)), mx + vib, my, alpha_01)
+    ex_m = int(mx + 140 + (CANVAS_W - mx + 60) * max(0.0, (t_c - 0.12) / 0.88))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, 30.0 * math.sin(t_c * 14.0)), ex_m, my - int(115 * abs(math.sin(t_c * 4.0 * math.pi))), alpha_01 * 0.96)
     return
 
   if choreo == "DIGITAL_RAIN_CASCADE":
-    # Cascading nodes / pages / petals / banknotes drifting down from top edge to bottom safe rail
-    for ci in range(7):
-      cp = (t_c * 1.35 + ci * 0.15) % 1.0
-      cx_c = int(60 + ((ci * 142) % 830) + 34 * math.sin(cp * 5.0 + ci))
-      cy_c = int(205 + 985 * cp)
+    for ci in range(11):
+      cp = (t_c * 1.45 + ci * 0.10) % 1.0
+      cx_c = int(24 + ((ci * 104) % (CANVAS_W - 120)) + 42 * math.sin(cp * 5.0 + ci))
+      cy_c = int(165 + 1080 * cp)
       c_sp = sp0 if (ci % 2 == 0) else sp1
-      _paste_with_alpha(frame_rgba, _transform_sprite(c_sp, 0.56, 0.56, cp * 220.0 * (1 if ci % 2 == 0 else -1)), cx_c, cy_c, alpha_01 * 0.85 * math.sin(math.pi * cp))
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 8.0 * math.sin(beat_phase * 2.0 * math.pi)), ax, ay, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(c_sp, 0.68, 0.68, cp * 280.0 * (1 if ci % 2 == 0 else -1)), cx_c, cy_c, alpha_01 * 0.90 * math.sin(math.pi * cp))
+    lx_d = int(-130 + (CANVAS_W + 260) * t_c) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * t_c)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), lx_d, int(280 + 760 * t_c - 70 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01)
     return
 
   if choreo == "LIGHTNING_ZIGZAG_FLASH":
-    # Electric neon blue lightning zig-zag + bright local strike burst
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    lp = (t_c * 2.4) % 1.0
-    flash = math.sin(math.pi * min(1.0, lp / 0.45)) if lp < 0.45 else 0.0
-    if flash > 0.06:
-      lx0 = ax + 110
-      pts_l = [(lx0, 210), (lx0 - 52, 410), (lx0 + 44, 590), (lx0 - 46, 790), (lx0 + 36, 980), (lx0 - 18, 1210)]
+    # Crisp feathered electric bolts (ZERO full-screen solid blue overlay!) + rushing pumping icons
+    lp = (t_c * 2.2) % 1.0
+    flash = math.sin(math.pi * min(1.0, lp / 0.48)) if lp < 0.48 else 0.0
+    if flash > 0.05:
+      fx_l, od = _alpha_fx_canvas(frame_rgba)
+      lx0 = int(240 + 600 * (int(t_c * 2.2) % 2))
+      pts_l = [(lx0, 150), (lx0 - 110, 380), (lx0 + 95, 610), (lx0 - 105, 850), (lx0 + 85, 1080), (lx0 - 40, 1310)]
       n_seg = max(2, int(len(pts_l) * min(1.0, lp / 0.25)))
-      od.line(pts_l[:n_seg], fill=(64, 210, 255, int(145 * flash * alpha_01)), width=18, joint="curve")
+      od.line(pts_l[:n_seg], fill=(64, 210, 255, int(155 * flash * alpha_01)), width=18, joint="curve")
       od.line(pts_l[:n_seg], fill=(245, 252, 255, int(245 * flash * alpha_01)), width=6, joint="curve")
-      _draw_ring_burst(frame_rgba, lx0, corr_y + 90, lp / 0.45, (64, 224, 255), 145, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * (1.0 + 0.16 * flash), sy_e * (1.0 + 0.16 * flash), 12.0 * math.sin(t_c * 32.0)), ax, ay, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -8.0 * flash), ax + 118, ay + 28, alpha_01)
+      _commit_fx_layer(frame_rgba, fx_l, blur_r=2.5)
+      _draw_ring_burst(frame_rgba, lx0, 720, lp / 0.48, (64, 224, 255), 340, alpha_01)
+    sx_lt = int(-130 + (CANVAS_W + 260) * t_c) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * t_c)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * (1.0 + 0.18 * flash) * beep_pulse, sy_e * (1.0 + 0.18 * flash) * beep_pulse, 18.0 * math.sin(t_c * 32.0)), sx_lt, corr_y + int(95 * math.sin(t_c * 3.5 * math.pi)), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, -16.0 * math.sin(t_c * 18.0)), CANVAS_W - sx_lt - 140, 1060 - int(80 * abs(math.sin(t_c * 4.0 * math.pi))), alpha_01)
     return
 
   if choreo == "MAGNIFY_SWEEP_SCAN":
-    # Magnifying glass / radar sweeps across the open corridor pinging glowing target blips
-    sx_m = int(60 + 740 * t_c) if t_dir > 0 else int(800 - 740 * t_c)
-    sy_m = corr_y + int(28 * math.sin(t_c * 3.0 * math.pi))
-    _draw_ring_burst(frame_rgba, sx_m + 78, sy_m + 78, t_c * 4.0, (92, 245, 198), 115, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 14.0 * math.sin(t_c * 8.0)), sx_m, sy_m, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -8.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.90)
+    sx_m = int(-130 + (CANVAS_W + 260) * t_c) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * t_c)
+    sy_m = corr_y + int(105 * math.sin(t_c * 3.5 * math.pi))
+    _draw_ring_burst(frame_rgba, sx_m + 85, sy_m + 85, (t_c * 3.5) % 1.0, (92, 245, 198), 240, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 1.12 * beep_pulse, sy_e * 1.12 * beep_pulse, 18.0 * math.sin(t_c * 10.0)), sx_m, sy_m, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, -dance_sway), CANVAS_W - sx_m - 150, 1080 - int(75 * abs(math.sin(t_c * 4.0 * math.pi))), alpha_01 * 0.96)
     return
 
   if choreo == "ROCKET_VERTICAL_BLAST":
-    # Blasts straight up from bottom safe rail through top edge with rising ember/sparkle plume
-    rp = min(1.0, t_c * 1.15)
-    rx_b = max(64, min(790, ax))
-    ry_b = int(1220 - 1060 * (rp ** 1.35))
-    shk_b = int(7 * math.sin(t_c * 60.0)) if rp < 0.25 else 0
-    _draw_sparkle_particles(frame_rgba, rx_b + 82, min(1240, ry_b + 135), t_c, (255, 196, 68), 9, alpha_01)
-    _draw_ring_burst(frame_rgba, rx_b + 82, 1210, min(1.0, rp * 2.2), (255, 152, 56), 135, alpha_01 * max(0.0, 1.0 - rp))
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 0.94, sy_e * 1.10, shk_b * 0.8), rx_b + shk_b, ry_b, alpha_01 * math.sin(math.pi * min(0.96, max(0.04, rp))) ** 0.25)
-    if sp1 is not sp0:
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax + (120 if ax < 620 else -120), ay, alpha_01 * 0.92)
+    rp = min(1.0, t_c * 1.12)
+    rx_b = CANVAS_W // 2 - 90
+    ry_b = int(1260 - 1460 * (rp ** 1.25))
+    shk_b = int(9 * math.sin(t_c * 64.0)) if rp < 0.25 else 0
+    _draw_sparkle_particles(frame_rgba, rx_b + 90, min(1260, ry_b + 150), t_c, (255, 206, 72), 11, alpha_01)
+    _draw_ring_burst(frame_rgba, CANVAS_W // 2, 1220, min(1.0, rp * 2.0), (255, 168, 56), 300, alpha_01 * max(0.0, 1.0 - rp))
+    for side_s in (-1, 1):
+      for fi in range(4):
+        fp = (t_c * 1.6 + fi * 0.24) % 1.0
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.76, 0.76, side_s * fp * 320.0), int(CANVAS_W // 2 + side_s * 560 * fp) - 55, int(1220 - 540 * (4.0 * fp * (1.0 - fp)) + 110 * fp), alpha_01 * 0.92 * math.sin(math.pi * fp))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 0.96 * beep_pulse, sy_e * 1.14 * beep_pulse, shk_b * 0.7), rx_b + shk_b, ry_b, alpha_01)
+    if sp2 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, 0.94 * beep_pulse, 0.94 * beep_pulse, dance_sway), rx_b + 145 * t_dir, min(1150, ry_b + 125), alpha_01 * 0.96)
     return
 
   if choreo == "ZIGZAG_BEAM_SWOOP":
-    # Erratic diagonal swoop (UFO / comet / butterfly / winged wallet / doves) with shimmering trail
-    zx = int(50 + 820 * t_c) if t_dir > 0 else int(870 - 820 * t_c)
-    zy = max(210, min(1150, corr_y + int(115 * math.sin(t_c * 3.5 * math.pi))))
-    _draw_sparkle_particles(frame_rgba, zx - t_dir * 38, zy + 75, t_c, (124, 232, 255), 7, alpha_01)
+    # Swooping neon zigzag trail (properly alpha-composited, zero solid cone!) + dancing flying icons
+    zx = int(-140 + (CANVAS_W + 280) * t_c) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * t_c)
+    zy = max(210, min(1150, 680 + int(340 * math.sin(t_c * 3.5 * math.pi))))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    n_zz = max(2, int(30 * t_c))
+    zz_pts = [
+        (int(-140 + (CANVAS_W + 280) * (k / 29.0)) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * (k / 29.0)),
+         max(210, min(1150, 680 + int(340 * math.sin((k / 29.0) * 3.5 * math.pi)))) + 75)
+        for k in range(n_zz)
+    ]
+    if len(zz_pts) >= 2:
+      od.line(zz_pts, fill=(96, 232, 255, int(110 * alpha_01)), width=16, joint="curve")
+      od.line(zz_pts, fill=(245, 252, 255, int(185 * alpha_01)), width=4, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
+    _draw_sparkle_particles(frame_rgba, zx - t_dir * 38, zy + 75, t_c, (124, 232, 255), 8, alpha_01)
     for gi in (2, 1):
       gp = max(0.0, t_c - gi * 0.045)
-      gx_t = int(50 + 820 * gp) if t_dir > 0 else int(870 - 820 * gp)
-      gy_t = max(210, min(1150, corr_y + int(115 * math.sin(gp * 3.5 * math.pi))))
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.84, 0.84, 16.0 * math.cos(gp * 3.5 * math.pi)), gx_t, gy_t, alpha_01 * (0.28 / gi))
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 22.0 * math.cos(t_c * 3.5 * math.pi)), zx, zy, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.84, 0.84, 16.0 * math.cos(gp * 3.5 * math.pi)), int(-140 + (CANVAS_W + 280) * gp) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * gp), max(210, min(1150, 680 + int(340 * math.sin(gp * 3.5 * math.pi)))), alpha_01 * (0.28 / gi))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, 24.0 * math.cos(t_c * 3.5 * math.pi)), zx, zy, alpha_01)
     if sp1 is not sp0:
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 8.0 * math.sin(beat_phase * math.pi)), ax, ay, alpha_01 * 0.88)
+      ep_z = max(0.0, t_c - 0.12)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.90 * beep_pulse, 0.90 * beep_pulse, -dance_sway), int(-140 + (CANVAS_W + 280) * ep_z) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * ep_z), max(210, min(1150, 680 + int(340 * math.sin(ep_z * 3.5 * math.pi)))), alpha_01 * 0.96)
     return
 
   if choreo == "RAINBOW_ARCH_SWEEP":
-    # Luminous parabolic rainbow / ribbon / arrow arch sweeping gracefully across open sky band
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    arch_p = min(1.0, t_c / 0.72)
-    n_arc = max(2, int(28 * arch_p))
-    base_y_a = corr_y + 120
-    arc_cols = ((255, 86, 152), (255, 212, 68), (64, 228, 255))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    arch_p = min(1.0, t_c / 0.78)
+    n_arc = max(2, int(36 * arch_p))
+    base_y_a = 1190
+    arc_cols = ((255, 78, 148), (255, 212, 68), (64, 228, 255), (124, 245, 168))
     for ci, ac in enumerate(arc_cols):
-      pts_a = []
-      for k in range(n_arc):
-        u = k / 27.0
-        px = int(64 + 860 * u) if t_dir > 0 else int(924 - 860 * u)
-        py = int(base_y_a - 145 * (4.0 * u * (1.0 - u))) + ci * 9
-        pts_a.append((px, py))
+      pts_a = [(int(-40 + (CANVAS_W + 80) * (k / 35.0)) if t_dir > 0 else int(CANVAS_W + 40 - (CANVAS_W + 80) * (k / 35.0)), int(base_y_a - 860 * (4.0 * (k / 35.0) * (1.0 - k / 35.0))) + ci * 12) for k in range(n_arc)]
       if len(pts_a) >= 2:
-        od.line(pts_a, fill=(*ac, int(175 * alpha_01)), width=7, joint="curve")
-    u_tip = arch_p
-    tx_a = int(64 + 860 * u_tip) if t_dir > 0 else int(924 - 860 * u_tip)
-    ty_a = int(base_y_a - 145 * (4.0 * u_tip * (1.0 - u_tip))) - 65
-    _draw_sparkle_particles(frame_rgba, tx_a + 60, ty_a + 65, t_c, (255, 224, 128), 7, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -18.0 * (1.0 - 2.0 * u_tip) * t_dir), tx_a - 20, ty_a, alpha_01)
-    if t_c >= 0.65 and sp1 is not sp0:
-      _draw_ring_burst(frame_rgba, tx_a + 55, ty_a + 75, (t_c - 0.65) / 0.35, (255, 214, 72), 125, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(t_c * 16.0)), ax, ay, alpha_01)
+        od.line(pts_a, fill=(*ac, int(145 * alpha_01)), width=10, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
+    tx_a = int(-40 + (CANVAS_W + 80) * arch_p) if t_dir > 0 else int(CANVAS_W + 40 - (CANVAS_W + 80) * arch_p)
+    ty_a = int(base_y_a - 860 * (4.0 * arch_p * (1.0 - arch_p))) - 70
+    _draw_sparkle_particles(frame_rgba, tx_a + 60, ty_a + 65, t_c, (255, 224, 128), 9, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -24.0 * (1.0 - 2.0 * arch_p) * t_dir), tx_a - 40, ty_a, alpha_01)
+    if sp1 is not sp0:
+      u_tr = max(0.0, arch_p - 0.14)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.92 * beep_pulse, 0.92 * beep_pulse, dance_sway), (int(-40 + (CANVAS_W + 80) * u_tr) if t_dir > 0 else int(CANVAS_W + 40 - (CANVAS_W + 80) * u_tr)) - 40, int(base_y_a - 860 * (4.0 * u_tr * (1.0 - u_tr))) - 50, alpha_01 * 0.96)
     return
 
   if choreo == "TRAFFIC_LIGHT_CYCLE":
-    # Drops smoothly from top into safe anchor, cycles glowing Red -> Yellow -> Green beacon rings, then lifts back
     drop_p = min(1.0, t_c / 0.18)
     exit_p = max(0.0, (t_c - 0.82) / 0.18)
-    ty_t = int(ay - 220 * (1.0 - (1.0 - drop_p) ** 3) * (0.0 if drop_p >= 1.0 else 1.0) - 240 * (exit_p ** 2))
-    ty_t = ay - int(240 * (1.0 - (1.0 - drop_p) ** 3) if drop_p < 1.0 else 0) - int(260 * (exit_p ** 2))
+    ty_t = int(-180 + 460 * (1.0 - (1.0 - drop_p) ** 3)) - int(520 * (exit_p ** 2))
     phase_c = int(t_c * 3.0) % 3
     sig_col = ((255, 58, 78), (255, 212, 56), (56, 242, 138))[phase_c]
-    _draw_ring_burst(frame_rgba, ax + 90, ty_t + 90, (t_c * 3.0) % 1.0, sig_col, 135, alpha_01)
-    shk_t = int(6 * math.sin(t_c * 52.0)) if phase_c == 2 else 0
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, shk_t * 0.7), ax + shk_t, ty_t, alpha_01)
+    _draw_ring_burst(frame_rgba, CANVAS_W // 2, ty_t + 90, (t_c * 3.0) % 1.0, sig_col, 380, alpha_01)
+    shk_t = int(10 * math.sin(t_c * 52.0)) if phase_c == 2 else 0
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, shk_t * 0.7), CANVAS_W // 2 - sp0.width // 2 + shk_t, ty_t, alpha_01)
     if sp1 is not sp0:
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(beat_phase * 2.0 * math.pi)), ax + 124, ty_t + 26, alpha_01)
+      rx_tl = int(-140 + (CANVAS_W + 280) * t_c) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * t_c)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), rx_tl, 1110 - int(55 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01)
     return
 
   if choreo == "SAFE_DROP_SLAM":
-    # Heavy safe / stamp drops from above anchor and slams with squash + shockwave + micro-shake
+    cx_sl = CANVAS_W // 2 - 90
     if t_c < 0.28:
       dp = t_c / 0.28
-      sy_d = int(ay - 380 * (1.0 - dp ** 2))
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.92, 1.14, 0.0), ax, sy_d, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.90, 1.20, 0.0), cx_sl, int(-180 + (1080 + 180) * (dp ** 2.1)), alpha_01)
     else:
       ip = (t_c - 0.28) / 0.72
-      reb = math.exp(-ip * 6.5) * math.sin(ip * 22.0)
-      shk_s = int(12 * math.exp(-ip * 7.0) * math.sin(ip * 45.0))
-      _draw_ring_burst(frame_rgba, ax + 95, ay + 125, min(1.0, ip * 2.4), (255, 86, 98), 160, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 1.0 + 0.22 * max(0.0, -reb), 1.0 - 0.18 * max(0.0, -reb), shk_s * 0.5), ax + shk_s, ay - int(24 * abs(reb)), alpha_01)
+      reb = math.exp(-ip * 5.2) * math.sin(ip * 22.0)
+      shk = int(18 * math.exp(-ip * 6.5) * math.sin(ip * 48.0))
+      _draw_ring_burst(frame_rgba, cx_sl + 90, 1145, min(1.0, ip * 1.6), (255, 68, 92), 420, alpha_01)
+      _draw_starburst_flash(frame_rgba, cx_sl + 90, 1145, min(1.0, ip * 2.5), (255, 224, 96), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, (1.0 + 0.24 * max(0.0, -reb)) * beep_pulse, (1.0 - 0.20 * max(0.0, -reb)) * beep_pulse, shk * 0.5), cx_sl + shk, 1080 - int(55 * abs(reb)), alpha_01)
       if sp1 is not sp0:
-        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 14.0 * math.sin(ip * 12.0)), ax + 124, ay - int(28 * abs(reb)), alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, 32.0 * ip * t_dir), max(-40, min(CANVAS_W - 120, int(cx_sl + t_dir * 480 * min(1.0, ip * 1.4)))), max(210, int(1060 - 540 * math.sin(min(1.0, ip * 1.25) * math.pi))), alpha_01)
     return
 
   if choreo == "MAGNET_COIN_PULL":
-    # Horseshoe magnet sweeps across open corridor pulling golden coins & banknotes straight into it
-    mx_p = int(70 + 720 * t_c) if t_dir > 0 else int(790 - 720 * t_c)
-    my_p = corr_y
-    _draw_ring_burst(frame_rgba, mx_p + 85, my_p + 85, t_c * 3.5, (255, 214, 68), 110, alpha_01 * 0.85)
-    for ci in range(4):
-      lag = max(0.0, t_c - (ci + 1) * 0.07)
-      cx_m = int(70 + 720 * lag) if t_dir > 0 else int(790 - 720 * lag)
-      cy_m = my_p + int(32 * math.sin(t_c * 14.0 + ci * 1.6))
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1 if ci % 2 == 0 else sp2, 0.72, 0.72, t_c * 240.0 + ci * 40), cx_m - t_dir * (38 + ci * 22), cy_m + 18, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -14.0 * t_dir), mx_p, my_p, alpha_01)
+    mx_p = int(-140 + (CANVAS_W + 280) * t_c) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * t_c)
+    my_p = max(320, min(980, corr_y + 140))
+    _draw_ring_burst(frame_rgba, mx_p + 85, my_p + 85, (t_c * 3.2) % 1.0, (255, 214, 68), 280, alpha_01 * 0.85)
+    for ci in range(6):
+      lag = max(0.0, t_c - (ci + 1) * 0.055)
+      cx_m = int(-140 + (CANVAS_W + 280) * lag) if t_dir > 0 else int(CANVAS_W + 140 - (CANVAS_W + 280) * lag)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1 if ci % 2 == 0 else sp2, 0.78, 0.78, t_c * 280.0 + ci * 45), cx_m - t_dir * (36 + ci * 24), my_p + int(130 * math.sin(t_c * 11.0 + ci * 1.4)), alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -16.0 * t_dir), mx_p, my_p, alpha_01)
     return
 
   if choreo == "BAR_GRAPH_RISE":
-    # Glowing emerald/gold bar columns grow upward from the safe anchor base like skyscrapers
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    bar_cols = ((64, 224, 255), (56, 242, 148), (255, 212, 68), (96, 255, 168))
-    max_hs = (86, 128, 168, 214)
-    base_by = min(1245, ay + 205)
-    for bi in range(4):
-      bp = max(0.0, min(1.0, (t_c - bi * 0.08) / 0.36))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    bar_cols = ((64, 224, 255), (56, 242, 148), (255, 212, 68), (96, 255, 168), (184, 128, 255))
+    max_hs = (220, 320, 420, 520, 620)
+    base_by = 1260
+    for bi in range(5):
+      bp = max(0.0, min(1.0, (t_c - bi * 0.08) / 0.34))
       bh_c = int(max_hs[bi] * (1.0 - (1.0 - bp) ** 3))
-      if bh_c > 4:
-        bx1 = ax + 18 + bi * 58
-        od.rounded_rectangle([bx1, base_by - bh_c, bx1 + 42, base_by], radius=8, fill=(*bar_cols[bi], int(195 * alpha_01)), outline=(255, 255, 252, int(175 * alpha_01)), width=2)
-    _draw_sparkle_particles(frame_rgba, ax + 210, base_by - 190, t_c, (96, 255, 168), 7, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax + 140, max(230, base_by - 255), alpha_01)
+      if bh_c > 8:
+        bx1 = 68 + bi * 202
+        od.rounded_rectangle([bx1, base_by - bh_c, bx1 + 124, base_by], radius=14, fill=(*bar_cols[bi], int(108 * alpha_01)), outline=(255, 255, 252, int(175 * alpha_01)), width=2)
+    _commit_fx_layer(frame_rgba, fx_l)
+    sx_bg = int(80 + (CANVAS_W - 260) * t_c)
+    sy_bg = int(base_by - 220 - 620 * (1.0 - (1.0 - t_c) ** 2) - 48 * abs(math.sin(t_c * 5.0 * math.pi)))
+    _draw_sparkle_particles(frame_rgba, sx_bg + 80, sy_bg + 70, t_c, (96, 255, 168), 9, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), sx_bg, sy_bg, alpha_01)
+    if sp2 is not sp1:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, 0.92 * beep_pulse, 0.92 * beep_pulse, -dance_sway), max(20, sx_bg - 140), min(1140, sy_bg + 95), alpha_01 * 0.96)
     return
 
   if choreo == "KEY_UNLOCK_FLASH":
-    # Golden key flies in from left into padlock, unlocking with a bright radial starburst flash
     kp = min(1.0, t_c / 0.48)
-    kx = int(ax - 240 + 260 * (1.0 - (1.0 - kp) ** 3))
     unlock_p = max(0.0, (t_c - 0.48) / 0.52)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * (1.0 + 0.16 * math.sin(unlock_p * math.pi)), sy_e * (1.0 + 0.16 * math.sin(unlock_p * math.pi)), 12.0 * unlock_p), ax + 95, ay + 12, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -18.0 * unlock_p), kx, ay + 24, alpha_01)
+    cy_k = max(420, min(880, corr_y + 180))
+    ts1 = _transform_sprite(sp1, sx_e * (1.08 + 0.22 * math.sin(unlock_p * math.pi)) * beep_pulse, sy_e * (1.08 + 0.22 * math.sin(unlock_p * math.pi)) * beep_pulse, 14.0 * unlock_p)
+    kx = int(-160 + (CANVAS_W // 2 - 90 + 160) * (1.0 - (1.0 - kp) ** 3))
+    _paste_with_alpha(frame_rgba, ts1, CANVAS_W // 2 - ts1.width // 2 + 40, cy_k, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -26.0 * unlock_p), kx, cy_k + 16, alpha_01)
     if unlock_p > 0.02:
-      _draw_starburst_flash(frame_rgba, ax + 165, ay + 95, unlock_p, (255, 232, 118), alpha_01)
-      _draw_ring_burst(frame_rgba, ax + 165, ay + 95, unlock_p, (255, 214, 68), 150, alpha_01)
+      _draw_starburst_flash(frame_rgba, CANVAS_W // 2 + 20, cy_k + 85, unlock_p, (255, 232, 118), alpha_01)
+      _draw_ring_burst(frame_rgba, CANVAS_W // 2 + 20, cy_k + 85, unlock_p, (255, 214, 68), 420, alpha_01)
+      _draw_sparkle_particles(frame_rgba, CANVAS_W // 2 + 20, cy_k + 85, t_c, (255, 232, 118), 11, alpha_01)
     return
 
   if choreo == "BULL_CHARGE_SWEEP":
-    # Charging bull / F1 car / bullet train streaks edge-to-edge kicking up glowing speed puffs
     lead_b = sp0.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if t_dir > 0 else sp0
-    bx_s = int(-150 + 1160 * t_c) if t_dir > 0 else int(1040 - 1160 * t_c)
-    by_s = corr_y + int(10 * abs(math.sin(t_c * 24.0)))
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    for di in range(4):
-      dp = (t_c * 3.0 + di * 0.25) % 1.0
-      dx_p = bx_s - t_dir * int(45 + 115 * dp)
-      dy_p = by_s + 110 - int(35 * dp)
+    bx_s = int(-160 + (CANVAS_W + 320) * t_c) if t_dir > 0 else int(CANVAS_W + 160 - (CANVAS_W + 320) * t_c)
+    by_s = max(320, min(1080, corr_y + 160)) - int(28 * abs(math.sin(t_c * 18.0)))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    for di in range(5):
+      dp = (t_c * 3.0 + di * 0.20) % 1.0
+      dx_p = bx_s - t_dir * int(45 + 160 * dp)
+      dy_p = by_s + 115 - int(45 * dp)
       dr_p = int(14 + 22 * dp)
-      da_p = int(125 * (1.0 - dp) * alpha_01)
+      da_p = int(105 * (1.0 - dp) * alpha_01)
       if da_p > 6:
-        od.ellipse([dx_p - dr_p, dy_p - dr_p, dx_p + dr_p, dy_p + dr_p], fill=(245, 238, 224, da_p))
-    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, 0.90, 0.90, 0.0), bx_s - t_dir * 38, by_s + 4, alpha_01 * 0.28)
-    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, sx_e, sy_e, -6.0 * t_dir), bx_s, by_s, alpha_01)
+        od.ellipse([dx_p - dr_p, dy_p - dr_p, dx_p + dr_p, dy_p + dr_p], fill=(255, 244, 218, da_p))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=4.0)
+    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, 0.90, 0.90, 0.0), bx_s - t_dir * 42, by_s + 4, alpha_01 * 0.28)
+    _paste_with_alpha(frame_rgba, _transform_sprite(lead_b, sx_e * beep_pulse, sy_e * beep_pulse, -8.0 * t_dir), bx_s, by_s, alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.90 * beep_pulse, 0.90 * beep_pulse, dance_sway), bx_s - t_dir * 165, by_s - 42, alpha_01 * 0.96)
     return
 
   if choreo == "CLASH_COLLIDE_BURST":
-    # Two sprites fly in from left & right edges, collide in the open pocket with a comic starburst & recoil
+    sp_r = sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1
+    cy_col = max(360, min(980, corr_y + 120))
     if t_c < 0.44:
-      cp = t_c / 0.44
-      ease_c = cp ** 2
-      lx_c = int(ax - 240 + 240 * ease_c)
-      rx_c = int(ax + 360 - 240 * ease_c)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 14.0 * ease_c), lx_c, ay + 12, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1, sx_e, sy_e, -14.0 * ease_c), rx_c, ay + 12, alpha_01)
+      cp = (t_c / 0.44) ** 2
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 1.06, sy_e * 0.96, 18.0 * cp), int(-160 + (CANVAS_W // 2 - 120 + 160) * cp), cy_col, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp_r, sx_e * 1.06, sy_e * 0.96, -18.0 * cp), int(CANVAS_W + 40 - (CANVAS_W + 40 - (CANVAS_W // 2 - 10)) * cp), cy_col, alpha_01)
     else:
       bp = (t_c - 0.44) / 0.56
-      rec = int(42 * math.sin(min(1.0, bp * 2.0) * math.pi))
-      _draw_starburst_flash(frame_rgba, ax + 145, ay + 96, bp, (255, 224, 92), alpha_01)
-      _draw_ring_burst(frame_rgba, ax + 145, ay + 96, bp, (255, 86, 118), 155, alpha_01)
-      _draw_sparkle_particles(frame_rgba, ax + 145, ay + 96, t_c, (255, 214, 72), 9, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -16.0 * bp), ax - rec, ay + 12, alpha_01)
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1, sx_e, sy_e, 16.0 * bp), ax + 120 + rec, ay + 12, alpha_01)
+      rec_d = int(380 * (1.0 - (1.0 - bp) ** 2))
+      _draw_ring_burst(frame_rgba, CANVAS_W // 2, cy_col + 85, bp, (255, 78, 108), 420, alpha_01)
+      _draw_starburst_flash(frame_rgba, CANVAS_W // 2, cy_col + 85, bp, (255, 228, 96), alpha_01)
+      _draw_sparkle_particles(frame_rgba, CANVAS_W // 2, cy_col + 85, t_c, (255, 214, 72), 11, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -28.0 * bp), CANVAS_W // 2 - 125 - rec_d, cy_col - int(65 * math.sin(bp * math.pi)), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp_r, sx_e * beep_pulse, sy_e * beep_pulse, 28.0 * bp), CANVAS_W // 2 - 5 + rec_d, cy_col - int(65 * math.sin(bp * math.pi)), alpha_01)
+      if sp2 is not sp0:
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e * (1.0 + 0.24 * math.sin(bp * math.pi)), sy_e * (1.0 + 0.24 * math.sin(bp * math.pi)), dance_sway), CANVAS_W // 2 - 75, cy_col - 145 - int(75 * bp), alpha_01)
     return
 
   if choreo == "LIPSTICK_SPARKLE_GLIDE":
-    # Glides across corridor painting a glossy rose-gold ribbon streak bursting into sparkles
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    gp = min(1.0, t_c / 0.78)
-    n_s = max(2, int(24 * gp))
-    pts_g = []
-    for k in range(n_s):
-      u = k / 23.0
-      px = int(75 + 790 * u) if t_dir > 0 else int(865 - 790 * u)
-      py = int(corr_y + 95 + 32 * math.sin(u * 3.0 * math.pi))
-      pts_g.append((px, py))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    gp = min(1.0, t_c / 0.85)
+    n_s = max(2, int(36 * gp))
+    pts_g = [(int(-50 + (CANVAS_W + 100) * (k / 35.0)) if t_dir > 0 else int(CANVAS_W + 50 - (CANVAS_W + 100) * (k / 35.0)), int(1120 - 820 * (k / 35.0) + 120 * math.sin((k / 35.0) * 3.0 * math.pi))) for k in range(n_s)]
     if len(pts_g) >= 2:
-      od.line(pts_g, fill=(244, 78, 146, int(135 * alpha_01)), width=22, joint="curve")
+      od.line(pts_g, fill=(244, 78, 146, int(130 * alpha_01)), width=22, joint="curve")
       od.line(pts_g, fill=(255, 218, 232, int(215 * alpha_01)), width=6, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
     lx_g, ly_g = pts_g[-1]
-    _draw_sparkle_particles(frame_rgba, lx_g, ly_g, t_c, (255, 198, 224), 8, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, -24.0 * t_dir), lx_g - 65, ly_g - 110, alpha_01)
+    _draw_sparkle_particles(frame_rgba, lx_g, ly_g, t_c, (255, 198, 224), 10, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -24.0 * t_dir), lx_g - 80, ly_g - 110, alpha_01)
+    if sp1 is not sp0 and len(pts_g) >= 6:
+      fx_g, fy_g = pts_g[-6]
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.90 * beep_pulse, 0.90 * beep_pulse, dance_sway), fx_g - 70, fy_g - 80, alpha_01 * 0.96)
     return
 
   if choreo == "RISING_BUBBLES_POP":
-    # Translucent pastel bubbles / petals / sky lanterns float smoothly upward popping into sparkles
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    for bi in range(8):
-      bp = (t_c * 1.25 + bi * 0.14) % 1.0
-      bx_b = int(70 + ((bi * 124) % 830) + 26 * math.sin(bp * 5.0 + bi))
-      by_b = int(1220 - 990 * bp)
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    for bi in range(12):
+      bp = (t_c * 1.25 + bi * 0.10) % 1.0
+      bx_b = int(35 + ((bi * 96) % (CANVAS_W - 70)) + 36 * math.sin(bp * 5.0 + bi))
+      by_b = int(1280 - 1120 * bp)
       br_b = 18 + (bi % 3) * 9
-      ba_b = int(165 * math.sin(math.pi * bp) * alpha_01)
+      ba_b = int(155 * math.sin(math.pi * bp) * alpha_01)
       if ba_b > 6:
         col_b = _PRISM_2050_PALETTE[bi % len(_PRISM_2050_PALETTE)]
-        od.ellipse([bx_b - br_b, by_b - br_b, bx_b + br_b, by_b + br_b], fill=(*col_b, int(ba_b * 0.35)), outline=(255, 255, 255, ba_b), width=3)
+        od.ellipse([bx_b - br_b, by_b - br_b, bx_b + br_b, by_b + br_b], fill=(*col_b, int(ba_b * 0.28)), outline=(255, 255, 255, ba_b), width=3)
         od.ellipse([bx_b - br_b // 2, by_b - br_b // 2, bx_b - br_b // 6, by_b - br_b // 6], fill=(255, 255, 255, int(ba_b * 0.9)))
-    _draw_sparkle_particles(frame_rgba, ax + 115, ay + 85, t_c, (255, 212, 236), 7, alpha_01)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, 10.0 * math.sin(beat_phase * math.pi)), ax, ay + int(16 * math.sin(beat_phase * 2.0 * math.pi)), alpha_01)
+    _commit_fx_layer(frame_rgba, fx_l)
+    bx0 = int(60 + (CANVAS_W - 260) * t_c) if t_dir > 0 else int(CANVAS_W - 220 - (CANVAS_W - 260) * t_c)
+    by0 = int(1180 - 940 * t_c - 42 * abs(math.sin(t_c * 5.0 * math.pi)))
+    _draw_sparkle_particles(frame_rgba, bx0 + 80, by0 + 80, t_c, (255, 212, 236), 9, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), bx0, by0, alpha_01)
     if sp1 is not sp0:
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e, sy_e, -10.0 * math.sin(beat_phase * math.pi)), ax + 118, ay + 24 - int(14 * math.sin(beat_phase * 2.0 * math.pi)), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * 0.94 * beep_pulse, sy_e * 0.94 * beep_pulse, -dance_sway), CANVAS_W - bx0 - 150, int(1220 - 900 * t_c), alpha_01 * 0.96)
     return
 
   if choreo == "FILMSTRIP_POPCORN_SHOW":
-    # Scrolling translucent cinema filmstrip along corridor + snapping clapperboard & star burst
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
-    fy1, fy2 = corr_y + 24, corr_y + 116
-    od.rectangle([0, fy1, CANVAS_W, fy2], fill=(12, 16, 28, int(145 * alpha_01)))
-    off_x = int(t_c * 720) % 64
+    # Sleek translucent lower-rail filmstrip (never blocks center face!) + jumping clapperboard & bouncing popcorn
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    fy1, fy2 = 1140, 1236
+    od.rectangle([0, fy1, CANVAS_W, fy2], fill=(12, 16, 28, int(118 * alpha_01)))
+    off_x = int(t_c * 820) % 64
     for sx_f in range(-64, CANVAS_W + 64, 64):
       fx_k = sx_f - off_x
-      od.rounded_rectangle([fx_k, fy1 + 8, fx_k + 26, fy1 + 22], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
-      od.rounded_rectangle([fx_k, fy2 - 22, fx_k + 26, fy2 - 8], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
-    clap_ang = -24.0 * math.sin(min(1.0, (beat_phase % 1.0) / 0.25) * math.pi) if (beat_phase % 1.0) < 0.25 else 0.0
-    _draw_starburst_flash(frame_rgba, ax + 135, ay + 75, beat_phase, (255, 226, 118), alpha_01 * 0.85)
-    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e, sy_e, clap_ang), ax, ay + 12, alpha_01)
+      od.rounded_rectangle([fx_k, fy1 + 10, fx_k + 28, fy1 + 24], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
+      od.rounded_rectangle([fx_k, fy2 - 24, fx_k + 28, fy2 - 10], radius=3, fill=(255, 218, 86, int(195 * alpha_01)))
+    _commit_fx_layer(frame_rgba, fx_l)
+    drop_c = min(1.0, t_c / 0.24)
+    cy_cl = int(-180 + (corr_y + 240) * (1.0 - (1.0 - drop_c) ** 3))
+    clap_ang = -26.0 * math.sin(min(1.0, (beat_phase % 1.0) / 0.25) * math.pi) if (beat_phase % 1.0) < 0.25 else 0.0
+    _draw_starburst_flash(frame_rgba, CANVAS_W // 2, cy_cl + 85, beat_phase, (255, 226, 118), alpha_01 * 0.90)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, clap_ang), CANVAS_W // 2 - sp0.width // 2, cy_cl, alpha_01)
     if sp2 is not sp0:
-      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e, sy_e, 12.0 * math.sin(beat_phase * 2.0 * math.pi)), ax + 124, ay + 18 - int(20 * abs(math.sin(beat_phase * math.pi))), alpha_01)
+      px_f = int(-120 + (CANVAS_W + 240) * t_c) if t_dir > 0 else int(CANVAS_W + 120 - (CANVAS_W + 240) * t_c)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e * beep_pulse, sy_e * beep_pulse, 22.0 * math.sin(beat_phase * 2.5 * math.pi)), px_f, 1110 - int(125 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01)
     return
+
+  # =========================================================================
+  # 12 FULL-CANVAS (1080x1920) SCREEN-WIDE ANIMATION ENGINES + SOLEMN GLIDE
+  # =========================================================================
+  if choreo == "SCREEN_DIAGONAL_FLYBY":
+    # 1. Corner-to-corner perspective rush with pumping depth + dancing escort emoticon
+    x0_d, x1_d = (-140, CANVAS_W + 120) if t_dir > 0 else (CANVAS_W + 120, -140)
+    y0_d, y1_d = (240, 1200) if (int(assets.get("seed", 0)) % 2 == 0) else (1180, 240)
+    depth_sc = (0.62 + 0.68 * math.sin(math.pi * t_c)) * beep_pulse
+    dx_f = int(x0_d + (x1_d - x0_d) * t_c)
+    dy_f = int(y0_d + (y1_d - y0_d) * t_c - 135 * math.sin(math.pi * t_c) - 36 * abs(math.sin(t_c * 5.0 * math.pi)))
+    tilt_d = math.degrees(math.atan2(y1_d - y0_d, x1_d - x0_d)) * 0.28 + 10.0 * math.sin(t_c * 16.0)
+    _draw_sparkle_particles(frame_rgba, dx_f - t_dir * 45, dy_f + 65, t_c, (96, 228, 255), 9, alpha_01)
+    for gi in (3, 2, 1):
+      gp = max(0.0, t_c - gi * 0.045)
+      gsc = 0.56 + 0.62 * math.sin(math.pi * gp)
+      gx = int(x0_d + (x1_d - x0_d) * gp)
+      gy = int(y0_d + (y1_d - y0_d) * gp - 135 * math.sin(math.pi * gp))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, gsc, gsc, tilt_d), gx, gy, alpha_01 * (0.28 / gi))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * depth_sc, sy_e * depth_sc, tilt_d), dx_f, dy_f, alpha_01)
+    if sp1 is not sp0:
+      ep = max(0.0, t_c - 0.10)
+      ex = int(x0_d + (x1_d - x0_d) * ep)
+      ey = int(y0_d + (y1_d - y0_d) * ep + 65 * math.sin(ep * 4.0 * math.pi))
+      esc_sc = 0.90 * (0.68 + 0.46 * math.sin(math.pi * ep)) * beep_pulse
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, esc_sc, esc_sc, dance_sway), ex, ey, alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_PERIMETER_CHASER":
+    # 2. Races full 1080x1920 perimeter (left -> top -> right -> lower rail) with translucent glowing streak & hopping chase!
+    perim_pts = [(48, 1140), (48, 240), (CANVAS_W - 210, 240), (CANVAS_W - 210, 1140), (48, 1140)]
+    if t_dir < 0:
+      perim_pts = list(reversed(perim_pts))
+    u_tot = t_c * 3.0
+    seg_p = min(2, int(u_tot))
+    loc_p = u_tot - seg_p
+    p0_c, p1_c = perim_pts[seg_p], perim_pts[seg_p + 1]
+    px_c = int(p0_c[0] + (p1_c[0] - p0_c[0]) * loc_p)
+    py_c = int(p0_c[1] + (p1_c[1] - p0_c[1]) * loc_p - 26 * abs(math.sin(t_c * 6.0 * math.pi)))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    trail_pts = []
+    for k in range(14):
+      uk = max(0.0, u_tot - k * 0.045)
+      sk = min(2, int(uk))
+      lk = uk - sk
+      pa, pb = perim_pts[sk], perim_pts[sk + 1]
+      trail_pts.append((int(pa[0] + (pb[0] - pa[0]) * lk) + 80, int(pa[1] + (pb[1] - pa[1]) * lk) + 80))
+    if len(trail_pts) >= 2:
+      od.line(trail_pts, fill=(255, 214, 72, int(135 * alpha_01)), width=14, joint="curve")
+      od.line(trail_pts, fill=(255, 252, 238, int(210 * alpha_01)), width=5, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
+    _draw_sparkle_particles(frame_rgba, px_c + 80, py_c + 80, t_c, (255, 214, 72), 7, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, 18.0 * math.sin(t_c * 24.0)), px_c, py_c, alpha_01)
+    if sp1 is not sp0:
+      u_f = max(0.0, u_tot - 0.35)
+      sf = min(2, int(u_f))
+      lf = u_f - sf
+      fa, fb = perim_pts[sf], perim_pts[sf + 1]
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.90 * beep_pulse, 0.90 * beep_pulse, -dance_sway), int(fa[0] + (fb[0] - fa[0]) * lf), int(fa[1] + (fb[1] - fa[1]) * lf), alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_PARABOLIC_SMASH":
+    # 3. Full-width bottom-left jump/launch -> high top arc -> opposite-side smash burst + confetti + jumping emoticon!
+    p_arc = min(1.0, t_c / 0.68)
+    x0_s, x1_s = (-80, CANVAS_W - 210) if t_dir > 0 else (CANVAS_W - 140, 48)
+    y_gnd = 1110
+    for gi in (3, 2, 1):
+      gp = max(0.0, p_arc - gi * 0.05)
+      ah_g = 4.0 * gp * (1.0 - gp)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.86, 0.86, gp * 420.0 * t_dir), int(x0_s + (x1_s - x0_s) * gp), int(y_gnd - 820 * ah_g), alpha_01 * (0.28 / gi))
+    ah_c = 4.0 * p_arc * (1.0 - p_arc)
+    bx_s = int(x0_s + (x1_s - x0_s) * p_arc)
+    by_s = int(y_gnd - 820 * ah_c)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, p_arc * 420.0 * t_dir), bx_s, by_s, alpha_01)
+    if t_c >= 0.62:
+      bp = (t_c - 0.62) / 0.38
+      _draw_ring_burst(frame_rgba, x1_s + 85, y_gnd + 65, bp, (255, 214, 68), 320, alpha_01)
+      _draw_starburst_flash(frame_rgba, x1_s + 85, y_gnd + 65, bp, (255, 232, 118), alpha_01)
+      _draw_confetti_fountain(frame_rgba, x1_s + 85, y_gnd + 25, t_c, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * 1.14 * beep_pulse, sy_e * 1.14 * beep_pulse, dance_sway), x1_s - 20, y_gnd - 110, alpha_01)
+    if sp2 is not sp0:
+      ex_s = int(x0_s + (x1_s - x0_s) * min(1.0, t_c * 1.1))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, 0.92 * beep_pulse, 0.92 * beep_pulse, -dance_sway), ex_s, 1140 - int(95 * abs(math.sin(t_c * 5.0 * math.pi))), alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_CASCADE_BOUNCE":
+    # 4. Multi-sprite full-canvas drop from top (y=170) to floor rail (y=1180) with squash-bounce + sprinting dodging emoticon
+    for ci in range(9):
+      cp = (t_c * 1.45 + ci * 0.12) % 1.0
+      cx_c = int(48 + ((ci * 118) % (CANVAS_W - 180)) + 28 * math.sin(cp * 4.0 + ci))
+      if cp < 0.72:
+        fp = cp / 0.72
+        cy_c = int(170 + 1010 * (fp ** 1.65))
+        sq_x, sq_y = 0.80, 0.88
+      else:
+        bp = (cp - 0.72) / 0.28
+        cy_c = int(1180 - 185 * math.sin(bp * math.pi))
+        sq_x, sq_y = (0.98, 0.68) if bp < 0.25 else (0.82, 0.84)
+      c_sp = sp0 if (ci % 2 == 0) else sp1
+      _paste_with_alpha(frame_rgba, _transform_sprite(c_sp, sq_x, sq_y, cp * 280.0 * (1 if ci % 2 == 0 else -1)), cx_c, cy_c, alpha_01 * 0.92 * (math.sin(math.pi * cp) ** 0.25))
+    ex_b = int(-110 + (CANVAS_W + 220) * t_c) if t_dir > 0 else int(CANVAS_W + 110 - (CANVAS_W + 220) * t_c)
+    ey_b = 1125 - int(72 * abs(math.sin(t_c * 6.0 * math.pi)))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), ex_b, ey_b, alpha_01)
+    return
+
+  if choreo == "SCREEN_VERTICAL_LIFTOFF":
+    # 5. Blasts bottom-center straight through top edge with rising sparkles + dual left/right edge fountains
+    rp = min(1.0, t_c * 1.12)
+    rx_v = CANVAS_W // 2 - 90
+    ry_v = int(1260 - 1440 * (rp ** 1.25))
+    shk_v = int(9 * math.sin(t_c * 64.0)) if rp < 0.25 else 0
+    _draw_sparkle_particles(frame_rgba, rx_v + 90, min(1260, ry_v + 150), t_c, (255, 206, 72), 10, alpha_01)
+    _draw_ring_burst(frame_rgba, CANVAS_W // 2, 1220, min(1.0, rp * 2.0), (255, 168, 56), 280, alpha_01 * max(0.0, 1.0 - rp))
+    for side_s in (-1, 1):
+      for fi in range(4):
+        fp = (t_c * 1.6 + fi * 0.24) % 1.0
+        fx = int(CANVAS_W // 2 + side_s * (540 * fp))
+        fy = int(1220 - 520 * (4.0 * fp * (1.0 - fp)) + 120 * fp)
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.76, 0.76, side_s * fp * 320.0), fx - 55, fy, alpha_01 * 0.92 * math.sin(math.pi * fp))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 0.96 * beep_pulse, sy_e * 1.14 * beep_pulse, shk_v * 0.7), rx_v + shk_v, ry_v, alpha_01)
+    if sp2 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp2, 0.94 * beep_pulse, 0.94 * beep_pulse, dance_sway), rx_v + 130 * t_dir, min(1150, ry_v + 120), alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_EDGE_COLLISION":
+    # 6. Two sprites rush from opposite off-screen edges, slam center with burst & bouncy recoil!
+    sp_r = sp1.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if sp1 is sp0 else sp1
+    cy_col = max(360, min(980, corr_y + 120))
+    if t_c < 0.44:
+      cp = (t_c / 0.44) ** 2
+      lx_e = int(-160 + (CANVAS_W // 2 - 120 + 160) * cp)
+      rx_e = int(CANVAS_W + 40 - (CANVAS_W + 40 - (CANVAS_W // 2 - 10)) * cp)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * 1.06, sy_e * 0.96, 18.0 * cp), lx_e, cy_col, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp_r, sx_e * 1.06, sy_e * 0.96, -18.0 * cp), rx_e, cy_col, alpha_01)
+    else:
+      bp = (t_c - 0.44) / 0.56
+      rec_d = int(360 * (1.0 - (1.0 - bp) ** 2))
+      _draw_ring_burst(frame_rgba, CANVAS_W // 2, cy_col + 85, bp, (255, 78, 108), 420, alpha_01)
+      _draw_starburst_flash(frame_rgba, CANVAS_W // 2, cy_col + 85, bp, (255, 228, 96), alpha_01)
+      _draw_sparkle_particles(frame_rgba, CANVAS_W // 2, cy_col + 85, t_c, (255, 214, 72), 11, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -28.0 * bp), CANVAS_W // 2 - 125 - rec_d, cy_col - int(65 * math.sin(bp * math.pi)), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp_r, sx_e * beep_pulse, sy_e * beep_pulse, 28.0 * bp), CANVAS_W // 2 - 5 + rec_d, cy_col - int(65 * math.sin(bp * math.pi)), alpha_01)
+      if sp2 is not sp0:
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp2, sx_e * (1.0 + 0.22 * math.sin(bp * math.pi)), sy_e * (1.0 + 0.22 * math.sin(bp * math.pi)), dance_sway), CANVAS_W // 2 - 75, cy_col - 140 - int(75 * bp), alpha_01)
+    return
+
+  if choreo == "SCREEN_BEAM_RADAR_SWEEP":
+    # 7. Properly alpha-composited sheer radar beam + concentric rings + rushing pumping hero & orbiting emoticon
+    cx_r, cy_r = CANVAS_W // 2, max(440, min(920, corr_y + 180))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    beam_a = t_c * 2.2 * math.pi
+    beam_len = 720
+    p_b1 = (cx_r + math.cos(beam_a - 0.18) * beam_len, cy_r + math.sin(beam_a - 0.18) * beam_len)
+    p_b2 = (cx_r + math.cos(beam_a + 0.18) * beam_len, cy_r + math.sin(beam_a + 0.18) * beam_len)
+    b_col = (255, 62, 88) if key in ("BORDER_MILITARY", "URGENT_ALERT", "COURT_BAN_LEGAL") else ((255, 214, 72) if key in ("ASTROLOGY_RASHI", "WEATHER_HOT", "OTT_CINEMA") else (64, 228, 255))
+    od.polygon([(cx_r, cy_r), p_b1, p_b2], fill=(*b_col, int((34 + 18 * ve_boost) * alpha_01)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=4.0)
+    for wi in range(3):
+      _draw_ring_burst(frame_rgba, cx_r, cy_r, (t_c * 1.9 + wi * 0.33) % 1.0, b_col, 420, alpha_01 * 0.78)
+    hx_r = int(-110 + (CANVAS_W + 220) * t_c) if t_dir > 0 else int(CANVAS_W + 110 - (CANVAS_W + 220) * t_c)
+    hy_r = corr_y + int(56 * math.sin(t_c * 3.5 * math.pi))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), hx_r, hy_r, alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.92 * beep_pulse, 0.92 * beep_pulse, -18.0 * math.cos(beam_a)), cx_r + int(340 * math.cos(beam_a)) - 70, cy_r + int(220 * math.sin(beam_a)) - 70, alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_SCURVE_RIBBON_GLIDE":
+    # 8. Properly alpha-composited luminous S-curve neon ribbon across full 1080px width + dancing surfing emoticon
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    gp = min(1.0, t_c / 0.85)
+    n_pts = max(2, int(36 * gp))
+    rib_col = (244, 78, 152) if key in ("BEAUTY_GLOW", "BEAUTY_MAKEUP_GLAM", "FASHION_STYLE", "FASHION_RUNWAY_DRAPE") else ((64, 224, 255) if key in ("MARITIME_CRISIS", "WEATHER_RAIN", "TRAVEL_ESCAPE") else (255, 214, 72))
+    pts_s = []
+    for k in range(n_pts):
+      u = k / 35.0
+      px = int(-40 + (CANVAS_W + 80) * u) if t_dir > 0 else int(CANVAS_W + 40 - (CANVAS_W + 80) * u)
+      py = int(corr_y + 180 + 185 * math.sin(u * 2.5 * math.pi))
+      pts_s.append((px, py))
+    if len(pts_s) >= 2:
+      od.line(pts_s, fill=(*rib_col, int(128 * alpha_01)), width=22, joint="curve")
+      od.line(pts_s, fill=(255, 252, 244, int(215 * alpha_01)), width=5, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
+    tx_s, ty_s = pts_s[-1]
+    _draw_sparkle_particles(frame_rgba, tx_s, ty_s, t_c, rib_col, 9, alpha_01)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, -18.0 * t_dir + dance_sway * 0.5), tx_s - 85, ty_s - 95, alpha_01)
+    if sp1 is not sp0 and len(pts_s) >= 6:
+      fx_s, fy_s = pts_s[-6]
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.90 * beep_pulse, 0.90 * beep_pulse, dance_sway), fx_s - 70, fy_s - 75, alpha_01 * 0.96)
+    return
+
+  if choreo == "SCREEN_LENS_ZOOM_SWOOP":
+    # 9. Swoops from distant corner -> pumps large near camera with starburst -> peels off opposite corner!
+    x0_z, x1_z = (40, CANVAS_W - 200) if t_dir > 0 else (CANVAS_W - 200, 40)
+    y0_z, y1_z = (230, 1140)
+    z_curve = math.sin(math.pi * t_c)
+    sc_z = (0.50 + 1.12 * (z_curve ** 1.35)) * beep_pulse
+    zx_c = int(x0_z + (x1_z - x0_z) * t_c)
+    zy_c = int(y0_z + (y1_z - y0_z) * t_c - 125 * z_curve)
+    if 0.35 <= t_c <= 0.68:
+      _draw_starburst_flash(frame_rgba, zx_c + 80, zy_c + 80, (t_c - 0.35) / 0.33, (255, 242, 186), alpha_01)
+      _draw_ring_burst(frame_rgba, zx_c + 80, zy_c + 80, (t_c - 0.35) / 0.33, (96, 228, 255), 340, alpha_01)
+    ts_z = _transform_sprite(sp0, sc_z, sc_z, 20.0 * math.sin(t_c * 2.5 * math.pi))
+    _paste_with_alpha(frame_rgba, ts_z, zx_c + 80 - ts_z.width // 2, zy_c + 80 - ts_z.height // 2, alpha_01)
+    if sp1 is not sp0:
+      oa = t_c * 4.0 * math.pi
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.88 * beep_pulse, 0.88 * beep_pulse, -20.0 * math.cos(oa)), CANVAS_W // 2 + int(360 * math.cos(oa)) - 70, 700 + int(280 * math.sin(oa)) - 70, alpha_01 * 0.94)
+    return
+
+  if choreo == "SCREEN_VORTEX_MAGNET_PULL":
+    # 10. Full-width magnetic sweep / rising vortex drawing 6 dancing orbiting sprites across the 1080x1920 screen
+    vx_c = int(80 + (CANVAS_W - 260) * t_c) if t_dir > 0 else int(CANVAS_W - 240 - (CANVAS_W - 260) * t_c)
+    vy_c = int(1120 - 820 * t_c)
+    _draw_ring_burst(frame_rgba, vx_c + 85, vy_c + 85, (t_c * 3.0) % 1.0, (192, 112, 255), 300, alpha_01 * 0.85)
+    for oi in range(6):
+      ang_v = t_c * 5.2 * math.pi + oi * (math.pi / 3.0)
+      rad_v = 115 + 255 * (1.0 - t_c * 0.65)
+      ox_v = int(vx_c + 80 + math.cos(ang_v) * rad_v)
+      oy_v = int(vy_c + 80 + math.sin(ang_v) * (rad_v * 0.58))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1 if oi % 2 == 0 else sp2, 0.72 * beep_pulse, 0.72 * beep_pulse, math.degrees(ang_v)), ox_v - 55, oy_v - 55, alpha_01 * 0.92)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, 26.0 * math.sin(t_c * 14.0)), vx_c, vy_c, alpha_01)
+    return
+
+  if choreo == "SCREEN_HEAVY_TOP_SLAM":
+    # 11. Drops from top edge (y=-180) to lower safe rail (y=1080) with squash-bounce shockwave + jumping emoticon recoil!
+    cx_sl = max(140, min(CANVAS_W - 280, ax))
+    if t_c < 0.28:
+      dp = t_c / 0.28
+      sy_sl = int(-180 + (1080 + 180) * (dp ** 2.1))
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, 0.90, 1.20, 0.0), cx_sl, sy_sl, alpha_01)
+    else:
+      ip = (t_c - 0.28) / 0.72
+      reb = math.exp(-ip * 5.2) * math.sin(ip * 22.0)
+      shk = int(18 * math.exp(-ip * 6.5) * math.sin(ip * 48.0))
+      _draw_ring_burst(frame_rgba, cx_sl + 90, 1145, min(1.0, ip * 1.6), (255, 68, 92), 420, alpha_01)
+      _draw_starburst_flash(frame_rgba, cx_sl + 90, 1145, min(1.0, ip * 2.5), (255, 224, 96), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp0, (1.0 + 0.24 * max(0.0, -reb)) * beep_pulse, (1.0 - 0.20 * max(0.0, -reb)) * beep_pulse, shk * 0.5), cx_sl + shk, 1080 - int(55 * abs(reb)), alpha_01)
+      if sp1 is not sp0:
+        ex_r = int(cx_sl + t_dir * 360 * min(1.0, ip * 1.5))
+        ey_r = int(1060 - 460 * math.sin(min(1.0, ip * 1.3) * math.pi))
+        _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * beep_pulse, sy_e * beep_pulse, 30.0 * ip * t_dir), max(40, min(CANVAS_W - 200, ex_r)), max(230, ey_r), alpha_01)
+    return
+
+  if choreo == "SCREEN_CANDLE_LIGHT_EXPAND":
+    # Respectful screen-wide drifting vigil (ZERO giant yellow circle — only a soft feathered flame halo around the candle wick!)
+    cx_c = int(80 + (CANVAS_W - 340) * t_c) if t_dir > 0 else int(CANVAS_W - 280 - (CANVAS_W - 340) * t_c)
+    cy_c = max(310, min(1040, corr_y + int(42 * math.sin(t_c * 2.0 * math.pi))))
+    flick = 0.96 + 0.06 * math.sin(t_c * 14.0)
+    halo_base = _ICON_MEM_CACHE.get(("solemn_wick_halo_soft", 220))
+    if halo_base is None:
+      ht = Image.new("RGBA", (220, 220), (0, 0, 0, 0))
+      ImageDraw.Draw(ht).ellipse([62, 54, 158, 150], fill=(255, 210, 122, 68))
+      halo_base = ht.filter(ImageFilter.GaussianBlur(24))
+      _ICON_MEM_CACHE[("solemn_wick_halo_soft", 220)] = halo_base
+    _paste_with_alpha(frame_rgba, halo_base, cx_c + sp0.width // 2 - 110, cy_c + sp0.height // 2 - 125, alpha_scale=flick * alpha_01)
+    # Delicate rising warm vigil embers across the open frame
+    fx_l, ed = _alpha_fx_canvas(frame_rgba)
+    for ei in range(6):
+      ep = (t_c * 1.15 + ei * 0.17) % 1.0
+      ex_e = cx_c + 70 + int((ei - 2.5) * 48 + 18 * math.sin(ep * 6.0 + ei))
+      ey_e = cy_c + 30 - int(220 * ep)
+      ea = int(135 * math.sin(math.pi * ep) * alpha_01)
+      if ea > 6:
+        ed.ellipse([ex_e - 4, ey_e - 4, ex_e + 4, ey_e + 4], fill=(255, 226, 152, ea))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp0, flick, flick, 3.0 * math.sin(t_c * 6.0)), cx_c, cy_c, alpha_01)
+    if sp1 is not sp0:
+      _paste_with_alpha(frame_rgba, _transform_sprite(sp1, 0.96 + 0.04 * math.sin(t_c * 8.0), 0.96 + 0.04 * math.sin(t_c * 8.0), 0.0), cx_c + 116, cy_c + 24, alpha_01)
+    return
+
+  # 12. SCREEN_EMOTICON_ESCORT_CHASE (default guaranteed screen-wide dancing, jumping & pumping chase!)
+  ex_ch = int(-130 + (CANVAS_W + 260) * t_c) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * t_c)
+  hop_ch = abs(math.sin(t_c * 4.5 * math.pi))
+  ey_ch = max(240, min(1120, corr_y + int(115 * math.sin(t_c * 2.5 * math.pi)) - int(58 * hop_ch)))
+  _draw_confetti_fountain(frame_rgba, 80, 1220, t_c, alpha_01 * 0.85)
+  _draw_confetti_fountain(frame_rgba, CANVAS_W - 80, 1220, t_c + 0.35, alpha_01 * 0.85)
+  _draw_sparkle_particles(frame_rgba, ex_ch + 75, ey_ch + 75, t_c, (255, 224, 118), 9, alpha_01)
+  _paste_with_alpha(frame_rgba, _transform_sprite(sp0, sx_e * beep_pulse, sy_e * beep_pulse, dance_sway), ex_ch, ey_ch, alpha_01)
+  if sp1 is not sp0:
+    ep_ch = max(0.0, t_c - 0.11)
+    fx_ch = int(-130 + (CANVAS_W + 260) * ep_ch) if t_dir > 0 else int(CANVAS_W + 130 - (CANVAS_W + 260) * ep_ch)
+    fy_ch = max(240, min(1120, corr_y + int(115 * math.sin(ep_ch * 2.5 * math.pi)) + 48 - int(48 * abs(math.sin(ep_ch * 4.5 * math.pi)))))
+    _paste_with_alpha(frame_rgba, _transform_sprite(sp1, sx_e * 0.96 * beep_pulse, sy_e * 0.96 * beep_pulse, -dance_sway), fx_ch, fy_ch, alpha_01 * 0.98)
+  return
 
   _draw_cluster_neon_backlight(
       frame_rgba, ax + assets.get("w", 280) // 2, ay + assets.get("h", 220) // 2,
@@ -3521,21 +4113,27 @@ def build_festival_3d_scene(
     )
     size_scale = 0.82
 
+  # Give EVERY festival 3D object a full-screen 1080px travel lane & direction (zero stationary corner props!)
+  lane_ys = (260, 680, 1080)
   objects = []
-  for idx, (sx, sy) in enumerate(spots):
-    ik, isz, motion = chosen_specs[idx]
-    use_sz = max(136, int(isz * size_scale))
+  for idx, (ik, isz, motion) in enumerate(chosen_specs):
+    use_sz = max(152, int(isz * 0.90))
     im = render_waving_indian_flag_3d(use_sz) if ik == "INDIA_FLAG" else fetch_fluent_3d_icon(ik, use_sz)
-    objects.append({"img": im, "x": sx, "y": sy, "motion": motion, "phase": idx * 0.31})
+    sx, sy = spots[idx] if idx < len(spots) else (60, lane_ys[idx % len(lane_ys)])
+    objects.append({
+        "img": im,
+        "x": sx,
+        "y": lane_ys[idx % len(lane_ys)],
+        "motion": motion,
+        "phase": idx * 0.27,
+        "dir": 1 if ((seed + idx) % 2 == 0) else -1,
+    })
 
-  # Build dynamic sky-runner (e.g. Running Reindeer + Sleigh, Soaring Kite, Shooting Diwali Rocket)
+  # Always keep sky-runner sweeping full 1080px width (Reindeer + Sleigh, Kite, Diwali Rocket, etc.)
   sky_runner = None
   if runner_spec is not None:
     r_mot, r_lead_k, r_trail_k, r_sz, r_col = runner_spec
-    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=150, strict_portrait=bool(face_boxes))
-    if ry < 0:
-      runner_spec = None
-  if runner_spec is not None:
+    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=150, strict_portrait=False)
     r_dir_init = 1 if (seed % 2 == 0) else -1
     lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz)
     trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz * 0.88)) if r_trail_k else None
@@ -3601,7 +4199,7 @@ def composite_festival_3d_on_frame(
         _paste_with_alpha(frame_rgba, fl_r, fx, fy, alpha_01 * 0.85 * math.sin(math.pi * fp))
   elif p_kind == "TRICOLOR":
     tri_cols = [(255, 153, 51), (255, 255, 255), (19, 136, 8)]
-    od = ImageDraw.Draw(frame_rgba, "RGBA")
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
     for ci in range(12):
       fp = (t_c * 1.4 + ci * 0.11) % 1.0
       fx = 55 + ((ci * 83) % 860) + int(22 * math.sin(fp * 7.0 + ci))
@@ -3609,6 +4207,7 @@ def composite_festival_3d_on_frame(
       ca = int(200 * math.sin(math.pi * fp) * alpha_01)
       if ca > 4:
         od.rounded_rectangle([fx, fy, fx + 14, fy + 7], radius=3, fill=(*tri_cols[ci % 3], ca))
+    _commit_fx_layer(frame_rgba, fx_l)
   elif p_kind == "HOLI_RINGS":
     holi_cols = [(248, 62, 164), (255, 212, 46), (42, 214, 248), (64, 226, 122)]
     for hi, obj in enumerate(fest_scene.get("objects") or []):
@@ -3687,116 +4286,58 @@ def composite_festival_3d_on_frame(
         _draw_ring_burst(frame_rgba, rx + r_dir * 65, gy + 55, t_c * 3.5, _PRISM_2050_PALETTE[int(t_c * 8) % len(_PRISM_2050_PALETTE)], 115, alpha_01 * fade_r)
       _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.0, 1.0, 14.0 * math.sin(t_c * 12.0)), rx, gy, alpha_01 * fade_r)
 
-  # 3. Large theatrical 3D festival objects in their calm pockets
-  for obj in (fest_scene.get("objects") or []):
+  # 3. ALL 3D festival objects dance, jump, pump, rush & burst screen-wide across the full 1080x1920 frame!
+  ve_f_all = max(0.0, min(1.0, float(voice_energy)))
+  f_pump = 1.0 + (0.10 + 0.12 * ve_f_all) * abs(math.sin(t_c * 14.0))
+  for idx_f, obj in enumerate(fest_scene.get("objects") or []):
     sp = obj["img"]
     ph = t_c * 3.2 + obj["phase"]
     mot = obj["motion"]
-    dx, dy, ang, sc_x, sc_y = 0, 0, 0.0, sx_e, sy_e
-    cx_o, cy_o = obj["x"] + sp.width // 2, obj["y"] + sp.height // 2
+    f_dir = int(obj.get("dir", 1 if idx_f % 2 == 0 else -1))
+    prog_o = (t_c + idx_f * 0.12) % 1.0
+    fade_o = math.sin(math.pi * min(0.98, max(0.02, prog_o))) ** 0.25
+    cur_x = int(-150 + (CANVAS_W + 300) * prog_o) if f_dir > 0 else int(CANVAS_W + 150 - (CANVAS_W + 300) * prog_o)
+    cur_y = int(obj["y"]) + int(68 * math.sin(prog_o * 3.0 * math.pi + idx_f))
+    ang, sc_x, sc_y = 0.0, sx_e * f_pump, sy_e * f_pump
 
-    if mot == "DANCE_GROOVE":
-      # Joyful Dancing Santa / Snowman / Dhak Drum: hip-sway + double-hop + squash-and-stretch + sparkles!
-      groove = math.sin(ph * 2.0 * math.pi)
-      hop = abs(math.sin(ph * 2.0 * math.pi))
-      dx = int(26 * groove)
-      dy = int(-34 * hop)
-      ang = 18.0 * groove
-      sc_x = sx_e * (1.0 - 0.10 * hop + 0.08 * (1.0 - hop))
-      sc_y = sy_e * (1.0 + 0.14 * hop - 0.06 * (1.0 - hop))
-      _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o + dy, t_c, p_rgb, 5, alpha_01 * 0.85)
+    if mot == "ROCKET_BURST":
+      cur_x = int(180 + (idx_f * 340) % (CANVAS_W - 360))
+      cur_y = int(1240 - 1120 * prog_o)
+      ang = 16.0 * math.sin(ph * 2.0 * math.pi)
+      if prog_o >= 0.62:
+        _draw_ring_burst(frame_rgba, cur_x + sp.width // 2, cur_y + sp.height // 2, (prog_o - 0.62) / 0.38, p_rgb, 320, alpha_01)
+    elif mot in ("DANCE_GROOVE", "HOP", "BOUNCE"):
+      hop = abs(math.sin(ph * 2.2 * math.pi))
+      cur_y -= int(86 * hop)
+      ang = 24.0 * math.sin(ph * 2.2 * math.pi)
+      sc_x, sc_y = sx_e * f_pump * (1.0 - 0.10 * hop), sy_e * f_pump * (1.0 + 0.16 * hop)
+      _draw_sparkle_particles(frame_rgba, cur_x + sp.width // 2, cur_y + sp.height // 2, t_c, p_rgb, 6, alpha_01 * fade_o)
     elif mot == "SWING_TREE_TWINKLE":
-      # Swinging Christmas Tree / Hibiscus / Lotus: wide joyful pendulum swing + twinkling colored fairy-lights!
       sw = math.sin(ph * 1.8 * math.pi)
       ang = 22.0 * sw
-      dx = int(18 * sw)
-      dy = int(-8 * abs(sw))
-      sp_t = _transform_sprite(sp, sx_e * (1.0 + 0.05 * abs(sw)), sy_e * (1.0 + 0.05 * abs(sw)), ang)
-      px_o = obj["x"] + (sp.width - sp_t.width) // 2 + dx
-      py_o = obj["y"] + (sp.height - sp_t.height) // 2 + dy
-      _paste_with_alpha(frame_rgba, sp_t, px_o, py_o, alpha_01)
-      # Pulsing multi-color fairy lights twinkling directly over the swinging tree
+      cur_y += int(24 * abs(sw))
+      sp_t = _transform_sprite(sp, sx_e * (1.0 + 0.06 * abs(sw)), sy_e * (1.0 + 0.06 * abs(sw)), ang)
+      _paste_with_alpha(frame_rgba, sp_t, cur_x, cur_y, alpha_01 * fade_o)
       tw_ov = Image.new("RGBA", (220, 220), (0, 0, 0, 0))
       td = ImageDraw.Draw(tw_ov)
-      bulb_pts = ((110, 48), (86, 88), (134, 92), (74, 134), (114, 128), (146, 138))
       ve_f = max(0.0, min(1.0, float(voice_energy)))
-      for bi_l, (bx_l, by_l) in enumerate(bulb_pts):
+      for bi_l, (bx_l, by_l) in enumerate(((110, 48), (86, 88), (134, 92), (74, 134), (114, 128), (146, 138))):
         glow_on = min(1.0, max(0.0, math.sin(t_c * 14.0 + bi_l * 1.4)) * (0.75 + 0.45 * ve_f) + 0.18 * ve_f)
         if glow_on > 0.25:
           bc = _PRISM_2050_PALETTE[(bi_l + int(t_c * 4)) % len(_PRISM_2050_PALETTE)]
-          td.ellipse([bx_l - 10, by_l - 10, bx_l + 10, by_l + 10], fill=(*bc, int(155 * glow_on * alpha_01)))
-          td.ellipse([bx_l - 4, by_l - 4, bx_l + 4, by_l + 4], fill=(255, 255, 245, int(235 * glow_on * alpha_01)))
-      _paste_with_alpha(frame_rgba, tw_ov, cx_o + dx - 110, cy_o + dy - 110, 1.0)
+          td.ellipse([bx_l - 10, by_l - 10, bx_l + 10, by_l + 10], fill=(*bc, int(155 * glow_on * alpha_01 * fade_o)))
+          td.ellipse([bx_l - 4, by_l - 4, bx_l + 4, by_l + 4], fill=(255, 255, 245, int(235 * glow_on * alpha_01 * fade_o)))
+      _paste_with_alpha(frame_rgba, tw_ov, cur_x + sp_t.width // 2 - 110, cur_y + sp_t.height // 2 - 110, 1.0)
       continue
-    elif mot == "ROCKET_BURST":
-      cyc = ph % 1.0
-      rise = math.sin(math.pi * min(1.0, cyc / 0.65)) if cyc < 0.65 else 0.0
-      dy = int(-38 * rise)
-      sc_x = sx_e * (0.92 + 0.24 * rise)
-      sc_y = sy_e * (0.92 + 0.24 * rise)
-      ang = 16.0 * math.sin(ph * 2.0 * math.pi)
-      if cyc >= 0.45:
-        _draw_ring_burst(frame_rgba, cx_o, cy_o + dy, (cyc - 0.45) / 0.55, p_rgb, 135, alpha_01)
-    elif mot == "HOLI_SPLASH_ARC":
-      sw = math.sin(ph * 2.0 * math.pi)
-      ang = 24.0 * sw
-      dx = int(16 * sw)
-      dy = int(-16 * abs(sw))
-      _draw_ring_burst(frame_rgba, cx_o + dx, cy_o + dy, t_c * 3.0, _PRISM_2050_PALETTE[int(t_c * 9) % len(_PRISM_2050_PALETTE)], 130, alpha_01)
-    elif mot == "SWING_LANTERN_GLOW":
-      sw = math.sin(ph * 1.6 * math.pi)
-      ang = 24.0 * sw
-      dx = int(16 * sw)
-      _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o, t_c, (255, 224, 128), 5, alpha_01 * 0.8)
-    elif mot == "KITE_SOAR":
-      dx = int(28 * math.sin(ph * 2.0 * math.pi))
-      dy = int(24 * math.sin(ph * 4.0 * math.pi))
-      ang = 22.0 * math.cos(ph * 2.0 * math.pi)
-    elif mot == "BOUNCE":
-      hop = abs(math.sin(ph * math.pi))
-      dy = int(-28 * hop)
-      sc_x, sc_y = sx_e * (1.0 - 0.07 * hop), sy_e * (1.0 + 0.11 * hop)
-      ang = 8.0 * math.sin(ph * 2.0 * math.pi)
-    elif mot in ("RING", "PENDULUM_CLINK"):
-      ang = 30.0 * math.sin(ph * 2.0 * math.pi)
-      dx = int(16 * math.sin(ph * 2.0 * math.pi))
-      dy = int(-12 * abs(math.sin(ph * math.pi)))
-      if abs(math.sin(ph * 2.0 * math.pi)) > 0.85:
-        _draw_sparkle_particles(frame_rgba, cx_o + dx, cy_o + dy, t_c, (255, 232, 138), 5, alpha_01 * 0.85)
-    elif mot == "SWAY":
-      ang = 16.0 * math.sin(ph * 2.0 * math.pi)
-      dy = int(14 * math.sin(ph * math.pi))
-    elif mot == "HOP":
-      hop = abs(math.sin(ph * math.pi))
-      dy = int(-38 * hop)
-      ang = 16.0 * math.sin(ph * math.pi)
-      if hop > 0.8:
-        _draw_sparkle_particles(frame_rgba, cx_o, cy_o + dy, t_c, p_rgb, 5, alpha_01 * 0.85)
-    elif mot == "WAVE":
-      ang = 12.0 * math.sin(ph * 2.0 * math.pi)
-      dx = int(12 * math.cos(ph * 2.0 * math.pi))
-      dy = int(12 * math.sin(ph * 2.0 * math.pi))
-    elif mot == "POP_BURST":
-      pop = abs(math.sin(ph * math.pi))
-      sc_x, sc_y = sx_e * (0.94 + 0.22 * pop), sy_e * (0.94 + 0.22 * pop)
-      ang = -16.0 * math.sin(ph * math.pi)
-      _draw_confetti_fountain(frame_rgba, cx_o, cy_o - 20, t_c, alpha_01 * 0.85)
-    elif mot == "PULSE_SPIN":
-      pop = abs(math.sin(ph * math.pi))
-      sc_x, sc_y = sx_e * (0.92 + 0.20 * pop), sy_e * (0.92 + 0.20 * pop)
-      ang = 20.0 * math.sin(ph * 2.0 * math.pi)
-    elif mot == "GLOW_BOB":
-      dy = int(14 * math.sin(ph * 2.0 * math.pi))
-      sc_x = sx_e * (0.97 + 0.08 * math.sin(t_c * 14.0))
-      sc_y = sy_e * (0.97 + 0.08 * math.sin(t_c * 14.0))
+    elif mot in ("HOLI_SPLASH_ARC", "POP_BURST"):
+      ang = 22.0 * math.sin(ph * 2.0 * math.pi)
+      _draw_ring_burst(frame_rgba, cur_x + sp.width // 2, cur_y + sp.height // 2, (t_c * 2.8 + idx_f * 0.3) % 1.0, _PRISM_2050_PALETTE[int(t_c * 9 + idx_f) % len(_PRISM_2050_PALETTE)], 240, alpha_01 * fade_o)
+    else:
+      ang = 24.0 * math.sin(ph * 2.0 * math.pi)
+      _draw_sparkle_particles(frame_rgba, cur_x + sp.width // 2, cur_y + sp.height // 2, t_c, p_rgb, 6, alpha_01 * fade_o)
 
     sp_t = _transform_sprite(sp, sc_x, sc_y, ang)
-    _paste_with_alpha(
-        frame_rgba, sp_t,
-        obj["x"] + (sp.width - sp_t.width) // 2 + dx,
-        obj["y"] + (sp.height - sp_t.height) // 2 + dy,
-        alpha_01,
-    )
+    _paste_with_alpha(frame_rgba, sp_t, cur_x, cur_y, alpha_01 * fade_o)
 
 
 # =============================================================================
@@ -3979,5 +4520,863 @@ def render_2050_transition_frame(
     canvas.paste(im_curr.crop((0, 0, shift, h)).convert("RGBA"), (w - shift, 0))
   div_x = w - shift
   if 4 < div_x < w - 4:
-    ImageDraw.Draw(canvas).rectangle([div_x - 3, 0, div_x + 3, h], fill=(255, 252, 240, int(165 * math.sin(math.pi * p))))
+    div_ov = Image.new("RGBA", (8, h), (255, 252, 240, int(165 * math.sin(math.pi * p))))
+    canvas.alpha_composite(div_ov, (div_x - 4, 0))
   return canvas.convert("RGB")
+
+
+# =============================================================================
+# 7. 100 SCREEN-WIDE INITIAL & EXTENDED SEGMENT ANIMATIONS (ALL 4 EDITIONS)
+# =============================================================================
+# Tuple schema: (engine, warp_mode, primary_rgb, secondary_rgb, duration_sec, intensity, hero_icon_key)
+SCREEN_FX_CATALOG: dict[str, tuple[str, str, tuple[int, int, int], tuple[int, int, int], float, float, str]] = {
+    # --- 1. DISASTERS, WEATHER & NATURE (1-15) ---
+    "EARTHQUAKE_SHAKE":        ("SEISMIC_CRACK",     "SHAKE_HEAVY",  (255, 168, 72),  (220, 198, 174), 2.8, 1.00, ""),
+    "TSUNAMI_SPLASH":          ("WATER_SPLASH",      "WAVE_RIPPLE",  (32, 186, 255),  (225, 248, 255), 3.0, 1.00, ""),
+    "FLOOD_SURGE":             ("WATER_SPLASH",      "SWAY_ROLL",    (28, 146, 214),  (186, 232, 255), 3.0, 0.88, ""),
+    "SCREEN_ON_FIRE":          ("EDGE_FLAMES",       "HEAT_SHIMMER", (255, 92, 24),   (255, 214, 62),  3.0, 1.00, "fire"),
+    "BLAST_SHOCKWAVE":         ("SHOCK_DETONATION",  "DROP_THUD",    (255, 118, 36),  (255, 238, 178), 2.8, 1.00, "fire"),
+    "CYCLONE_VORTEX":          ("WIND_VORTEX",       "SWAY_ROLL",    (118, 212, 255), (218, 238, 252), 3.0, 0.95, ""),
+    "MONSOON_DOWNPOUR":        ("RAIN_LENS",         "NONE",         (116, 216, 255), (210, 242, 255), 3.0, 0.90, "cloud_rain"),
+    "COLD_WAVE_FROST":         ("FROST_CRYSTAL",     "SHIVER_MICRO", (132, 232, 255), (240, 252, 255), 3.0, 0.92, "snowflake"),
+    "HEATWAVE_MIRAGE":         ("SOLAR_FLARE",       "HEAT_SHIMMER", (255, 174, 42),  (255, 232, 132), 2.8, 0.90, "sun"),
+    "THUNDER_LIGHTNING":       ("LIGHTNING_ARCS",    "SHAKE_MICRO",  (118, 224, 255), (255, 255, 255), 2.6, 1.00, "bolt"),
+    "DENSE_FOG_ROLL":          ("MIST_BANKS",        "NONE",         (216, 228, 242), (174, 198, 224), 3.2, 0.85, ""),
+    "LANDSLIDE_RUMBLE":        ("SEISMIC_CRACK",     "DROP_THUD",    (198, 152, 108), (138, 106, 78),  2.8, 0.95, ""),
+    "HAILSTORM_PELT":          ("FROST_CRYSTAL",     "SHAKE_MICRO",  (186, 238, 255), (255, 255, 255), 2.8, 0.95, "snowflake"),
+    "POLLUTION_SMOG_HAZE":     ("MIST_BANKS",        "NONE",         (214, 168, 92),  (168, 134, 96),  3.0, 0.80, "warning"),
+    "SPRING_BREEZE_PETALS":    ("PETAL_DRIFT",       "SWAY_GENTLE",  (255, 156, 192), (255, 218, 118), 3.0, 0.85, "cherry_blossom"),
+
+    # --- 2. CONTESTS, SPORTS, TRIUMPH & AWARDS (16-28) ---
+    "CONTEST_CROWN_DROP":      ("CROWN_SPOTLIGHT",   "PUNCH_ZOOM",   (255, 214, 62),  (255, 244, 182), 3.0, 1.00, "crown"),
+    "CHAMPION_CONFETTI_CANNON":("CONFETTI_BLAST",    "PUNCH_ZOOM",   (255, 214, 56),  (255, 78, 148),  3.0, 1.00, "trophy"),
+    "CRICKET_SIX_IMPACT":      ("SPEED_STREAKS",     "PUNCH_ZOOM",   (64, 212, 255),  (255, 214, 68),  2.6, 1.00, "cricket"),
+    "STADIUM_FLASHBULB_ROAR":  ("SHUTTER_FLASHES",   "HEARTBEAT",    (255, 246, 210), (96, 218, 255),  2.8, 0.95, ""),
+    "FOOTBALL_GOAL_NET_RIPPLE":("CONFETTI_BLAST",    "PUNCH_ZOOM",   (64, 242, 146),  (255, 224, 86),  2.8, 0.95, "soccer_ball"),
+    "BOXING_KNOCKOUT_PUNCH":   ("SHOCK_DETONATION",  "SHAKE_HEAVY",  (255, 62, 88),   (255, 218, 72),  2.4, 1.00, "boxing_glove"),
+    "RACING_SPEED_LINES":      ("SPEED_STREAKS",     "PUNCH_ZOOM",   (255, 72, 92),   (255, 218, 68),  2.6, 1.00, "racing_car"),
+    "PODIUM_GOLD_SHOWER":      ("SPARKLE_GLOW",      "PUNCH_ZOOM",   (255, 218, 78),  (255, 246, 198), 3.0, 0.95, "medal_gold"),
+    "DEFEAT_SHATTER_CRACK":    ("SEISMIC_CRACK",     "DROP_THUD",    (255, 78, 96),   (210, 228, 248), 2.6, 0.90, ""),
+    "DERBY_FIRE_CLASH":        ("EDGE_FLAMES",       "PUNCH_ZOOM",   (204, 34, 62),   (255, 206, 56),  2.8, 0.95, ""),
+    "CHESS_CHECKMATE_GRID":    ("CROWN_SPOTLIGHT",   "PUNCH_ZOOM",   (255, 214, 72),  (124, 226, 255), 2.8, 0.88, "chess_pawn"),
+    "BADMINTON_SMASH_STREAK":  ("SPEED_STREAKS",     "PUNCH_ZOOM",   (96, 242, 255),  (255, 255, 255), 2.6, 0.92, "badminton"),
+    "HERO_PHOENIX_RISE":       ("EDGE_FLAMES",       "PUNCH_ZOOM",   (255, 148, 42),  (255, 228, 118), 3.0, 0.92, "eagle"),
+
+    # --- 3. HARD NEWS, CRIME, POLITICS, BORDERS & LEGAL (29-42) ---
+    "POLICE_SIREN_STROBE":     ("SIREN_EDGES",       "SHAKE_MICRO",  (255, 38, 64),   (42, 136, 255),  2.8, 0.95, "siren"),
+    "COURT_GAVEL_SLAM":        ("SHOCK_DETONATION",  "DROP_THUD",    (255, 206, 78),  (228, 56, 72),   2.6, 0.92, "scales"),
+    "BORDER_RADAR_SCAN":       ("RADAR_HUD",         "NONE",         (64, 242, 152),  (255, 196, 56),  3.0, 0.90, "shield"),
+    "BREAKING_RED_PULSE":      ("SIREN_EDGES",       "HEARTBEAT",    (232, 32, 56),   (255, 198, 56),  2.6, 0.90, ""),
+    "PROTEST_CROWD_CHANT":     ("EDGE_FLAMES",       "HEARTBEAT",    (255, 112, 46),  (255, 208, 92),  2.8, 0.85, ""),
+    "BAN_STAMP_FREEZE":        ("SHOCK_DETONATION",  "DROP_THUD",    (235, 34, 58),   (255, 232, 236), 2.6, 0.95, "prohibited"),
+    "PARLIAMENT_SPOTLIGHT":    ("CROWN_SPOTLIGHT",   "NONE",         (255, 214, 96),  (168, 220, 255), 2.8, 0.82, ""),
+    "SUMMIT_FLAG_RIBBON":      ("SILK_RIBBONS",      "NONE",         (255, 153, 51),  (42, 196, 112),  2.8, 0.88, "globe_asia"),
+    "MARITIME_WAVE_ROLL":      ("WATER_SPLASH",      "SWAY_ROLL",    (28, 162, 232),  (255, 128, 64),  3.0, 0.90, "ship"),
+    "TRAFFIC_SIGNAL_FLASH":    ("SIREN_EDGES",       "NONE",         (255, 68, 72),   (64, 236, 132),  2.8, 0.86, "traffic_light"),
+    "AVIATION_RUNWAY_SWEEP":   ("SPEED_STREAKS",     "SWAY_GENTLE",  (96, 220, 255),  (255, 224, 118), 2.8, 0.88, "plane"),
+    "RAIL_TRACK_RUSH":         ("SPEED_STREAKS",     "SHAKE_MICRO",  (255, 188, 68),  (132, 220, 255), 2.6, 0.88, "train"),
+    "SOLEMN_CANDLE_VIGIL":     ("VIGIL_EMBERS",      "NONE",         (255, 214, 134), (204, 220, 242), 3.2, 0.65, "candle"),
+    "INVESTIGATION_SPOTLIGHT": ("RADAR_HUD",         "NONE",         (255, 224, 112), (96, 214, 255),  2.8, 0.85, "magnifying_glass"),
+
+    # --- 4. MARKETS, ECONOMY, BULLION & SCAMS (43-54) ---
+    "BULL_MARKET_SURGE":       ("NEURAL_MATRIX",     "PUNCH_ZOOM",   (42, 242, 138),  (255, 218, 72),  2.8, 0.92, "chart_up"),
+    "BEAR_MARKET_CRASH":       ("SEISMIC_CRACK",     "DROP_THUD",    (245, 48, 72),   (255, 148, 64),  2.8, 0.92, "chart_down"),
+    "GOLD_BULLION_SHIMMER":    ("MIRROR_GLINT",      "NONE",         (255, 214, 62),  (255, 248, 206), 3.0, 0.95, "gem"),
+    "SILVER_PLATINUM_GLEAM":   ("MIRROR_GLINT",      "NONE",         (216, 232, 248), (132, 218, 255), 2.8, 0.90, "gem"),
+    "RUPEE_COIN_SHOWER":       ("CONFETTI_BLAST",    "PUNCH_ZOOM",   (255, 212, 56),  (64, 238, 148),  2.8, 0.92, ""),
+    "CYBER_SCAM_GLITCH":       ("GLITCH_SCAN",       "GLITCH_RGB",   (255, 46, 86),   (56, 236, 255),  2.8, 1.00, "locked"),
+    "UPI_FRAUD_ALERT_BEEP":    ("SIREN_EDGES",       "GLITCH_RGB",   (255, 56, 76),   (255, 206, 56),  2.8, 0.95, "mobile_phone"),
+    "WALLET_SQUEEZE_CRUNCH":   ("SHOCK_DETONATION",  "HEARTBEAT",    (255, 128, 64),  (255, 72, 96),   2.6, 0.85, ""),
+    "TAX_SLAB_SCAN":           ("RADAR_HUD",         "NONE",         (72, 224, 255),  (255, 214, 78),  2.6, 0.84, ""),
+    "INFLATION_HEAT_PULSE":    ("EDGE_FLAMES",       "HEAT_SHIMMER", (255, 108, 42),  (255, 198, 68),  2.8, 0.84, ""),
+    "IPO_ROCKET_LAUNCH":       ("SPEED_STREAKS",     "SHAKE_MICRO",  (64, 245, 152),  (255, 218, 72),  2.8, 0.95, "rocket"),
+    "VAULT_UNLOCK_FLASH":      ("CROWN_SPOTLIGHT",   "PUNCH_ZOOM",   (255, 218, 78),  (96, 238, 255),  2.6, 0.92, "key"),
+
+    # --- 5. TECH, AI, SCIENCE & SPACE (55-64) ---
+    "AI_NEURAL_MATRIX":        ("NEURAL_MATRIX",     "NONE",         (64, 232, 255),  (176, 98, 255),  3.0, 0.92, "robot"),
+    "HOLOGRAM_SCAN_BEAM":      ("RADAR_HUD",         "NONE",         (64, 238, 255),  (132, 255, 218), 2.8, 0.90, ""),
+    "SPACE_WARP_STARFIELD":    ("STAR_WARP",         "PUNCH_ZOOM",   (112, 224, 255), (218, 172, 255), 3.0, 0.95, "ringed_planet"),
+    "ROCKET_IGNITION_SHAKE":   ("EDGE_FLAMES",       "SHAKE_HEAVY",  (255, 148, 42),  (255, 226, 118), 2.8, 0.98, "rocket"),
+    "SOLAR_ECLIPSE_CORONA":    ("ZODIAC_COSMOS",     "NONE",         (255, 196, 68),  (168, 92, 255),  3.0, 0.92, "sun"),
+    "DNA_HELIX_SHIMMER":       ("SILK_RIBBONS",      "NONE",         (64, 236, 255),  (255, 86, 178),  3.0, 0.90, "dna"),
+    "BATTERY_POWER_SURGE":     ("LIGHTNING_ARCS",    "PUNCH_ZOOM",   (64, 252, 152),  (255, 238, 118), 2.6, 0.92, "battery"),
+    "SMARTPHONE_PING_RIPPLE":  ("SHOCK_DETONATION",  "PUNCH_ZOOM",   (86, 228, 255),  (198, 142, 255), 2.6, 0.88, "mobile_phone"),
+    "VIRAL_MEGAPHONE_WAVE":    ("RADAR_HUD",         "HEARTBEAT",    (255, 212, 68),  (255, 82, 138),  2.8, 0.92, "megaphone"),
+    "GAMING_NEON_OVERDRIVE":   ("GLITCH_SCAN",       "HEARTBEAT",    (196, 72, 255),  (56, 238, 255),  2.8, 0.95, "video_game"),
+
+    # --- 6. PINK BULLETIN — BEAUTY, BATHING, SKINCARE & FASHION (65-76) ---
+    "SHOWER_WATER_DROPLETS":   ("WATER_SPLASH",      "WAVE_RIPPLE",  (132, 232, 255), (242, 252, 255), 3.0, 0.82, ""),
+    "SOAP_BUBBLE_FLOAT":       ("BUBBLE_RISE",       "NONE",         (156, 236, 255), (255, 178, 224), 3.0, 0.92, "bubbles"),
+    "STEAM_SPA_WISPS":         ("SPA_STEAM",         "NONE",         (248, 242, 246), (255, 218, 232), 3.0, 0.86, ""),
+    "SKINCARE_DEW_SPARKLE":    ("SPARKLE_GLOW",      "NONE",         (255, 214, 228), (255, 236, 168), 3.0, 0.90, "sparkles"),
+    "GOLDEN_HOUR_SUNBEAM":     ("SOLAR_FLARE",       "NONE",         (255, 212, 118), (255, 238, 186), 3.0, 0.85, ""),
+    "FASHION_RUNWAY_FLASH":    ("SHUTTER_FLASHES",   "NONE",         (255, 232, 242), (255, 218, 132), 2.8, 0.92, "dress"),
+    "SILK_RIBBON_DRAPE":       ("SILK_RIBBONS",      "SWAY_GENTLE",  (242, 86, 152),  (255, 224, 156), 3.0, 0.90, ""),
+    "LIPSTICK_GLOSS_SWEEP":    ("SILK_RIBBONS",      "NONE",         (236, 48, 118),  (255, 198, 224), 2.8, 0.92, "lipstick"),
+    "SELFIE_SHUTTER_SNAP":     ("SHUTTER_FLASHES",   "PUNCH_ZOOM",   (255, 248, 236), (255, 196, 132), 2.6, 0.95, "camera_flash"),
+    "MIRROR_GLINT_WIPE":       ("MIRROR_GLINT",      "NONE",         (255, 244, 248), (255, 218, 168), 2.8, 0.90, ""),
+    "ALTA_FESTIVE_GLOW":       ("PETAL_DRIFT",       "NONE",         (224, 38, 78),   (255, 214, 118), 3.0, 0.88, "rose"),
+    "GYM_HEARTBEAT_PUMP":      ("SPEED_STREAKS",     "HEARTBEAT",    (242, 68, 126),  (255, 218, 86),  2.8, 0.92, ""),
+
+    # --- 7. CULINARY, SMART EATING & MIDNIGHT KITCHEN (77-82) ---
+    "KITCHEN_SIZZLE_STEAM":    ("SPA_STEAM",         "NONE",         (255, 236, 198), (255, 178, 72),  3.0, 0.90, "pot_food"),
+    "SPICE_BLOOM_BURST":       ("SPARKLE_GLOW",      "PUNCH_ZOOM",   (255, 168, 42),  (232, 68, 42),   2.8, 0.90, ""),
+    "CHAI_WARMTH_GLOW":        ("SPA_STEAM",         "NONE",         (255, 206, 128), (224, 128, 56),  3.0, 0.86, "hot_beverage"),
+    "KETTLE_BOIL_BUBBLES":     ("BUBBLE_RISE",       "SHAKE_MICRO",  (255, 224, 148), (255, 148, 68),  2.8, 0.90, ""),
+    "SWEET_SUGAR_DUST":        ("SPARKLE_GLOW",      "NONE",         (255, 214, 236), (255, 228, 132), 2.8, 0.88, ""),
+    "FRESH_LIME_ZEST_SPLASH":  ("WATER_SPLASH",      "PUNCH_ZOOM",   (118, 242, 112), (245, 242, 86),  2.6, 0.86, ""),
+
+    # --- 8. OWL'S BOX — CINEMA, OTT, HORROR, ANIME, LITRPG & HOSTEL (83-93) ---
+    "HORROR_EERIE_FLICKER":    ("HORROR_SHADOW",     "GLITCH_RGB",   (118, 142, 255), (218, 36, 62),   3.0, 0.95, ""),
+    "CINEMA_PROJECTOR_DUST":   ("CROWN_SPOTLIGHT",   "NONE",         (255, 218, 128), (176, 132, 255), 3.0, 0.86, ""),
+    "CLAPPERBOARD_SNAP_PUNCH": ("SHUTTER_FLASHES",   "DROP_THUD",    (255, 214, 72),  (255, 255, 255), 2.6, 0.95, "clapper_board"),
+    "ANIME_SPEED_AURA":        ("SPEED_STREAKS",     "PUNCH_ZOOM",   (168, 86, 255),  (64, 238, 255),  2.8, 0.98, ""),
+    "LITRPG_LEVELUP_PILLAR":   ("CROWN_SPOTLIGHT",   "PUNCH_ZOOM",   (64, 238, 255),  (255, 212, 72),  3.0, 0.96, "crossed_swords"),
+    "FAIRY_LIGHT_TWINKLE":     ("FAIRY_LIGHTS",      "NONE",         (255, 218, 118), (196, 138, 255), 3.2, 0.92, ""),
+    "NOSTALGIA_VHS_WARMTH":    ("GLITCH_SCAN",       "NONE",         (255, 198, 108), (214, 136, 255), 2.8, 0.72, ""),
+    "MIDNIGHT_STARGAZE_DRIFT": ("STAR_WARP",         "NONE",         (186, 152, 255), (255, 232, 148), 3.2, 0.86, "fest_glow_star"),
+    "THRILLER_HEARTBEAT_THUMP":("SIREN_EDGES",       "HEARTBEAT",    (224, 34, 72),   (64, 198, 255),  2.8, 0.90, ""),
+    "HOSTEL_PILLOW_BOUNCE":    ("CONFETTI_BLAST",    "HEARTBEAT",    (214, 156, 255), (255, 214, 118), 2.8, 0.85, ""),
+    "BOOK_PAGE_BREEZE":        ("SPARKLE_GLOW",      "SWAY_GENTLE",  (255, 224, 156), (186, 168, 255), 3.0, 0.78, ""),
+
+    # --- 9. ASTROLOGY, REMEDIES, TRAVEL & INDIAN FESTIVALS (94-100) ---
+    "ZODIAC_CONSTELLATION_SPIN":("ZODIAC_COSMOS",    "NONE",         (255, 214, 78),  (168, 108, 255), 3.2, 0.92, "crystal_ball"),
+    "MYSTIC_AURA_PULSE":       ("ZODIAC_COSMOS",     "SWAY_GENTLE",  (186, 108, 255), (255, 224, 118), 3.0, 0.88, "fest_crescent"),
+    "HERBAL_CALM_BREATHE":     ("SPA_STEAM",         "NONE",         (96, 238, 168),  (255, 226, 138), 3.0, 0.82, "herb"),
+    "COASTAL_BREEZE_SPRAY":    ("WATER_SPLASH",      "SWAY_GENTLE",  (64, 224, 242),  (255, 228, 132), 3.0, 0.82, "sailboat"),
+    "MOUNTAIN_MIST_GLIDE":     ("MIST_BANKS",        "SWAY_GENTLE",  (204, 232, 252), (255, 236, 192), 3.0, 0.84, ""),
+    "DIWALI_SPARKLER_SHOWER":  ("SPARKLE_GLOW",      "NONE",         (255, 198, 56),  (255, 118, 42),  3.0, 0.98, "fest_diya"),
+    "HOLI_COLOR_BURST":        ("CONFETTI_BLAST",    "PUNCH_ZOOM",   (248, 62, 164),  (64, 228, 255),  3.0, 0.96, "fest_water_pistol"),
+}
+
+
+def classify_screen_fx(
+    title_txt: str,
+    category: str = "",
+    narration: str = "",
+    region: str = "",
+    slot_u: str = "MORNING",
+    preset_key: str = "",
+    override_fx: str = "",
+) -> str:
+  """Selects the exact matching screen-level animation from all 100 entries in SCREEN_FX_CATALOG."""
+  ov = str(override_fx or "").strip().upper()
+  if ov in SCREEN_FX_CATALOG:
+    return ov
+
+  reg = str(region or "").upper()
+  sl = str(slot_u or "MORNING").upper()
+  pk = str(preset_key or "").upper()
+  blob = f"{title_txt} {category} {narration[:360]}".lower()
+
+  # 1. High-Impact Natural Disasters & Extreme Weather
+  if re.search(r"\b(earthquake|tremor|seismic|richter|fault\s+line|quake)\b", blob):
+    return "EARTHQUAKE_SHAKE"
+  if re.search(r"\b(tsunami|tidal\s+wave|storm\s+surge|giant\s+wave)\b", blob):
+    return "TSUNAMI_SPLASH"
+  if re.search(r"\b(flood|flooded|waterlogging|submerged|deluge|inundat)\b", blob):
+    return "FLOOD_SURGE"
+  if re.search(r"\b(bomb\s+blast|explosion|exploded|blast\b|detonat|cylinder\s+blast|airstrike|missile|shelling)\b", blob):
+    return "BLAST_SHOCKWAVE"
+  if re.search(r"\b(fire|blaze|inferno|burns?|burning|wildfire|arson|flames?)\b", blob):
+    return "SCREEN_ON_FIRE"
+  if re.search(r"\b(cyclone|hurricane|typhoon|tornado|gale|storm\s+alert)\b", blob):
+    return "CYCLONE_VORTEX"
+  if re.search(r"\b(landslide|mudslide|mine\s+collapse|building\s+collapse|cave[\s-]in)\b", blob):
+    return "LANDSLIDE_RUMBLE"
+  if re.search(r"\b(hailstorm|hailstone|ice\s+storm)\b", blob):
+    return "HAILSTORM_PELT"
+  if re.search(r"\b(lightning|thunderstorm|thunderbolt)\b", blob):
+    return "THUNDER_LIGHTNING"
+  if re.search(r"\b(monsoon|heavy\s+rain|downpour|rainfall|rain\s+alert|drizzle)\b", blob):
+    return "MONSOON_DOWNPOUR"
+  if re.search(r"\b(cold\s+wave|chill\s+grips|freezing|frost|snowfall|winter\s+chill|mercury\s+dips)\b", blob):
+    return "COLD_WAVE_FROST"
+  if re.search(r"\b(heatwave|heat\s+wave|scorching|sweltering|sunstroke|4[0-9]\s*°c)\b", blob):
+    return "HEATWAVE_MIRAGE"
+  if re.search(r"\b(dense\s+fog|smog\s+blanket|zero\s+visibility|misty\s+morning)\b", blob):
+    return "DENSE_FOG_ROLL"
+  if re.search(r"\b(aqi|air\s+pollution|toxic\s+air|smog)\b", blob):
+    return "POLLUTION_SMOG_HAZE"
+
+  # 2. Contests, Awards, Sports & Celebrations
+  if re.search(r"\b(contest|pageant|miss\s+india|miss\s+world|miss\s+universe|crowned|crown|winner|award|oscar|filmfare|national\s+award|topper|rank\s+1)\b", blob):
+    return "CONTEST_CROWN_DROP"
+  if re.search(r"\b(mohun\s+bagan|east\s+bengal|kolkata\s+derby)\b", blob):
+    return "DERBY_FIRE_CLASH"
+  if re.search(r"\b(boxing|ufc|mma|wrestling|knockout|punch)\b", blob):
+    return "BOXING_KNOCKOUT_PUNCH"
+  if re.search(r"\b(formula\s*1|f1\b|grand\s+prix|motorsport|racing|sprint|marathon)\b", blob):
+    return "RACING_SPEED_LINES"
+  if re.search(r"\b(chess|gukesh|checkmate|grandmaster)\b", blob):
+    return "CHESS_CHECKMATE_GRID"
+  if re.search(r"\b(badminton|sindhu|lakshya|shuttle|tennis)\b", blob):
+    return "BADMINTON_SMASH_STREAK"
+  if re.search(r"\b(football|soccer|ronaldo|messi|mbappe|fifa|isl|goal)\b", blob):
+    return "FOOTBALL_GOAL_NET_RIPPLE"
+  if re.search(r"\b(collapse|all\s+out|thrashing|defeat|crash\s+out|bowled\s+out)\b", blob) and (reg == "SPORTS_OTT" or pk == "SPORTS_COLLAPSE"):
+    return "DEFEAT_SHATTER_CRACK"
+  if re.search(r"\b(century|hundred|six|cricket|ipl|wpl|kohli|virat|rohit|bumrah|mandhana|bcci|wicket)\b", blob):
+    return "CRICKET_SIX_IMPACT" if re.search(r"\b(six|century|hundred|ton|smash|wicket)\b", blob) else "STADIUM_FLASHBULB_ROAR"
+  if re.search(r"\b(champion|trophy|gold\s+medal|victory|wins?\s+big|world\s+cup)\b", blob):
+    return "CHAMPION_CONFETTI_CANNON"
+
+  # 3. Solemn Tragedies, Crime, Legal, Borders, Transit & Politics
+  if pk == "TRAGEDY_SOLEMN" or re.search(r"\b(death\s+toll|lives\s+lost|passes?\s+away|passed\s+away|obituary|funeral|mourns?|bus\s+crash|tragedy|dead)\b", blob):
+    return "SOLEMN_CANDLE_VIGIL"
+  if re.search(r"\b(police|arrested|cbi|ed\s+raid|fir|encounter|crime|murder|robbery|custody|siren)\b", blob):
+    return "POLICE_SIREN_STROBE"
+  if re.search(r"\b(banned|ban\b|suspended|shutdown|curfew|blocked)\b", blob):
+    return "BAN_STAMP_FREEZE"
+  if re.search(r"\b(supreme\s+court|high\s+court|verdict|judge|court\s+order|bail|lawsuit|legal)\b", blob):
+    return "COURT_GAVEL_SLAM"
+  if re.search(r"\b(border|bsf|bgb|bunkers?|troops|army|military|radar|defence|defense)\b", blob):
+    return "BORDER_RADAR_SCAN"
+  if re.search(r"\b(protest|rally|march|agitation|mob|park\s+street|crowd\s+surge|demonstrat)\b", blob):
+    return "PROTEST_CROWD_CHANT"
+  if re.search(r"\b(parliament|lok\s+sabha|rajya\s+sabha|assembly|nabanna|bill\s+passed|cabinet)\b", blob):
+    return "PARLIAMENT_SPOTLIGHT"
+  if re.search(r"\b(summit|bilateral|g20|diplomacy|treaty|pact|diaspora)\b", blob):
+    return "SUMMIT_FLAG_RIBBON"
+  if re.search(r"\b(tanker|strait\s+of\s+hormuz|naval|maritime|cargo\s+ship|sea\s+lane)\b", blob):
+    return "MARITIME_WAVE_ROLL"
+  if re.search(r"\b(indigo|air\s+india|flight|airport|aviation|runway|airline)\b", blob):
+    return "AVIATION_RUNWAY_SWEEP"
+  if re.search(r"\b(train|railway|vande\s+bharat|metro\s+line|sealdah|howrah\s+station)\b", blob):
+    return "RAIL_TRACK_RUSH"
+  if re.search(r"\b(traffic|highway|toll|signal|jam|expressway)\b", blob):
+    return "TRAFFIC_SIGNAL_FLASH"
+  if re.search(r"\b(probe|investigat|exposed|uncover|secret\s+file|mystery|unsolved)\b", blob):
+    return "INVESTIGATION_SPOTLIGHT"
+
+  # 4. Markets, Bullion, Economy & Cyber Scams
+  if re.search(r"\b(upi\s+scam|otp|fake\s+apk|phishing|cyber\s+fraud|bank\s+fraud|1930)\b", blob):
+    return "UPI_FRAUD_ALERT_BEEP"
+  if re.search(r"\b(hack|hacked|malware|data\s+breach|cyber[\s-]attack|glitch|outage)\b", blob):
+    return "CYBER_SCAM_GLITCH"
+  if re.search(r"\b(silver|platinum|diamond)\b", blob) and reg == "BULLION":
+    return "SILVER_PLATINUM_GLEAM"
+  if reg == "BULLION" or re.search(r"\b(24k|22k|gold\s+rate|gold\s+price|bullion|jewellery|hallmark)\b", blob):
+    return "GOLD_BULLION_SHIMMER"
+  if re.search(r"\b(ipo|listing\s+gain|unicorn|startup\s+funding)\b", blob):
+    return "IPO_ROCKET_LAUNCH"
+  if re.search(r"\b(tax\s+slab|itr|gst|budget\s+session|rbi\s+policy|emi)\b", blob):
+    return "TAX_SLAB_SCAN"
+  if re.search(r"\b(inflation|lpg\s+hike|price\s+hike|electricity\s+bill|onion\s+price|vegetable\s+price)\b", blob):
+    return "INFLATION_HEAT_PULSE"
+  if re.search(r"\b(salary|savings|budget|delivery\s+fee|hidden\s+charge|wallet)\b", blob):
+    return "WALLET_SQUEEZE_CRUNCH"
+  if re.search(r"\b(heist|vault|siphoned|looted|crore\s+scam|seized\s+cash)\b", blob):
+    return "VAULT_UNLOCK_FLASH"
+  if reg == "MARKETS" or pk in ("PROFIT", "LOSS", "BULL_BEAR_MARKET"):
+    return "BEAR_MARKET_CRASH" if (pk == "LOSS" or re.search(r"\b(crash|bleeds|lower|fall|drop|slip|red|dip)\b", blob)) else "BULL_MARKET_SURGE"
+
+  # 5. Tech, AI, Science & Space
+  if re.search(r"\b(isro|nasa|spacecraft|orbit|black\s+hole|cosmos|planet|galaxy|mars|moon)\b", blob):
+    return "SPACE_WARP_STARFIELD"
+  if re.search(r"\b(rocket\s+launch|liftoff|pslv|gslv|gaganyaan)\b", blob):
+    return "ROCKET_IGNITION_SHAKE"
+  if re.search(r"\b(eclipse|comet|solar\s+flare|nebula)\b", blob):
+    return "SOLAR_ECLIPSE_CORONA"
+  if re.search(r"\b(dna|gene|vaccine|biotech|microscope|cancer|medical\s+breakthrough)\b", blob):
+    return "DNA_HELIX_SHIMMER"
+  if re.search(r"\b(battery|charging|fast\s+charge|power\s+drain)\b", blob):
+    return "BATTERY_POWER_SURGE"
+  if re.search(r"\b(gta|video\s+game|gaming|esports|playstation|xbox)\b", blob):
+    return "GAMING_NEON_OVERDRIVE"
+  if re.search(r"\b(chatgpt|openai|gemini|artificial\s+intelligence|\bai\b|nvidia|chip|robot)\b", blob):
+    return "AI_NEURAL_MATRIX"
+  if re.search(r"\b(smartphone|iphone|android|app\s+update|privacy\s+lock)\b", blob):
+    return "SMARTPHONE_PING_RIPPLE"
+
+  # 6. Pink Bulletin — Bathing, Skincare, Fashion, Gym & Selfie
+  if re.search(r"\b(bath\s+tip|bathing|snan|shower|body\s+wash|shower\s+gel)\b", blob):
+    return "SHOWER_WATER_DROPLETS"
+  if re.search(r"\b(soap|lather|bubble|cleanser|face\s+wash|foam)\b", blob):
+    return "SOAP_BUBBLE_FLOAT"
+  if re.search(r"\b(steam|spa|ubtan|facial\s+steam|sinus\s+steam)\b", blob):
+    return "STEAM_SPA_WISPS"
+  if re.search(r"\b(alta|mehendi|mehndi|festive\s+foot|bridal)\b", blob):
+    return "ALTA_FESTIVE_GLOW"
+  if re.search(r"\b(lipstick|lip\s+balm|lip\s+care|kajal|eyeliner|makeup|nail\s+polish)\b", blob):
+    return "LIPSTICK_GLOSS_SWEEP"
+  if re.search(r"\b(mirror|almirah|dressing\s+table|undertone|swatch)\b", blob):
+    return "MIRROR_GLINT_WIPE"
+  if reg == "SELFIE" or re.search(r"\b(selfie|camera|photo\s+angle|reel\s+shoot|portrait)\b", blob):
+    return "SELFIE_SHUTTER_SNAP"
+  if reg == "FASHION":
+    return "FASHION_RUNWAY_FLASH" if re.search(r"\b(runway|bazaar|gariahat|party|gala|silk|jamdani)\b", blob) else "SILK_RIBBON_DRAPE"
+  if reg == "LADIES_GYM":
+    return "GYM_HEARTBEAT_PUMP"
+  if reg in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL"):
+    return "GOLDEN_HOUR_SUNBEAM" if re.search(r"\b(sunscreen|spf|golden\s+hour|balcony|plant|rooftop)\b", blob) else "SKINCARE_DEW_SPARKLE"
+
+  # 7. Culinary & Midnight Kitchen
+  if reg in ("CULINARY", "EATING_HABITS"):
+    if re.search(r"\b(kettle|maggi|noodles|boil|hostel)\b", blob):
+      return "KETTLE_BOIL_BUBBLES"
+    if re.search(r"\b(chai|cha\b|tea|coffee|ginger|ajwain|cocoa|warm\s+milk)\b", blob):
+      return "CHAI_WARMTH_GLOW"
+    if re.search(r"\b(brownie|chocolate|sweet|dessert|dates|honey|cake)\b", blob):
+      return "SWEET_SUGAR_DUST"
+    if re.search(r"\b(lime|gondhoraj|lemon|citrus|salad|cucumber|fruit|guava)\b", blob):
+      return "FRESH_LIME_ZEST_SPLASH"
+    if re.search(r"\b(masala|spice|turmeric|torka|biryani|curry|bhorta)\b", blob):
+      return "SPICE_BLOOM_BURST"
+    return "KITCHEN_SIZZLE_STEAM"
+
+  # 8. Owl's Box — Horror, Anime, LitRPG, Cinema & Hostel
+  if re.search(r"\b(horror|ghost|haunted|scary|paranormal|spooky)\b", blob):
+    return "HORROR_EERIE_FLICKER"
+  if re.search(r"\b(thriller|suspense|psychological|crime\s+series)\b", blob):
+    return "THRILLER_HEARTBEAT_THUMP"
+  if re.search(r"\b(litrpg|cultivation|xianxia|dungeon|level\s+up|progression|webnovel|isekai)\b", blob):
+    return "LITRPG_LEVELUP_PILLAR"
+  if reg == "ANIME" or re.search(r"\b(anime|manga|webtoon|shonen)\b", blob):
+    return "ANIME_SPEED_AURA"
+  if reg == "OTT":
+    return "CLAPPERBOARD_SNAP_PUNCH" if re.search(r"\b(box\s+office|release|trailer|review|rating)\b", blob) else "CINEMA_PROJECTOR_DUST"
+  if re.search(r"\b(90s|2000s|nostalgia|retro|cassette|ludo|childhood|throwback)\b", blob):
+    return "NOSTALGIA_VHS_WARMTH"
+  if re.search(r"\b(book|novel|calcutta\s+lore|heritage|podcast|playlist)\b", blob):
+    return "BOOK_PAGE_BREEZE"
+
+  # 9. Astrology, Remedies, Travel, Women Wins & Festivals
+  if reg == "ASTROLOGY" or pk in ("ASTROLOGY_RASHI", "COSMIC_ECLIPSE_TAROT"):
+    return "ZODIAC_CONSTELLATION_SPIN"
+  if reg == "REMEDY" or pk == "HERBAL_REMEDY":
+    return "HERBAL_CALM_BREATHE"
+  if reg == "TRAVEL" or pk == "TRAVEL_ESCAPE":
+    return "COASTAL_BREEZE_SPRAY" if re.search(r"\b(beach|digha|mandarmani|goa|ferry|river|sea|coastal)\b", blob) else "MOUNTAIN_MIST_GLIDE"
+  if reg in ("WOMEN_WINS", "COMEBACK") or pk in ("HERO_TRIUMPH", "HERO_RISING_PHOENIX"):
+    return "HERO_PHOENIX_RISE" if re.search(r"\b(comeback|overcame|phoenix|breakthrough|startup|founder)\b", blob) else "PODIUM_GOLD_SHOWER"
+  if re.search(r"\b(diwali|kali\s+puja|firecracker|sparkler)\b", blob):
+    return "DIWALI_SPARKLER_SHOWER"
+  if re.search(r"\b(holi|dol\s+jatra|gulal)\b", blob):
+    return "HOLI_COLOR_BURST"
+
+  # Edition-aware energetic defaults
+  if sl == "OWLS_BOX":
+    return "FAIRY_LIGHT_TWINKLE" if (reg == "OWLS_BOX" or "outro" in blob) else "MIDNIGHT_STARGAZE_DRIFT"
+  if sl == "PINK_BULLETIN":
+    return "SKINCARE_DEW_SPARKLE"
+  if reg == "WEATHER":
+    return "COLD_WAVE_FROST"
+  if pk == "URGENT_ALERT":
+    return "BREAKING_RED_PULSE"
+  return "VIRAL_MEGAPHONE_WAVE"
+
+
+def get_screen_fx_ffmpeg_filter(
+    fx_key: str,
+    hold_dur: float,
+    default_post_fx: str,
+    canvas_w: int = CANVAS_W,
+    canvas_h: int = CANVAS_H,
+) -> str:
+  """
+  Returns a fast, bounds-safe FFmpeg camera-motion expression for the opening segment window
+  (earthquake shake, blast drop-thud, heartbeat pump, sea-wave sway, etc.), falling back cleanly to default_post_fx.
+  """
+  spec = SCREEN_FX_CATALOG.get(str(fx_key or "").upper())
+  if not spec:
+    return default_post_fx
+  _, warp_mode, _, _, fx_dur, inten, _ = spec
+  d = min(max(1.2, hold_dur * 0.72), max(1.4, float(fx_dur)))
+  hd = max(0.5, float(hold_dur))
+
+  if warp_mode in ("SHAKE_HEAVY", "SHAKE_MICRO", "SHIVER_MICRO"):
+    amp = int(round((22 if warp_mode == "SHAKE_HEAVY" else 10) * inten))
+    freq_x = 76 if warp_mode == "SHIVER_MICRO" else 64
+    freq_y = 88 if warp_mode == "SHIVER_MICRO" else 74
+    amp_y = max(4, int(amp * 0.82))
+    return (
+        f"scale=1136:2020:flags=bilinear,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='28+if(lt(t\\,{d:.2f})\\,{amp}*sin(t*{freq_x})*(1-t/{d:.2f})\\,0)':"
+        f"y='50+if(lt(t\\,{d:.2f})\\,{amp_y}*cos(t*{freq_y})*(1-t/{d:.2f})\\,0)'"
+    )
+  if warp_mode == "DROP_THUD":
+    return (
+        f"scale=1136:2020:flags=bilinear,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='28+if(lt(t\\,{d:.2f})\\,16*exp(-t*2.8)*sin(t*54)\\,0)':"
+        f"y='50+if(lt(t\\,{d:.2f})\\,34*exp(-t*2.4)*sin(t*22)\\,0)'"
+    )
+  if warp_mode in ("SWAY_ROLL", "SWAY_GENTLE", "WAVE_RIPPLE"):
+    ax_s = 22 if warp_mode != "SWAY_GENTLE" else 12
+    ay_s = 16 if warp_mode != "SWAY_GENTLE" else 9
+    return (
+        f"scale=1136:2020:flags=bilinear,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='28+if(lt(t\\,{d:.2f})\\,{ax_s}*sin(t*5.4)*(1-t/{d:.2f})\\,0)':"
+        f"y='50+if(lt(t\\,{d:.2f})\\,{ay_s}*cos(t*4.1)*(1-t/{d:.2f})\\,0)'"
+    )
+  if warp_mode == "PUNCH_ZOOM":
+    return (
+        f"scale=w='trunc({canvas_w}*(1.0+if(lt(t\\,{d:.2f})\\,0.068*exp(-t*3.0)*abs(sin(t*13))\\,0)+0.022*min(1\\,t/{hd:.3f}))/2)*2':"
+        f"h='trunc({canvas_h}*(1.0+if(lt(t\\,{d:.2f})\\,0.068*exp(-t*3.0)*abs(sin(t*13))\\,0)+0.022*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
+        f"crop={canvas_w}:{canvas_h}:(iw-{canvas_w})/2:(ih-{canvas_h})/2"
+    )
+  if warp_mode == "HEARTBEAT":
+    return (
+        f"scale=w='trunc({canvas_w}*(1.0+if(lt(t\\,{d:.2f})\\,0.042*sin(t*6.4)*sin(t*6.4)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':"
+        f"h='trunc({canvas_h}*(1.0+if(lt(t\\,{d:.2f})\\,0.042*sin(t*6.4)*sin(t*6.4)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
+        f"crop={canvas_w}:{canvas_h}:(iw-{canvas_w})/2:(ih-{canvas_h})/2"
+    )
+  if warp_mode == "GLITCH_RGB":
+    return (
+        f"scale=1136:2020:flags=bilinear,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='28+if(lt(t\\,{d:.2f})\\,18*gt(sin(t*37)\\,0.72)*sin(t*95)\\,0)':"
+        f"y='50+if(lt(t\\,{d:.2f})\\,8*gt(cos(t*29)\\,0.78)*cos(t*71)\\,0)'"
+    )
+  return default_post_fx
+
+
+def _apply_screen_warp_rgba(
+    frame_rgba: Image.Image,
+    warp_mode: str,
+    t_c: float,
+    inten: float = 1.0,
+    seed: int = 42,
+) -> None:
+  """In-place C++/NumPy pixel warp (earthquake shake, water ripple, heat mirage, RGB glitch tear, punch-zoom) with zero black edges."""
+  if not warp_mode or warp_mode == "NONE" or not CV2_AVAILABLE or cv2 is None:
+    return
+  env = math.sin(math.pi * min(1.0, max(0.0, t_c))) ** 0.45
+  if env <= 0.03:
+    return
+  w, h = frame_rgba.size
+  arr = np.asarray(frame_rgba, dtype=np.uint8)
+
+  if warp_mode in ("SHAKE_HEAVY", "SHAKE_MICRO", "SHIVER_MICRO", "DROP_THUD"):
+    decay = (1.0 - t_c) ** 1.35
+    if warp_mode == "DROP_THUD":
+      dx = int(round(16.0 * inten * math.exp(-t_c * 3.8) * math.sin(t_c * 52.0)))
+      dy = int(round(36.0 * inten * math.exp(-t_c * 3.2) * math.sin(t_c * 22.0)))
+    else:
+      amp = (22.0 if warp_mode == "SHAKE_HEAVY" else 9.0) * inten * decay
+      dx = int(round(amp * organic_noise_1d(seed + 11, t_c * 38.0)))
+      dy = int(round(amp * 0.85 * organic_noise_1d(seed + 29, t_c * 44.0)))
+    M = np.float32([[1.0, 0.0, dx], [0.0, 1.0, dy]])
+    warped = cv2.warpAffine(arr, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    frame_rgba.paste(Image.fromarray(warped))
+    return
+
+  if warp_mode in ("WAVE_RIPPLE", "HEAT_SHIMMER"):
+    amp = (12.0 if warp_mode == "WAVE_RIPPLE" else 6.0) * inten * env
+    freq = 9.0 if warp_mode == "WAVE_RIPPLE" else 18.0
+    yy = np.linspace(0.0, 1.0, h, dtype=np.float32)
+    shifts = (amp * np.sin(yy * freq * math.pi + t_c * 14.0)).astype(np.int32)
+    out = np.empty_like(arr)
+    for row_i in range(0, h, 2):
+      sh = int(shifts[row_i])
+      row_slice = arr[row_i : row_i + 2]
+      out[row_i : row_i + 2] = np.roll(row_slice, sh, axis=1)
+    frame_rgba.paste(Image.fromarray(out))
+    return
+
+  if warp_mode == "GLITCH_RGB":
+    if math.sin(t_c * 39.0) > 0.45:
+      shift = max(4, int(round(14.0 * inten * env)))
+      out = arr.copy()
+      out[:, :, 0] = np.roll(arr[:, :, 0], shift, axis=1)
+      out[:, :, 2] = np.roll(arr[:, :, 2], -shift, axis=1)
+      # Horizontal tear slice
+      ty1 = int((seed * 73 + int(t_c * 900)) % max(1, h - 140))
+      out[ty1 : ty1 + 48] = np.roll(out[ty1 : ty1 + 48], shift * 2, axis=1)
+      frame_rgba.paste(Image.fromarray(out))
+    return
+
+  if warp_mode in ("PUNCH_ZOOM", "HEARTBEAT", "SWAY_ROLL", "SWAY_GENTLE"):
+    if warp_mode == "PUNCH_ZOOM":
+      sc = 1.0 + 0.055 * inten * math.exp(-t_c * 3.5) * abs(math.sin(t_c * 12.0))
+      ang = 0.0
+    elif warp_mode == "HEARTBEAT":
+      sc = 1.0 + 0.038 * inten * (math.sin(t_c * 6.5 * math.pi) ** 2) * env
+      ang = 0.0
+    else:
+      sc = 1.025
+      ang = (2.2 if warp_mode == "SWAY_ROLL" else 1.1) * inten * math.sin(t_c * 3.0 * math.pi) * env
+    M = cv2.getRotationMatrix2D((w * 0.5, h * 0.5), ang, sc)
+    warped = cv2.warpAffine(arr, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    frame_rgba.paste(Image.fromarray(warped))
+
+
+def apply_screen_fx_on_frame(
+    frame_rgba: Image.Image,
+    fx_key: str,
+    t_norm: float,
+    alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
+    seed: int = 42,
+    apply_pixel_warp: bool = True,
+) -> None:
+  """
+  Renders any of the 100 SCREEN_FX_CATALOG screen-wide animations onto frame_rgba using proper alpha-blended layers
+  (zero solid-color overwrites). Set apply_pixel_warp=False when FFmpeg already drives the camera shake/zoom.
+  """
+  spec = SCREEN_FX_CATALOG.get(str(fx_key or "").upper())
+  if not spec or alpha_01 <= 0.02:
+    return
+  engine, warp_mode, c1, c2, _, inten, hero_icon_k = spec
+  t_c = max(0.0, min(1.0, float(t_norm)))
+  ve = max(0.0, min(1.0, float(voice_energy)))
+  env = math.sin(math.pi * min(0.98, max(0.02, t_c))) ** 0.35
+  a_eff = max(0.0, min(1.0, alpha_01 * env * inten))
+  w, h = frame_rgba.size
+
+  if apply_pixel_warp and warp_mode != "NONE":
+    _apply_screen_warp_rgba(frame_rgba, warp_mode, t_c, inten=inten, seed=seed)
+
+  # --- 1. SEISMIC_CRACK (Earthquake / Landslide / Crash) ---
+  if engine == "SEISMIC_CRACK":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    crack_p = min(1.0, t_c / 0.35)
+    for side in (0, 1):
+      x0 = 0 if side == 0 else w
+      sgn = 1 if side == 0 else -1
+      pts = [(x0, 320 + side * 480)]
+      for k in range(1, 7):
+        pts.append((x0 + sgn * int(k * 52 * crack_p), pts[-1][1] + int(42 * organic_noise_1d(seed + k * 7 + side * 31, k * 1.3))))
+      d.line(pts, fill=(*c1, int(135 * a_eff)), width=9, joint="curve")
+      d.line(pts, fill=(255, 248, 232, int(210 * a_eff)), width=3, joint="curve")
+    for di in range(14):
+      dp = (t_c * 1.4 + di * 0.08) % 1.0
+      dx = int(((di * 97 + seed * 13) % (w - 80)) + 40)
+      dy = int(180 + 1150 * (dp ** 1.5))
+      rr = 4 + (di % 4) * 2
+      d.ellipse([dx - rr, dy - rr, dx + rr, dy + rr], fill=(*c2, int(155 * math.sin(math.pi * dp) * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.0)
+    return
+
+  # --- 2. WATER_SPLASH (Tsunami / Flood / Shower / Coastal / Lime Splash) ---
+  if engine == "WATER_SPLASH":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    wave_h = int(190 * math.sin(math.pi * min(1.0, t_c * 1.15)))
+    if wave_h > 8:
+      pts_w = [(0, h)]
+      for kx in range(0, w + 60, 60):
+        wy = h - wave_h - int(48 * math.sin(kx * 0.012 + t_c * 12.0))
+        pts_w.append((kx, wy))
+      pts_w.append((w, h))
+      d.polygon(pts_w, fill=(*c1, int(92 * a_eff)))
+      d.line(pts_w[1:-1], fill=(*c2, int(195 * a_eff)), width=7, joint="curve")
+    for di in range(18):
+      dp = (t_c * 1.5 + di * 0.07) % 1.0
+      dx = int((di * 73 + seed * 19) % w)
+      dy = int(h - 60 - 780 * math.sin(math.pi * dp * 0.85) + 120 * (dp ** 2))
+      rr = 6 + (di % 4) * 4
+      da = int(175 * math.sin(math.pi * dp) * a_eff)
+      if da > 6:
+        d.ellipse([dx - rr, dy - rr, dx + rr, dy + rr], fill=(*c1, int(da * 0.55)), outline=(*c2, da), width=2)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
+    return
+
+  # --- 3. EDGE_FLAMES (Screen on Fire / Derby Clash / Phoenix / Rocket Ignition) ---
+  if engine == "EDGE_FLAMES":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for fi in range(14):
+      fx = int((fi / 13.0) * w)
+      fl_h = int((140 + 135 * abs(math.sin(t_c * 14.0 + fi * 1.1)) + 55 * ve) * a_eff)
+      fw = 92
+      d.polygon([(fx - fw, h), (fx + int(22 * math.sin(t_c * 18.0 + fi)), h - fl_h), (fx + fw, h)], fill=(*c1, int(108 * a_eff)))
+      d.polygon([(fx - fw // 2, h), (fx + int(14 * math.cos(t_c * 20.0 + fi)), h - int(fl_h * 0.65)), (fx + fw // 2, h)], fill=(*c2, int(135 * a_eff)))
+    for ei in range(16):
+      ep = (t_c * 1.6 + ei * 0.08) % 1.0
+      ex = int((ei * 83 + seed * 11) % w + 38 * math.sin(ep * 6.0 + ei))
+      ey = int(h - 80 - 1180 * ep)
+      ea = int(215 * math.sin(math.pi * ep) * a_eff)
+      if ea > 6:
+        d.ellipse([ex - 5, ey - 5, ex + 5, ey + 5], fill=(*c2, ea))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=6.0)
+    return
+
+  # --- 4. SHOCK_DETONATION (Blast / Knockout / Gavel Slam / Ban Freeze) ---
+  if engine == "SHOCK_DETONATION":
+    _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, t_c * 1.6, c1, 560, a_eff)
+    _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, (t_c * 1.6 + 0.25) % 1.0, c2, 420, a_eff * 0.85)
+    _draw_starburst_flash(frame_rgba, w // 2, h // 2 - 120, t_c * 1.8, c2, a_eff)
+    return
+
+  # --- 5. WIND_VORTEX (Cyclone / Storm) ---
+  if engine == "WIND_VORTEX":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for si in range(6):
+      sp_p = (t_c * 1.8 + si * 0.16) % 1.0
+      y0 = 260 + si * 210
+      pts = [(int(-120 + (w + 240) * (k / 16.0)), y0 + int(68 * math.sin(k * 0.55 + t_c * 16.0 + si))) for k in range(17)]
+      d.line(pts, fill=(*c1, int(118 * math.sin(math.pi * sp_p) * a_eff)), width=6, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.5)
+    return
+
+  # --- 6. RAIN_LENS (Monsoon Downpour) ---
+  if engine == "RAIN_LENS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for ri in range(28):
+      rp = (t_c * 2.1 + ri * 0.06) % 1.0
+      rx = int((ri * 53 + seed * 7) % w - 90 * rp)
+      ry = int(140 + 1350 * rp)
+      ra = int(175 * math.sin(math.pi * rp) * a_eff)
+      if ra > 6:
+        d.line([(rx, ry), (rx - 18, ry + 54)], fill=(*c1, ra), width=3)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=0.8)
+    return
+
+  # --- 7. FROST_CRYSTAL (Cold Wave / Hailstorm) ---
+  if engine == "FROST_CRYSTAL":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for corner_x, corner_y in ((0, 0), (w, 0), (0, h), (w, h)):
+      rad = int((220 + 95 * math.sin(math.pi * t_c)) * a_eff)
+      d.ellipse([corner_x - rad, corner_y - rad, corner_x + rad, corner_y + rad], fill=(*c1, int(52 * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=24.0)
+    if hero_icon_k:
+      fl = fetch_fluent_3d_icon(hero_icon_k, 68)
+      for si in range(8):
+        fp = (t_c * 1.3 + si * 0.13) % 1.0
+        _paste_with_alpha(frame_rgba, _transform_sprite(fl, 0.72, 0.72, fp * 300.0 + si * 40), int((si * 145) % (w - 80)), int(160 + 1180 * fp), a_eff * 0.85 * math.sin(math.pi * fp))
+    return
+
+  # --- 8. SOLAR_FLARE (Heatwave / Golden Hour) ---
+  if engine == "SOLAR_FLARE":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    sx, sy = int(w * 0.82), 210
+    for ri, rr in enumerate((340, 220, 120)):
+      d.ellipse([sx - rr, sy - rr, sx + rr, sy + rr], fill=(*(c1 if ri == 0 else c2), int((34 + ri * 18) * a_eff)))
+    for ai in range(6):
+      ang = math.radians(115 + ai * 18 + 6 * math.sin(t_c * 4.0))
+      d.line([(sx, sy), (sx + int(math.cos(ang) * 980), sy + int(math.sin(ang) * 980))], fill=(*c2, int(46 * a_eff)), width=28)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=18.0)
+    return
+
+  # --- 9. LIGHTNING_ARCS (Thunder / Battery Surge) ---
+  if engine == "LIGHTNING_ARCS":
+    lp = (t_c * 2.4) % 1.0
+    if lp < 0.45:
+      fl_a = math.sin(math.pi * (lp / 0.45)) * a_eff
+      fx_l, d = _alpha_fx_canvas(frame_rgba)
+      lx0 = int(260 + 560 * (int(t_c * 2.4) % 2))
+      pts = [(lx0, 120), (lx0 - 95, 390), (lx0 + 88, 660), (lx0 - 90, 940), (lx0 + 60, 1240)]
+      d.line(pts, fill=(*c1, int(155 * fl_a)), width=18, joint="curve")
+      d.line(pts, fill=(*c2, int(245 * fl_a)), width=5, joint="curve")
+      _commit_fx_layer(frame_rgba, fx_l, blur_r=3.0)
+    return
+
+  # --- 10. MIST_BANKS (Dense Fog / Smog / Mountain Mist) ---
+  if engine == "MIST_BANKS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for mi in range(5):
+      mx = int(-260 + ((t_c * 520 + mi * 310) % (w + 520)))
+      my = 280 + mi * 240
+      d.ellipse([mx - 320, my - 95, mx + 320, my + 95], fill=(*(c1 if mi % 2 == 0 else c2), int(46 * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=28.0)
+    return
+
+  # --- 11. PETAL_DRIFT (Spring Breeze / Alta Festive Glow) ---
+  if engine == "PETAL_DRIFT":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for pi in range(16):
+      pp = (t_c * 1.2 + pi * 0.09) % 1.0
+      px = int((pi * 89 + int(t_c * 220)) % w + 45 * math.sin(pp * 6.0 + pi))
+      py = int(160 + 1220 * pp)
+      pa = int(185 * math.sin(math.pi * pp) * a_eff)
+      if pa > 6:
+        d.ellipse([px - 10, py - 6, px + 10, py + 6], fill=(*(c1 if pi % 2 == 0 else c2), pa))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.0)
+    return
+
+  # --- 12. CROWN_SPOTLIGHT (Contests / Crown Drop / Parliament / LitRPG Level-Up / Cinema) ---
+  if engine == "CROWN_SPOTLIGHT":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    sway = int(95 * math.sin(t_c * 2.5 * math.pi))
+    d.polygon([(w // 2 - 120 + sway, 0), (w // 2 + 120 + sway, 0), (w // 2 + 390 - sway, h), (w // 2 - 390 - sway, h)], fill=(*c1, int(36 * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=22.0)
+    _draw_sparkle_particles(frame_rgba, w // 2, 340, t_c, c1, 10, a_eff)
+    if hero_icon_k:
+      ic = fetch_fluent_3d_icon(hero_icon_k, 176)
+      dp = min(1.0, t_c / 0.32)
+      drop_y = int(-150 + 380 * (1.0 - (1.0 - dp) ** 3)) - int(24 * abs(math.sin(t_c * 5.0 * math.pi)))
+      sc_p = 1.0 + 0.14 * ve + 0.08 * abs(math.sin(t_c * 12.0))
+      sp_u = _transform_sprite(ic, sc_p, sc_p, 12.0 * math.sin(t_c * 10.0))
+      _paste_with_alpha(frame_rgba, sp_u, w // 2 - sp_u.width // 2, drop_y, a_eff)
+    return
+
+  # --- 13. CONFETTI_BLAST (Champion / Football Goal / Rupee Shower / Holi / Hostel Bounce) ---
+  if engine == "CONFETTI_BLAST":
+    _draw_confetti_fountain(frame_rgba, 90, 1240, t_c, a_eff)
+    _draw_confetti_fountain(frame_rgba, w - 90, 1240, t_c + 0.30, a_eff)
+    _draw_ring_burst(frame_rgba, w // 2, 380, t_c * 1.8, c1, 340, a_eff * 0.75)
+    return
+
+  # --- 14. SPEED_STREAKS (Cricket Six / Racing / Anime / Aviation / Rail / Gym) ---
+  if engine == "SPEED_STREAKS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for si in range(14):
+      sp_p = (t_c * 2.4 + si * 0.11) % 1.0
+      y_s = 180 + (si * 96) % (h - 460)
+      x_s = int(-260 + (w + 520) * sp_p)
+      sa = int(155 * math.sin(math.pi * sp_p) * a_eff)
+      if sa > 6:
+        d.line([(x_s, y_s), (x_s + 220, y_s)], fill=(*(c1 if si % 2 == 0 else c2), sa), width=4)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
+    return
+
+  # --- 15. SHUTTER_FLASHES (Stadium Flashbulbs / Runway / Selfie / Clapperboard) ---
+  if engine == "SHUTTER_FLASHES":
+    for fi in range(3):
+      fp = (t_c * 2.5 + fi * 0.33) % 1.0
+      fx = 160 + ((seed * 41 + fi * 310) % (w - 320))
+      fy = 260 + ((seed * 29 + fi * 280) % 720)
+      _draw_starburst_flash(frame_rgba, fx, fy, fp, c1 if fi % 2 == 0 else c2, a_eff * 0.90)
+    return
+
+  # --- 16. SIREN_EDGES (Police Strobe / Breaking Pulse / Traffic / UPI Alert / Thriller) ---
+  if engine == "SIREN_EDGES":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    pulse_a = abs(math.sin(t_c * 14.0))
+    col_l = c1 if int(t_c * 8) % 2 == 0 else c2
+    col_r = c2 if int(t_c * 8) % 2 == 0 else c1
+    bar_a = int((68 + 38 * pulse_a) * a_eff)
+    d.rectangle([0, 0, 48, h], fill=(*col_l, bar_a))
+    d.rectangle([w - 48, 0, w, h], fill=(*col_r, bar_a))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=22.0)
+    return
+
+  # --- 17. RADAR_HUD (Border Scan / Investigation / Tax Scan / Hologram / Viral Wave) ---
+  if engine == "RADAR_HUD":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    scan_y = int(180 + 1140 * ((t_c * 1.4) % 1.0))
+    d.line([(0, scan_y), (w, scan_y)], fill=(*c1, int(145 * a_eff)), width=6)
+    d.line([(0, scan_y), (w, scan_y)], fill=(255, 255, 252, int(210 * a_eff)), width=2)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=3.0)
+    _draw_ring_burst(frame_rgba, w // 2, scan_y, (t_c * 2.2) % 1.0, c2, 320, a_eff * 0.72)
+    return
+
+  # --- 18. SILK_RIBBONS (Fashion Drape / Lipstick Gloss / DNA Helix / Summit Ribbon) ---
+  if engine == "SILK_RIBBONS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    gp = min(1.0, t_c / 0.85)
+    n_p = max(2, int(32 * gp))
+    for ri, col_r in enumerate((c1, c2)):
+      pts = [(int(-40 + (w + 80) * (k / 31.0)), int(380 + ri * 620 + 110 * math.sin((k / 31.0) * 3.0 * math.pi + t_c * 6.0 + ri))) for k in range(n_p)]
+      if len(pts) >= 2:
+        d.line(pts, fill=(*col_r, int(115 * a_eff)), width=18, joint="curve")
+        d.line(pts, fill=(255, 252, 246, int(175 * a_eff)), width=4, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.5)
+    return
+
+  # --- 19. VIGIL_EMBERS (Solemn Candle Vigil — soft rising sparks, zero giant circle!) ---
+  if engine == "VIGIL_EMBERS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for ei in range(10):
+      ep = (t_c * 1.1 + ei * 0.11) % 1.0
+      ex = int(120 + (ei * 92) % (w - 240) + 22 * math.sin(ep * 5.0 + ei))
+      ey = int(1320 - 920 * ep)
+      ea = int(135 * math.sin(math.pi * ep) * a_eff)
+      if ea > 6:
+        d.ellipse([ex - 4, ey - 4, ex + 4, ey + 4], fill=(*c1, ea))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.0)
+    return
+
+  # --- 20. NEURAL_MATRIX (AI Matrix / Bull Market Surge) ---
+  if engine == "NEURAL_MATRIX":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for ci in range(12):
+      cp = (t_c * 1.7 + ci * 0.13) % 1.0
+      cx = 55 + ci * 88
+      cy = int(180 + 1120 * (1.0 - cp if fx_key == "BULL_MARKET_SURGE" else cp))
+      ca = int(155 * math.sin(math.pi * cp) * a_eff)
+      if ca > 6:
+        d.line([(cx, cy - 68), (cx, cy + 68)], fill=(*(c1 if ci % 2 == 0 else c2), ca), width=4)
+        d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=(255, 255, 252, ca))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
+    return
+
+  # --- 21. MIRROR_GLINT (Gold Bullion / Silver Gleam / Mirror Wipe) ---
+  if engine == "MIRROR_GLINT":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    gx = int(-280 + (w + 560) * t_c)
+    d.polygon([(gx - 70, 0), (gx + 70, 0), (gx - 240, h), (gx - 380, h)], fill=(*c2, int(72 * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=14.0)
+    _draw_sparkle_particles(frame_rgba, max(80, min(w - 80, gx - 80)), 540, t_c, c1, 8, a_eff)
+    return
+
+  # --- 22. GLITCH_SCAN (Cyber Scam / Gaming Overdrive / VHS Nostalgia) ---
+  if engine == "GLITCH_SCAN":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for gi in range(6):
+      gy = int(((gi * 260 + int(t_c * 1400)) % (h - 240)) + 120)
+      gh = 6 + (gi % 3) * 6
+      d.rectangle([0, gy, w, gy + gh], fill=(*(c1 if gi % 2 == 0 else c2), int(64 * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l)
+    return
+
+  # --- 23. STAR_WARP (Space Warp / Midnight Stargaze) ---
+  if engine == "STAR_WARP":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    cx, cy = w // 2, h // 2 - 140
+    for si in range(18):
+      sp_p = (t_c * 1.6 + si * 0.07) % 1.0
+      ang = si * (2.0 * math.pi / 18.0) + seed * 0.1
+      r1 = int(60 + 520 * sp_p)
+      r2 = int(r1 + 65 * sp_p)
+      sa = int(185 * math.sin(math.pi * sp_p) * a_eff)
+      if sa > 6:
+        d.line([(cx + math.cos(ang) * r1, cy + math.sin(ang) * r1), (cx + math.cos(ang) * r2, cy + math.sin(ang) * r2)], fill=(*(c1 if si % 2 == 0 else c2), sa), width=3)
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.0)
+    return
+
+  # --- 24. BUBBLE_RISE (Soap Bubbles / Kettle Boil) ---
+  if engine == "BUBBLE_RISE":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for bi in range(14):
+      bp = (t_c * 1.3 + bi * 0.09) % 1.0
+      bx = int((bi * 89 + seed * 13) % (w - 80) + 40 + 28 * math.sin(bp * 5.0 + bi))
+      by = int(1320 - 1140 * bp)
+      br = 14 + (bi % 4) * 8
+      ba = int(155 * math.sin(math.pi * bp) * a_eff)
+      if ba > 6:
+        d.ellipse([bx - br, by - br, bx + br, by + br], fill=(*(c1 if bi % 2 == 0 else c2), int(ba * 0.25)), outline=(255, 255, 255, ba), width=2)
+    _commit_fx_layer(frame_rgba, fx_l)
+    return
+
+  # --- 25. SPA_STEAM (Steam Spa / Kitchen Sizzle / Chai Warmth / Herbal Breathe) ---
+  if engine == "SPA_STEAM":
+    for si in range(3):
+      _draw_steam_wisps(frame_rgba, int(w * (0.22 + si * 0.28)), 1180, t_c + si * 0.25, a_eff * 0.85)
+    return
+
+  # --- 26. HORROR_SHADOW (Horror Eerie Flicker) ---
+  if engine == "HORROR_SHADOW":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    flk = 0.55 + 0.45 * abs(math.sin(t_c * 29.0))
+    d.rectangle([0, 0, w, 170], fill=(8, 10, 22, int(110 * flk * a_eff)))
+    d.rectangle([0, h - 220, w, h], fill=(8, 10, 22, int(110 * flk * a_eff)))
+    d.rectangle([0, 0, 56, h], fill=(*c2, int(44 * flk * a_eff)))
+    d.rectangle([w - 56, 0, w, h], fill=(*c1, int(44 * flk * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=26.0)
+    return
+
+  # --- 27. FAIRY_LIGHTS (Hostel Fairy Lights) ---
+  if engine == "FAIRY_LIGHTS":
+    fx_l, d = _alpha_fx_canvas(frame_rgba)
+    for bi in range(11):
+      bx = int(50 + bi * ((w - 100) / 10.0))
+      by = int(175 + 44 * math.sin(bi * 0.65))
+      tw = 0.45 + 0.55 * abs(math.sin(t_c * 11.0 + bi * 1.1 + ve * 2.0))
+      col_b = c1 if bi % 2 == 0 else c2
+      d.ellipse([bx - 16, by - 16, bx + 16, by + 16], fill=(*col_b, int(105 * tw * a_eff)))
+      d.ellipse([bx - 6, by - 6, bx + 6, by + 6], fill=(255, 255, 245, int(235 * tw * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=4.0)
+    return
+
+  # --- 28. ZODIAC_COSMOS (Zodiac Spin / Eclipse / Mystic Aura) ---
+  if engine == "ZODIAC_COSMOS":
+    _draw_ring_burst(frame_rgba, w // 2, 540, (t_c * 1.4) % 1.0, c1, 380, a_eff * 0.78)
+    _draw_sparkle_particles(frame_rgba, w // 2, 540, t_c, c2, 11, a_eff)
+    return
+
+  # --- 29. SPARKLE_GLOW (Skincare Dew / Podium Gold / Spice Bloom / Sweet Dust / Diwali / Book Breeze) ---
+  _draw_sparkle_particles(frame_rgba, int(w * 0.28), 460, t_c, c1, 7, a_eff)
+  _draw_sparkle_particles(frame_rgba, int(w * 0.72), 920, t_c + 0.35, c2, 7, a_eff)

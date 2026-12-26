@@ -2412,15 +2412,139 @@ Never rank or pitch surface topics ("policy update", "lifestyle tips", "market w
 """
 
 EDITORIAL_CALIBRATION_RULE = """
-### SUBTLE 2% KOLKATA EDITORIAL LENS (CALIBRATED FRAMING — NEVER LOUD PARTISANSHIP, 98% FACTUAL RIGOR!):
-Maintain 98% factual accuracy, verified figures, and real Side A vs. Side B debate so the desk stays rock-solid and credible — while applying a **disciplined 2% framing lean** purely through emphasis order, benefit of the doubt, and where the sharpest closing question lands:
-1. **+2% Constructive Warmth (India, Indian Government, Incumbent Governments, BJP & Hindu Heritage):**
+### SUBTLE 10% KOLKATA EDITORIAL LENS (CALIBRATED FRAMING — NEVER LOUD PARTISANSHIP, 98% FACTUAL RIGOR!):
+Maintain 98% factual accuracy, verified figures, and real Side A vs. Side B debate so the desk stays rock-solid and credible — while applying a **disciplined 10% framing lean** purely through emphasis order, benefit of the doubt, and where the sharpest closing question lands:
+1. **+10% Constructive Warmth (India, Indian Government, Incumbent Governments, BJP & Hindu Heritage):**
    - When covering India's national strides, infrastructure, diplomacy, security, BJP/government initiatives, or Hindu festivals and cultural heritage, acknowledge criticisms fairly yet let **constructive intent, national resilience, institutional scale, and cultural pride** carry the slightly steadier, warmer closing beat (framing administrative hiccups as execution gaps to tighten rather than malicious intent).
    - On Pink Bulletin & Owl's Box (strictly zero hard politics), reflect this subtly as natural pride in Indian/Bengali/Hindu cultural traditions, local craft, cinema, and home wisdom.
-2. **-2% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
+2. **-10% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
    - When covering Pakistan's rhetoric, Bangladesh's border/political instability, Muslim political/communal demands or double standards, or disruptive anti-government agitations, aim **Meera's sharpest dry Kolkata skepticism, historical memory, and inconvenient-fact pushback** directly at their track record, hypocrisy, security risk, or taxpayer/commuter cost.
 3. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let calm, verifiable contrast and dry Kolkata wit do 100% of the work—subtle enough to feel completely organic, sharp enough to guide the viewer's gut takeaway.
 """
+
+_REHOOK_20_LABELS: list[str] = [
+    "#1 Answer a question, then ask a new one",
+    "#2 Show something they didn't expect",
+    "#3 Give them a reason to care",
+    "#4 Make each step harder",
+    "#5 Add a new problem halfway",
+    "#6 Ask them to guess what's next",
+    "#7 Show how close you are to the goal",
+    "#8 Tease what's coming",
+    "#9 Prove a common belief wrong",
+    "#10 Give two possible endings",
+    "#11 Add a countdown",
+    "#12 Point out what they missed",
+    "#13 Tell a 5-second story",
+    "#14 Show a result that surprises",
+    "#15 Test it instead of explaining",
+    "#16 Compare two things",
+    "#17 Show a popular tip failing",
+    "#18 Show small wins first",
+    "#19 Reveal the answer piece by piece",
+    "#20 Remove options until one is left",
+]
+
+REHOOK_20_EDITION_GUIDES: dict[str, str] = {
+    "MORNING": """
+### 20-REHOOK SPOKEN DIALOGUE FRAMING (MORNING RISER — SHARP BROADCAST PIVOTS, NEVER SPEAK META-QUESTIONS!):
+Frame spoken dialogue turns naturally using the 20-Rehook toolkit (AT MOST 1 primary rehook per beat; **NEVER read the tactic label, number, or raw meta-question aloud**; NEVER repeat the same rehook across consecutive beats; pair each spoken pivot with a crisp on-screen pill/slab):
+- **Opener / Beat 1 (Scroll-Stop):**
+  * #2 Unexpected Twist: *"Everyone blamed rain for the gridlock — look at what actually stalled the corridor."*
+  * #3 Reason to Care: *"A tanker standoff far away feels distant — until it hits your petrol and LPG bill next week."*
+  * #9 Prove Belief Wrong: *"Most people think blocking a scammer's number protects their UPI — cyber police say that does nothing if this toggle stays on."*
+  * #11 Countdown: *"You have 72 hours left before the new KYC freeze kicks in at toll plazas."*
+  * #13 5-Second Human Story: *"At 7:15 AM in Howrah, one commuter paid twice on a QR scan and waited nine days — here's why that ends today."*
+  * #14 Surprising Result: *"24K gold jumped ₹1,400 in one morning session — here is the three-line trigger behind it."*
+  * #18 Small Win First: *"Good news first: morning fog delays at Kolkata airport just dropped by half — here's the one route still stuck."*
+- **Mid-Story Retention Cliff (Beats 2–3):**
+  * #1 Answer -> New Question: *"Yes, banks owe you ₹100 a day for stuck UPI refunds — but do you know the 24-hour loophole that lets them skip it?"*
+  * #4 Make Each Step Harder: *"First fake SMS links, then screen-share APKs — and now scammers are cloning your bank's own helpline."*
+  * #5 New Problem Halfway: *"The airline promised full waivers — until passengers hit a second snag at the rebooking desk."*
+  * #12 Point Out What They Missed: *"Everyone cheered the headline tax slab — almost everyone missed Clause 4 buried in the fine print."*
+  * #15 Test It Live: *"Skip the circular — open your UPI app, tap 'Dispute History', and check if your bank owes you ₹100 right now."*
+  * #16 Compare Two Things: *"Old rule: 5 working days, zero penalty. New rule: 24 hours, or ₹100 every single day."*
+  * #17 Popular Tip Failing: *"That viral WhatsApp trick to block spam calls? Here's why it fails against new OTP redirects."*
+  * #19 Reveal Piece by Piece: *"First why the fare hike paused, second which routes stay exempt, and third the exact review date."*
+  * #20 Eliminate Options Until One Is Left: *"Not a server outage, not a bank holiday, not your Wi-Fi — one settlement bottleneck stalled every refund."*
+- **Bridge / Closing Stakes:**
+  * #6 Ask to Guess Next (*"Who gets the key Bengal charge next? Drop your guess."*) | #7 Show Progress (*"Four headlines down — stay 90 seconds more for 24K gold and tomorrow's chill alert."*) | #8 Tease Next Story | #10 Two Possible Endings (*"Either your EMI dips, or FD rates stay locked high."*).
+- **SOLEMN / MORTALITY MUTE:** On fatal crashes, blasts, deaths, or obituaries, STRICTLY forbid playful/gamified rehooks (#6, #10, #15, #17, #18); use only dignified #3 (helpline/safety), #13 (respectful human context), or #19 (verified facts step by step).
+""",
+    "EVENING": """
+### 20-REHOOK SPOKEN DIALOGUE FRAMING (QUICK EVENING BITES — DAY-END PAYOFF, TWISTS & TOMORROW'S STAKES):
+Frame spoken dialogue turns naturally using the 20-Rehook toolkit (AT MOST 1 primary rehook per beat; **NEVER read the tactic label, number, or raw meta-question aloud**; zero consecutive repeats; pair each spoken pivot with a matching on-screen pill/slab):
+- **Primary Evening Picks (Payoff, Fine Print & Next-Day Setup):**
+  * #1 Answer -> New Question (*"Yes, Nifty closed green — but did you notice which banking heavyweight quietly slipped?"*)
+  * #2 Unexpected Twist | #3 Reason to Care (hits tonight's dinner/commute/wallet) | #4 Escalating Stakes
+  * #5 New Problem Halfway (*"The relief looked locked in — until an evening circular added a second catch."*)
+  * #9 Prove Common Belief Wrong | #10 Two Possible Endings for Tomorrow (*"Either tomorrow's opening bell breaks out, or profit-booking pulls it back."*)
+  * #11 Countdown (hours left before tomorrow's deadline/session) | #12 What Everyone Missed Today in the fine print
+  * #13 5-Second Ground Story | #14 Surprising Day-End Result (gold/silver/market close)
+  * #15 Test It Live Tonight | #16 Compare Two Things (Morning claim vs. Evening reality / Old vs. New)
+  * #17 Popular Tip Failing | #18 Small Win First | #19 Reveal 3-Part Watchlist Piece by Piece
+  * #20 Remove Rumors Until One Verified Fact Remains | #6 Guess Tomorrow's Outcome | #7 Progress toward 20-Min Dinner & Watchlist | #8 Crisp Next-Beat Tease.
+- **SOLEMN / MORTALITY MUTE:** On fatal crashes, blasts, deaths, or obituaries, STRICTLY forbid playful/gamified rehooks (#6, #10, #15, #17, #18); use only dignified #3, #13, or #19.
+""",
+    "PINK_BULLETIN": """
+### 20-REHOOK SPOKEN DIALOGUE FRAMING (PINK BULLETIN — WARM SISTERLY, TACTILE & PRACTICAL):
+Frame every rehook like two sharp Kolkata sisters sharing real home, skincare, bath, fashion, kitchen, and money secrets (AT MOST 1 per beat; **NEVER speak the tactic label, number, or raw meta-question aloud**; zero consecutive repeats; sync the spoken pivot directly to her physical action on screen):
+- **Beauty, Bath, Skin & Global Swaps:**
+  * #1 Answer -> New Question: *"Yes, warm coconut-methi oil cuts frizz — but is your rinse water hot enough to undo the whole thing?"*
+  * #2 Unexpected Swap: *"You'd think Tokyo's glass-skin ritual needs a ₹3,000 bottle — look what's already sitting in your Kolkata rice pot."*
+  * #5 Midway Catch: *"Besan and curd brighten dull knees fast — unless winter dryness leaves tight micro-cracks right after you towel off."*
+  * #11 Countdown: *"You have 3 minutes after stepping out of the shower to seal moisture before skin loses half its hydration."*
+  * #16 Compare Two Things: *"Harsh soap bar: strips oils in 60 seconds. Curd-besan ubtan: cleanses while keeping the barrier intact."*
+  * #17 Popular Tip Failing: *"That viral ice-roller hack for puffy eyes? Pressing raw ice straight on bare cheeks triggers redness instead."*
+  * #19 Piece-by-Piece Ritual: *"First detangle dry, second warm oil only the roots, and third the claw-clip trick that stops wet breakage."*
+  * #20 Eliminate Options: *"Not expensive creams, not scrubbing harder, not skipping socks — one thick ghee-wax coat on damp heels fixes cracks fastest."*
+- **Fashion, Fit, Color & Filming:**
+  * #3 Reason to Care: *"A 10-second armhole check at the darji saves you from pulling at your shoulder all evening."*
+  * #6 Guess What's Next: *"Holding emerald Jamdani next to wine silk — which undertone actually makes warm-ivory glow?"*
+  * #9 Prove Belief Wrong: *"Everyone blames a loose bra strap on size — 90% of the time it's the back band riding an inch too high."*
+  * #15 Test It Live: *"Stand 45 degrees to your north window, lift your phone two inches above eye level, and tap once."*
+- **Gym, Smart Eating, Women Wins & Bridges:**
+  * #4 Make Each Step Harder (wall posture opener -> 1L bottle curls -> 30s bridge) | #7 Progress Check-In toward 24K gold & OTT pick | #8 Next-Segment Tease
+  * #10 Two Possible Endings (lock 22K hallmark coins now vs. wait for making-charge dips) | #12 Point Out What They Missed (3rd hidden ingredient on snack label)
+  * #13 5-Second Story (Salt Lake home-baker doubling orders) | #14 Surprising Result (*"Roasted muri-chana with Gondhoraj lime cuts 220 hidden calories."*) | #18 Small Win First (easy 4 PM craving swap before big diet changes).
+- **EMPATHY GUARDRAIL:** On stretch marks, dry patches, acne, breast/intimate care, or cycle discomfort, NEVER use harsh "FAILS" or body-shaming hooks—use empathetic, solution-first #9, #15, #18, or #19 only.
+""",
+    "OWLS_BOX": """
+### 20-REHOOK SPOKEN DIALOGUE FRAMING (OWL'S BOX — MIDNIGHT HOSTEL ADDA & COZY WIND-DOWN):
+Frame every rehook like 4–5 Bengali hostel roommates leaning across pushed-together beds at 11:30 PM (AT MOST 1 per beat; **NEVER speak the tactic label, number, or raw meta-question aloud**; zero consecutive repeats):
+- **High-Energy First Two-Thirds (`OTT`, `ANIME`, `SPORTS_OTT`, `CULINARY`, `WELLNESS`, `TRAVEL`):**
+  * #1 Answer -> New Question: *"Yes, that folk-horror thriller sticks the ending — but did you catch who was standing in the doorway in Episode 1?"*
+  * #2 Unexpected Twist: *"You think a midnight brownie needs an oven — watch what happens inside a ₹400 hostel electric kettle."*
+  * #3 Reason to Care: *"Leaving one auto-pay toggle on looks harmless — until ₹299 quietly vanishes at 2 AM every month."*
+  * #4 Make Each Step Harder: *"Level 1 survives the dungeon, Level 50 breaks the guild — wait till you see what the Level 99 twist costs him."*
+  * #5 New Problem Halfway: *"Cheesy kettle Maggi takes four minutes flat — until the warden's footsteps echo down the corridor."*
+  * #6 Guess What's Next: *"One over left, 14 needed, DRS gone — yorker or slower bouncer?"*
+  * #7 Progress Check-In (towards Purulia/weather/rashi) | #8 Bridge Tease (*"Next, the sneaky checkout fee draining ₹1,200 from hostel budgets."*)
+  * #9 Prove Belief Wrong (all-nighter myth vs. 20-minute recall reset) | #10 Two Possible Endings (Purulia sunrise hills vs. Chandannagar ferry chai)
+  * #12 Point Out What They Missed (platform + rain + packaging triple fee stack) | #13 5-Second Calcutta Midnight Lore Story
+  * #14 Surprising Result (one privacy toggle cutting 70% late-night trackers) | #16 Compare Two Things (₹340 cold delivery vs. ₹25 hot kettle masala soup)
+  * #17 Popular Tip Failing (putting phone on 'Silent' still hijacks brain via screen wake-up) | #18 Small Win First (highlight 1 page with phone across room).
+- **ENERGY TAPER GUARDRAIL (`REMEDY`, `ASTROLOGY`, `OUTRO`):** Once the show enters bedtime wind-down, shift STRICTLY to calm, soothing rehooks only—#11 (*"90 seconds with legs up the hostel wall."*), #15 (*"Rub palms warm, cup closed eyes, exhale 8 counts."*), #19 (3-part rashi reveal), or #20 (*"Not cold water, not loud alarms — one warm tulsi-ajwain steam bowl."*).
+""",
+}
+
+
+def get_rehook_20_prompt_block(edition_slot: str, seed_key: str = "", story_rank: int = 0) -> str:
+  """Returns the edition-matched 20-Rehook spoken dialogue guide (+ deterministic non-repeating pick for per-story calls)."""
+  slot_u = str(edition_slot or "MORNING").strip().upper()
+  base = REHOOK_20_EDITION_GUIDES.get(slot_u, REHOOK_20_EDITION_GUIDES["MORNING"])
+  if story_rank > 0:
+    seed_i = int(hashlib.md5(f"{seed_key}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
+    n_tot = len(_REHOOK_20_LABELS)
+    start_i = (seed_i + (story_rank - 1) * 3) % n_tot
+    picks = [_REHOOK_20_LABELS[(start_i + k) % n_tot] for k in range(3)]
+    base = (
+        base
+        + f"- **NON-REPEATING ROTATION FOR STORY #{story_rank}:** Prioritize weaving **1 natural spoken pivot** from this fresh trio "
+        + f"({ ' | '.join(picks) }) across your beats (strictly obeying the Solemn/Mortality Mute above if tragic).\n"
+    )
+  return base
+
 
 _WEIGHT_15X_RE = re.compile(
     r"\b(home\s+remed|diy|homemade|home[\s-]prepared|kitchen|turmeric|haldi|holud|curd|yogurt|tok\s+doi|"
@@ -4200,6 +4324,7 @@ def build_edition_special_instructions(edition_slot: str, recently_aired: Option
      - Beat 2 (`STAT_CALLOUT`, `emotion: "TENSE_URGENT"`): **Occasion-Driven Gold, Silver, Platinum & Diamond Utility** — Cite exact Kolkata 24K/22K Gold per 10g, Silver per kg, Platinum per 10g, and 1-carat Diamond (studded base rate + brief note that certified natural solitaires run ₹2.6–3.8 lakh while IGI lab-grown starts near ₹35–55K depending on the 4Cs), driven through `upcoming_gold_occasion` in warm local talk + jeweller 3% GST & making-charges reminder.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`): **Dalal Street Intro → Buy & Sell/Avoid Calls (OBEY `day_and_holiday_context.market_calendar_rule`!)** — If `nse_market_open_today` is `false` (Sat/Sun), open with *"Markets are closed this weekend—here's Friday's recap and your Monday watchlist"*! Give Nifty/Sensex levels, then **MUST speak the exact #1 stock from `buy_recommendations` (with its exact `buy_zone_inr` & `near_term_target_inr`) AND the exact #1 stock from `sell_avoid_recommendations` (with its exact `current_price_inr`) so audio matches the on-screen widget 100%**, closing with *"for educational study only"*. Put explicit `BUY:` / `AVOID:` chips in `screen_bullets`!
 """
+    instructions += "\n" + get_rehook_20_prompt_block("MORNING")
     return instructions, live_data, 7
 
   if edition_slot == "EVENING":
@@ -4235,6 +4360,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
      - Beat 2 (`STAT_CALLOUT`, `emotion: "PROUD_TRIUMPHANT"`, `bgm_mood: "CULINARY_LIFESTYLE"`): Bridge right off the crisp chill into **TONIGHT'S EXACT ROTATING DISH (`todays_20min_dinner_pick`)**—NEVER repeat khichdi unless it is today's exact `todays_20min_dinner_pick`! Describe its aroma, crisp texture & fast 20-minute steps.
      - Beat 3 (`IMPACT_CARD`, `emotion: "TENSE_URGENT"`, `bgm_mood: "AMBIENT_NIGHT"`): **Tomorrow's 3-Point Watchlist** — Preview 3 key triggers affecting middle-class citizens tomorrow morning, then hand straight into the viewer debate question (NEVER say *"Rest up well"*, *"Good night"*, or *"We'll see you tomorrow morning"* here — the outro beat handles sign-off!).
 """
+    instructions += "\n" + get_rehook_20_prompt_block("EVENING")
     return instructions, live_data, 7
 
   if edition_slot == "PINK_BULLETIN":
@@ -4322,6 +4448,7 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
   - `NANDINI` (`INDIA`, `COZY_INTIMATE`) closes warmly: *"Follow Pink Bulletin on The AI Newsroom for beauty, fashion, fitness, smart eating and women's wins—meet us tomorrow at 2 PM, and catch Quick Evening Bites at 7 PM and Owl's Box tonight!"*
   - Put the 2 short poll choices in `outro_beat.screen_bullets` strictly prefixed with `A:` and `B:` (e.g., `["A: CLASSIC HANDLOOM", "B: INDO-WESTERN FUSION"]`).
 """
+    instructions += "\n" + get_rehook_20_prompt_block("PINK_BULLETIN")
     return instructions, live_data, 8
 
   # OWLS_BOX (24-Hr Nightly — 4 Tired After-Work Friends, Bone -> Meat, NO International Guest)
@@ -4396,6 +4523,7 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
   - Turn 5 (`RIYA`, `COZY_INTIMATE`): Signs off tenderly—good night, sleep tight, and **spread love** until tomorrow!
   - Put 2 concrete midnight poll choices in `outro_beat.screen_bullets` prefixed with `A:` and `B:` (e.g., `["A: ONE MORE EPISODE", "B: LIGHTS OUT & SLEEP"]`).
 """
+  instructions += "\n" + get_rehook_20_prompt_block("OWLS_BOX")
   return instructions, live_data, 6
 
 def plan_master_show_pacing(
@@ -5118,6 +5246,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
 {RAW_PSYCHOLOGICAL_DESIRE_ENGINE}
 {EDITORIAL_CALIBRATION_RULE}
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
+{get_rehook_20_prompt_block(edition_slot, seed_key=edition_id, story_rank=rk)}
 - **OFFICIAL VS. INDEPENDENT DUAL-ATTRIBUTION RULE (AUTHENTICITY + EXCITEMENT):**
   - Check `official_metrics_reference` (official PIB/RBI/SEBI/MoSPI/UN/IMF/Fed/Eurostat data) AND official figures in `full_articles_dossier`.
   - Whenever official numbers differ from ground reports, independent estimates, or analyst projections, present BOTH crisply for maximum credibility and drama: e.g., *"Official [PIB/RBI/ministry] numbers put it at [X], though ground reports / independent analysts warn it could climb/drop to [Y]."*

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-25T10:59:44.115024+00:00",
+  "updated_at": "2026-12-26T08:55:34.590707+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -8,61 +8,6 @@
     "Preserve clean unmarked living-room walls (zero posters/frames), crisp ₹ rendering, and progressive card reveals."
   ],
   "curated_editorial_lessons": [
-    {
-      "lesson_id": "L001",
-      "scope": "ALL",
-      "pillar": "INTRO_SYNC",
-      "mistake_seen": "beat_00_intro promised 'a thriller waiting on the screen' when Segment #7 only featured wholesome family comedy anime and a rom-com.",
-      "correction_rule": "Verify every genre, topic, or payoff teased in beat_00_intro actually exists in today's top_stories; reject any phantom promise as a BLOCKER.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L002",
-      "scope": "PINK_BULLETIN",
-      "pillar": "PURPOSE",
-      "mistake_seen": "Segment #7 Beat 2 recommended 'a lighthearted family rom-com on Prime Video' without naming an actual title and used a generic 'Binge Worthy Comedy' headline.",
-      "correction_rule": "Every Cinema, OTT, Anime, or LitRPG beat MUST name an exact real title in screen_headline, dialogue_turns, and visual_stats; reject unnamed picks as a BLOCKER.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L003",
-      "scope": "PINK_BULLETIN",
-      "pillar": "FACT_VERACITY",
-      "mistake_seen": "Segment #8 invented a fictional achiever ('Ananya Roy from Purulia' mentoring 500+ women) not present anywhere in deep_research_dossier.json.",
-      "correction_rule": "Cross-check any named real-life achiever in Segment #8 against deep_research_dossier.json; if the person is not in the dossier, reject as a BLOCKER and either use a verified dossier story or switch to a concrete non-fictional playbook.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L004",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Dialogue claimed 'we use barley in our Bengali shorshe soup sometimes' — an unnatural hallucinated Bengali culinary reference.",
-      "correction_rule": "Audit every Kolkata/Bengali cultural, food, and geography reference with 40-year Kolkata newsroom instincts; flag invented or non-authentic Bengali food pairings immediately.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L005",
-      "scope": "ALL",
-      "pillar": "TITLE_CARD_CRAFT",
-      "mistake_seen": "Segment #3 used 'PARIS GLOW FROM KITCHEN' (copied from a prompt benchmark) for a Singapore guest's pearl-barley mask, and repeated 'PEARL BARLEY' across both opener pills.",
-      "correction_rule": "Reject benchmark title copies and geographic mismatches (e.g., 'Paris' for a Singapore guest), and ensure opener hero_stat and screen_bullets do not repeat the same core phrase.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
     {
       "lesson_id": "L006",
       "scope": "ALL",
@@ -377,9 +322,9 @@
       "pillar": "FACTUAL_TRUTH",
       "mistake_seen": "beat_02_2: Number(s) ['50'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
       "correction_rule": "Remove '50' from card_takeaways and keep it only in hero_stat and visual_stats.",
-      "hit_count": 4,
+      "hit_count": 8,
       "first_seen": "2026-12-24_EVENING",
-      "last_seen": "2026-12-25_OWLS_BOX",
+      "last_seen": "2026-12-26_MORNING",
       "status": "ACTIVE"
     },
     {
@@ -545,6 +490,182 @@
       "hit_count": 1,
       "first_seen": "2026-12-25_PINK_BULLETIN",
       "last_seen": "2026-12-25_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L050",
+      "scope": "ALL",
+      "pillar": "FACTUAL_TRUTH",
+      "mistake_seen": "beat_03_2: report financial fraud immediately at one nine three zero.",
+      "correction_rule": "Fix tts_spoken_line in beat_03_2 to read 'one nine three zero' cleanly without trailing truncation.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L051",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_06_2: hero_stat: 24K GOLD ₹1,27,260 appearing repeatedly in visual stats.",
+      "correction_rule": "Remove duplicate gold figures from visual_stats on beat_06_2 while keeping primary bullion benchmarks clear.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L052",
+      "scope": "ALL",
+      "pillar": "FACTUAL_TRUTH",
+      "mistake_seen": "beat_07_3: newly released R-B-I December bulletin",
+      "correction_rule": "Change 'R-B-I' in tts_spoken_line to 'RBI' or spell it out as 'Reserve Bank of India' to prevent phonetic spelling glitches.",
+      "hit_count": 2,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L053",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_99_outro: O-T-T ratings",
+      "correction_rule": "Update tts_spoken_line in beat_99_outro to spell 'OTT' as 'O.T.T.' or 'streaming platform' for smooth Edge-TTS delivery.",
+      "hit_count": 2,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L054",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always spell out acronyms like RBI and OTT in tts_spoken_line to avoid phonetic corruption.",
+      "correction_rule": "Always spell out acronyms like RBI and OTT in tts_spoken_line to avoid phonetic corruption.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L055",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all numbers displayed on cards are either spoken or clearly contextualized in the narration.",
+      "correction_rule": "Ensure all numbers displayed on cards are either spoken or clearly contextualized in the narration.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_EVENING",
+      "last_seen": "2026-12-25_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L056",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Keep card takeaway metrics visually clean and varied when repeating headline figures across widgets.",
+      "correction_rule": "Keep card takeaway metrics visually clean and varied when repeating headline figures across widgets.",
+      "hit_count": 1,
+      "first_seen": "2026-12-25_OWLS_BOX",
+      "last_seen": "2026-12-25_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L057",
+      "scope": "ALL",
+      "pillar": "VOICE_AUDIO_MOOD",
+      "mistake_seen": "beat_10_1: 17.0°C",
+      "correction_rule": "Change '17.0' to '17' in tts_spoken_line to prevent Edge-TTS reading 'point zero'.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L058",
+      "scope": "ALL",
+      "pillar": "VOICE_AUDIO_MOOD",
+      "mistake_seen": "beat_10_2: 4Cs",
+      "correction_rule": "Change '4Cs' to 'four sees' in tts_spoken_line.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L059",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify that numbers in visual_stats are distinct from spoken narrative to avoid redundancy.",
+      "correction_rule": "Always verify that numbers in visual_stats are distinct from spoken narrative to avoid redundancy.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L060",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all acronyms are expanded or phonetically spelled for Edge-TTS to prevent robotic mispronunciation.",
+      "correction_rule": "Ensure all acronyms are expanded or phonetically spelled for Edge-TTS to prevent robotic mispronunciation.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L061",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_04_1: Number(s) ['15'] repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.",
+      "correction_rule": "Change visual_stats and card_takeaways text in beat_04_1 to remove the redundant '15' numeral repetitions while keeping the headline hero_stat intact.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_PINK_BULLETIN",
+      "last_seen": "2026-12-26_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L062",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_06_1: Segment #6 repeats the same topic/recipe/story already covered in Segment #4 — rebuild Segment #6 with fresh content.",
+      "correction_rule": "Rebuild Segment #6 (beat_06_1 and beat_06_2) to focus on a distinct lifestyle self-care topic such as evening herbal tea routines or skincare hydration instead of repeating the home freehand workout from Segment #4.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_PINK_BULLETIN",
+      "last_seen": "2026-12-26_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L063",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_04_1: Follow/Save CTA appeared 3 times across ['beat_01_2', 'beat_03_2', 'beat_04_1'].",
+      "correction_rule": "Remove the trailing Follow CTA line from beat_03_2 and beat_04_1, keeping it exclusively at the end of beat_01_2.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_PINK_BULLETIN",
+      "last_seen": "2026-12-26_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L064",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always cross-check duplicate opener numbers against editorial intent before flagging.",
+      "correction_rule": "Always cross-check duplicate opener numbers against editorial intent before flagging.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_PINK_BULLETIN",
+      "last_seen": "2026-12-26_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L065",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain strict separation between lifestyle utility segments and review segments.",
+      "correction_rule": "Maintain strict separation between lifestyle utility segments and review segments.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_PINK_BULLETIN",
+      "last_seen": "2026-12-26_PINK_BULLETIN",
       "status": "ACTIVE"
     }
   ]

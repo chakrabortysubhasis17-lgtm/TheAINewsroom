@@ -252,6 +252,57 @@
         "#BankOfIndia",
         "#IshanKishan"
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#ParkStreet",
+        "#Nadia",
+        "#AnilAgrawal",
+        "#PatCummins"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#ParkStreet",
+        "#Nadia",
+        "#AnilAgrawal",
+        "#PatCummins"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#Banihal",
+        "#Gurez",
+        "#indianeconomy",
+        "#worldnews"
+      ]
     }
   ],
   "OWLS": [
@@ -432,6 +483,23 @@
         "#BepiColombo",
         "#GrandTheftAuto6"
       ]
+    },
+    {
+      "date": "2026-12-25",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#kolkatanews",
+        "#sharemarket",
+        "#beautytips",
+        "#AliporeZoo",
+        "#ParkStreet",
+        "#SameerRizvi",
+        "#DungeonCrawlerCarl"
+      ]
     }
   ],
   "PINK": [
@@ -563,6 +631,23 @@
         "#Dakshinapan",
         "#EmilyInParis",
         "#Netflix"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#indianfashion",
+        "#womenshealth",
+        "#selfcare",
+        "#Dakshinapan",
+        "#Gariahat",
+        "#MulmulCotton",
+        "#makeup"
       ]
     }
   ]

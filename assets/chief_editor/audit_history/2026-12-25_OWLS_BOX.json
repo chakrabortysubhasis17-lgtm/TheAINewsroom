@@ -2,10 +2,9 @@
   "edition_id": "2026-12-25_OWLS_BOX",
   "edition_slot": "OWLS_BOX",
   "final_verdict": "APPROVED",
-  "rounds": 2,
-  "elapsed_sec": 19.94,
+  "rounds": 1,
+  "elapsed_sec": 6.81,
   "scores": [
-    78,
-    98
+    94
   ]
 }
