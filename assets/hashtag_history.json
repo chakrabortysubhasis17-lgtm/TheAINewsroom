@@ -303,6 +303,23 @@
         "#indianeconomy",
         "#worldnews"
       ]
+    },
+    {
+      "date": "2026-12-26",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#kolkataweatherupdate",
+        "#WestBengalNews",
+        "#AshwiniVaishnaw",
+        "#ValankulamLake",
+        "#PetrapoleBenapole",
+        "#cricket"
+      ]
     }
   ],
   "OWLS": [

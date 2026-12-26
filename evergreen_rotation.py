@@ -351,6 +351,84 @@ OWLS_180_CATEGORIES: dict[str, list[str]] = {
     ],
 }
 
+PINK_STORY_SITUATIONS: list[dict[str, str]] = [
+    {"title": "Cousin's Biye Bari in 3 Days", "setup": "Sohini is panicking because their cousin's winter wedding is in 3 days—her skin feels tight, her cupboard feels empty, and banquet photos always wash her out."},
+    {"title": "Office Annual Party This Friday", "setup": "Sohini has her office annual party coming up and wants a polished glow and effortless Indo-western look without spending a fortune."},
+    {"title": "School Friends Reunion After 5 Years", "setup": "Their nursery-to-school gang is finally meeting after 5 years, and Sohini wants to walk in looking fresh, rested, and effortlessly put together."},
+    {"title": "First Solo Work Trip Packing", "setup": "Sohini is packing one cabin bag for a 3-day work trip and needs weather-proof skin, mix-and-match Indian wear, and quick solo-photo tricks."},
+    {"title": "Sunday Winter Family Picnic", "setup": "The whole family planned a crisp winter day-out picnic—Sohini wants sun-safe glow, comfy stylish ethnic wear, and candid outdoor photos."},
+    {"title": "Best Friend's Housewarming Invite", "setup": "Their childhood friend just bought a new flat and invited everyone over—Sohini wants warm festive glow and a comfortable, photogenic outfit."},
+    {"title": "New Job First-Week Wardrobe & Glow", "setup": "Sohini is prepping for a big new week at work and wants a 30-second morning skin routine plus smart kurtis and sarees that look sharp all day."},
+    {"title": "Cousin Visiting Kolkata From Abroad", "setup": "Their NRI cousin is flying in for a week of adda and dinners—Nandini and Sohini are planning their glow-up, outfits, and late-night binge list."},
+    {"title": "College Fest & Farewell Prep", "setup": "Sohini is helping her younger cousin prep for a winter farewell—sharing budget-friendly skincare, bold color combos, and camera-angle tricks."},
+    {"title": "Weekend Heritage Cafe & Photoshoot", "setup": "The two sisters planned a Saturday heritage cafe hop in South Kolkata and want dewy skin, chic handloom fusion, and natural window selfies."},
+    {"title": "Post-Exam Glow-Up Reset", "setup": "After exhausting late nights and dull tired skin, Sohini asks Nandini for an instant weekend reset from skincare to cozy binge shows."},
+    {"title": "Family Anniversary Dinner Tonight", "setup": "Their parents' anniversary dinner is coming up—Sohini needs a quick glow fix, an elegant saree pairing, and flattering low-light dinner selfies."},
+    {"title": "Chilly Afternoon Cupboard Detox", "setup": "Clearing out their winter wardrobe over afternoon snacks turns into discovering hidden ethnic gems, fixing dry skin, and picking a cozy watch."},
+    {"title": "Last-Minute Reception Invite Rescue", "setup": "A surprise wedding reception invite just landed in the family WhatsApp group—Nandini helps Sohini pull together skin, outfit, and poses in one go."},
+    {"title": "Gariahat & Hatibagan Shopping Haul Trial", "setup": "Back home with bags from Gariahat and Hatibagan, Sohini needs a fast kitchen rescue for dusty tired skin before trying on her new cotton sarees and testing mirror selfies."},
+    {"title": "Cousin's Boubhat Evening Prep", "setup": "The day after a late wedding night, Sohini's skin feels dull from heavy makeup—Nandini whips up a gentle Bengali home glow reset and lighter handloom look for the Boubhat."},
+    {"title": "Kolkata Book Fair (Boi Mela) Day Out", "setup": "Hours of walking around Boi Mela mean dust, sun, and endless book-stall photos—Sohini wants sweat-proof skincare, breathable ethnic fusion, and effortless candid poses."},
+    {"title": "Best Friend's Sangeet & Mehendi Night", "setup": "With a high-energy sangeet night ahead, Sohini wants a natural home-kitchen glow, twirl-friendly Indian wear from her almirah, and blur-free dance-floor photo tips."},
+    {"title": "Sudden Kolkata Shower Commute Rescue", "setup": "Caught in unexpected Kolkata drizzle on the way back, Sohini battles frizz and damp dull skin while Nandini plans a quick home reset and crisp evening outfit swap."},
+    {"title": "Raiding Ma's Vintage Saree Trunk", "setup": "Opening Ma's old steel trunk uncovers classic Tant, Tussar, and Jamdani sarees—Nandini shows Sohini how to style heritage weaves fresh for modern portraits."},
+    {"title": "Big Video-Call Interview Tomorrow", "setup": "Prepping for an important online job interview, Sohini wants fresh camera-ready skin using kitchen staples, sharp solid-color kurtis, and natural window framing."},
+    {"title": "Sunday Morning Princep Ghat & Park Street", "setup": "Planning a breezy riverside walk at Princep Ghat followed by Park Street brunch—needs lightweight skin protection, pastel ethnic wear, and golden-hour selfie angles."},
+    {"title": "Para Cultural Evening & Recital", "setup": "Getting ready for a neighborhood Rabindra Sangeet and cultural evening at the local auditorium—Sohini wants graceful Bengali styling, subtle glow, and stage-light photo fixes."},
+    {"title": "Post-Train Journey Skin Recovery", "setup": "Just stepped off an overnight express train at Howrah feeling dehydrated and rumpled—Nandini guides a 15-minute home skin revival and fresh outfit pick before guests arrive."},
+    {"title": "Cousin's Annaprashan Morning Ceremony", "setup": "A bright morning family rice ceremony means harsh courtyard sunlight and non-stop relatives' cameras—Sohini wants cool radiant skin, comfy festive wear, and relaxed poses."},
+    {"title": "Terrace Birthday Dinner for Bestie", "setup": "Hosting a fairy-lit Kolkata rooftop birthday dinner for a close friend—the sisters trade kitchen glow shortcuts, bold color-block pairings, and clean night-mode selfie tips."},
+    {"title": "Sector V & Metro Week Exhaustion Reset", "setup": "Five days of harsh office AC and Metro dust left Sohini's skin parched—time for a Friday home-remedy spa, effortless weekend ethnic wear, and a comfort binge."},
+    {"title": "Indian Museum & Art Gallery Weekend", "setup": "Planning a quiet afternoon at the Indian Museum and Academy of Fine Arts—Sohini wants artsy handloom fusion, bare-skin glow, and aesthetic candid camera angles."},
+    {"title": "Festive Family Portrait Day at Home", "setup": "Everyone in the family is finally home together for a proper balcony photo session—prepping quick home face masks, coordinated Indian shades, and flattering group poses."},
+    {"title": "Month-End Zero-Cost Glow Challenge", "setup": "Last week before salary day! Sohini challenges Nandini to nail a full skincare fix, almirah outfit remix, and sharp selfies using strictly zero-cost Bengali home staples."},
+    {"title": "Cousins Crashing Over for a Sleepover", "setup": "Cousins are piling into their bedroom tonight—the sisters mix homemade kitchen packs, swap dupattas, test cozy indoor selfies, and shortlist women-led shows."},
+    {"title": "College Street & North Kolkata Walk", "setup": "Heading out for a nostalgic North Kolkata lanes and Coffee House morning—needs humidity-proof skin care, retro Bengali handloom styling, and vintage-frame selfie tricks."},
+    {"title": "Festive Morning Courtyard Puja Prep", "setup": "A bright festive morning calls for classic yellow-and-contrast ethnic combinations, a quick kacha-holud kitchen glow, and sunlit balcony photo angles."},
+    {"title": "Rooftop Evening Family Adda", "setup": "A breezy Kolkata terrace get-together with neighbors and cousins—needs wind-proof hair and skin prep, smart dupatta draping, and crisp evening phone portraits."},
+    {"title": "Rabindra Sarobar Morning Walk Glow", "setup": "Starting a morning walk routine around the lakes, Sohini wants fast post-sweat home skin care, easy walk-to-errand kurti styling, and fresh no-makeup selfies."},
+    {"title": "Dakshinapan Craft Exhibition Hop", "setup": "Heading to a South Kolkata handloom and craft exhibition at Dakshinapan—Sohini wants effortless indie-ethnic styling, light home-prepped glow, and clean mirror shots."},
+]
+
+OWLS_STORY_SITUATIONS: list[dict[str, str]] = [
+    {"title": "Midnight Sudden Weekend-Escape Fever", "setup": "Wide awake past midnight on pushed-together hostel beds, Koel suddenly wants to book an impromptu trip while Shreya, Mohua, Riya, and Puja refuse to budge before picking tonight's thriller."},
+    {"title": "Sunday-Night Hostel Work Blues Rescue", "setup": "All five kindergarten roommates are dreading Monday morning—so they pile onto one quilt for comfort OTT picks, sports banter, kettle snacks, and a warm bedtime reset."},
+    {"title": "Post-Match Adrenaline Hostel Hangout", "setup": "Still buzzing from tonight's sports finish inside their shared hostel room, Shreya, Koel, Mohua, Riya, and Puja refuse to sleep and slide into OTT ratings, midnight food, and chill wind-down."},
+    {"title": "Winter Blanket Binge & Kettle Snack Night", "setup": "Wrapped in shawls on their hostel beds after dinner, the five childhood friends debate what deserves an 8+ rating tonight before firing up the electric kettle and bedtime remedies."},
+    {"title": "Long-Weekend Bucket List Hostel Session", "setup": "With a long weekend around the corner, Mohua opens a map on her hostel bed while Shreya, Koel, Riya, and Puja debate binge-watches, sports, and chilly weather."},
+    {"title": "Full-Squad Late-Night Hostel Bed Adda", "setup": "All five lifelong friends claim their favorite corners of the pushed-together hostel beds tonight, trading bold OTT scores, sports laughs, midnight bites, and late-night curiosities."},
+    {"title": "Breezy Hostel Balcony & Night Chill Adda", "setup": "Stepping back inside from a chilly Kolkata hostel balcony, the five roommates warm up with honest OTT reviews, kettle snacks, tomorrow's weather, and Didi's bedtime ritual."},
+    {"title": "Post-Wedding Exhausted Hostel Decompression", "setup": "Finally out of heavy festive clothes back in their shared hostel room, all five flop onto their mattresses for comfort shows, sports updates, and soothing throat care."},
+    {"title": "Midweek Burnout Hostel Quilt Reset", "setup": "Drained from a chaotic midweek, Koel and Puja ask Shreya, Mohua, and Riya for one killer binge pick, a quick hostel snack, and a calming sleep reset."},
+    {"title": "Misty Foggy Night Stuck Inside Hostel", "setup": "Thick winter mist outside cancels late-night plans, turning their shared hostel room into a cozy hub of anime ratings, sports talk, midnight food, and warm remedies."},
+    {"title": "Plotting a Surprise Birthday Hostel Plan", "setup": "Secretly whispering over a friend's birthday surprise on their hostel beds sparks debates on OTT watchlists, budget snacks, weather checks, and bedtime comfort."},
+    {"title": "Late-Night Cravings & Watchlist War", "setup": "Arguing over midnight cravings inside their hostel room turns into a full-blown rating war over cinema/anime drops, sports highlights, and tomorrow's weather check."},
+    {"title": "Payday Weekend Splurge vs. Save Hostel Chat", "setup": "Debating whether to splurge this weekend or stay in for a cozy hostel OTT/anime marathon under blankets leads straight into money hacks and kettle snacks."},
+    {"title": "Cozy Lamp-Lit Hostel Room Wind-Down", "setup": "Phones dimmed and warm fairy lights on in their shared hostel room, the five kindergarten friends trade their best entertainment, sports, kitchen, and curiosity picks before sleep."},
+    {"title": "Hostel Power-Cut Rooftop Breeze Adda", "setup": "A sudden hostel power cut sends Shreya, Koel, Mohua, Riya, and Puja onto the breezy rooftop with charged phones, debating top OTT ratings, sports drama, and midnight snacks."},
+    {"title": "Midnight Muri-Chanachur & Thriller Night", "setup": "Passing around a steel bowl of spicy muri and chanachur across their hostel beds, the five argue over which thriller deserves a 9/10 before dissecting sports and night hacks."},
+    {"title": "Post-Derby Football Fever Hostel Room", "setup": "Still fired up after a tense Kolkata football night, Koel and Puja keep dissecting goals while Shreya, Mohua, and Riya steer the hostel adda toward anime, kitchen snacks, and bedtime care."},
+    {"title": "Late-Night Rainstorm on the Hostel Grille", "setup": "Rain drumming against the Kolkata hostel window grille turns midnight into peak adda—ranking moody web series, cooking hot kettle snacks, and prepping warm bedtime remedies."},
+    {"title": "Hostel Insomnia Doom-Scroll Intervention", "setup": "Catching each other endlessly scrolling past midnight in the hostel room, they toss their phones onto the desk to swap real OTT gems, sports highlights, curiosities, and sleep tips."},
+    {"title": "Distant Train Horn Hostel Daydream", "setup": "Hearing a late-night express train horn from the hostel window sparks a lively chat over Kolkata escapes, anime to download, midnight snacks, and calming sleep habits."},
+    {"title": "Post-Late-Shift & Exam Hostel Rescue", "setup": "Koel and Riya just logged off a grueling late shift—Shreya, Mohua, and Puja rescue their night with sharp /10 show verdicts, quick sports recaps, kettle food, and screen-fatigue remedies."},
+    {"title": "Month-End Broke Hostel Home-Theater Night", "setup": "Zero budget left for delivery apps this week, so the shared hostel room turns into a free home theater—hunting hidden OTT/anime gems, ₹30 kettle snacks, and budget hacks."},
+    {"title": "Last-Over Cricket Replay Hostel Debate", "setup": "Rewatching tense match highlights on one laptop on the hostel bed turns into a full breakdown of sports drama, bingeable anime, weather updates, and late-night curiosities."},
+    {"title": "Imaginary Hill-Trip Packing on Hostel Beds", "setup": "Mohua opens a map of North Bengal on her hostel quilt at 11:30 PM, sparking a tug-of-war between mountain plans, tonight's OTT watchlist, hot snacks, and weather checks."},
+    {"title": "Nearby Marriage-Hall Band Keeping Hostel Up", "setup": "Distant wedding band music from down the Kolkata lane kills any chance of early sleep, so the five roommates lean into loud cinema/anime ratings, sports banter, and calming remedies."},
+    {"title": "Kindergarten Throwback & Hostel Confessions", "setup": "Laughing over an embarrassing kindergarten memory inside their shared hostel room spirals into brutally honest movie ratings, sports debates, midnight cravings, and bedtime wind-down."},
+    {"title": "Old-School vs. New-Gen Anime Hostel Showdown", "setup": "A playful bed-to-bed argument over classic anime legends versus brand-new seasonal drops kicks off tonight's ratings, sports banter, night kitchen, and sleep care."},
+    {"title": "Post-Feast Heavy Dinner Hostel Digestion Adda", "setup": "Stuffed after a massive hostel feast, nobody can lie down yet—staying awake with crisp show reviews, sports scores, light curiosity talk, and Didi's digestion remedy."},
+    {"title": "Friday Midnight No-Alarm Hostel Celebration", "setup": "With zero morning alarms set in their shared hostel room, all five stretch out on quilts for a double-feature OTT/anime rating war, weekend weather check, and midnight snacks."},
+    {"title": "Early-Morning Airport Cab Hostel Wait-Out", "setup": "Staying awake together until Riya's 4 AM Kolkata airport cab turns into an all-night hostel session of thriller reviews, sports thrills, kettle snacks, and soothing sips."},
+    {"title": "Waterlogged Weekend Hostel Indoor Binge", "setup": "Wet Kolkata streets ruined outdoor plans, so Shreya, Koel, Mohua, Riya, and Puja map out the ultimate indoor hostel marathon, hot snacks, and cozy bedtime remedies."},
+    {"title": "Secret College-Gang Reunion Plot in Hostel", "setup": "Sketching out a surprise reunion plan on a hostel notebook leads from Kolkata commute math to weather forecasts, sports chatter, and midnight curiosities."},
+    {"title": "Midnight Biryani-Craving Hostel Distraction", "setup": "Trying hard not to order ₹400 midnight biryani to the hostel gate, the five distract themselves with spicy OTT ratings, thrilling match recaps, 5-minute kettle food, and calming remedies."},
+    {"title": "Quiet Post-Festival Hostel Wind-Down Night", "setup": "After days of noisy crowds and festive chaos, the quiet fairy-lit hostel room feels perfect for sleeper-hit cinema, comforting snacks, calm curiosities, and tomorrow's 12-Rashi peek."},
+    {"title": "Mid-Month Routine Shake-Up Hostel Chat", "setup": "Feeling stuck in the same weekday loop, the five childhood friends trade energizing sports moments, fresh anime gems, smart money/tech shortcuts, and restful bedtime tips."},
+    {"title": "Midnight Kolkata Skyline Hostel Reset", "setup": "Watching the quiet city skyline from the hostel window past midnight sparks candid talk on what to binge tonight, quick comfort food, tomorrow's chill, and peaceful sleep habits."},
+]
+
 SHOW_CAST_PROFILES: dict[str, dict] = {
     "PINK_BULLETIN": {
         "core_cast": ["NANDINI", "SOHINI"],
@@ -749,18 +827,21 @@ def lock_episode_blueprint(
 
   entries = load_ledger(ledger_path)
   last_used_by_cat: dict[str, str] = {}
+  last_used_by_sit: dict[str, str] = {}
   cutoff_30d = (today - datetime.timedelta(days=30)).isoformat()
   for e in entries:
     if str(e.get("edition_slot", "")).upper() != slot_u:
       continue
-    if str(e.get("region", "")).upper() == "BONE_CATEGORY":
+    e_reg = str(e.get("region", "")).upper()
+    if e_reg in ("BONE_CATEGORY", "BONE_SITUATION"):
       e_dt = str(e.get("date") or "")[:10]
       if e_dt == today_iso:
         continue
+      target_map = last_used_by_cat if e_reg == "BONE_CATEGORY" else last_used_by_sit
       for s in (e.get("subjects") or []):
         sk = str(s).strip().lower()
-        if sk and e_dt > last_used_by_cat.get(sk, ""):
-          last_used_by_cat[sk] = e_dt
+        if sk and e_dt > target_map.get(sk, ""):
+          target_map[sk] = e_dt
 
   seed_str = f"{today_iso}:{slot_u}:{today.toordinal()}"
   rng = random.Random(seed_str)
@@ -810,12 +891,28 @@ def lock_episode_blueprint(
     elig_w = [c for c in _eligible(bank["WELLNESS"], "LATE_CURIOSITY_2") if c != drawn.get("WELLNESS")]
     drawn["LATE_CURIOSITY_2"] = _pick_lru_30d(elig_w)
 
+  # Lock Bone Part 1: Story Situation (30-day LRU anti-repeat alongside Bone Part 2: Segment Categories)
+  sit_pool = PINK_STORY_SITUATIONS if slot_u == "PINK_BULLETIN" else OWLS_STORY_SITUATIONS
+  never_sit = [s for s in sit_pool if s["title"].lower() not in last_used_by_sit]
+  if never_sit:
+    chosen_sit = dict(rng.choice(never_sit))
+  else:
+    over_30d_sit = [s for s in sit_pool if last_used_by_sit.get(s["title"].lower(), "") <= cutoff_30d]
+    if over_30d_sit:
+      chosen_sit = dict(rng.choice(over_30d_sit))
+    else:
+      oldest_sit_dt = min(last_used_by_sit.get(s["title"].lower(), "") for s in sit_pool)
+      lru_sit = [s for s in sit_pool if last_used_by_sit.get(s["title"].lower(), "") == oldest_sit_dt]
+      chosen_sit = dict(rng.choice(lru_sit or sit_pool))
+  chosen_sit["room_vibe"] = cast_cfg["room_tone"]
+
   bp = {
       "edition_slot": slot_u,
       "date": today_iso,
       "architecture": "BONE_THEN_MEAT",
       "cast_profile": cast_cfg,
       "allow_international_guest": bool(cast_cfg["allow_international_guest"]),
+      "story_situation": chosen_sit,
       "bone_categories": drawn,
       "vetted_health_categories": vetted_health,
       "close_to_kolkata_escape_hint": (slot_u == "OWLS_BOX"),
@@ -823,7 +920,11 @@ def lock_episode_blueprint(
   }
   with open(blueprint_path, "w", encoding="utf-8") as f:
     json.dump(bp, f, indent=2, ensure_ascii=False)
-  print(f"[Step 0 | Bone Lock] {slot_u} ({today_iso}) -> {len(drawn)} broad categories locked -> {blueprint_path}", flush=True)
+  print(
+      f"[Step 0 | Bone Lock] {slot_u} ({today_iso}) -> Story='{chosen_sit['title']}' + "
+      f"{len(drawn)} broad categories locked -> {blueprint_path}",
+      flush=True,
+  )
   return bp
 
 
@@ -835,6 +936,7 @@ def ensure_episode_blueprint(edition_slot: str, blueprint_path: str = BLUEPRINT_
       existing
       and str(existing.get("edition_slot", "")).upper() == slot_u
       and str(existing.get("date", "")) == today_iso
+      and (slot_u not in ("PINK_BULLETIN", "OWLS_BOX") or bool((existing.get("story_situation") or {}).get("title")))
   ):
     opener = existing.get("opener_cold_open") or {}
     if not str(opener.get("catchphrase") or "").strip():
@@ -854,12 +956,13 @@ def record_blueprint_categories(blueprint: dict, ledger_path: str = LEDGER_PATH)
     return
   slot_u = str(blueprint.get("edition_slot", "")).upper()
   today_iso = str(blueprint.get("date") or _today_date().isoformat())
+  sit_title = str((blueprint.get("story_situation") or {}).get("title") or "").strip()
   entries = [
       e for e in load_ledger(ledger_path)
       if not (
           str(e.get("date", "")) == today_iso
           and str(e.get("edition_slot", "")).upper() == slot_u
-          and str(e.get("region", "")).upper() == "BONE_CATEGORY"
+          and str(e.get("region", "")).upper() in ("BONE_CATEGORY", "BONE_SITUATION")
       )
   ]
   entries.append({
@@ -868,6 +971,13 @@ def record_blueprint_categories(blueprint: dict, ledger_path: str = LEDGER_PATH)
       "region": "BONE_CATEGORY",
       "subjects": cats,
   })
+  if sit_title:
+    entries.append({
+        "date": today_iso,
+        "edition_slot": slot_u,
+        "region": "BONE_SITUATION",
+        "subjects": [sit_title],
+    })
   save_ledger(entries, ledger_path=ledger_path)
 
 
@@ -923,6 +1033,12 @@ def build_rotation_and_ban_prompt(
       "(for multi-title OTT/Anime beats, separate with ` | `, e.g. `Chhaava | Paatal Lok S2 | Frieren`).",
       "- **TODAY'S DRAWN BROAD LANES (PULL FRESH RSS/WEB MEAT — ZERO HARDCODED REPEATS):**",
   ]
+
+  story_sit = bp.get("story_situation") or {}
+  if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and story_sit.get("title"):
+    lines.append(
+        f"  * **LOCKED STORY SITUATION (BONE PART 1 — EPISODE SPINE):** {story_sit['title']} — {story_sit.get('setup', '')}"
+    )
 
   if slot_u == "PINK_BULLETIN":
     for k, v in bone_cats.items():

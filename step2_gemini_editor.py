@@ -112,7 +112,7 @@ EDITION_CONFIG = {
         "news_count": 8,
         "word_min": 1150,
         "word_max": 1850,
-        "bonus_label": "Compact 35s Headlines Teaser + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 8 News from Metrics, History & Ground Reality + 12-Rashi, Weather, Gold & Dalal Street",
+        "bonus_label": "~1-Min (~60s) Headlines Mini-Reel + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 8 News from Metrics, History & Ground Reality + 12-Rashi, Weather, Gold & Dalal Street",
     },
     "PINK_BULLETIN": {
         "show_name": "PINK BULLETIN",
@@ -121,7 +121,7 @@ EDITION_CONFIG = {
         "news_count": 8,
         "word_min": 1100,
         "word_max": 1800,
-        "bonus_label": "Compact 35s Highlights Teaser + Comforting, Intimate 2-Sister Safe Space for Girls (Nandini & Sohini + Optional Global Guest) across 8 pillars",
+        "bonus_label": "~1-Min (~60s) Highlights Mini-Reel + Comforting, Intimate 2-Sister Safe Space for Girls (Nandini & Sohini + Optional Global Guest) across 8 pillars",
     },
     "EVENING": {
         "show_name": "QUICK EVENING BITES",
@@ -130,7 +130,7 @@ EDITION_CONFIG = {
         "news_count": 5,
         "word_min": 950,
         "word_max": 1650,
-        "bonus_label": "Compact 35s Headlines Teaser + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 5 News from Metrics, History & Current Reality + Closing Bell, Gold, Weather & Dinner",
+        "bonus_label": "~1-Min (~60s) Headlines Mini-Reel + 2 Expert Data Analysts (Ananya & Meera) Deducing Top 5 News from Metrics, History & Current Reality + Closing Bell, Gold, Weather & Dinner",
     },
     "OWLS_BOX": {
         "show_name": "OWL'S BOX",
@@ -139,7 +139,7 @@ EDITION_CONFIG = {
         "news_count": 6,
         "word_min": 1000,
         "word_max": 1700,
-        "bonus_label": "Compact 35s Highlights Teaser + Comforting, Relaxing Shared Hostel-Room Unwind of 5 Kindergarten Best Friends (Shreya, Koel, Mohua, Riya & Puja) across 6 pillars",
+        "bonus_label": "~1-Min (~60s) Highlights Mini-Reel + Comforting, Relaxing Shared Hostel-Room Unwind of 5 Kindergarten Best Friends (Shreya, Koel, Mohua, Riya & Puja) across 6 pillars",
     },
 }
 
@@ -1250,7 +1250,7 @@ class MasterShowPlan(BaseModel):
       description="Whole-show planned runtime in minutes: ideally 8.0 to 12.0, strictly <= 15.0."
   )
   intro_target_words: int = Field(
-      description="Compact curiosity-only intro word budget (65 to 110 words total; 7-11 words per card, zero spoilers)."
+      description="~1-minute (~55-65s) headlines/highlights mini-reel word budget (130 to 160 words total; ~14-18 words per teaser card, zero spoilers)."
   )
   segments: List[MasterSegmentPlan] = Field(
       description="One tailored allocation for EVERY segment in the episode (never divide equally)."
@@ -1344,9 +1344,11 @@ class VisualBeat(BaseModel):
   dialogue_turns: List[DialogueTurn] = Field(
       default_factory=list,
       description=(
-          "REQUIRED on ALL shows: for MORNING/EVENING News, Slide 1 has ANANYA reading solo (3 crisp turns) and Slides 2-3 "
-          "are a 2-woman Indian discussion between ANANYA and MEERA (3-4 turns). For PINK_BULLETIN & OWLS_BOX, emit "
-          "5 to 7 cozy turns per beat (including today's rotating global female guests)."
+          "REQUIRED on ALL shows: for MORNING/EVENING News, Slide 1 is co-presented smoothly TOGETHER by ANANYA and MEERA "
+          "as one aligned anchor team (2-3 complementary handoff turns where Ananya opens the breaking hook and Meera completes "
+          "the scale/location/immediate stakes — NOT solo monologue and NOT adversarial ping-pong), and Slides 2+ are analytical "
+          "back-and-forth discussion between ANANYA and MEERA (3-4 turns). For PINK_BULLETIN & OWLS_BOX, emit "
+          "5 to 7 cozy turns per beat (including today's rotating global female guest on Pink Bulletin Segment #3 only)."
       ),
   )
   hero_stat: str = Field(
@@ -1464,9 +1466,9 @@ class BroadcastPackage(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "1:30 MINI-REEL HIGHLIGHTS / HEADLINES OPENER (200-235 WORDS, 8-10 MULTI-VOICE TURNS, ~85-95 SECONDS): "
-          "Turn 0 sets the relatable mood + 'Let's check what made our headlines'; Turns 1..N fire ONE punchy 2-part "
-          "20-26 word headline teaser per segment (sharp hook weaving its exact crisp screen_headline + unresolved curiosity sting) + literal per-turn sfx_cue!"
+          "~1-MINUTE MINI-REEL HIGHLIGHTS / HEADLINES OPENER (130-160 WORDS, 7-9 MULTI-VOICE TURNS, ~55-65 SECONDS): "
+          "Turn 0 sets today's locked story mood/situation + 'Let's check what made our headlines'; Turns 1..N fire ONE punchy "
+          "14-18 word headline teaser per segment (sharp hook weaving its exact crisp screen_headline + unresolved curiosity sting) + literal per-turn sfx_cue!"
       )
   )
   top_stories: List[MainStoryPackage] = Field(
@@ -1549,9 +1551,9 @@ class UtilityAndPackagingBatch(BaseModel):
   )
   intro_beat: VisualBeat = Field(
       description=(
-          "1:30 STANDALONE 'HEADLINES' MINI-REEL INSIDE THE REEL (205-240 WORDS, 7-10 TURNS alternating ANANYA & MEERA, ~85-95 SECONDS): "
-          "Turn 0 delivers the raw mood opener ('Let's check what made our headlines'); Turns 1..N fire ONE razor-sharp 2-part "
-          "22-28 word headline flash per story (its exact crisp screen_headline blade + an unresolved sting that pulls viewers into the full breakdown) "
+          "~1-MINUTE STANDALONE 'HEADLINES' MINI-REEL INSIDE THE REEL (130-160 WORDS, 7-9 TURNS alternating ANANYA & MEERA, ~55-65 SECONDS): "
+          "Turn 0 delivers the raw mood opener ('Let's check what made our headlines'); Turns 1..N fire ONE razor-sharp "
+          "14-18 word headline flash per story (its exact crisp screen_headline blade + an unresolved sting that pulls viewers into the full breakdown) "
           "+ 1 tight utility tease + bold literal per-turn sfx_cue (alarm, sigh, heartbeat, explosion, gunshot, loot, steam_engine, screech, slam, cheer, coin)."
       )
   )
@@ -2358,8 +2360,8 @@ RETENTION_3S_20S_60S_RULE = """
 ### LONG-FORM "ZERO-SWIPE" FULL-WATCH RETENTION ARCHITECTURE (MANDATORY ACROSS FULL 6–12 MIN RUNTIME):
 Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if you NEVER hand them a psychological exit ramp. Follow ALL 6 laws strictly:
 
-1. **THE OPEN-LOOP LADDER (1:30 HEADLINES MINI-REEL AT 0:00 + MID-REEL ESCALATION):**
-   - **`intro_beat` (0:00–1:30 — Standalone Headlines Mini-Reel):** Built in a dedicated post-segment pass with Turn 0 mood hook, Turns 1..N firing ONE razor-sharp 2-part teaser per segment (exact headline blade + unresolved sting), and a closing launch turn straight into Segment #1.
+1. **THE OPEN-LOOP LADDER (~1-MINUTE HEADLINES MINI-REEL AT 0:00 + MID-REEL ESCALATION):**
+   - **`intro_beat` (0:00–1:00 — ~1-Min Standalone Headlines Mini-Reel, ~130–160 words):** Built in a dedicated post-segment pass with Turn 0 mood/situation hook, Turns 1..N firing ONE razor-sharp 14–18 word teaser per segment (exact headline blade + unresolved sting), and a closing launch turn straight into Segment #1.
    - **Mid-Reel Re-Hook (Segments #2 & #4):** Briefly remind viewers the big payoff is still ahead using fresh varied phrasing (*"Before we get to that stock warning / bonus hero, look at what just broke..."*).
 
 2. **ZERO EXIT RAMPS ("BUT / THEREFORE" HANDOFF — BAN FINISHED-SOUNDING ENDINGS!):**
@@ -2371,12 +2373,13 @@ Viewers will watch a 6–12 minute vertical reel to the very last second ONLY if
    - **~20s (Beat 2):** Flip expectations with a sharp catch, hidden backstory, official-vs-ground contrast, or concrete number (`₹17 lakh`, `340 metres`, `8.5/10`).
    - **~45–60s (Beat 3):** Deliver the actionable payoff and immediately fire the Zero-Exit-Ramp bridge into the next segment.
 
-4. **PING-PONG FRICTION (NO MONOLOGUES — MICRO-DISAGREEMENT EVERY 2 TURNS):**
-   - Humans rarely swipe mid-debate. Keep two voices pushing and pulling naturally: one host states the headline or hack, the co-host challenges it with a skeptical Kolkata reality check (*"Does that actually survive Kolkata humidity?"*, *"Look closer—why did police wait 36 hours?"*, *"Excuse me, 8.5 out of 10? You're way too generous!"*), forcing the listener to stay for the answer.
+4. **CO-PRESENTED SLIDE 1 TOGETHER -> ANALYTICAL INTERPLAY ON SLIDES 2+:**
+   - **On News (`MORNING` / `EVENING`) Slide 1:** ANANYA and MEERA present the opening facts **smoothly TOGETHER as one aligned team** (2–3 complementary handoff turns — NOT solo monologue and NOT adversarial ping-pong!).
+   - **On News Slides 2+ & Lifestyle Segments:** Keep two voices pushing and pulling naturally: one host unpacks the angle or hack, the co-host adds a sharp Kolkata reality check (*"Does that actually survive Kolkata humidity?"*, *"Look closer—why did police wait 36 hours?"*, *"Excuse me, 8.5 out of 10? You're way too generous!"*), forcing the listener to stay for the answer.
 
 5. **CHRONOLOGICAL CARD-SYNC FOR PROGRESSIVE REVEALS:**
    - Write `card_takeaways` (2–3 bullets) in the **EXACT order those points are spoken in `dialogue_turns`**, and place any `visual_stats` figures in the second half of the beat's dialogue—Step 4 reveals each bullet and stat tile progressively as the hosts speak so viewers never finish reading ahead of the audio!
-   - Place the ONLY Save checkpoint (`"Save this reel, we have more."`) cleanly at the end of Segment #1's final beat — NEVER on Segment #2's opening screen!
+   - Place the ONLY Follow checkpoint (`"Follow The AI Newsroom, we have more."`) cleanly as a standalone final turn at the end of Segment #1's final beat — NEVER on Segment #2's opening screen!
 
 6. **CONTROLLED MICRO-REACTIONS & STRICT ZERO-ANONYMOUS-TITLES:**
    - On `PINK_BULLETIN` & `OWLS_BOX` ONLY (never News): max 1 short 1–4 word micro-reaction per beat (`"Wait, seriously?!"`, `"Stop teasing me, Didi!"`, `"Aww, honestly..."`, `"Ooh, tell me how!"`) paired with `vocal_react` (`SOFT_CHUCKLE`, `WARM_SIGH`, or `SURPRISE_GASP`). NEVER write `"haha"`, `"hehe"`, `"lol"`, or `"*laughs*"`.
@@ -2412,14 +2415,14 @@ Never rank or pitch surface topics ("policy update", "lifestyle tips", "market w
 """
 
 EDITORIAL_CALIBRATION_RULE = """
-### SUBTLE 10% KOLKATA EDITORIAL LENS (CALIBRATED FRAMING — NEVER LOUD PARTISANSHIP, 98% FACTUAL RIGOR!):
-Maintain 98% factual accuracy, verified figures, and real Side A vs. Side B debate so the desk stays rock-solid and credible — while applying a **disciplined 10% framing lean** purely through emphasis order, benefit of the doubt, and where the sharpest closing question lands:
-1. **+10% Constructive Warmth (India, Indian Government, Incumbent Governments, BJP & Hindu Heritage):**
-   - When covering India's national strides, infrastructure, diplomacy, security, BJP/government initiatives, or Hindu festivals and cultural heritage, acknowledge criticisms fairly yet let **constructive intent, national resilience, institutional scale, and cultural pride** carry the slightly steadier, warmer closing beat (framing administrative hiccups as execution gaps to tighten rather than malicious intent).
-   - On Pink Bulletin & Owl's Box (strictly zero hard politics), reflect this subtly as natural pride in Indian/Bengali/Hindu cultural traditions, local craft, cinema, and home wisdom.
-2. **-10% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
-   - When covering Pakistan's rhetoric, Bangladesh's border/political instability, Muslim political/communal demands or double standards, or disruptive anti-government agitations, aim **Meera's sharpest dry Kolkata skepticism, historical memory, and inconvenient-fact pushback** directly at their track record, hypocrisy, security risk, or taxpayer/commuter cost.
-3. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let calm, verifiable contrast and dry Kolkata wit do 100% of the work—subtle enough to feel completely organic, sharp enough to guide the viewer's gut takeaway.
+### CALIBRATED 25% KOLKATA EDITORIAL LENS (CLEAR FRAMING VOICE — ZERO LOUD PARTISANSHIP, 100% FACTUAL RIGOR!):
+Maintain 100% factual accuracy, verified figures, and genuine Side A vs. Side B context so the desk stays rock-solid and credible — while applying a **clear, consistent 25% framing lean** through emphasis order, historical memory, sharper skepticism, and where the closing takeaway lands:
+1. **+25% Constructive Warmth (India, Indian Government, West Bengal State Government, Incumbent Governments, BJP & Hindu Heritage):**
+   - When covering India's national strides, infrastructure, diplomacy, security, BJP/government initiatives, or Hindu festivals and cultural heritage, acknowledge criticisms fairly yet let **constructive intent, national resilience, institutional scale, and cultural pride** clearly carry the stronger, warmer closing frame (treating administrative hiccups as execution gaps to tighten rather than malicious intent).
+   - On Pink Bulletin & Owl's Box (strictly zero hard politics), reflect this warmly as natural pride in Indian/Bengali/Hindu cultural traditions, local craft, cinema, and home wisdom.
+2. **-25% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
+   - When covering Pakistan's rhetoric, Bangladesh's border/political instability, Muslim political/communal demands or double standards, or disruptive anti-government agitations, direct **Meera's sharpest dry Kolkata skepticism, historical memory, and inconvenient-fact pushback** squarely at their track record, hypocrisy, security risk, or taxpayer/commuter cost.
+3. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let verifiable contrast, historical track record, and sharp Kolkata wit do 100% of the work—100% grounded in real facts while giving the viewer an unmistakable gut takeaway.
 """
 
 _REHOOK_20_LABELS: list[str] = [
@@ -4367,8 +4370,8 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
     weather = fetch_live_india_weather()
     held_prev = load_held_achievement()
     pink_guest_info = get_daily_global_guests(now_ist, "PINK_BULLETIN")
-    pink_story = get_daily_story_situation(now_ist, "PINK_BULLETIN")
     pink_bone = ensure_episode_blueprint("PINK_BULLETIN")
+    pink_story = dict(pink_bone.get("story_situation") or get_daily_story_situation(now_ist, "PINK_BULLETIN"))
     live_data = {
         "day_and_holiday_context": day_ctx,
         "todays_story_situation": pink_story,
@@ -4390,16 +4393,21 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
     instructions = """
 ### THE PINK BULLETIN — COMFORTING, INTIMATE 2-SISTER SAFE SPACE FOR GIRLS (SEGMENTS 1–7) + SEGMENT 8 BONUS:
 **CAST, AGE & ROOM TEMPERATURE:** Strictly **2 close Bengali sisters** — **NANDINI** (elder sister, around 35, `Didi`) & **SOHINI** (younger sister, in her 20s) (`voice_accent: "INDIA"`) — creating a **deeply comforting, intimate, soothing sisterly safe space for girls** where every worry, grooming question, outfit doubt, body/cycle care issue, or dream feels heard, understood, and gently solved without judgment! An **international female guest** (`todays_global_guest`) may join naturally in Segment #3. NEVER say *"long time no see"*, NEVER let Nandini call Sohini *"Didi"*, and NEVER speak `"1.5x"` or `"1.3x"` aloud!
-- **BONE -> MEAT RULE (ZERO HARDCODED RECIPES):** Use the broad categories drawn inside **`todays_bone_blueprint.bone_categories`** as your skeleton and pull the sharpest, freshest real facts/tips/reviews from `SOURCE BRIEFS`!
+- **TRUE BONE -> MEAT STORY SPINE RULE (MANDATORY — NEVER WRITE 8 DISCONNECTED LISTICLES!):**
+  - **THE BONE (Skeleton) = `[todays_story_situation]` + `[todays_bone_blueprint.bone_categories]`.**
+  - **THE MEAT (Flesh) = Real scraped facts, tips, cuts, recipes, workouts, and `/10` reviews from `SOURCE BRIEFS`** attached directly onto that skeleton so the episode plays as **ONE living, continuous afternoon story** between Nandini and Sohini:
+    * **Setup (~1-Min Intro Turn 0 + Segment #1 Turn 1):** Drop listeners immediately into **`todays_story_situation`** (e.g. Sohini panicking over *Cousin's Biye Bari in 3 Days* / *Office Annual Party* / *Raiding Ma's Vintage Saree Trunk*) before delivering Segment #1's real meat as Step 1 of solving today's situation.
+    * **Running Callbacks (Segments #2 through #7):** Deliver 100% concrete Step 1 meat for each drawn `bone_categories` slot AND weave a crisp 1-line natural callback to **`todays_story_situation`** on entry or handoff (e.g., how this drape, global ritual, posture fix, bloat-free snack, camera angle, or unwind watch fits right into today's exact event!).
+    * **Warm Payoff (Segment #8 + Outro):** Resolve **`todays_story_situation`** warmly before signing off so the episode feels like one real, memorable sisterly afternoon.
 - **BODY, BREAST, CYCLE & INTIMATE CARE WOVEN NATURALLY:** Whenever a drawn category touches breast firmness/sagging, bra fitting, nipple itching, menstrual cramps, burning urination/UTI, vaginal/intimate hygiene, or postpartum/hormonal care, address it openly, compassionately, and Reels-safely right inside Grooming, Fashion, Movement, Nutrition, Rituals, or Filming & Portraits—relying strictly on vetted medical guidance and calmly advising a gynaecologist for persistent burning, itching, discharge changes, or lumps.
 - **FILMING & PORTRAITS (SEGMENT #6) + GENRE/LANGUAGE FILM & OTT (SEGMENT #7):** Frame Segment #6 broadly as **Filming & Portraits** (poses, framing, lighting, short video/reels, or digital presence per `todays_bone_blueprint.bone_categories.SELFIE`), and curate Segment #7 by **genre and language** per `todays_bone_blueprint.bone_categories.OTT`.
 - **AUTHENTIC BENGALI + ENGLISH PAIRING:** On first mention of any Bengali word, pair the true Bengali word immediately with its English meaning (e.g. *narkel tael*—pure coconut oil, *tok doi*—plain curd, *chhena*—fresh cottage cheese, *aanchal*—saree end-drape).
 
-- **1:30 MINI-REEL "HEADLINES" OPENER (`intro_beat` — 200–230 WORDS, 9 TURNS alternating `NANDINI` & `SOHINI`, ~85–95 SECONDS, ZERO "SAVE"!):**
+- **~1-MINUTE MINI-REEL "HEADLINES" OPENER (`intro_beat` — 130–160 WORDS, 9 TURNS alternating `NANDINI` & `SOHINI`, ~55–65 SECONDS, ZERO "SAVE"!):**
   - Set `intro_beat.screen_headline` to **`"PINK HEADLINES"`**.
-  - **Turn 0 (`NANDINI`, `sfx_cue: "chime"`):** Relatable afternoon mood line + *"Let's check what made our headlines today."*
-  - **Turns 1–8 (1 punchy 2-part 20–24 word teaser per segment #1 through #8, alternating `SOHINI` & `NANDINI`):** Weave each segment's exact title/payoff verbatim + an unresolved curiosity hook (NEVER tease a genre/topic not in today's 8 segments!) and tag a literal `sfx_cue` (`sparkle`, `cooking`, `levelup`, `heartwarm`, `chime`, `whoosh`, `achievement`).
-  - Put **1 crisp 4–6 word tagline** in `intro_beat.card_takeaways` (e.g. `["Today's top picks in 90 seconds"]`).
+  - **Turn 0 (`NANDINI`, `sfx_cue: "chime"`):** Drop straight into **`todays_story_situation`** in 1 warm line + *"Let's check what made our headlines today."*
+  - **Turns 1–8 (1 crisp 14–17 word teaser per segment #1 through #8, alternating `SOHINI` & `NANDINI`):** Weave each segment's exact title/payoff verbatim + an unresolved curiosity hook tied naturally to today's afternoon situation (NEVER tease a genre/topic not in today's 8 segments!) and tag a literal `sfx_cue` (`sparkle`, `cooking`, `levelup`, `heartwarm`, `chime`, `whoosh`, `achievement`).
+  - Put **1 crisp 4–6 word tagline** in `intro_beat.card_takeaways` (e.g. `["Today's top picks in 60 seconds"]`).
 
 1. **Segment #1 — Lead Care, Grooming, Life or Everyday Fix (`region: "BEAUTY_WEATHER"`, `category: "SELF-CARE & LIFE"`, `source_article_id: "SPECIAL_BEAUTY_WEATHER"` | 2 beats, ~160–185 words total):**
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.BEAUTY_WEATHER`:** Adapt warmly to whichever broad category was drawn today (skincare, haircare, grooming, intimate/urinary/nipple care, relationships/breakups, or home living) using the prioritized meat from `SOURCE BRIEFS`!
@@ -4451,11 +4459,11 @@ Weave Segments #6 and #7 into ONE warm, local companion arc between **ANANYA** a
     instructions += "\n" + get_rehook_20_prompt_block("PINK_BULLETIN")
     return instructions, live_data, 8
 
-  # OWLS_BOX (24-Hr Nightly — 4 Tired After-Work Friends, Bone -> Meat, NO International Guest)
+  # OWLS_BOX (24-Hr Nightly — 5 Kindergarten Hostel Besties, Bone -> Meat, NO International Guest)
   weather = fetch_live_india_weather()
   owls_guests = get_daily_global_guests(now_ist, "OWLS_BOX")
-  owls_story = get_daily_story_situation(now_ist, "OWLS_BOX")
   owls_bone = ensure_episode_blueprint("OWLS_BOX")
+  owls_story = dict(owls_bone.get("story_situation") or get_daily_story_situation(now_ist, "OWLS_BOX"))
   live_data = {
       "day_and_holiday_context": day_ctx,
       "todays_story_situation": owls_story,
@@ -4485,9 +4493,18 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
   5. **Segment #5 (`WELLNESS` — 2 beats):** Late-Night Curiosity, History, Science, Pop-Culture or Work/Life Debate (`LATE_CURIOSITY_2`) — no forced Comeback category!
   6. **Segment #6 (`REMEDY` / `ASTROLOGY` — 2 beats):** Gender-Neutral Bedtime Remedy & Wind-Down (`REMEDY` — practical body/sleep reset for anyone awake) + Tomorrow's 12-Rashi Sneak Peek across all 12 signs.
 - **DAY & HOLIDAY AWARENESS:** Obey `day_and_holiday_context`! On weekdays, lean into tired after-work unwinding (*"Survived the commute?"*, *"My eyes are burning from screens"*). On Saturday/Sunday, match weekend energy.
-- **STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous post-work hangout inside `todays_story_situation`, with Segment **6** as the wind-down before calling it a night.
+- **TRUE BONE -> MEAT HOSTEL STORY SPINE RULE (MANDATORY — NEVER WRITE 6 DISCONNECTED SEGMENTS!):**
+  - **THE BONE (Skeleton) = `[todays_story_situation]` + `[todays_bone_blueprint.bone_categories]`.**
+  - **THE MEAT (Flesh) = Real scraped `/10` cinema/anime/OTT verdicts, sports turns, late-night hostel recipes, live Kolkata weather, tech/curiosity facts, and bedtime care from `SOURCE BRIEFS`** attached directly onto that skeleton so the entire episode unfolds as **ONE living, unforgettable late-night hostel story** among kindergarten besties (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`):
+    * **Setup (~1-Min Intro Turn 0 + Segment #1 Beat 1 Turn 1):** Drop listeners immediately into **`todays_story_situation`** (e.g., *Hostel Power-Cut Rooftop Breeze Adda*, *Nearby Marriage-Hall Band Keeping Hostel Up*, *Early-Morning Airport Cab Hostel Wait-Out*, *Month-End Broke Hostel Home-Theater Night*) before firing Segment #1's real `/10` entertainment meat.
+    * **Running Callbacks (Segments #2 through #5):** Deliver 100% concrete Step 1 meat for each drawn `bone_categories` slot AND weave a crisp 1-line natural hostel callback to **`todays_story_situation`** on entry or handoff so the whole room feels alive inside tonight's exact plot.
+    * **Soothing Payoff (Segment #6 + Outro):** Ease tonight's hostel chaos gently into calm sleep remedies, tomorrow's 12-Rashi peek, and warm goodnights.
+- **~1-MINUTE MINI-REEL "HIGHLIGHTS" OPENER (`intro_beat` — 130–160 WORDS, 7 TURNS rotating across `SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, ~55–65 SECONDS, ZERO "SAVE"!):**
+  - Set `intro_beat.screen_headline` to **`"TONIGHT'S LINEUP"`**.
+  - **Turn 0 (`SHREYA`, `sfx_cue: "chime"`):** Drop straight into **`todays_story_situation`** in 1 cozy line + *"Let's check what's in tonight's Owl's Box."*
+  - **Turns 1–6 (1 crisp 16–20 word teaser per segment #1 through #6):** Weave each segment's exact title/hook verbatim + an unresolved curiosity sting tied naturally to tonight's hostel plot and tag a literal `sfx_cue` (`sparkle`, `cheer`, `cooking`, `wind`, `chime`, `crickets`).
+  - Put **1 crisp 4–6 word tagline** in `intro_beat.card_takeaways` (e.g. `["Tonight's hostel adda in 60 seconds"]`).
 - Keep full comforting, relaxing runtime: populate `dialogue_turns` with **4 to 6 soothing hostel-room turns (10–16 words each)** rotating naturally across **`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, and `PUJA`** (`voice_accent: "INDIA"` ONLY — ZERO international guests!) AND **2 to 3 crisp `card_takeaways`** (5–8 words each) on every beat!
-- **HOSTEL-ROOM STORY-BUILDER RULE:** Segments **1–5** flow as ONE continuous, comforting late-night hostel-room unwind inside `todays_story_situation` among kindergarten besties, with Segment **6** softly easing everyone into sleep.
 
 1. **Segment #1 — Language Cinema, Anime/LitRPG & Genre/Language OTT with `/10` Ratings (`region: "OTT"`, `category: "CINEMA, OTT & ANIME"`, `source_article_id: "SPECIAL_OWLS_OTT"` | 3 beats, ~240–275 words):**
    - **CRITICAL EXACT-TITLE MANDATE:** On ALL 3 beats, put the **EXACT REAL MOVIE / ANIME / LITRPG / SERIES TITLE** in `screen_headline`, speak the title + platform aloud in Turn 1, and put `TITLE: <Exact Name>` in `visual_stats`. Zero overlap with Pink Bulletin!
@@ -4507,9 +4524,9 @@ ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR 
    - **Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `visual_stats: []`):** Live weather check strictly from `live_kolkata_and_india_weather` — **MUST explicitly speak ALL 4 Kolkata zones (Alipore, Dum Dum, Salt Lake, and Behala)** with exact night min °C and tomorrow's max °C (grouping matching zones cleanly), plus 2–3 standout Bengal/hill/metro contrasts (e.g. Darjeeling, Shantiniketan, Delhi/Mumbai) and a quick tomorrow commute cue.
    - **Beat 2 (`STAT_CALLOUT`, `PLAYFUL_TEASING`, `bgm_mood: "CULINARY_LIFESTYLE"`):** Build directly around **`todays_bone_blueprint.bone_categories.WELLNESS`** using concrete specifics from `SOURCE BRIEFS` (exact app settings, money rules, science facts, or pop-culture titles). Fill 4 `visual_stats` rows.
 
-5. **Segment #5 — Late-Night Curiosity & After-Work Banter (`region: "WELLNESS"`, `category: "MIDNIGHT ADDA"`, `source_article_id: "SPECIAL_OWLS_CURIOSITY"` | 2 beats, ~180–205 words):**
-   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.LATE_CURIOSITY_2`:** Keep the four tired friends bantering naturally over today's drawn topic from `SOURCE BRIEFS` (history, cosmos/science, books/podcasts, work/study focus, or Kolkata lore—naming real people/titles/places!).
-   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`): Set up the intriguing hook/debate; Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): Trade quick takes across all 4 friends + bridge into bedtime wind-down.
+5. **Segment #5 — Late-Night Curiosity & Hostel Banter (`region: "WELLNESS"`, `category: "MIDNIGHT ADDA"`, `source_article_id: "SPECIAL_OWLS_CURIOSITY"` | 2 beats, ~180–205 words):**
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.LATE_CURIOSITY_2`:** Keep the five kindergarten hostel roommates bantering naturally inside **`todays_story_situation`** over today's drawn topic from `SOURCE BRIEFS` (history, cosmos/science, books/podcasts, work/study focus, or Kolkata lore—naming real people/titles/places!).
+   - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`): Set up the intriguing hook/debate with a quick callback to tonight's hostel plot; Beat 2 (`IMPACT_CARD`, `PLAYFUL_TEASING`, `bgm_mood: "TRIUMPH_SPORTS"`): Trade quick takes across the roommates + bridge into bedtime wind-down.
 
 6. **Segment #6 — Gender-Neutral Bedtime Remedy & Tomorrow's 12-Rashi (`region: "REMEDY"`, `category: "NIGHT WIND-DOWN"`, `source_article_id: "SPECIAL_OWLS_REMEDY"` | 2 beats, ~205–235 words):**
    - Beat 1 (`HOOK_CARD`, `COZY_INTIMATE`, `bgm_mood: "AMBIENT_NIGHT"`, `hero_stat: "NIGHT RESET"`, **85–100 words**): Build around **`todays_bone_blueprint.bone_categories.REMEDY`** (gender-neutral physical/sleep relief for anyone awake—friends + optional `DIDI` with `ELDER_INDIA` sharing practical step-by-step home comfort + calm doctor note when appropriate).
@@ -4578,7 +4595,7 @@ You are the Master Showrunner planning the ENTIRE **{show_name}** ({edition_slot
   - **Sleek, single-angle update or quick hack** -> **`1` or `2` slides (`50–85w`)**. Do NOT stretch thin items with commentary!
   - **Standard multi-perspective story (Side A vs Side B + history + takeaway)** -> **`3` slides (`95–135w`)**.
   - **Heavy multi-thread / bundled `related_news_count >= 1` / multi-step recipe / 3-title Cinema-Anime-OTT debate** -> **`4` or `{max_sl}` slides (`145–215w`)** so rich facts breathe cleanly without cutting info or cramming cards.
-- **COMPACT INTRO (`intro_target_words`):** Keep between **70 and 105 words** (7–11 word curiosity spark per card, zero spoilers).
+- **~1-MINUTE INTRO (`intro_target_words`):** Keep between **130 and 160 words** (~14–18 words per teaser card, ~55–65 seconds total, zero spoilers).
 - **SMART TRANSITIONS:** Pick `VISUAL_SFX_SNAP` (clean punchy stop, zero verbal bridge) for unrelated topics, `BATON_CUT` (3–5 word contrast cut) for contrasting news pairs, or `ROOM_CALLBACK` (1-line cozy link) for Pink/Owl's Box.
 
 SEGMENTS_INVENTORY ({n_plan} segments):
@@ -4621,7 +4638,7 @@ SEGMENTS_INVENTORY ({n_plan} segments):
     if idx in min_slides_floor and plan_map[idx]["planned_slides"] < min_slides_floor[idx]:
       plan_map[idx]["planned_slides"] = min_slides_floor[idx]
       plan_map[idx]["target_words"] = max(plan_map[idx]["target_words"], min_slides_floor[idx] * 48)
-  tot_w_est = sum(v["target_words"] for v in plan_map.values()) + int(plan_res.get("intro_target_words", 85)) + (260 if show_mode == "NEWS" else 45)
+  tot_w_est = sum(v["target_words"] for v in plan_map.values()) + int(plan_res.get("intro_target_words", 145)) + (260 if show_mode == "NEWS" else 45)
   print(
       f"[Master Show Plan] Target ~{plan_res.get('planned_total_minutes', round(tot_w_est / 150.0, 1))} min "
       f"(~{tot_w_est}w) | Slides: " + ", ".join(f"#{k}:{v['planned_slides']}sl/{v['target_words']}w" for k, v in sorted(plan_map.items())),
@@ -4697,10 +4714,13 @@ def generate_broadcast_package(edition_override: str = ""):
 
   if show_mode == "PINK_F2F":
     pink_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
+    pink_bone_sit = live_grounding_data.get("todays_story_situation") or {}
     call1_role_header = f"""
 You are the Chief Showrunner for **{show_name}** (Comforting, Intimate 2-Sister Safe Space for Girls — ZERO News Bulletin Tone!).
-**SKELETON FIRST -> 1-TO-1 MEAT SECOND:** Today's 8 Bone Skeleton slots are LOCKED:
-{json.dumps(pink_bone_cats, ensure_ascii=False)}
+**BONE (STORY SITUATION + 8 SEGMENT SLOTS) FIRST -> 1-TO-1 MEAT SECOND:**
+- **LOCKED STORY SITUATION (BONE PART 1 — EPISODE SPINE):** {json.dumps(pink_bone_sit, ensure_ascii=False)}
+- **LOCKED 8 SEGMENT CATEGORIES (BONE PART 2):** {json.dumps(pink_bone_cats, ensure_ascii=False)}
+For EVERY selected brief, pick real scraped meat matching its exact drawn category AND note in `untold_backstory_and_debate` how Nandini & Sohini can tie that real tip/review naturally into today's locked story situation!
 Select **EXACTLY 8 COMPLETELY DISTINCT, NON-OVERLAPPING Source Briefs** (rank 1 to 8 — NEVER assign the same recipe, person, or topic to two slots!):
 - Rank #1 (`BEAUTY_WEATHER` -> LOCKED TODAY TO: **{pink_bone_cats.get('BEAUTY_WEATHER', 'Self-Care & Life')}**): Match THIS exact drawn category strictly (whether beauty/intimate care, relationships/family, life stage, pet parenting from a woman's perspective, or home living — use vetted clinical sources if intimate/medical!).
 - Rank #2 (`FASHION` -> LOCKED TODAY TO: **{pink_bone_cats.get('FASHION', 'Fashion & Styling')}**): Match THIS exact drawn category strictly (favoring Bengali home / Kolkata bazaar accessibility).
@@ -4714,10 +4734,13 @@ Select **EXACTLY 8 COMPLETELY DISTINCT, NON-OVERLAPPING Source Briefs** (rank 1 
 """
   elif show_mode == "OWLS_ADDA":
     owls_bone_cats = (live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {}
+    owls_bone_sit = live_grounding_data.get("todays_story_situation") or {}
     call1_role_header = f"""
 You are the Chief Showrunner for **{show_name}** (Comforting, Relaxing Shared Hostel-Room Unwind of 4-5 Kindergarten Best Friends — ZERO Hard News!).
-**SKELETON FIRST -> 1-TO-1 MEAT SECOND:** Today's 6 Bone Skeleton slots are LOCKED:
-{json.dumps(owls_bone_cats, ensure_ascii=False)}
+**BONE (HOSTEL STORY SITUATION + 6 SEGMENT SLOTS) FIRST -> 1-TO-1 MEAT SECOND:**
+- **LOCKED HOSTEL STORY SITUATION (BONE PART 1 — EPISODE SPINE):** {json.dumps(owls_bone_sit, ensure_ascii=False)}
+- **LOCKED 6 SEGMENT CATEGORIES (BONE PART 2):** {json.dumps(owls_bone_cats, ensure_ascii=False)}
+For EVERY selected brief, pick real scraped meat matching its exact drawn category AND note in `untold_backstory_and_debate` how the 5 kindergarten hostel roommates can weave that real rating/match/dish/curiosity organically into tonight's locked hostel situation!
 Select **EXACTLY 6 COMPLETELY DISTINCT, NON-OVERLAPPING Source Briefs** (rank 1 to 6):
 - Rank #1 (`OTT` -> LOCKED TODAY TO: Cinema=**{owls_bone_cats.get('CINEMA', 'Cinema')}** | Anime/LitRPG=**{owls_bone_cats.get('ANIME', 'Anime')}** | OTT=**{owls_bone_cats.get('OTT', 'OTT')}**): EXACT NAMED real title(s) & platforms matching today's drawn lanes (NEVER generic roundups or corporate tech news!).
 - Rank #2 (`SPORTS_OTT` -> LOCKED TODAY TO: **{owls_bone_cats.get('SPORTS_OTT', 'Sports Adda')}**): Match THIS exact drawn sports category/lens strictly.
@@ -5238,8 +5261,8 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - `full_articles_dossier` below contains full deep-dived reports labeled by `angle`: **`MAIN_NEWS`** plus every **`RELATED_NEWS_*`** item found for this story (summarized in `total_news_map`).
   - Read the **ENTIRE** combined dossier first, extract key facts from BOTH the main news and all related news into `studied_research_brief`, and then **decide on your own** which single sharpest angle/hook makes the strongest Slide 1 opener and which concrete details from the main + related news (e.g., both US & UK deals plus exact farmer gains, or both Mohun Bagan & East Bengal match results and standings) belong across your 3 slides!
   - Fit the full story cleanly inside the exact Master-Planned budget (**{planned_slides} slide(s), ~{target_words} words total**) — weave the main news, related news, Side A, Side B, and real citizen impact without padding thin items or starving heavy stories!
-- **REAL TWO-ANCHOR CONVERSATION RULE (PING-PONG FROM SLIDE 1, NEVER PR FLASHCARDS!):**
-  - **TRUE BACK-AND-FORTH LISTENING:** On EVERY slide (starting on Slide 1!), Meera and Ananya MUST directly react, push back, or build on what the other *just said*—NEVER read disconnected bullet points one after another!
+- **REAL TWO-ANCHOR CONVERSATION RULE (SLIDE 1 CO-PRESENTED TOGETHER -> ANALYTICAL BACK-AND-FORTH ON SLIDES 2+):**
+  - **TRUE TEAM FLOW & LISTENING:** On Slide 1, Ananya and Meera co-present the breaking hook smoothly **together as one aligned anchor team** (complementary handoff — NOT solo monologue and NOT adversarial ping-pong pushback). Starting on Slide 2+, Meera and Ananya react, push back, and deduce directly off what the other *just said*—NEVER read disconnected bullet points one after another!
   - **SPARING, OPTIONAL PIVOTS (MAX 1 PER STORY — ZERO STAMPING!):** You may use **at most 1** of `{json.dumps(story_pivots, ensure_ascii=False)}` ONLY if it fits the sentence seamlessly; start all other turns cleanly with direct conversational speech. NEVER start turns with `"Wait..."` or `"Hold on..."`!
   - **TRANSITION DISCIPLINE (`{trans_style}`):** Obey `{next_story_topic}` strictly on the final slide (NEVER invent false links, NEVER end mid-sentence, and NEVER say `"tomorrow's"` when referring to today's morning rates!).
 {SCROLL_STOP_TITLE_RULE}
@@ -5266,9 +5289,9 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   {save_after_story1_rule}
   {major_update_rule}
   - **EARN EVERY SLIDE (ANTI-STRETCH & ANTI-STARVATION LAW):** Emit **{planned_slides} slide(s)** (adjust by ±1 ONLY if verified facts strictly demand it; hard bounds `1` to `5`). Every additional slide MUST introduce **at least 2 new verified facts, numbers, quotes, or bundled `RELATED_NEWS` angles**—ZERO empty commentary slides!
-  - **COMPACT CONVERSATIONAL PING-PONG FROM SLIDE 1 (`ANANYA` + `MEERA`, 2–3 turns / ~30–44 words per slide):**
-    - **Slide 1 (`HOOK_CARD`):** `ANANYA` drops the lived human hook + core verified facts; `MEERA` cuts straight in on the final turn of Slide 1 with a sharp 6–12 word challenge, catch, or question so real conversation starts immediately!
-    - **Middle Slides (`STAT_CALLOUT`, if 2+ slides):** Unpack Side A vs. Side B, `historical_precedent_and_pattern`, and any bundled `RELATED_NEWS` cleanly across separate slides so no card ever overflows.
+  - **SLIDE 1 TOGETHER -> SLIDES 2+ ANALYTICAL INTERPLAY (`ANANYA` + `MEERA`, 2–3 turns / ~30–44 words per slide):**
+  - **Slide 1 (`HOOK_CARD` — CO-PRESENTED TOGETHER):** `ANANYA` and `MEERA` deliver the opening facts **together in unified anchor rhythm** (2–3 smooth complementary turns: `ANANYA` opens the lived human hook and breaking event, `MEERA` seamlessly completes the verified scale, location, or immediate stakes — zero solo monologue and zero adversarial pushback on Slide 1!).
+    - **Middle Slides (`STAT_CALLOUT`, if 2+ slides):** Switch into sharp analytical back-and-forth unpacking Side A vs. Side B, `historical_precedent_and_pattern`, and any bundled `RELATED_NEWS` cleanly across separate slides so no card ever overflows.
     - **Final Slide (`IMPACT_CARD`):** Land ONE concrete citizen/wallet/safety takeaway (plus real Indian helpline if relevant). Transition mode (`{trans_style}`): **{next_story_topic}**. {end_payoff_reminder}
   - **BAN EMPTY AGREEMENT TURNS:** NEVER waste a turn just saying *"Exactly."*, *"True."*, or *"It really does."* Every turn must add a new fact, flip to Side B, or deliver practical impact.
   - **TONE & BGM LOCK ON DISASTERS/DEATHS:** If this story involves deaths, casualties, fires, blasts, or tragedies, NEVER set `emotion` to `PROUD_TRIUMPHANT` or `PLAYFUL_TEASING` and NEVER set `bgm_mood` to `TRIUMPH_SPORTS` — use `EMPATHETIC_SOFT` or `TENSE_URGENT` with `DARK_INVESTIGATIVE` or `BREAKING_TENSION`!
@@ -5530,16 +5553,16 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl})
 {EDITORIAL_CALIBRATION_RULE}
 {METRIC_DELTA_AND_DUAL_LENS_RULE}
 
-### 2. 1:30 STANDALONE "HEADLINES" MINI-REEL (`intro_beat` — 205–240 WORDS, {target_news_cnt + 2} TURNS, ~85–95 SECONDS!):
-- Think of `intro_beat` as a **self-contained 90-second viral reel inside the reel** that drives cold scrollers straight into Story #1!
+### 2. ~1-MINUTE STANDALONE "HEADLINES" MINI-REEL (`intro_beat` — 130–160 WORDS, {target_news_cnt + 2} TURNS, ~55–65 SECONDS!):
+- Think of `intro_beat` as a **self-contained 60-second viral reel inside the reel** that drives cold scrollers straight into Story #1!
 - Set `lead_boom_catchphrase` to **2 to 4 ALL-CAPS WORDS** about Story #1.
 - Set `intro_beat.screen_headline` to **`"HEADLINES"`**.
 - Set `bulletin_title` to 4–6 clean words naming top 2 stories (ZERO redundant prefix like `MORNING RISER:` or `EVENING EDITION:`).
-- Put **1 crisp 4–6 word sub-line** in `intro_beat.card_takeaways` (e.g. `["90-second headlines before deep dives"]`).
+- Put **1 crisp 4–6 word sub-line** in `intro_beat.card_takeaways` (e.g. `["60-second headlines before deep dives"]`).
 - **EXACT TURN-BY-TURN MINI-REEL STRUCTURE (ALTERNATING `ANANYA` & `MEERA`, EVERY TURN HAS A BOLD LITERAL `sfx_cue`):**
   - **Turn 0 (`ANANYA`):** {turn0_rule}
-  - **Turns 1 to {target_news_cnt} (ONE punchy 2-part 22–28 word headline flash per story from `DEEP NEWS HOOKS`, alternating `MEERA` & `ANANYA`):** Part 1 hits hard with that story's exact `headline` blade (strip `:P` from speech); Part 2 twists the knife with ONE unresolved curiosity sting (never spoiling the full answer!). Tag EACH turn with its bold literal `sfx_cue` (`explosion`, `gunshot`, `heartbeat`, `loot`, `steam_engine`, `screech`, `slam`, `wardrum`, `cheer`, `disappointed`, `coin` — NEVER repeat the same `sfx_cue` back-to-back, NEVER tag metaphors!).
-  - **Final Utility Turn (`MEERA` or `ANANYA`, `sfx_cue: "coin"` or `"cooking"` — 20–26 words):** Tease today's exact utility payoff (`{"12-Rashi traps, Kolkata's exact Alipore chill, wedding gold rates, and Dalal Street's top call" if edition_slot == "MORNING" else "Dalal Street's top call, Kolkata wedding gold, tonight's chill, and tonight's 20-minute dinner"}`) and hand straight into Story #1 (`"Stay locked in—Story one breaks right now."`). ZERO "Save" ask here!
+  - **Turns 1 to {target_news_cnt} (ONE crisp 14–18 word headline flash per story from `DEEP NEWS HOOKS`, alternating `MEERA` & `ANANYA`):** Part 1 hits hard with that story's exact `headline` blade (strip `:P` from speech); Part 2 lands ONE unresolved curiosity sting (never spoiling the full answer!). Tag EACH turn with its bold literal `sfx_cue` (`explosion`, `gunshot`, `heartbeat`, `loot`, `steam_engine`, `screech`, `slam`, `wardrum`, `cheer`, `disappointed`, `coin` — NEVER repeat the same `sfx_cue` back-to-back, NEVER tag metaphors!).
+  - **Final Utility Turn (`MEERA` or `ANANYA`, `sfx_cue: "coin"` or `"cooking"` — 14–18 words):** Tease today's exact utility payoff (`{"12-Rashi traps, Kolkata's exact Alipore chill, wedding gold rates, and Dalal Street's top call" if edition_slot == "MORNING" else "Dalal Street's top call, Kolkata wedding gold, tonight's chill, and tonight's 20-minute dinner"}`) and hand straight into Story #1 (`"Stay locked in—Story one breaks right now."`). ZERO "Save" ask here!
 
 ### 3. UTILITY SEGMENTS (2 SEGMENTS AFTER THE TOP {target_news_cnt} NEWS — CONVERSATIONAL BETWEEN `ANANYA` & `MEERA`, `voice_accent: "INDIA"`):
 {special_instructions}
@@ -5870,10 +5893,14 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
     # --- CALL 2A (PART 1): SEGMENTS 1..split_n ONLY ---
     p1_plan = {k: v for k, v in master_plan.items() if 1 <= k <= split_n}
     half1_min_w = max(320, int(sum(v["target_words"] for v in p1_plan.values()) * 0.72))
+    locked_story_sit = live_grounding_data.get("todays_story_situation") or {}
     p1_ex_block = "\n### PART 1 EXAMPLES (FRAMING ONLY):\n" + "\n\n".join(p for p in ex_part1 if p) + "\n"
     call2_part1_prompt = f"""
 You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
 Write **ONLY Part 1 — Segments #1 through #{split_n}** (`story_rank: 1` to `{split_n}`) inside `segments` (do NOT write intro, outro, or Segments #{split_n + 1}–#{expected_segments} yet!).
+### LOCKED STORY SITUATION — BONE PART 1 (MANDATORY NARRATIVE SPINE FOR PART 1):
+{json.dumps(locked_story_sit, ensure_ascii=False)}
+- Open Segment #1 Beat 1 Turn 1 **directly inside this exact situation** (establish the room conflict/event first, then attach Segment #1's real scraped meat onto it), and thread a brief natural 1-line callback to this same situation across Segments #2 through #{split_n}!
 ### MASTER_SHOW_PLAN FOR PART 1 (FOLLOW EACH SEGMENT'S SLIDE COUNT & WORD BUDGET):
 {json.dumps(p1_plan, ensure_ascii=False)}
 
@@ -5920,6 +5947,9 @@ LIVE GROUNDING DATA:
 You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display} | {edition_id}).
 Continue seamlessly from Part 1 (already scripted below) and write **ONLY Part 2 — Segments #{split_n + 1} through #{expected_segments}** (`story_rank: {split_n + 1}` to `{expected_segments}`) + **`outro_beat`** + packaging fields (`bulletin_title`, `lead_boom_catchphrase`, `lead_teaser_summary`, `your_voice_debate_cta`, `social_caption`).
 Do NOT repeat Segments 1–{split_n} and do NOT include `"Follow The AI Newsroom"` or `"Save this reel"` in Part 2 (already placed in Segment #1)!
+### LOCKED STORY SITUATION — BONE PART 1 (KEEP THE SAME STORY ALIVE & RESOLVE IT IN PART 2!):
+{json.dumps(locked_story_sit, ensure_ascii=False)}
+- Continue the exact same ongoing afternoon/night situation from Part 1 with brief natural callbacks across Segments #{split_n + 1}–#{expected_segments}, and land its warm emotional resolution/payoff before signing off in `outro_beat`!
 ### MASTER_SHOW_PLAN FOR PART 2 (FOLLOW EACH SEGMENT'S SLIDE COUNT & WORD BUDGET):
 {json.dumps(p2_plan, ensure_ascii=False)}
 
@@ -6047,31 +6077,42 @@ LIVE GROUNDING DATA:
 
   package_data["top_stories"] = ordered_segments
 
-  # Dedicated Call 2C: ZERO-DELAY 0:00.0 Headlines/Highlights Mini-Reel (Turn 0 = Segment #1 immediately; eased 50-65s for Pink/Owls!)
+  # Dedicated Call 2C: ZERO-DELAY 0:00.0 ~1-Minute (~55-65s) Headlines/Highlights Mini-Reel
   def _build_dedicated_headlines_mini_reel():
     n_segs = len(ordered_segments)
     expected_turns = n_segs + 1  # Turns 0..N-1 = Segments 1..N (instant 0:00.0 hook!), Turn N = crisp launch into post-headlines bumper
     is_casual_show = edition_slot in ("PINK_BULLETIN", "OWLS_BOX")
     if edition_slot == "PINK_BULLETIN":
       cast_lbl = "alternating NANDINI and SOHINI (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "CULINARY_LIFESTYLE", "TODAY'S PICKS", "30–40 second Highlights Spark"
-      min_w, max_w = 65, 98
-      per_seg_min, per_seg_max = 7, 11
+      bgm_default, hl_default, hl_tok, dur_lbl = "CULINARY_LIFESTYLE", "TODAY'S PICKS", "PICKS", "60-second Highlights Mini-Reel"
+      min_w, max_w = 130, 160
+      per_seg_min, per_seg_max = 15, 19
     elif edition_slot == "OWLS_BOX":
       cast_lbl = "rotating hostel roommates SHREYA, KOEL, MOHUA, RIYA, and PUJA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "28–38 second Highlights Spark"
-      min_w, max_w = 55, 88
-      per_seg_min, per_seg_max = 7, 12
+      bgm_default, hl_default, hl_tok, dur_lbl = "AMBIENT_NIGHT", "TONIGHT'S LINEUP", "LINEUP", "60-second Highlights Mini-Reel"
+      min_w, max_w = 130, 160
+      per_seg_min, per_seg_max = 19, 24
     elif edition_slot == "EVENING":
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "EVENING HEADLINES", "30–40 second Headlines Spark"
-      min_w, max_w = 62, 95
-      per_seg_min, per_seg_max = 7, 12
+      bgm_default, hl_default, hl_tok, dur_lbl = "BREAKING_TENSION", "EVENING HEADLINES", "HEADLINES", "60-second Headlines Mini-Reel"
+      min_w, max_w = 130, 160
+      per_seg_min, per_seg_max = 16, 21
     else:
       cast_lbl = "alternating ANANYA and MEERA (voice_accent='INDIA' ONLY)"
-      bgm_default, hl_default, dur_lbl = "BREAKING_TENSION", "TODAY'S HEADLINES", "35–45 second Headlines Spark"
-      min_w, max_w = 78, 118
-      per_seg_min, per_seg_max = 7, 11
+      bgm_default, hl_default, hl_tok, dur_lbl = "BREAKING_TENSION", "TODAY'S HEADLINES", "HEADLINES", "60-second Headlines Mini-Reel"
+      min_w, max_w = 130, 160
+      per_seg_min, per_seg_max = 12, 15
+
+    story_sit_intro_block = ""
+    if is_casual_show:
+      sit_intro = live_grounding_data.get("todays_story_situation") or {}
+      if sit_intro.get("title"):
+        story_sit_intro_block = (
+            f"\n### LOCKED STORY SITUATION (WEAVE INTO TURN 0 & TEASERS — ZERO GREETINGS!):\n"
+            f"- **{sit_intro['title']}:** {sit_intro.get('setup', '')}\n"
+            f"- Open Turn 0 (`0:00.0`) straight inside this situation as you hook Segment #1 (never say 'Welcome to' or 'Let's check'), "
+            f"and let the remaining turns feel like solving/surviving this exact afternoon or night!\n"
+        )
 
     seg_briefs = []
     for s_i, st in enumerate(ordered_segments, start=1):
@@ -6088,17 +6129,17 @@ LIVE GROUNDING DATA:
     intro_prompt = f"""
 You are producing the **ZERO-DELAY {dur_lbl}** (`VisualBeat`) for **{show_name}** ({edition_slot} | {edition_date_display}).
 **CRITICAL 0:00 RETENTION LAW:** ZERO greetings, ZERO *"Good morning"*, ZERO *"It's been a long day"*, ZERO *"Let's check tonight's headlines"*! Frame 1 (`0:00.0`) lands directly on Card 01 with Segment #1's sharpest hook!
-
+{story_sit_intro_block}
 ### STRICT STRUCTURAL & LENGTH CONTRACT (NON-NEGOTIABLE):
-- Emit **EXACTLY {expected_turns} turns** inside `dialogue_turns` and **{min_w} to {max_w} total spoken words** across all turns.
+- Emit **EXACTLY {expected_turns} turns** inside `dialogue_turns` and **{min_w} to {max_w} total spoken words** (~55–65 seconds total) across all turns.
 - **CAST:** {cast_lbl}.
 - **Turns 0 to {n_segs - 1} (ONE dedicated turn per segment in EXACT forward order 1..{n_segs} — {per_seg_min} to {per_seg_max} words EACH!):**
   - Turn `k` (`0`-indexed) MUST cover **ONLY** `segment_rank == k + 1` from `FINALIZED SEGMENTS` below so falling Card `0(k+1)` syncs 1:1 with audio (Turn 0 = Segment #1 at `0:00.0`, Turn 1 = Segment #2, ..., Turn {n_segs - 1} = Segment #{n_segs}).
-  - **1-BREATH CURIOSITY SPARK ONLY (NO SPOILERS, ZERO OVERLAP WITH SLIDE 1!):** Fire ONE razor-sharp {per_seg_min}–{per_seg_max} word tension/question line per card—NEVER recite full summaries, exact bid/temp numbers, or answers that Slide 1 is about to reveal!
+  - **SHARP CURIOSITY TEASE ONLY (NO SPOILERS, ZERO OVERLAP WITH SLIDE 1!):** Fire ONE punchy {per_seg_min}–{per_seg_max} word hook + unresolved curiosity sting per card—NEVER recite full summaries, exact bid/temp numbers, or answers that Slide 1 is about to reveal!
   - Tag EVERY turn with a distinct literal `sfx_cue` (`heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement`, `impact`, `whoosh` — NEVER repeat consecutive `sfx_cue`s, NEVER tag metaphors, NEVER tag `steam_engine` unless it's a train/metro story!).
 - **Turn {n_segs} (8–12 words, `sfx_cue: "whoosh"`):** Crisp launch straight into the post-headlines bumper (*"Full breakdown starts right now."*). ZERO "Save" ask here!
 
-Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["HEADLINES"]`, `card_takeaways: ["{dur_lbl}"]`.
+Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["{hl_tok}"]`, `card_takeaways: ["{dur_lbl}"]`.
 Write clean, grammatically spotless Kolkata Indian English with expressive punctuation (`...`, `—`, `?!`, `?`, `!`).
 
 FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):

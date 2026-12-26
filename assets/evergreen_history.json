@@ -1709,5 +1709,31 @@
       "Korean Dramas & Asian Series",
       "Resume & Interview Prep"
     ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Today moved fast... let's catch the five turns that actually matter."
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Mulo Ghonto Dinner Recipe",
+      "MULO GHONTO",
+      "MULO GHONTO TONIGHT"
+    ]
+  },
+  {
+    "date": "2026-12-26",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Everyone else is asleep... good, the living room is ours."
+    ]
   }
 ]

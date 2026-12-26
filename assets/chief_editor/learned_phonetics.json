@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T08:55:34.592743+00:00",
+  "updated_at": "2026-12-26T15:46:39.487232+00:00",
   "entries": {
     "Perambalur": "Pe-ram-ba-lur",
     "Purulia": "Pu-ru-lia",
@@ -145,6 +145,15 @@
     "Tarakeswar": "Taa-raa-kesh-war",
     "Mulmul": "Mul-mul",
     "Minji": "Min-jee",
-    "Biye": "Bi-ye"
+    "Biye": "Bi-ye",
+    "Vaishnaw": "Vye-sh-naav",
+    "Valankulam": "Va-lun-ku-laam",
+    "Baradine Souleymane Ahmat": "Ba-ra-deen Soo-lay-maan A-maat",
+    "Faridpur": "Fa-reed-poor",
+    "Khanyan": "Khan-yaan",
+    "Mulo Ghonto": "Mu-lo Ghon-to",
+    "Vaishno Devi": "Vye-sh-no Day-vee",
+    "Katra": "Ka-tra",
+    "4Cs": "four C's"
   }
 }

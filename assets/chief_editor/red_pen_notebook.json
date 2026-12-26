@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T08:55:34.590707+00:00",
+  "updated_at": "2026-12-26T15:46:39.484813+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -102,9 +102,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
       "correction_rule": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-21_OWLS_BOX",
-      "last_seen": "2026-12-21_OWLS_BOX",
+      "last_seen": "2026-12-26_EVENING",
       "status": "ACTIVE"
     },
     {
@@ -113,9 +113,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
       "correction_rule": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-21_OWLS_BOX",
-      "last_seen": "2026-12-21_OWLS_BOX",
+      "last_seen": "2026-12-26_EVENING",
       "status": "ACTIVE"
     },
     {
@@ -124,9 +124,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
       "correction_rule": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-21_MORNING",
-      "last_seen": "2026-12-21_MORNING",
+      "last_seen": "2026-12-26_EVENING",
       "status": "ACTIVE"
     },
     {
@@ -322,9 +322,9 @@
       "pillar": "FACTUAL_TRUTH",
       "mistake_seen": "beat_02_2: Number(s) ['50'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
       "correction_rule": "Remove '50' from card_takeaways and keep it only in hero_stat and visual_stats.",
-      "hit_count": 8,
+      "hit_count": 11,
       "first_seen": "2026-12-24_EVENING",
-      "last_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_EVENING",
       "status": "ACTIVE"
     },
     {
@@ -586,9 +586,9 @@
       "pillar": "VOICE_AUDIO_MOOD",
       "mistake_seen": "beat_10_2: 4Cs",
       "correction_rule": "Change '4Cs' to 'four sees' in tts_spoken_line.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-26_MORNING",
-      "last_seen": "2026-12-26_MORNING",
+      "last_seen": "2026-12-26_EVENING",
       "status": "ACTIVE"
     },
     {
