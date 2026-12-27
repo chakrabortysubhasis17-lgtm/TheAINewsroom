@@ -1195,6 +1195,26 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bSumit\b", "Soo-mit"),
       (r"\brevellers?\b", "reh-vel-ers"),
       (r"\browers?\b", "roh-wers"),
+      # Indian food, Kolkata places & 12-Rashi phonetics
+      (r"\bsarson\b", "sar-son"),
+      (r"\bgariahat\b", "go-ri-aa-haat"),
+      (r"\balipore\b", "ah-lee-pore"),
+      (r"\bbehala\b", "beh-haa-laa"),
+      (r"\bajwain\b", "aj-waain"),
+      (r"\bundhiyu\b", "oon-dhee-yoo"),
+      (r"\bbrisha\b", "bree-sho"),
+      (r"\bsingha\b", "shing-ho"),
+      (r"\bkanya\b", "kon-yaa"),
+      (r"\bmakar\b", "mo-ko(r"),
+      # Pop culture & tech names
+      (r"\bDominic\s+McLaughlin\b", "Dom-in-ik Mac-Loch-lin"),
+      (r"\bArabella\b", "Ara-bella"),
+      (r"\bPaapa\s+Essiedu\b", "Paa-paa Es-ee-ed-oo"),
+      (r"\bHedwig\b", "Hed-wig"),
+      (r"\bDiagon\s+Alley\b", "Die-a-gon Alley"),
+      (r"\bindie\s+iOS\b", "in-dee eye-oh-ess"),
+      (r"\bMealumo\b", "Mee-loo-mo"),
+      (r"\bBoox\s+Palma\b", "Books Paal-maa"),
   )
   # Auto-defuse Roman-numeral '-vi' suffix trap on capitalized surnames (prevents Edge-TTS saying 'Nak-6')
   spoken = re.sub(r"\b([A-Z][a-z]{2,})vi\b", r"\1-vee", spoken)
@@ -1510,15 +1530,15 @@ SCRIPT PART {p_idx}/{len(parts)}:
           if isinstance(t_v, dict):
             all_rates.append(int(t_v.get("rate_pct", 0)))
             all_pitches.append(int(t_v.get("pitch_hz", 0)))
-      if len(all_rates) >= 4 and flat_retries[0] < 4:
+      if len(all_rates) >= 4:
         flat_cnt = sum(1 for r_v, p_v in zip(all_rates, all_pitches) if abs(r_v) <= 2 and abs(p_v) <= 1)
         r_spread = max(all_rates) - min(all_rates)
         p_spread = max(all_pitches) - min(all_pitches)
         if (flat_cnt / len(all_rates)) > 0.65 or (r_spread < 5 and p_spread < 4):
           flat_retries[0] += 1
           print(
-              f"[Step 3A | Flat-Acting Guard] Part {p_idx}/{len(parts)} too flat "
-              f"(flat={flat_cnt}/{len(all_rates)}, rate_span={r_spread}%, pitch_span={p_spread}Hz); retrying ({flat_retries[0]}/4)...",
+              f"[Step 3A | Flat-Acting Guard #{flat_retries[0]}] Part {p_idx}/{len(parts)} too flat "
+              f"(flat={flat_cnt}/{len(all_rates)}, rate_span={r_spread}%, pitch_span={p_spread}Hz); retrying...",
               flush=True,
           )
           return False

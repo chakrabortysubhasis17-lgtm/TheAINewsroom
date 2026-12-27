@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T15:46:39.484813+00:00",
+  "updated_at": "2026-12-27T04:21:52.844070+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Save checkpoint strictly verbatim ('Save this reel, we have more.') spoken once at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -8,215 +8,6 @@
     "Preserve clean unmarked living-room walls (zero posters/frames), crisp ₹ rendering, and progressive card reveals."
   ],
   "curated_editorial_lessons": [
-    {
-      "lesson_id": "L006",
-      "scope": "ALL",
-      "pillar": "PR_LEGAL_SAFETY",
-      "mistake_seen": "beat_99_outro printed 'Vote in our daily style poll' on screen and beat_01_2 printed 'Save this reel, we have more for your routine' as a skincare bullet.",
-      "correction_rule": "Keep 'Vote in ... poll' off all cards (Meta engagement bait) and keep 'Save this reel, we have more.' spoken-only, never inside card_takeaways.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L007",
-      "scope": "ALL",
-      "pillar": "OUTRO_SYNC",
-      "mistake_seen": "beat_99_outro asked about 'traditional handloom sarees vs. Indo-western fusion' when today's Fashion segment was about footwear, cushioned juttis, kurtas, and velvet shawls.",
-      "correction_rule": "Verify that beat_99_outro's debate question and A:/B: poll chips directly match a topic actually discussed in today's spoken episode.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L008",
-      "scope": "ALL",
-      "pillar": "PR_ENTITIES",
-      "mistake_seen": "Unused Call 1 dossier entities ('Diljit Dosanjh', 'Bandhan 25 years') leaked into verified_entities and desc.txt even though they were never spoken in the video.",
-      "correction_rule": "Include ONLY people, brands, places, and titles actually spoken in the approved dialogue inside production_handoff_plan.verified_entities.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L009",
-      "scope": "PINK_BULLETIN",
-      "pillar": "VISUAL_READINESS",
-      "mistake_seen": "Segment #4 bedroom knee exercise rendered cricket helmet/bat/stumps; Segment #3 Singapore guest rendered three identical South Asian faces; Segment #2 visual spec described an industrial park scale model instead of festive footwear comfort.",
-      "correction_rule": "In story_visual_specs, match the actual viewer-facing lifestyle scene (e.g., festive juttis/comfort footwear, Singaporean guest ethnicity, bedroom homewear stretch) with clear positive visual grounding.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_PINK_BULLETIN",
-      "last_seen": "2026-12-20_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L010",
-      "scope": "ALL",
-      "pillar": "FACTUAL_TRUTH",
-      "mistake_seen": "beat_01_1: his chartered flight to Delhi just turned back to Kolkata",
-      "correction_rule": "Ensure the phrasing clearly states it was an en-route turnback to avoid ambiguity about the flight's original intent.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_EVENING",
-      "last_seen": "2026-12-20_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L011",
-      "scope": "ALL",
-      "pillar": "SHOW_IDENTITY",
-      "mistake_seen": "beat_01_3: Save this reel, we have more—major Bangladesh clashes erupting now.",
-      "correction_rule": "Move the 'Save this reel' line to the very end of beat_01_3 and ensure it is spoken exactly as 'Save this reel, we have more.' without the trailing story tease.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_EVENING",
-      "last_seen": "2026-12-20_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L012",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Always verify exact en-route flight turnback trajectories to prevent ambiguous destination phrasing.",
-      "correction_rule": "Always verify exact en-route flight turnback trajectories to prevent ambiguous destination phrasing.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_EVENING",
-      "last_seen": "2026-12-20_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L013",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Keep Save checkpoints strictly at the end of the final beat of Story 1 without trailing story teases.",
-      "correction_rule": "Keep Save checkpoints strictly at the end of the final beat of Story 1 without trailing story teases.",
-      "hit_count": 1,
-      "first_seen": "2026-12-20_EVENING",
-      "last_seen": "2026-12-20_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L014",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
-      "correction_rule": "Always verify that all twelve Rashi signs are spoken clearly without skipping regional names.",
-      "hit_count": 2,
-      "first_seen": "2026-12-21_OWLS_BOX",
-      "last_seen": "2026-12-26_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L015",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
-      "correction_rule": "Keep colloquial transitions natural in friendly multi-speaker addas without over-correcting human warmth.",
-      "hit_count": 2,
-      "first_seen": "2026-12-21_OWLS_BOX",
-      "last_seen": "2026-12-26_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L016",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
-      "correction_rule": "Always cross-reference intro headline teases with top stories to guarantee 1:1 editorial alignment.",
-      "hit_count": 2,
-      "first_seen": "2026-12-21_MORNING",
-      "last_seen": "2026-12-26_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L017",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Maintain strict adherence to regional meteorological zone data for Kolkata weather reporting.",
-      "correction_rule": "Maintain strict adherence to regional meteorological zone data for Kolkata weather reporting.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_MORNING",
-      "last_seen": "2026-12-21_MORNING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L018",
-      "scope": "ALL",
-      "pillar": "TITLE_CARD_CRAFT",
-      "mistake_seen": "beat_07_1: Number(s) ['10'] repeated 3 times across hero_stat, card_takeaways & visual_stats",
-      "correction_rule": "Remove the rating from the card_takeaways and keep it only in the visual_stats.",
-      "hit_count": 6,
-      "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-22_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L019",
-      "scope": "ALL",
-      "pillar": "SHOW_IDENTITY",
-      "mistake_seen": "beat_99_outro: vote in our poll",
-      "correction_rule": "Replace 'Vote in our poll' with 'Cast your vote for the best style'.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-21_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L020",
-      "scope": "ALL",
-      "pillar": "PR_LEGAL_SAFETY",
-      "mistake_seen": "beat_99_outro: Cast your vote for the best style",
-      "correction_rule": "Change card_takeaways[0] in beat_99_outro from 'Cast your vote for the best style' to 'Choose between classic handloom and fusion style'.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-21_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L021",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Maintain strict adherence to the new poll card guidelines by keeping engagement calls strictly choice-based without forbidden Meta phrasing.",
-      "correction_rule": "Maintain strict adherence to the new poll card guidelines by keeping engagement calls strictly choice-based without forbidden Meta phrasing.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-21_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L022",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
-      "correction_rule": "Always maintain strict alignment between introductory teaser highlights and individual segment beats.",
-      "hit_count": 2,
-      "first_seen": "2026-12-21_PINK_BULLETIN",
-      "last_seen": "2026-12-25_PINK_BULLETIN",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L023",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Maintain strict alignment between intro tease counts and top story segments.",
-      "correction_rule": "Maintain strict alignment between intro tease counts and top story segments.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_EVENING",
-      "last_seen": "2026-12-21_EVENING",
-      "status": "ACTIVE"
-    },
-    {
-      "lesson_id": "L024",
-      "scope": "ALL",
-      "pillar": "KOLKATA_VOICE",
-      "mistake_seen": "Verify all regional meteorological data points before broadcast.",
-      "correction_rule": "Verify all regional meteorological data points before broadcast.",
-      "hit_count": 1,
-      "first_seen": "2026-12-21_EVENING",
-      "last_seen": "2026-12-21_EVENING",
-      "status": "ACTIVE"
-    },
     {
       "lesson_id": "L025",
       "scope": "ALL",
@@ -289,9 +80,9 @@
       "pillar": "TITLE_CARD_CRAFT",
       "mistake_seen": "beat_07_2: visual_stats has 3 tiles",
       "correction_rule": "Add a 4th visual stat tile (e.g. 'GENRE: FANTASY SLICE-OF-LIFE') to beat_07_2 visual_stats so it totals exactly 4 tiles.",
-      "hit_count": 2,
+      "hit_count": 3,
       "first_seen": "2026-12-22_PINK_BULLETIN",
-      "last_seen": "2026-12-22_PINK_BULLETIN",
+      "last_seen": "2026-12-26_OWLS_BOX",
       "status": "ACTIVE"
     },
     {
@@ -586,9 +377,9 @@
       "pillar": "VOICE_AUDIO_MOOD",
       "mistake_seen": "beat_10_2: 4Cs",
       "correction_rule": "Change '4Cs' to 'four sees' in tts_spoken_line.",
-      "hit_count": 2,
+      "hit_count": 3,
       "first_seen": "2026-12-26_MORNING",
-      "last_seen": "2026-12-26_EVENING",
+      "last_seen": "2026-12-27_MORNING",
       "status": "ACTIVE"
     },
     {
@@ -666,6 +457,215 @@
       "hit_count": 1,
       "first_seen": "2026-12-26_PINK_BULLETIN",
       "last_seen": "2026-12-26_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L066",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_01_1: hero_stat: '9.2/10 RATING', card_takeaways: ['...9.2 out of 10 rating'], visual_stats: ['VERDICT: 9.2/10 Score']",
+      "correction_rule": "Change card_takeaways to remove the duplicate '9.2 out of 10' mention and focus on forensic proof.",
+      "hit_count": 3,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L067",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_04_1: On-screen weather grid shows 4 Kolkata zones, but speech omits: ['alipore', 'dum dum', 'salt lake', 'behala'].",
+      "correction_rule": "Update beat_04_1 dialogue to explicitly name Alipore, Dum Dum, Salt Lake, and Behala along with their respective temperatures.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L068",
+      "scope": "ALL",
+      "pillar": "TITLE_CARD_CRAFT",
+      "mistake_seen": "beat_05_1: hero_stat: 'FOUR 10/10 SCORES', visual_stats: ['TOP RATING: 12 out of 10']",
+      "correction_rule": "Streamline visual stats and hero stats so scores do not redundantly echo.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L069",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_06_1: REMEDY beat lacks concrete step-by-step home preparation/method.",
+      "correction_rule": "Add precise recipe steps for the bedtime remedy in beat_06_1.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L070",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_06_2: Missing zodiac sign(s): Mesh, Brisha, Mithun, Karkat, Singha, Kanya, Tula, Vrishchik, Dhanu, Makar, Kumbha, Meen.",
+      "correction_rule": "Include explicit mention of all 12 Rashi signs in beat_06_2 dialogue.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L071",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_06_1: visual_stats: ['TOOL: Mealumo iOS App', 'METHOD: Quick Photo Logging']",
+      "correction_rule": "Expand visual_stats and card takeaways in beat_06_1 to include explicit step-by-step photo logging instructions (e.g. 'SNAP MEAL PHOTO', 'ESTIMATE PORTION', 'ONE-TAP LOG') to satisfy utility requirements.",
+      "hit_count": 1,
+      "first_seen": "2026-12-26_OWLS_BOX",
+      "last_seen": "2026-12-26_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L072",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_04_1: speech omits: ['alipore', 'dum dum', 'salt lake', 'behala']",
+      "correction_rule": "Insert the four Kolkata weather zones into the speech naturally.",
+      "hit_count": 2,
+      "first_seen": "2026-12-27_OWLS_BOX",
+      "last_seen": "2026-12-27_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L073",
+      "scope": "ALL",
+      "pillar": "VERACITY_AND_PURPOSE",
+      "mistake_seen": "beat_06_1: REMEDY beat lacks concrete step-by-step home preparation/method.",
+      "correction_rule": "Add specific ingredients and application steps for the sinus relief remedy.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_OWLS_BOX",
+      "last_seen": "2026-12-27_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L074",
+      "scope": "ALL",
+      "pillar": "SHOW_IDENTITY",
+      "mistake_seen": "beat_06_2: Missing zodiac sign(s): ['Mesh (Aries)', 'Brisha (Taurus)', 'Mithun (Gemini)', 'Karkat (Cancer)', 'Singha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchik (Scorpio)', 'Dhanu (Sagittarius)', 'Makar (Capricor",
+      "correction_rule": "Include all 12 Rashi signs in the beat.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_OWLS_BOX",
+      "last_seen": "2026-12-27_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L075",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure all four Kolkata weather zones are included in weather-related beats to maintain local relevance.",
+      "correction_rule": "Always ensure all four Kolkata weather zones are included in weather-related beats to maintain local relevance.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_OWLS_BOX",
+      "last_seen": "2026-12-27_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L076",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "When listing Rashis, ensure all twelve are included to satisfy the audience's expectation for completeness.",
+      "correction_rule": "When listing Rashis, ensure all twelve are included to satisfy the audience's expectation for completeness.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_OWLS_BOX",
+      "last_seen": "2026-12-27_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L077",
+      "scope": "MORNING",
+      "pillar": "VISUAL_READINESS",
+      "mistake_seen": "beat_01_2: Number(s) ['123'] repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.",
+      "correction_rule": "Remove '123' from visual_stats or card_takeaways in beat_01_2 so numbers are distinct and non-redundant.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L078",
+      "scope": "MORNING",
+      "pillar": "VISUAL_READINESS",
+      "mistake_seen": "beat_02_1: Number(s) ['13'] repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.",
+      "correction_rule": "Adjust card_takeaways and visual_stats in beat_02_1 to remove duplicate '13' entries while keeping spoken audio intact.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L079",
+      "scope": "ALL",
+      "pillar": "FACTUAL_TRUTH",
+      "mistake_seen": "beat_07_2: screen_headline: '$335M CHINAZ DEAL'",
+      "correction_rule": "Correct the typo 'CHINAZ' to 'CHINA' in beat_07_2 screen_headline and card text.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L080",
+      "scope": "MORNING",
+      "pillar": "VISUAL_READINESS",
+      "mistake_seen": "beat_07_3: Number(s) ['28'] repeated 3 times across hero_stat, card_takeaways & visual_stats on one frame.",
+      "correction_rule": "Revise visual_stats or card_takeaways in beat_07_3 to remove redundant '28' repetitions.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L081",
+      "scope": "MORNING",
+      "pillar": "VISUAL_READINESS",
+      "mistake_seen": "beat_08_2: Card displays numbers not spoken aloud or overlapping.",
+      "correction_rule": "Ensure all numbers displayed on visual_stats in beat_08_2 are explicitly spoken in tts_spoken_line.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L082",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify bento grid tile counts (0, 2, 4) before final submission.",
+      "correction_rule": "Always verify bento grid tile counts (0, 2, 4) before final submission.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L083",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all acronyms in tts_spoken_line are spelled out phonetically for Edge-TTS.",
+      "correction_rule": "Ensure all acronyms in tts_spoken_line are spelled out phonetically for Edge-TTS.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L084",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure acronyms like 4Cs have clean phonetic expansions in TTS overrides to prevent spelling glitches.",
+      "correction_rule": "Always ensure acronyms like 4Cs have clean phonetic expansions in TTS overrides to prevent spelling glitches.",
+      "hit_count": 1,
+      "first_seen": "2026-12-27_MORNING",
+      "last_seen": "2026-12-27_MORNING",
       "status": "ACTIVE"
     }
   ]

@@ -1686,7 +1686,7 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
         if str(tk.get("target_id") or "") not in all_valid_targets:
           return False
       # Ensure every Copy Desk HARD_FLAG is either in blockers or dismissed_copy_desk_flags
-      if hard_flags and review_retries[0] < 3:
+      if hard_flags:
         blk_targets: set[str] = set()
         for tk in blk:
           tid_v = str(tk.get("target_id") or "")
@@ -1706,32 +1706,30 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
         if unaccounted:
           review_retries[0] += 1
           print(
-              f"[Step 3B | Gate Validator] Chief Editor ignored {len(unaccounted)} Copy Desk HARD_FLAG(s) "
-              f"({[u['code'] for u in unaccounted[:3]]}); rotating ({review_retries[0]}/3)...",
+              f"[Step 3B | Gate Validator #{review_retries[0]}] Chief Editor ignored {len(unaccounted)} Copy Desk HARD_FLAG(s) "
+              f"({[u['code'] for u in unaccounted[:3]]}); rotating...",
               flush=True,
           )
           return False
       if verdict == "APPROVED":
         hp = d.get("production_handoff_plan")
         if not isinstance(hp, dict) or not str(hp.get("approved_pr_angle") or "").strip():
-          if review_retries[0] < 3:
-            review_retries[0] += 1
-            print("[Step 3B | Gate Validator] APPROVED verdict missing production_handoff_plan; rotating...", flush=True)
-            return False
+          review_retries[0] += 1
+          print(f"[Step 3B | Gate Validator #{review_retries[0]}] APPROVED verdict missing production_handoff_plan; rotating...", flush=True)
+          return False
         wl_terms = copy_desk.get("pronunciation_watchlist") or []
         ph_ov = (hp or {}).get("episode_phonetic_overrides") or []
         if wl_terms and (
             len(str(d.get("pronunciation_audit") or "").strip()) < 24
             or (len(wl_terms) >= 3 and len(ph_ov) == 0)
         ):
-          if review_retries[0] < 2:
-            review_retries[0] += 1
-            print(
-                f"[Step 3B | Gate Validator] Chief Editor rubber-stamped {len(wl_terms)} pronunciation watchlist terms "
-                f"with {len(ph_ov)} overrides; forcing real Kolkata phonetic audit ({review_retries[0]}/2)...",
-                flush=True,
-            )
-            return False
+          review_retries[0] += 1
+          print(
+              f"[Step 3B | Gate Validator #{review_retries[0]}] Chief Editor rubber-stamped {len(wl_terms)} pronunciation watchlist terms "
+              f"with {len(ph_ov)} overrides; forcing real Kolkata phonetic audit...",
+              flush=True,
+          )
+          return False
       return True
 
     review_res = call_gemini_structured(

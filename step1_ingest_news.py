@@ -1688,6 +1688,10 @@ TOPIC_RSS_FEEDS = {
     "Smithsonian Magazine": ("https://www.smithsonianmag.com/rss/latest_articles/", "WORLD", "en", "NIGHT_CURIOSITY"),
     "Live Science": ("https://www.livescience.com/feeds/all", "WORLD", "en", "NIGHT_CURIOSITY"),
     "NASA Breaking News": ("https://www.nasa.gov/rss/dyn/breaking_news.rss", "WORLD", "en", "NIGHT_CURIOSITY"),
+
+    # --- 23. DAILY RASHIFAL & ASTROLOGY (bucket='ASTROLOGY' for Morning & Owl's Box) ---
+    "GNews Daily Bengali Rashifal": ("https://news.google.com/rss/search?q=(Rashifal+OR+\"Ajker+Rashifal\"+OR+রাশিফল)+(Bengali+OR+Kolkata+OR+West+Bengal)+when:2d&hl=bn&gl=IN&ceid=IN:bn", "WEST_BENGAL", "bn", "ASTROLOGY"),
+    "GNews India Daily Horoscope": ("https://news.google.com/rss/search?q=(\"daily+horoscope\"+OR+\"today+rashifal\")+India+when:2d&hl=en-IN&gl=IN&ceid=IN:en", "INDIA", "en", "ASTROLOGY"),
 }
 
 # Sites without official public RSS feeds (ONLY scraped on MORNING / EVENING hard-news runs)
@@ -2135,7 +2139,8 @@ def parse_single_rss(
     pub_dt = parse_rss_entry_dt(entry)
     if pub_dt is not None:
       age_hours = (now_utc - pub_dt).total_seconds() / 3600.0
-      if age_hours > max_age_hours:
+      # Enforce time cap strictly on breaking NEWS, OFFICIAL_METRICS & live SPORTS; evergreen non-news has NO age cap
+      if bucket in ("NEWS", "OFFICIAL_METRICS", "SPORTS") and max_age_hours and age_hours > max_age_hours:
         continue
       published = pub_dt.isoformat()
     else:
@@ -2369,6 +2374,170 @@ def fetch_youtube_anime_channels() -> list[dict]:
   return out
 
 
+YOUTUBE_CREATOR_CHANNELS = [
+    # Existing entries
+    ("YT Atanur Rannaghar", "@AtanurRannaghar", "WEST_BENGAL", "bn", "FOOD"),
+    ("YT Smitha Deepak", "@SmithaDepak", "INDIA", "en", "BEAUTY_FASHION"),
+    ("YT Anaysa", "@Anaysa", "INDIA", "en", "BEAUTY_FASHION"),
+    ("YT Dr Aanchal MD", "@DrAanchalMD", "INDIA", "en", "WOMEN_HEALTH_MIND"),
+    ("YT Rajyog Channel", "@rajyogchannel", "WEST_BENGAL", "bn", "ASTROLOGY"),
+
+    # OTT_ANIME
+    ("YT BNF TV", "@BNFTV", "INDIA", "hi", "OTT_ANIME"),
+    ("YT AnimeTM Talks", "@AnimeTMTalks", "INDIA", "hi", "OTT_ANIME"),
+    ("YT PJ Explained", "@PJExplained", "INDIA", "hi", "OTT_ANIME"),
+    ("YT Tried and Refused Productions", "@TriedRefusedProductions", "INDIA", "en", "OTT_ANIME"),
+    ("YT ComicVerse", "@ComicVerse", "INDIA", "hi", "OTT_ANIME"),
+    ("YT Gigguk", "@gigguk", "WORLD", "en", "OTT_ANIME"),
+
+    # BEAUTY_FASHION
+    ("YT Shreya Jain", "@ShreyaJain", "INDIA", "en", "BEAUTY_FASHION"),
+    ("YT Komal Pandey", "@KomalPandeyOfficial", "INDIA", "en", "BEAUTY_FASHION"),
+    ("YT Debasree Banerjee", "@DebasreeBanerjee", "INDIA", "en", "BEAUTY_FASHION"),
+    ("YT Super Style Tips", "@SuperStyleTips", "INDIA", "hi", "BEAUTY_FASHION"),
+    ("YT Sohini Chanda", "@SohiniChanda", "WEST_BENGAL", "bn", "BEAUTY_FASHION"),
+
+    # FOOD
+    ("YT Bong Eats", "@BongEats", "WEST_BENGAL", "en", "FOOD"),
+    ("YT Kolkata Foody", "@kolkatafoody", "WEST_BENGAL", "bn", "FOOD"),
+    ("YT Foodyy Bangali", "@FoodyyBangali", "WEST_BENGAL", "bn", "FOOD"),
+    ("YT Kabitas Kitchen", "@KabitasKitchen", "INDIA", "hi", "FOOD"),
+    ("YT Ranveer Brar", "@ChefRanveer", "INDIA", "hi", "FOOD"),
+
+    # LITRPG_SFF
+    ("YT Daniel Greene", "@DanielGreeneReviews", "WORLD", "en", "LITRPG_SFF"),
+    ("YT Merphy Napier", "@MerphyNapier", "WORLD", "en", "LITRPG_SFF"),
+    ("YT Captured in Words", "@CapturedInWords", "WORLD", "en", "LITRPG_SFF"),
+
+    # SPORTS
+    ("YT Talk Football HD", "@TalkFootballHD", "INDIA", "en", "SPORTS"),
+    ("YT Dhanraj Dhurve", "@DhanrajDhurve", "INDIA", "hi", "SPORTS"),
+    ("YT Aakash Chopra", "@CricketAakash", "INDIA", "hi", "SPORTS"),
+    ("YT Formula 1", "@Formula1", "WORLD", "en", "SPORTS"),
+
+    # TRAVEL
+    ("YT Tanya Khanijow", "@TanyaKhanijow", "INDIA", "en", "TRAVEL"),
+    ("YT Kritika Goel", "@KritikaGoel", "INDIA", "en", "TRAVEL"),
+    ("YT Traveller Sunita", "@TravellerSunita", "WEST_BENGAL", "bn", "TRAVEL"),
+    ("YT Monkey Magic", "@MonkeyMagic", "INDIA", "hi", "TRAVEL"),
+
+    # WOMEN_WINS
+    ("YT Faye D Souza", "@FayeDSouza", "INDIA", "en", "WOMEN_WINS"),
+    ("YT Barkha Dutt Mojo Story", "@MojoStory", "INDIA", "en", "WOMEN_WINS"),
+    ("YT We The Women", "@WeTheWomenAsia", "INDIA", "en", "WOMEN_WINS"),
+
+    # WOMEN_FITNESS
+    ("YT Chloe Ting", "@ChloeTing", "WORLD", "en", "WOMEN_FITNESS"),
+    ("YT Blogilates", "@blogilates", "WORLD", "en", "WOMEN_FITNESS"),
+    ("YT Yasmin Karachiwala", "@YasminKarachiwala", "INDIA", "en", "WOMEN_FITNESS"),
+
+    # WOMEN_NUTRITION
+    ("YT Rujuta Diwekar", "@RujutaDiwekarOfficial", "INDIA", "en", "WOMEN_NUTRITION"),
+    ("YT Pooja Makhija", "@PoojaMakhija", "INDIA", "en", "WOMEN_NUTRITION"),
+    ("YT Pick Up Limes", "@PickUpLimes", "WORLD", "en", "WOMEN_NUTRITION"),
+
+    # WOMEN_MONEY_CAREER
+    ("YT CA Rachana Ranade", "@CARachanaRanade", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    ("YT Neha Nagar", "@nehanagar", "INDIA", "hi", "WOMEN_MONEY_CAREER"),
+    ("YT Anushka Rathod", "@AnushkaRathodFinance", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+    ("YT Shreyaa Kapoor", "@shreyaakapoor", "INDIA", "en", "WOMEN_MONEY_CAREER"),
+
+    # WOMEN_HEALTH_MIND
+    ("YT Dr Cuterus", "@DrCuterus", "INDIA", "en", "WOMEN_HEALTH_MIND"),
+    ("YT Doctorly", "@Doctorly", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+    ("YT Therapy in a Nutshell", "@TherapyinaNutshell", "WORLD", "en", "WOMEN_HEALTH_MIND"),
+
+    # HOME_LIVING
+    ("YT Her Happy Face", "@HerHappyFace", "INDIA", "en", "HOME_LIVING"),
+    ("YT Simplifying Your Space", "@SimplifyingYourSpace", "INDIA", "en", "HOME_LIVING"),
+    ("YT The Urban Fight", "@TheUrbanFight", "INDIA", "en", "HOME_LIVING"),
+
+    # NIGHT_CURIOSITY
+    ("YT Sunday Suspense", "@MirchiBangla", "WEST_BENGAL", "bn", "NIGHT_CURIOSITY"),
+    ("YT Kurzgesagt", "@kurzgesagt", "WORLD", "en", "NIGHT_CURIOSITY"),
+    ("YT Gaurav Thakur", "@GauravThakur-GSF", "INDIA", "hi", "NIGHT_CURIOSITY"),
+    ("YT Veritaseum", "@veritasium", "WORLD", "en", "NIGHT_CURIOSITY"),
+
+    # NIGHT_TECH
+    ("YT Tech Burner", "@TechBurner", "INDIA", "hi", "NIGHT_TECH"),
+    ("YT Trakin Tech", "@TrakinTech", "INDIA", "hi", "NIGHT_TECH"),
+    ("YT Geekyranjit", "@geekyranjit", "INDIA", "en", "NIGHT_TECH"),
+    ("YT Marques Brownlee", "@mkbhd", "WORLD", "en", "NIGHT_TECH"),
+]
+
+
+
+def fetch_youtube_creator_channels(wanted_buckets: set[str] | None = None) -> list[dict]:
+  """Fetches latest videos from creator YouTube channels (cooking, beauty, derm, astrology) via cached RSS + GNews fallback."""
+  cache: dict[str, str] = {}
+  if os.path.isfile(YT_CACHE_PATH):
+    try:
+      with open(YT_CACHE_PATH, "r", encoding="utf-8") as cf:
+        cache = json.load(cf) or {}
+    except Exception:
+      cache = {}
+
+  dirty = False
+  resolved: list[tuple[str, str, str, str, str]] = []
+  for label, handle, reg, lang, bkt in YOUTUBE_CREATOR_CHANNELS:
+    if wanted_buckets and bkt not in wanted_buckets:
+      continue
+    before = handle in cache
+    cid = _resolve_yt_channel_id(handle, cache)
+    if not before and handle in cache:
+      dirty = True
+    resolved.append((label, cid, reg, lang, bkt))
+
+  if dirty:
+    os.makedirs(os.path.dirname(YT_CACHE_PATH), exist_ok=True)
+    try:
+      with open(YT_CACHE_PATH, "w", encoding="utf-8") as cf:
+        json.dump(cache, cf, indent=2, ensure_ascii=False)
+    except OSError:
+      pass
+
+  out: list[dict] = []
+
+  def _fetch_creator(label: str, cid: str, reg: str, lang: str, bkt: str) -> list[dict]:
+    if cid:
+      items = parse_single_rss(
+          label,
+          f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}",
+          reg,
+          lang,
+          bkt,
+          720.0,
+          allow_gnews_fallback=False,
+          timeout=8,
+      )
+      if items:
+        return items[:6]
+    clean_lbl = label.replace("YT ", "").strip()
+    q_enc = quote_plus(f'"{clean_lbl}" YouTube when:30d')
+    return parse_single_rss(
+        label,
+        f"https://news.google.com/rss/search?q={q_enc}&hl=en-IN&gl=IN&ceid=IN:en",
+        reg,
+        lang,
+        bkt,
+        720.0,
+        allow_gnews_fallback=False,
+        timeout=8,
+    )[:4]
+
+  with ThreadPoolExecutor(max_workers=5) as c_pool:
+    futs = {
+        c_pool.submit(_fetch_creator, lbl, cid, reg, lg, bkt): lbl
+        for lbl, cid, reg, lg, bkt in resolved
+    }
+    for fut in as_completed(futs):
+      try:
+        out.extend(fut.result() or [])
+      except Exception as exc:
+        print(f"[Step 1 | YT Creator Skip] {futs[fut]} ({type(exc).__name__}: {str(exc)[:80]})", flush=True)
+  return out
+
+
 def fetch_reddit_community_feeds(wanted_buckets: set[str] | None = None) -> list[dict]:
   """Pulls Indian community pulse via Reddit JSON/RSS with automatic Google News subreddit fallback (never 0)."""
   subreddits = [
@@ -2569,14 +2738,26 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
 
   if vip_jobs:
     vip_added = 0
-    with ThreadPoolExecutor(max_workers=8) as v_pool:
+    vip_zero = 0
+
+    def _fetch_vip_handle(h: str, u: str, reg: str, bkt: str, mh: float) -> list[dict]:
+      time.sleep(0.35)
+      rows = parse_single_rss(f"X VIP @{h}", u, reg, "en", bkt, mh, False, 12)
+      if not rows:
+        alt_u = u.replace("https://fxtwitter.com/", "https://fixupx.com/")
+        rows = parse_single_rss(f"X VIP @{h}", alt_u, reg, "en", bkt, mh, False, 12)
+      return rows
+
+    with ThreadPoolExecutor(max_workers=2) as v_pool:
       v_futs = {
-          v_pool.submit(parse_single_rss, f"X VIP @{h}", u, reg, "en", bkt, mh, False, 6): h
+          v_pool.submit(_fetch_vip_handle, h, u, reg, bkt, mh): h
           for h, u, reg, bkt, mh in vip_jobs
       }
       for fut in as_completed(v_futs):
         try:
           rows_v = fut.result() or []
+          if not rows_v:
+            vip_zero += 1
           for it in rows_v[:3]:
             u = str(it.get("url") or "").strip()
             if u and u not in seen_urls:
@@ -2584,9 +2765,14 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
               out.append(it)
               vip_added += 1
         except Exception:
+          vip_zero += 1
           continue
     source_counts["X VIP (FxTwitter)"] = vip_added
-    print(f"[Step 1 | X VIP FxTwitter ({mode})] Captured {vip_added} posts across {len(vip_jobs)} VIP handles.", flush=True)
+    print(
+        f"[Step 1 | X VIP FxTwitter ({mode})] Captured {vip_added} posts across {len(vip_jobs)} VIP handles "
+        f"({vip_zero} empty/throttled).",
+        flush=True,
+    )
 
   # 2. Run clean DDGS news/web queries (NO site:x.com or bloated OR chains that trip 'No results found.')
   try:
@@ -2603,11 +2789,12 @@ def fetch_ddgs_x_pulse(mode: str, blueprint: dict | None = None) -> list[dict]:
   # Task tuple: (kind: "text"|"news", label, query, region, bucket, timelimit, max_res)
   tasks: list[tuple[str, str, str, str, str, str, int]] = []
   if mode == "NEWS":
+    mkt_tlim = "w" if datetime.now(IST).weekday() >= 5 else "d"
     tasks.extend([
-        ("news", "DDGS News Kolkata", "Kolkata West Bengal news", "WEST_BENGAL", "NEWS", "d", 8),
-        ("news", "DDGS News India", "India breaking news today", "INDIA", "NEWS", "d", 8),
-        ("news", "DDGS News Markets", "India Nifty Sensex gold rate today", "INDIA", "NEWS", "d", 6),
-        ("news", "DDGS News World", "world breaking news today", "WORLD", "NEWS", "d", 6),
+        ("news", "DDGS News Kolkata", "Kolkata Bengal news", "WEST_BENGAL", "NEWS", "d", 8),
+        ("news", "DDGS News India", "India news", "INDIA", "NEWS", "d", 8),
+        ("news", "DDGS News Markets", "India gold Nifty market", "INDIA", "NEWS", mkt_tlim, 6),
+        ("news", "DDGS News World", "world news", "WORLD", "NEWS", "d", 6),
     ])
   else:
     bone_cats = (blueprint or {}).get("bone_categories") or {}
@@ -2722,23 +2909,29 @@ WIKI_HEADERS = {"User-Agent": "AINewsroomPulse/1.0 (local research bot)"}
 
 
 def fetch_google_trends_india(mode: str, limit: int = 18) -> list[dict]:
-  """Fetches India's live Trending Now RSS (NEWS & Owl's Box curiosity only — skipped on Pink to prevent off-theme viral leaks)."""
+  """Fetches India's live Trending Now RSS via XML ElementTree so nested <ht:news_item_url> resolves to the real article URL."""
   if mode == "PINK_BULLETIN":
     return []
+  import xml.etree.ElementTree as ET
+
   now_iso = datetime.now(timezone.utc).isoformat()
   out: list[dict] = []
   try:
     resp = requests.get("https://trends.google.com/trending/rss?geo=IN", headers=HEADERS, timeout=10)
     resp.raise_for_status()
-    feed = feedparser.parse(resp.content)
+    root = ET.fromstring(resp.content)
+    ns = {"ht": "https://trends.google.com/trending/rss"}
     bkt = "NEWS" if mode == "NEWS" else "NIGHT_CURIOSITY"
-    for entry in (feed.entries or [])[:limit]:
-      term = clean_text(entry.get("title", ""))
-      traffic = clean_text(entry.get("ht_approx_traffic", ""))
-      news_title = clean_text(entry.get("ht_news_item_title", ""))
-      news_url = str(entry.get("ht_news_item_url") or entry.get("link") or "").strip()
-      news_src = clean_text(entry.get("ht_news_item_source", ""))
-      if not term or not news_url:
+    for item in root.findall(".//item")[:limit]:
+      term = clean_text(item.findtext("title") or "")
+      traffic = clean_text(item.findtext("ht:approx_traffic", namespaces=ns) or "")
+      news_el = item.find("ht:news_item", namespaces=ns)
+      news_title = clean_text(news_el.findtext("ht:news_item_title", namespaces=ns) or "") if news_el is not None else ""
+      news_url = (news_el.findtext("ht:news_item_url", namespaces=ns) or "").strip() if news_el is not None else ""
+      news_src = clean_text(news_el.findtext("ht:news_item_source", namespaces=ns) or "") if news_el is not None else ""
+      if not news_url or "trends.google.com/trending/rss" in news_url:
+        continue
+      if not term:
         continue
       title_str = f"Trending IN ({traffic}): {term} — {news_title}" if news_title else f"Trending IN ({traffic}): {term}"
       reg = "WEST_BENGAL" if re.search(r"\b(kolkata|bengal|howrah|mamata|mohun|east\s+bengal)\b", title_str, re.I) else "INDIA"
@@ -2801,7 +2994,7 @@ def fetch_gdelt_news(mode: str) -> list[dict]:
             "https://api.gdeltproject.org/api/v2/doc/doc",
             params=params,
             headers=gd_headers,
-            timeout=(5, 12),
+            timeout=(6, 25),
         )
         if resp.status_code == 429:
           if attempt == 0:
@@ -2820,6 +3013,12 @@ def fetch_gdelt_news(mode: str) -> list[dict]:
           print(f"[Step 1 | {lbl}] Skipped ({txt[:70]})", flush=True)
           break
         articles = (resp.json() or {}).get("articles") or []
+        break
+      except requests.exceptions.Timeout:
+        if attempt == 0:
+          time.sleep(4.0)
+          continue
+        print(f"[Step 1 | {lbl}] Skipped (ReadTimeout after 25s retry)", flush=True)
         break
       except Exception as exc:
         print(f"[Step 1 | {lbl}] Skipped ({type(exc).__name__}: {str(exc)[:70]})", flush=True)
@@ -3055,16 +3254,21 @@ def fetch_local_searxng_pulse(mode: str, blueprint: dict | None = None) -> list[
   return out
 
 
-def enrich_youtube_items_with_transcripts(items: list[dict], max_videos: int = 10) -> int:
-  """Enriches fetched YouTube RSS items in-place with actual spoken transcripts before saving to SQLite."""
+def enrich_youtube_items_with_transcripts(items: list[dict], max_videos: int = 20) -> int:
+  """Enriches fetched YouTube RSS items in-place with spoken transcripts (prioritizing creator channels over anime)."""
   try:
     from youtube_transcript_api import YouTubeTranscriptApi
   except ImportError:
     return 0
 
   ytt_api = YouTubeTranscriptApi()
+  # Prioritize Food, Travel, Astrology, Beauty & Health creators so anime channels don't consume all slots
+  ordered_items = sorted(
+      items,
+      key=lambda it: 0 if str(it.get("bucket") or "") in ("FOOD", "TRAVEL", "ASTROLOGY", "BEAUTY_FASHION", "WOMEN_HEALTH_MIND", "WOMEN_NUTRITION") else 1,
+  )
   enriched = 0
-  for it in items:
+  for it in ordered_items:
     if enriched >= max_videos:
       break
     url = str(it.get("url") or "")
@@ -3078,10 +3282,10 @@ def enrich_youtube_items_with_transcripts(items: list[dict], max_videos: int = 1
     vid = m_v.group(1)
     try:
       if hasattr(ytt_api, "fetch"):
-        fetched = ytt_api.fetch(vid, languages=["en", "en-IN", "hi"])
+        fetched = ytt_api.fetch(vid, languages=["bn", "en", "en-IN", "hi"])
         text_parts = [getattr(s, "text", s.get("text", "") if isinstance(s, dict) else "") for s in fetched]
       else:
-        fetched = YouTubeTranscriptApi.get_transcript(vid, languages=["en", "en-IN", "hi"])
+        fetched = YouTubeTranscriptApi.get_transcript(vid, languages=["bn", "en", "en-IN", "hi"])
         text_parts = [s.get("text", "") for s in fetched]
       transcript_snip = clean_text(" ".join(text_parts))[:580]
       if len(transcript_snip) >= 60:
@@ -3394,25 +3598,31 @@ def parse_rss_entry_dt(entry):
   return parse_published_dt(entry.get("published", "") or entry.get("updated", ""))
 
 
-def purge_old_articles(conn: sqlite3.Connection, hours: int = 24, keep_aired_days: int = 7) -> int:
+def purge_old_articles(
+    conn: sqlite3.Connection,
+    hours: int = 24,
+    keep_aired_days: int = 7,
+    keep_non_news_aired_days: int = 35,
+) -> int:
   now_utc = datetime.now(timezone.utc)
   cutoff_unprocessed = (now_utc - timedelta(hours=hours)).isoformat()
-  cutoff_aired = (now_utc - timedelta(days=keep_aired_days)).isoformat()
+  cutoff_aired_news = (now_utc - timedelta(days=keep_aired_days)).isoformat()
+  cutoff_aired_non_news = (now_utc - timedelta(days=keep_non_news_aired_days)).isoformat()
+  cutoff_official = (now_utc - timedelta(hours=168)).isoformat()
+  cutoff_sports = (now_utc - timedelta(hours=168)).isoformat()
+  cutoff_evergreen_backlog = (now_utc - timedelta(days=180)).isoformat()
   cur = conn.cursor()
 
-  cutoff_topics = (now_utc - timedelta(hours=72)).isoformat()
-  cutoff_official = (now_utc - timedelta(hours=168)).isoformat()
-  # 1. Delete old UNPROCESSED NEWS (>24h), topics (>72h), and official metrics (>7d), keeping processed=1 rows 7d
+  # 1. Purge stale UNPROCESSED NEWS (>24h), OFFICIAL_METRICS (>7d) & live SPORTS (>7d); keep unused evergreen non-news up to 180d
   cur.execute("DELETE FROM articles WHERE processed = 0 AND bucket = 'NEWS' AND fetched_at < ?", (cutoff_unprocessed,))
   deleted = cur.rowcount
-  cur.execute(
-      "DELETE FROM articles WHERE processed = 0 AND bucket NOT IN ('NEWS', 'OFFICIAL_METRICS') AND fetched_at < ?",
-      (cutoff_topics,),
-  )
+  cur.execute("DELETE FROM articles WHERE processed = 0 AND bucket = 'OFFICIAL_METRICS' AND fetched_at < ?", (cutoff_official,))
+  deleted += cur.rowcount
+  cur.execute("DELETE FROM articles WHERE processed = 0 AND bucket = 'SPORTS' AND fetched_at < ?", (cutoff_sports,))
   deleted += cur.rowcount
   cur.execute(
-      "DELETE FROM articles WHERE processed = 0 AND bucket = 'OFFICIAL_METRICS' AND fetched_at < ?",
-      (cutoff_official,),
+      "DELETE FROM articles WHERE processed = 0 AND bucket NOT IN ('NEWS', 'OFFICIAL_METRICS', 'SPORTS') AND fetched_at < ?",
+      (cutoff_evergreen_backlog,),
   )
   deleted += cur.rowcount
 
@@ -3427,10 +3637,14 @@ def purge_old_articles(conn: sqlite3.Connection, hours: int = 24, keep_aired_day
     cur.execute(f"DELETE FROM articles WHERE article_id IN ({ph})", stale_ids)
     deleted += cur.rowcount
 
-  # 3. Prune aired history only after 7 days so slow RSS feeds never re-insert aired URLs
+  # 3. Keep aired NEWS 7 days, and aired NON-NEWS >=35 days (>1 full month) so feeds never re-insert or repeat them
   cur.execute(
-      "DELETE FROM articles WHERE processed = 1 AND COALESCE(NULLIF(aired_at, ''), fetched_at) < ?",
-      (cutoff_aired,),
+      "DELETE FROM articles WHERE processed = 1 AND bucket = 'NEWS' AND COALESCE(NULLIF(aired_at, ''), fetched_at) < ?",
+      (cutoff_aired_news,),
+  )
+  cur.execute(
+      "DELETE FROM articles WHERE processed = 1 AND bucket != 'NEWS' AND COALESCE(NULLIF(aired_at, ''), fetched_at) < ?",
+      (cutoff_aired_non_news,),
   )
   conn.commit()
   return deleted
@@ -3578,6 +3792,35 @@ def run_ingestion(edition_slot: str = ""):
     all_fetched.extend(_safe_fetch("arXiv", fetch_arxiv_science, "NEWS"))
     all_fetched.extend(_safe_fetch("SearXNG", fetch_local_searxng_pulse, "NEWS"))
 
+    # Refresh Food, Travel & Astrology creator channels + Bengal feeds (6h cache so Morning/Evening utilities use live DB sources)
+    last_util_row = conn.execute(
+        "SELECT MAX(fetched_at) FROM articles WHERE bucket IN ('FOOD', 'TRAVEL', 'ASTROLOGY')"
+    ).fetchone()
+    last_util_dt = parse_published_dt(last_util_row[0]) if (last_util_row and last_util_row[0]) else None
+    if (last_util_dt is None) or ((datetime.now(timezone.utc) - last_util_dt).total_seconds() > 6 * 3600):
+      util_buckets = {"FOOD", "TRAVEL", "ASTROLOGY"}
+      yt_util_items = _safe_fetch("YT Utility Creators", fetch_youtube_creator_channels, wanted_buckets=util_buckets)
+      util_rss_keys = (
+          "Bong Eats", "Pikturenama", "Banglar Rannaghor", "Playful Cooking", "ABP Food",
+          "GNews Indian Regional Food", "GNews Bengal Weekend Trips", "GNews Offbeat India Travel",
+          "GNews Anandabazar Travel & Food", "GNews Daily Bengali Rashifal", "GNews India Daily Horoscope",
+      )
+      util_rss_items: list[dict] = []
+      with ThreadPoolExecutor(max_workers=10) as u_pool:
+        u_futs = {
+            u_pool.submit(parse_single_rss, k, TOPIC_RSS_FEEDS[k][0], TOPIC_RSS_FEEDS[k][1], TOPIC_RSS_FEEDS[k][2], TOPIC_RSS_FEEDS[k][3], 336.0, True, 8): k
+            for k in util_rss_keys if k in TOPIC_RSS_FEEDS
+        }
+        for fut in as_completed(u_futs):
+          try:
+            util_rss_items.extend((fut.result() or [])[:6])
+          except Exception:
+            pass
+      _safe_fetch("YT Utility Transcripts", enrich_youtube_items_with_transcripts, yt_util_items, max_videos=10, default=0)
+      all_fetched.extend(yt_util_items)
+      all_fetched.extend(util_rss_items)
+      print(f"[Step 1 | NEWS Utility Feeds] Captured {len(yt_util_items)} YT creator + {len(util_rss_items)} RSS items (Food/Travel/Astrology).", flush=True)
+
     # Fetch Official Gov & Central Bank Metrics (smart 6-hour DB cache so Evening reuses Morning's fresh stats!)
     last_off_row = conn.execute(
         "SELECT MAX(fetched_at) FROM articles WHERE bucket = 'OFFICIAL_METRICS'"
@@ -3623,7 +3866,7 @@ def run_ingestion(edition_slot: str = ""):
         if mode == "PINK_BULLETIN"
         else {
             "OTT_ANIME", "LITRPG_SFF", "SPORTS", "TRAVEL", "WOMEN_WINS",
-            "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY",
+            "COMEBACKS", "FOOD", "NIGHT_TECH", "NIGHT_CURIOSITY", "ASTROLOGY",
         }
     )
     dead_or_redundant_topics = {
@@ -3714,14 +3957,16 @@ def run_ingestion(edition_slot: str = ""):
 
     jikan_items = _safe_fetch("Anime API", fetch_jikan_airing_anime)
     yt_anime_items = _safe_fetch("YT Anime", fetch_youtube_anime_channels)
+    yt_creator_items = _safe_fetch("YT Creators", fetch_youtube_creator_channels, wanted_buckets=wanted_buckets)
     reddit_items = _safe_fetch("Community Pulse", fetch_reddit_community_feeds, wanted_buckets=wanted_buckets)
     print(
         f"[Step 1 | {mode}] Anime API: {len(jikan_items)} | Official YT Anime ({len(YOUTUBE_ANIME_CHANNELS)} ch): {len(yt_anime_items)} | "
-        f"Community Pulse: {len(reddit_items)}",
+        f"YT Creators: {len(yt_creator_items)} | Community Pulse: {len(reddit_items)}",
         flush=True,
     )
     all_fetched.extend(jikan_items)
     all_fetched.extend(yt_anime_items)
+    all_fetched.extend(yt_creator_items)
     all_fetched.extend(reddit_items)
     all_fetched.extend(_safe_fetch("Social Pulse", fetch_social_media_pulse, mode))
 
@@ -3736,7 +3981,7 @@ def run_ingestion(edition_slot: str = ""):
     all_fetched.extend(_safe_fetch("Europe PMC", fetch_europe_pmc_studies, mode, blueprint=ep_blueprint))
     all_fetched.extend(_safe_fetch("arXiv", fetch_arxiv_science, mode))
     all_fetched.extend(_safe_fetch("SearXNG", fetch_local_searxng_pulse, mode, blueprint=ep_blueprint))
-    _safe_fetch("YouTube Transcripts", enrich_youtube_items_with_transcripts, all_fetched, max_videos=10, default=0)
+    _safe_fetch("YouTube Transcripts", enrich_youtube_items_with_transcripts, all_fetched, max_videos=20, default=0)
 
   print(f"[Step 1] Saving {len(all_fetched)} fetched articles into {DB_PATH}...", flush=True)
   new_items = save_articles(conn, all_fetched)

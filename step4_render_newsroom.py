@@ -1527,9 +1527,11 @@ def _build_dynamic_story_staging(
         ),
     }
 
-  # 3. NAMED SPORTS LEGEND / CENTURY / WICKET / GOAL (e.g. Virat Kohli century -> Kohli focused + lady fans cheering in background)
+  # 3. NAMED SPORTS LEGEND / CENTURY / WICKET / GOAL (explicit gender lock so women's cricket never renders a bearded male!)
   if is_true_sports and (has_named_athlete or re.search(r"\b(century|hundred|50th|ton\b|hat[\s-]trick|wicket|match[\s-]winning|final\s+win|trophy|gold\s+medal)\b", blob_l)):
-    sp_pron = "her" if re.search(r"\b(women'?s|ind-w|sa-w|wpl|mandhana|harmanpreet|smriti|jemimah|shafali|deepti|richa|bhavika|wolvaardt|sune\s+luus)\b", blob_l) else "his"
+    is_women_sport = bool(re.search(r"\b(women'?s|ind-w|sa-w|aus-w|eng-w|wpl|mandhana|harmanpreet|smriti|jemimah|shafali|deepti|richa|bhavika|wolvaardt|sune\s+luus|sindhu)\b", blob_l))
+    sp_pron = "her" if is_women_sport else "his"
+    gender_subject_prefix = "an athletic Indian female cricketer (long dark hair in a ponytail, clean feminine face, official women's team match jersey) representing " if is_women_sport else ""
     action_cue = (
         f"raising {sp_pron} willow cricket bat and helmet skyward with a fierce triumphant roar on the lush green pitch"
         if re.search(r"\b(century|hundred|ton\b|bat|runs|odi|test|t20|ipl|wpl|kohli|virat|rohit|shubman|gill|mandhana|harmanpreet)\b", blob_l)
@@ -1540,13 +1542,13 @@ def _build_dynamic_story_staging(
         "override_backdrop": False,
         "quality_override": "MOODY_CINEMATIC",
         "kw_phrase": kw_phrase,
-        "foreground_focus": f"Razor-sharp hero foreground focus on {kw_phrase} in authentic official match kit {action_cue}",
+        "foreground_focus": f"Razor-sharp hero foreground focus on {gender_subject_prefix}{kw_phrase} in authentic official match kit {action_cue}",
         "background_layer": (
             "Directly behind in the packed floodlit stadium stands, ecstatic fair, cute-looking, healthy 20-22-year-old lady fans wearing team-color jerseys "
             "and subtle cheek paint cheer wildly with raised hands and radiant smiles"
         ),
         "prompt_clause": (
-            f"Razor-sharp hero foreground focus captures {kw_phrase} {action_cue}, "
+            f"Razor-sharp hero foreground focus captures {gender_subject_prefix}{kw_phrase} {action_cue}, "
             "while packed floodlit stadium stands directly behind show ecstatic fair cute-looking lady fans in team-color jerseys cheering wildly with raised hands"
         ),
     }
@@ -2325,11 +2327,11 @@ SEGMENT TO ILLUSTRATE:
           str(x).strip() for x in (d.get("fallback_prompts") or [])
           if 115 <= len(str(x).strip().split()) <= 200
       ]
-      if (w_cnt < 135 or w_cnt > 200 or len(fbs) < 3 or len(anchors) < 2) and val_retries[0] < 3:
+      if w_cnt < 135 or w_cnt > 200 or len(fbs) < 3 or len(anchors) < 2:
         val_retries[0] += 1
         print(
-            f"     [Step 4 | Forensic Guard] art_id={rk} primary={w_cnt}w (target 155-185w), "
-            f"anchors={len(anchors)}, fallbacks={len(fbs)}/3; regenerating 4-zone prompt ring ({val_retries[0]}/3)...",
+            f"     [Step 4 | Forensic Guard #{val_retries[0]}] art_id={rk} primary={w_cnt}w (target 155-185w), "
+            f"anchors={len(anchors)}, fallbacks={len(fbs)}/3; regenerating 4-zone prompt ring...",
             flush=True,
         )
         return False
@@ -2467,38 +2469,54 @@ Return exact bounding boxes for:
     cropped_916.save(buf, format="JPEG", quality=82)
     img_bytes = buf.getvalue()
 
-    rot_keys = keys[idx_i % len(keys) :] + keys[: idx_i % len(keys)]
-    last_err = "no response"
-    for api_key in rot_keys[:4]:
-      client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=55_000))
-      for m_name in MODEL_CANDIDATES:
-        try:
-          resp = client.models.generate_content(
-              model=m_name,
-              contents=[
-                  types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"),
-                  vision_prompt,
-              ],
-              config=types.GenerateContentConfig(
-                  response_mime_type="application/json",
-                  response_schema=VisionImageLayout,
-                  temperature=0.1,
-                  safety_settings=SAFETY_SETTINGS,
-              ),
-          )
-          raw_txt = resp.text if resp else ""
-          if not raw_txt and resp and resp.candidates:
-            for pt in resp.candidates[0].content.parts:
-              if getattr(pt, "text", None):
-                raw_txt = pt.text
-                break
-          parsed = clean_and_parse_json(raw_txt)
-          if isinstance(parsed, dict):
-            return aid, parsed, ""
-        except Exception as exc:
-          last_err = f"{m_name}: {str(exc)[:110]}"
+    active_keys = list(keys[idx_i % len(keys) :] + keys[: idx_i % len(keys)])
+    round_num = 0
+    while True:
+      if not active_keys:
+        raise RuntimeError(f"All Gemini API keys are permanently suspended or invalid (Vision art_id={aid}).")
+      round_num += 1
+      if round_num > 1:
+        print(f"     [Step 4 | Vision art_id={aid}] Starting Retry Round #{round_num}...", flush=True)
+      dead_keys: list[str] = []
+      for api_key in active_keys:
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=55_000))
+        key_dead = False
+        for m_name in MODEL_CANDIDATES:
+          try:
+            resp = client.models.generate_content(
+                model=m_name,
+                contents=[
+                    types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"),
+                    vision_prompt,
+                ],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=VisionImageLayout,
+                    temperature=0.1,
+                    safety_settings=SAFETY_SETTINGS,
+                ),
+            )
+            raw_txt = resp.text if resp else ""
+            if not raw_txt and resp and resp.candidates:
+              for pt in resp.candidates[0].content.parts:
+                if getattr(pt, "text", None):
+                  raw_txt = pt.text
+                  break
+            parsed = clean_and_parse_json(raw_txt)
+            if isinstance(parsed, dict) and parsed.get("open_headline_box"):
+              return aid, parsed, ""
+          except Exception as exc:
+            err_msg = str(exc)
+            if "CONSUMER_SUSPENDED" in err_msg or "API_KEY_INVALID" in err_msg:
+              dead_keys.append(api_key)
+              key_dead = True
+              break
+            continue
+        if key_dead:
           continue
-    return aid, {}, last_err
+      for dk in dead_keys:
+        if dk in active_keys:
+          active_keys.remove(dk)
 
   updated = False
   done_cnt = 0
@@ -3412,10 +3430,12 @@ def render_fullbleed_frame(
     f_hl = load_font(h_sz, bold=True, style=disp_style)
     hl_lines = wrap_text(draw, hl_txt, f_hl, hl_box_w, tracking=hl_tr)
     max_hl_ln = 3 if hl_box_w < 640 else 2
-    while len(hl_lines) > max_hl_ln and h_sz > 54:
+    while len(hl_lines) > max_hl_ln and h_sz > 38:
       h_sz -= 4
       f_hl = load_font(h_sz, bold=True, style=disp_style)
       hl_lines = wrap_text(draw, hl_txt, f_hl, hl_box_w, tracking=hl_tr)
+    if len(hl_lines) > max_hl_ln:
+      max_hl_ln = len(hl_lines)
 
     hl_x = max(left_safe, hl_x)
     max_ln_w = max((_tracked_text_width(draw, ln, f_hl, tracking=hl_tr) for ln in hl_lines[:max_hl_ln]), default=0) + 36
