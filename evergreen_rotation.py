@@ -434,12 +434,14 @@ SHOW_CAST_PROFILES: dict[str, dict] = {
         "core_cast": ["NANDINI", "SOHINI"],
         "cast_summary": "2 close Bengali sisters (NANDINI elder ~35/Didi, SOHINI younger 20s) in a warm, comforting, intimate sisterly safe space for girls + optional international female guest.",
         "room_tone": "Comforting, intimate, tender, judgment-free sister-to-sister warmth for girls across everyday life.",
+        "expressive_warmth_lock": "Deep cross-field clinical, styling, nutrition & budget insights stay warm, protective, and playfully affectionate—never cold textbook lecturing.",
         "allow_international_guest": True,
     },
     "OWLS_BOX": {
         "core_cast": ["SHREYA", "KOEL", "MOHUA", "RIYA", "PUJA"],
         "cast_summary": "4 to 5 childhood best friends since kindergarten days (SHREYA, KOEL, MOHUA, RIYA, PUJA) living together in the same shared hostel room.",
         "room_tone": "Comforting, relaxing, nostalgic, cozy late-night hostel-room unwinding with effortless childhood closeness.",
+        "expressive_warmth_lock": "Animated kindergarten-friends laughter and bold /10 debates across Segments #1-#5 tapering softly into hushed bedside calm on Segment #6 and Outro.",
         "allow_international_guest": False,
     },
 }
@@ -1043,6 +1045,10 @@ def build_rotation_and_ban_prompt(
   if slot_u == "PINK_BULLETIN":
     for k, v in bone_cats.items():
       lines.append(f"  * **{k}:** {v}")
+    lines.append(
+        "  * **MINI-REEL DEPTH & SISTERLY WARMTH LOCK:** Give EVERY pillar >=2 unhurried slides with cross-field how/why craft, "
+        "safety cautions, and smooth warm bridges—always sounding like two deeply affectionate sisters, never a cold lecture."
+    )
     if bp.get("vetted_health_categories"):
       lines.append(
           f"  * **VETTED WOMEN'S HEALTH GUARDRAIL ({', '.join(bp['vetted_health_categories'])}):** "
@@ -1056,12 +1062,22 @@ def build_rotation_and_ban_prompt(
         "  * **DISJOINT FROM PINK BULLETIN & CLOSE-TO-KOLKATA GROUNDING:** Never repeat any film, OTT series, or anime "
         "covered on Pink Bulletin in the last 14 days. Whenever an outing/escape comes up organically, ground it in real travel time from Kolkata."
     )
+    lines.append(
+        "  * **MINI-REEL DEPTH & HOSTEL WARMTH LOCK:** Give EVERY pillar >=2 spacious slides (3 on #1 & #6) with playful kindergarten-friends "
+        "banter, concrete ratings/cautions, and smooth bridges—softening gently into bedside calm from Segment #6 onward."
+    )
     relevant_regs = list(OWLS_WHEELS.keys()) + ["ANIME", "CULINARY"]
   elif slot_u == "EVENING":
-    lines.append("  * **DINNER & ESCAPE:** Follow `todays_20min_dinner_pick` & `weekend_1hr_tours` strictly without repeating any banned item below.")
+    lines.append(
+        "  * **EXPANDED DINNER & ESCAPE MINI-REEL:** Follow `todays_20min_dinner_pick` & `weekend_1hr_tours` with full recipe craft, "
+        "route/budget math, and medical/digestion cautions without repeating any banned item below."
+    )
     relevant_regs = ["CULINARY", "WEATHER", "TRAVEL"]
   else:  # MORNING
-    lines.append("  * **1-HR ESCAPE:** Follow `weekend_1hr_tours` strictly without repeating any banned item below.")
+    lines.append(
+        "  * **EXPANDED 1-HR ESCAPE MINI-REEL:** Follow `weekend_1hr_tours` with route/time from Kolkata, budget, 1 local dish, "
+        "and mist/crowd caution without repeating any banned item below."
+    )
     relevant_regs = ["WEATHER", "TRAVEL"]
 
   ban_lines: list[str] = []

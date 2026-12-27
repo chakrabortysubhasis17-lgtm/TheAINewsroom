@@ -311,6 +311,10 @@ def _strip_prose_artifacts(text: str, strip_slug_prefix: bool = True) -> str:
   s = re.sub(r"\b(\d+(?:\.\d+)?)\s*degrees?\s+Celsius\b", r"\1°C", s, flags=re.I)
   s = re.sub(r"\b(\d+(?:\.\d+)?)\s*out\s+of\s+10\b", r"\1/10", s, flags=re.I)
   s = re.sub(r"\b(\d+)\s*-?\s*degrees?\b", r"\1°", s, flags=re.I)
+  s = re.sub(r"((?:₹|Rs\.?)\s*\d[\d,]*)\.0\b", r"\1", s)
+  s = re.sub(r"\bBefore\s+we\s+go[,:\s\-–—]+", "", s, flags=re.I)
+  for z_pat, z_rep in ((r"\balipore\b", "Alipore"), (r"\bbehala\b", "Behala"), (r"\bdum\s+dum\b", "Dum Dum"), (r"\bsalt\s+lake\b", "Salt Lake")):
+    s = re.sub(z_pat, z_rep, s, flags=re.I)
   if strip_slug_prefix:
     # Strip robotic ALL-CAPS prefix slugs if Gemini emits one (e.g. 'SHAKHA POLA FUSION: ...')
     s = re.sub(r"^[A-Z0-9&/\-\s]{4,42}:\s+", "", s)
@@ -586,7 +590,8 @@ Execute this strictly in **TWO SEQUENTIAL PHASES** inside the JSON output (targe
    - Pack **EVERY SINGLE segment's wide-net Facebook search keywords** from `fb_high_search_keywords` into clean, **naturally spaced** English terms separated by commas or `|` (e.g. `Anatomy of a Fall 9.2/10, Frieren, Severance S2, India vs SA, Sarson Ka Saag, Alipore 16.9°C, Harry Potter HBO` — **NEVER smash words into CamelCase like `AnatomyofAFall`, `IndiavsSA`, or `SarsonKaSaag`**) so **Line 1 + Line 2 lands cleanly at 360–400 characters!**
    - Populate `story_rank` on EVERY item in `top_headlines` matching the exact `rank` from `stories[]`, starting strictly at **`story_rank: 1`** through the final segment on **ALL 4 shows** (`MORNING`, `EVENING`, `PINK_BULLETIN`, `OWLS_BOX`). Write each `summary` as clean natural editorial prose (ZERO emojis, ZERO timestamps, ZERO `ALL-CAPS SLUG:` prefixes, ZERO `#` hashtags, crisp digits).
 3. **`top_headlines` (Mattress-Rule Human-Impact Prose + Crisp Digits — ZERO emojis, ZERO timestamps, ZERO hashtags, NO ALL-CAPS prefixes; keep STRICTLY {per_item_words} per item!):**
-   - Lead each micro-paragraph with **human impact or lived stakes** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
+   - Lead each micro-paragraph with **human impact, lived stakes, or the sharpest actionable win/trap from each expanded mini-reel** rather than dry wire phrasing, and ALWAYS write **crisp scannable digits & symbols** (`57 miners`, `Dec 31`, `₹500 crore`, `44.64%`, `1,702`, `25,900`, `₹1,19,991` — NEVER trailing `.0` like `₹2,266.0`, and NEVER spell numbers out as `'fifty seven'`, `'December thirty first'`, or `'five hundred crore'`!).
+   - **EXPRESSIVE SHOW-MATCHED VOICE (ADDITIVE):** Keep `PINK_BULLETIN` summaries warm, inviting, and sisterly (zero cold textbook/clinical phrasing); keep `OWLS_BOX` summaries breezy, witty, and hostel-adda natural; keep `MORNING`/`EVENING` summaries crisp, investigative, and citizen-first!
    - Write **sharp, informative plain everyday Indian English** (keep Bengali terms paired cleanly with English meaning, e.g. *narkel tael (coconut oil)*, *chhena (cottage cheese)*). NEVER say `"Monday morning"` on `PINK_BULLETIN` (it is a 2 PM afternoon / anytime show!).
    - For `MORNING`/`EVENING`, cover **{news_range_txt}** + Markets & Gold (pre-9:15 AM or weekend clearly labeled!) + Weather (cite exact NIGHT MIN chill, NEVER afternoon max as night chill!) + Evening 20-Min Dinner & Tomorrow's 3-Point Watchlist (or Morning 12-Rashi).
    - For `PINK_BULLETIN` (targeting all girls & women), emit **8 ordered natural-prose items (`story_rank: 1..8`)** matching the exact video order (Grooming & Body Care -> Fashion & Styling -> Global Beauty Rituals -> Fitness & Movement -> Smart Nutrition -> Filming & Portraits -> Genre/Language Film, OTT & Anime -> Growth & Achiever). Keep any breast/cycle/intimate wellness phrasing dignified and Reels-safe. Leave `helpful_resources` as `[]`.

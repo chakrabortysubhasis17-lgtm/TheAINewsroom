@@ -1948,5 +1948,21 @@
     "subjects": [
       "Shantiniketan"
     ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Half the day is gone... take ten minutes that belong to you."
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Everyone wants your time today... pause, breathe, sit with us."
+    ]
   }
 ]

@@ -1126,7 +1126,12 @@ def apply_critical_tts_guard(text: str) -> str:
   _phonetic_fixes = (
       (r"\bI-T-T\b", "I-I-T"),
       (r"\bDalal\s+Street\b", "Duh-laal Street"),
-      (r"\bOwl['’]s\s+Box\b", "Owls Box"),
+      (r"\bOwl['’]s\s+Box\b", "Ow-uls Box"),
+      (r"\bBaramulla\b", "Baa-raa-moo-laa"),
+      (r"\bWladyslaw\b", "Vwaa-dis-waav"),
+      (r"\bKosiniak[\s-]+Kamysz\b", "Ko-sheen-yaak Kaa-mish"),
+      (r"\bDonnarumma\b", "Donna-roo-maa"),
+      (r"\bMaresca\b", "Maa-res-kaa"),
       (r"\bBengal\b", "Beng-gaul"),
       (r"\bAlipore\b", "Aa-lee-pore"),
       (r"\bBehala\b", "Beh-haa-laa"),
@@ -1205,7 +1210,7 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bbrisha\b", "bree-sho"),
       (r"\bsingha\b", "shing-ho"),
       (r"\bkanya\b", "kon-yaa"),
-      (r"\bmakar\b", "mo-ko(r"),
+      (r"\bmakar\b", "mo-kor"),
       # Pop culture & tech names
       (r"\bDominic\s+McLaughlin\b", "Dom-in-ik Mac-Loch-lin"),
       (r"\bArabella\b", "Ara-bella"),
@@ -1466,20 +1471,36 @@ def direct_pronunciation_and_acting_with_gemini(
             else "**SHOW ACTING IDENTITY (NEWSROOM — 2 EXPERT DATA ANALYSTS):** Professional, highly authoritative senior data analysts deducing meaning from metrics, past history, and current facts. Keep delivery razor-sharp, composed, analytical, and decisive—leaning into key numbers, contrasts, and deductions with real vocal weight."
         )
     )
+    if slot_u == "PINK_BULLETIN":
+      acting_contrast_block = """- **SISTERLY INTIMACY & WARMTH DYNAMIC RANGE (ZERO HARSH ANCHOR BARK!):** Flat `0% / +0Hz` reading is a failure, yet shrill news-anchor shouting destroys Pink Bulletin's safe-space warmth! Swing gently and affectionately inside a close-mic sisterly envelope (`rate_pct: -7% to +5%`, `pitch_hz: -5Hz to +4Hz`):
+  - *Tender Reassurance, Skin/Body/Cycle Care & Sisterly Empathy:* Unhurried, close, reassuring warmth (`-6%` to `-2%`, `-4Hz` to `-1Hz`, `pause_after_ms: 140-230`).
+  - *Playful Sister Teasing, Fashion Reveals & "Aha!" Tips:* Bright smiling lift (`+1%` to `+5%`, `+1Hz` to `+4Hz`, `pause_after_ms: 85-140`) with gentle `PUNCH` on the surprise swap or key tip.
+  - *Kitchen Measurements, Home Swaps & Step-by-Step Rituals:* Calm, clear, friendly closeness (`-3%` to `+2%`, `-2Hz` to `+1Hz`, `LINGER` on key steps).
+  - *Women's Growth & Achiever Pride:* Grounded warm pride (`-2%` to `+3%`, `+0Hz` to `+3Hz`).
+- **INTRA-SENTENCE PHRASE CONTRAST:** When splitting a turn into `phrases`, use soft natural shifts (`±2 to ±3 Hz` pitch, `±3 to ±4%` rate, `gain_db` `-2.2` to `+1.8`) so warmth and sisterly smiles feel effortless! Set `pause_after_ms: 0` only on continuous mid-sentence joins."""
+    elif slot_u == "OWLS_BOX":
+      acting_contrast_block = """- **KINDERGARTEN-FRIENDS HOSTEL WARMTH & LATE-NIGHT TAPER (ZERO STRESSFUL SHOUTING!):** Keep vocal acting genuinely alive, laughing, and friendly (`rate_pct: -6% to +6%`, `pitch_hz: -5Hz to +5Hz` in Segments #1–#5), tapering gently into soft bedside calm from Segment #6 onward:
+  - *Animated OTT/Anime `/10` Debates & Sports Banter:* Warm, smiling hostel-room energy (`+1%` to `+6%`, `+1Hz` to `+5Hz`, `pause_after_ms: 75-130`) with playful `PUNCH` on scores and punchlines.
+  - *Midnight Kettle Kitchen, Nostalgia & Curiosity Stories:* Cozy, leaning-in storytelling warmth (`-4%` to `+2%`, `-3Hz` to `+2Hz`, `pause_after_ms: 110-180`).
+  - *Bedtime Remedy, Tomorrow's 12-Rashi & Goodnight Outro (Segment #6 & Outro):* Strictly hushed, relaxing, slow unwind (`-8%` to `-2%`, `-6Hz` to `-1Hz`, `pause_after_ms: 160-260`) so listeners peacefully wind down to sleep.
+- **INTRA-SENTENCE PHRASE CONTRAST:** Use gentle conversational shifts (`±2 to ±3 Hz` pitch, `±3 to ±5%` rate, `gain_db` `-2.4` to `+2.0`) so hostel laughs and bedtime calm land smoothly! Set `pause_after_ms: 0` only on continuous mid-sentence joins."""
+    else:
+      acting_contrast_block = """- **COMMIT TO BOLD EMOTIONAL CONTRAST:** Flat `0% / +0Hz` corporate reading is a FAILURE! Swing decisively across each speaker's full boundary to match the real scene:
+  - *0:00 Tired Morning / Long-Day Opener:* Slow drag (`-8%` to `-11%`) & low weary pitch (`-5Hz` to `-7Hz`).
+  - *1:00 Headlines Mini-Reel & Breaking Shocks (`DHAKA BURNS`, `TEL AVIV BURNING`):* Tight, urgent snap (`+7%` to `+13%`) & sharp lifted pitch (`+3Hz` to `+7Hz`).
+  - *Cheeky Snubs / Satire (`SISTERS SNUB NAQVI TOO :P`):* Playful amused lift (`+4Hz` to `+8Hz`, `+4%` to `+9%`) with `PUNCH` on the sting word.
+  - *Deaths, Disasters & Betrayal:* Heavy, unhurried chest gravity (`-7%` to `-12%`, `-5Hz` to `-8Hz`, `pause_after_ms: 240-360`).
+  - *Outrage / Corruption (`GOVERNMENT GOT LOOTED`):* Low bitter bite (`-4Hz` to `-6Hz`) accelerating sharply (`+6%` to `+10%`) onto the culprit word (`PUNCH`).
+- **INTRA-SENTENCE PHRASE CONTRAST:** When splitting a turn into `phrases`, allow up to `±4 Hz` pitch and `±6%` rate swing between phrases (with `gain_db` `-3.2` to `+2.8`) so twists, hushed reveals, and punchlines genuinely land! Set `pause_after_ms: 0` only on continuous mid-sentence joins."""
+
     director_prompt = f"""
 You are the Executive Voice Actor & Audio Director preparing the complete **{slot_u}** spoken script (Part {p_idx} of {len(parts)}) for neural Edge-TTS synthesis.
 You are reading the full flow of the show—direct it so it sounds genuinely alive in one real room, NEVER like flat AI flashcards.
 {show_acting_profile}
 
-### 1. FULL-RANGE PER-VOICE ACTING BOUNDARIES (USE THE FULL DYNAMIC RANGE — NO FLAT POLITE AUTOPILOT!):
+### 1. FULL-RANGE PER-VOICE ACTING BOUNDARIES (USE NATURAL EXPRESSIVE RANGE — NO FLAT POLITE AUTOPILOT!):
 {voice_boundaries_block}
-- **COMMIT TO BOLD EMOTIONAL CONTRAST:** Flat `0% / +0Hz` corporate reading is a FAILURE! Swing decisively across each speaker's full boundary to match the real scene:
-  - *0:00 Tired Morning / Long-Day Opener:* Slow drag (`-8%` to `-11%`) & low weary pitch (`-5Hz` to `-7Hz`).
-  - *1:30 Headlines Mini-Reel & Breaking Shocks (`DHAKA BURNS`, `TEL AVIV BURNING`):* Tight, urgent snap (`+7%` to `+13%`) & sharp lifted pitch (`+3Hz` to `+7Hz`).
-  - *Cheeky Snubs / Satire (`SISTERS SNUB NAQVI TOO :P`):* Playful amused lift (`+4Hz` to `+8Hz`, `+4%` to `+9%`) with `PUNCH` on the sting word.
-  - *Deaths, Disasters & Betrayal:* Heavy, unhurried chest gravity (`-7%` to `-12%`, `-5Hz` to `-8Hz`, `pause_after_ms: 240-360`).
-  - *Outrage / Corruption (`GOVERNMENT GOT LOOTED`):* Low bitter bite (`-4Hz` to `-6Hz`) accelerating sharply (`+6%` to `+10%`) onto the culprit word (`PUNCH`).
-- **INTRA-SENTENCE PHRASE CONTRAST:** When splitting a turn into `phrases`, allow up to `±4 Hz` pitch and `±6%` rate swing between phrases (with `gain_db` `-3.2` to `+2.8`) so twists, hushed reveals, and punchlines genuinely land! Set `pause_after_ms: 0` only on continuous mid-sentence joins.
+{acting_contrast_block}
 
 ### 2. DIRECT ACROSS ALL 4 LAYERS:
 - **a) Paragraph by Paragraph (`paragraph_arc`):** Read each beat as a whole dramatic/conversational unit and shape how energy rises, softens, or lands from Turn 0 to the final turn.
@@ -1531,10 +1552,14 @@ SCRIPT PART {p_idx}/{len(parts)}:
             all_rates.append(int(t_v.get("rate_pct", 0)))
             all_pitches.append(int(t_v.get("pitch_hz", 0)))
       if len(all_rates) >= 4:
+        is_cozy_show = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
         flat_cnt = sum(1 for r_v, p_v in zip(all_rates, all_pitches) if abs(r_v) <= 2 and abs(p_v) <= 1)
         r_spread = max(all_rates) - min(all_rates)
         p_spread = max(all_pitches) - min(all_pitches)
-        if (flat_cnt / len(all_rates)) > 0.65 or (r_spread < 5 and p_spread < 4):
+        max_flat_ratio = 0.72 if is_cozy_show else 0.65
+        min_r_span = 4 if is_cozy_show else 5
+        min_p_span = 3 if is_cozy_show else 4
+        if (flat_cnt / len(all_rates)) > max_flat_ratio or (r_spread < min_r_span and p_spread < min_p_span):
           flat_retries[0] += 1
           print(
               f"[Step 3A | Flat-Acting Guard #{flat_retries[0]}] Part {p_idx}/{len(parts)} too flat "
@@ -1999,11 +2024,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     fmt_toks: list[tuple[str, str]] = []
     for wi_g, item in enumerate(grp):
       raw_tok = item["word"].replace("{", "(").replace("}", ")")
+      raw_tok = re.sub(r"((?:₹|Rs\.?)?\d[\d,]*)\.0(?=[.,!?%]*$)", r"\1", raw_tok)
       if wi_g > 0 and grp[wi_g - 1]["word"].strip(".,").lower() == "rupees":
         m_num = re.match(r"^(\d{4,6})(\.\d+)?([.,!?]*)$", raw_tok)
         if m_num:
           val_f = float(m_num.group(1) + (m_num.group(2) or ""))
-          raw_tok = (f"{val_f:,.1f}" if m_num.group(2) else f"{int(val_f):,}") + m_num.group(3)
+          has_frac = bool(m_num.group(2) and abs(val_f - round(val_f)) >= 0.05)
+          raw_tok = (f"{val_f:,.1f}" if has_frac else f"{int(round(val_f)):,}") + m_num.group(3)
       core_tok = raw_tok.strip(".,!?:;\"'—–-")
       if _red_cap_re.match(core_tok):
         base_c = "&H4834FF&"
@@ -2264,6 +2291,28 @@ async def run_audio_pipeline():
         for ph_f in (t_f.get("tts_phrases") or []):
           ph_f["rate_pct"] = max(-10, min(-4, int(ph_f.get("rate_pct", -6))))
           ph_f["pitch_hz"] = max(-7, min(-3, int(ph_f.get("pitch_hz", -4))))
+    elif slot == "OWLS_BOX" and (reg_f in ("REMEDY", "ASTROLOGY") or b_fix.get("beat_id") == "beat_99_outro"):
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        t_f["tts_rate_pct"] = max(-8, min(-1, int(t_f.get("tts_rate_pct", -4))))
+        t_f["tts_pitch_hz"] = max(-6, min(0, int(t_f.get("tts_pitch_hz", -2))))
+        t_f["tts_pause_ms"] = max(145, int(t_f.get("tts_pause_ms", 160)))
+        for ph_f in (t_f.get("tts_phrases") or []):
+          ph_f["rate_pct"] = max(-8, min(-1, int(ph_f.get("rate_pct", -4))))
+          ph_f["pitch_hz"] = max(-6, min(0, int(ph_f.get("pitch_hz", -2))))
+    elif slot == "PINK_BULLETIN" and b_fix.get("beat_id") != "beat_00_intro":
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        t_f["tts_rate_pct"] = max(-7, min(5, int(t_f.get("tts_rate_pct", 0))))
+        t_f["tts_pitch_hz"] = max(-5, min(4, int(t_f.get("tts_pitch_hz", 0))))
+        for ph_f in (t_f.get("tts_phrases") or []):
+          ph_f["rate_pct"] = max(-7, min(5, int(ph_f.get("rate_pct", 0))))
+          ph_f["pitch_hz"] = max(-5, min(4, int(ph_f.get("pitch_hz", 0))))
+    elif slot == "OWLS_BOX" and b_fix.get("beat_id") != "beat_00_intro":
+      for t_f in (b_fix.get("dialogue_turns") or []):
+        t_f["tts_rate_pct"] = max(-7, min(6, int(t_f.get("tts_rate_pct", 0))))
+        t_f["tts_pitch_hz"] = max(-5, min(5, int(t_f.get("tts_pitch_hz", 0))))
+        for ph_f in (t_f.get("tts_phrases") or []):
+          ph_f["rate_pct"] = max(-7, min(6, int(ph_f.get("rate_pct", 0))))
+          ph_f["pitch_hz"] = max(-5, min(5, int(ph_f.get("pitch_hz", 0))))
     elif reg_f in ("WEATHER", "CULINARY", "REMEDY", "BEAUTY_WEATHER", "BEAUTY_GLOBAL"):
       for t_f in (b_fix.get("dialogue_turns") or []):
         t_f["tts_rate_pct"] = max(-6, min(-1, int(t_f.get("tts_rate_pct", -3))))
@@ -2384,10 +2433,10 @@ async def run_audio_pipeline():
       "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY",
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
-  # Whole-show unified 15:00 (900s) ceiling — never artificially squish News vs Utilities separately
-  news_cap_sec = 900.0
+  # Whole-show unified 20:00 (1200s) ceiling (target 10-15 min avg) — never artificially squish News vs Utilities
+  news_cap_sec = 1200.0
   special_cap_sec = 0.0
-  edition_max_sec = 900.0
+  edition_max_sec = 1200.0
 
   def render_section_audio(section_beats: List[dict], tag: str, cap_sec: float) -> tuple[str, float]:
     sec_list = os.path.join(BUILD_DIR, f"concat_{tag}.txt")

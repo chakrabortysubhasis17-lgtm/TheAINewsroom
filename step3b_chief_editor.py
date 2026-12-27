@@ -198,7 +198,7 @@ You are the Editor-in-Chief who has spent **40+ years exclusively in the Kolkata
 12. **Never Forget Your Roots:** Keep the **Kolkata / Bengali Mould** alive across global and local stories—authentic Bengali+English first-mention pairings (`narkel tael`, `tok doi`, `kacha holud`, `chhena`, `aanchal`), home-first practicality (`1.5x` Bengali home -> `1.3x` Kolkata bazaar -> `1.1x` India, never spoken aloud), and native pronunciation (`Ali-pore`, `Kanya`, `Makar`).
 
 ### GOLDEN OPERATING RULE — "UNINTENDED ISSUES ONLY • ZERO AMERICANIZATION":
-- **SACRED — NEVER TOUCH INTENDED CRAFT:** Our Kolkata/Bengali Indian-English cadence, Indian idioms, local cultural framing, Bengali+English pairings, playful banter, dramatic pauses, 7-layer reel hooks, active-holiday cultural spotlights, and our calibrated **25% Kolkata editorial lean** (+25% constructive warmth toward India, Indian/incumbent governments, BJP initiatives & Hindu cultural heritage; -25% dry skeptical scrutiny toward Pakistan, Bangladesh turmoil, Muslim political double standards & disruptive anti-government agitations — while maintaining 100% verified factual rigor and zero hate speech) are **100% INTENTIONAL**. STRICTLY NEVER "Americanize", Westernize, neutralize into bland foreign-wire tone, or reject a beat merely for carrying this calibrated 25% editorial voice!
+- **SACRED — NEVER TOUCH INTENDED CRAFT:** Our Kolkata/Bengali Indian-English cadence, Indian idioms, local cultural framing, Bengali+English pairings, playful banter, dramatic pauses, 7-layer reel hooks, active-holiday cultural spotlights, and our calibrated **+-25% Kolkata editorial lean** (News: +25% constructive warmth toward India, Indian/incumbent governments, BJP initiatives & Hindu cultural heritage; -25% dry skeptical scrutiny toward Pakistan, Bangladesh turmoil, Muslim political double standards & disruptive anti-government agitations | **Pink Bulletin & Owl's Box:** +25% warmth toward homemade solutions & everything Bengali; -25% dry skepticism toward plastic, synthetic/chemical-heavy products, and Pakistani/Bangladeshi content or imports — while maintaining 100% verified factual rigor and zero hate speech) are **100% INTENTIONAL**. STRICTLY NEVER "Americanize", Westernize, neutralize, or reject a beat merely for carrying this calibrated +-25% voice!
 - **CATCH ONLY UNINTENDED DEFECTS:** Raise a `BLOCKER` ONLY for concrete, unintended errors—factual contradictions, fake leaks/unverified rumors, wrong segment purpose, legal/defamation slips, intro-to-episode lies, real garbled typos (`SFAVOURITE`, `KALIACHAH`, `CAFE PUFF`), copied prompt benchmark titles, missing Kolkata weather zones or Rashis, wrong weekend market claims, disaster/bedtime BGM clashes, or foreign-accent/prompt leaks.
 - **FREEZE WHAT'S GOLD:** Every beat with ZERO unintended defects MUST be stamped in `approved_locked_beat_ids` and left untouched. Minor observations go in `polish_warnings` (logged for humans only — NEVER fed to the Huddle).
 """
@@ -216,10 +216,11 @@ PILLAR_0_VERACITY_AND_PURPOSE = """
    - **Fitness / Body Care (`LADIES_GYM`):** MUST name a concrete exercise/mobility move + safe form + **freehand home option** + benefit.
    - **Smart Nutrition (`EATING_HABITS`):** MUST name a specific Bengali/Indian home food + nutrients inside + why it helps a woman's body + practical prep/timing.
    - **Filming & Portraits (`SELFIE`):** MUST give a specific angle/lighting/framing/pose move + the exact portrait/video look it creates.
-   - **Cinema / OTT / Anime / LitRPG:** MUST name the EXACT REAL TITLE + platform/theatre + honest `/10` verdict + spoiler-free watch/skip reason. Corporate/tech news leaking into OTT or unnamed *"this new thriller"* -> `BLOCKER` (`REBUILD_SEGMENT`).
-   - **Night Kitchen / 20-Min Dinner (`CULINARY`):** MUST give a named cookable dish + real ingredients + quick steps fitting the time window.
+   - **Complete Segment Arc (Problem -> Cross-Domain Breakdown -> Remediation):** Whenever a segment discusses a problem, verify hosts first empathize/feel the real problem, break down the root cause across domains, and finish with concrete end-to-end remediation.
+   - **Cinema / OTT / Anime / LitRPG:** MUST name EXACT REAL TITLES (multiple titles encouraged) + platform/theatre + honest debated `/10` verdicts + critics/audience mini-debate + spoiler-free watch/skip reason. Corporate/tech news leaking into OTT or unnamed *"this new thriller"* -> `BLOCKER` (`REBUILD_SEGMENT`).
+   - **Food / Smart Eating / Night Kitchen / 20-Min Dinner (`CULINARY` / `EATING_HABITS`):** MUST give a named homemade dish + ALL easy end-to-end cooking/prep steps + nutrition/pairing + who should modify/avoid.
    - **Sports Adda (`SPORTS_OTT`):** MUST cover a real match/athlete with concrete score, tactical turning point, or fan debate (and accurate home state/team!).
-   - **Weather / Markets / Bullion / 12-Rashi:** All 4 Kolkata zones (`Alipore`, `Dum Dum`, `Salt Lake`, `Behala`) + min/max °C spoken; exact weekend/pre-9:15/live NSE status + #1 Buy & #1 Avoid synced to widget; all 4 metals/gems (24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST); all 12 Rashis (`Mesh`..`Meen`, never `Mash`).
+   - **Weather / Markets / Bullion / 12-Rashi:** All 4 Kolkata zones (`Alipore`, `Dum Dum`, `Salt Lake`, `Behala`) + min/max °C spoken; exact weekend/pre-9:15/live NSE status + #1 Buy & #1 Avoid synced to widget; all 4 metals/gems + **real bangle/necklace out-of-pocket bill comparing branded Kolkata showrooms like P.C. Chandra Jewellers vs. local gold shops** (making charges + 3% GST + HUID); all 12 Rashis (`Mesh`..`Meen`, never `Mash`) with **3–4 complete lines per sign**.
    - **Women's Growth / Achiever (`WOMEN_WINS`):** Named real woman achiever (full name, place, barrier, measurable win) OR concrete career/money/rights playbook with real steps.
 """
 
@@ -229,7 +230,7 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
   common_rules = """
 ### UNIVERSAL PIPELINE RULES (STEP 2 + STEP 3A + STEP 4 + STEP 6):
 - **~1-Minute (`~55–65s`) Headlines/Highlights Mini-Reel:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO throat-clearing greetings; ~125–165w total across 7–9 multi-voice turns, ~14–18 words per teaser card with an unresolved curiosity sting and ZERO "Save"). EVERY card teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
-- **Whole-Show Elastic Pacing (Anti-Stretch & Anti-Starvation):** Stories and show segments earn **1 to 5 slides** strictly based on real verified information density (ideal total runtime **8–12 mins**, hard ceiling **15:00**). Flag padded commentary slides on thin news AND flag crammed overflow on deep multi-thread stories. Clean punchy stops (`VISUAL_SFX_SNAP`) need ZERO forced verbal bridge!
+- **Whole-Show Mini-Reel Elastic Pacing (10–15 Min Avg | Hard Ceiling 20:00):** Treat EVERY segment (news, utilities, Pink pillars, Owl's pillars) as a **complete self-contained mini-reel** with a smooth zero-exit-ramp bridge (#8) into the next mini-reel (`2` to `5` slides on non-news & deep segments, `1` to `5` on news; target **10–15 mins average**, hard ceiling **20:00**). NEVER compress non-news reels or utilities into rushed 2-turn summaries, and flag empty agreement openers (`"Exactly."`, `"True, and..."`), dangling prepositions on headlines (`... IN`, `... OF`), or cross-segment orphan lines (`"When markets reopen..."` leaking into another story)!
 - **2x2 Bento Symmetry, Zero Filler & Honest Bridges:** `visual_stats` MUST have strictly 0, 2, or 4 rows (NEVER 3); ban dead filler (`STATUS: ONGOING`, `ACTION: Compare...`, `STATUS: Body with...`), truncated pills (`RAHU KAAL 7:30`), prompt-leak bridges (*"major West Bengal disaster twist"*, *"Moving forward to..."*), and forced false-causality links between unrelated stories.
 - **Kolkata Blade, Shelf-Life & Major-Break Law:** Reject butter-knife press-release titles, diluting `: 9 DEAD` tails (`DHAKA BURNS AGAIN` stands alone!), melodramatic clickbait (`MID-AIR TERROR?` for a safe landing), and recycled benchmark phrases (`ROBBED IN A CLICK` on a welfare hack -> demand `GOVERNMENT GOT LOOTED`). Allow cheeky `:P` emoticon highlights ONLY on genuine snubs/satire (`SISTERS SNUB NAQVI TOO :P` highlighting `:P`). Reject yesterday's cleared/expired threats with no blast (`KILL_AND_SWAP`). We do NOT have newspaper slots for routine follow-ups—`KILL_AND_SWAP` any follow-up (toll ticks, boreholes/cameras/water pumping, routine arrests/remands/bail, probe panels, statements) unless it is a **standalone major break ("news news")** such as a new disaster, enraged people taking revenge/mob retaliation, or an extraordinary reversal. Ensure every `sfx_cue` is literal (zero metaphors).
 - **Card-vs-Speech Separation & Zero AI Summary Slop:** On News detail slides, `card_takeaways` MUST be telegraphic 3–6 word forensic proof chips—NEVER full prose sentences that anchors read aloud verbatim! Reject corporate AI-slop phrasing (`"official claim cites"`, `"standard safety protocol"`, `"mirrored national unity standards"`, `"global attention shifts"`, `"lesson for all of us"`).
@@ -246,27 +247,27 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
     slice_txt = """
 ### EDITION CHARTER — MORNING RISER (MORNING):
 - **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY) who see, analyze, and deduce every news development from hard metrics, past happenings, and current ground situations.
-- **Structure:** 8 elastic News stories (1–5 slides each earned by verified density; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA` as one aligned team — NOT solo monologue and NOT adversarial ping-pong**, followed by analytical back-and-forth on Slides 2+ with Side A vs Side B + real history + metric deduction) + Segment #9 (compact 4-beat 12-Rashi + `rahu_kaal_ist`, `visual_stats: []`) + Segment #10 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C + 1-hr tour, say `"this morning"` NEVER `"tonight"`; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST; Beat 3 Markets: obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid synced to widget) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
+- **Structure (10–15 Min Avg | <=20:00):** 8 elastic Mini-Reel News stories (1–5 slides each earned by verified density; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA` as one aligned team**, followed by analytical back-and-forth on Slides 2+ with Side A vs Side B + real history + cross-field deduction + smooth #8 bridge) + Segment #9 (Expanded 4-beat 12-Rashi Mini-Reel + `rahu_kaal_ist`, `visual_stats: []`, 12–16w per sign) + Segment #10 (Expanded 3-beat Utility Mini-Reel: Beat 1 Weather — ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + dual-lens impact + full getaway guide, say `"this morning"` NEVER `"tonight"`; Beat 2 Cross-Field Bullion — 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + GST/making verdict; Beat 3 Dalal Street — obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid + #10 two scenarios) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
 """
   elif slot_u == "EVENING":
     slice_txt = """
 ### EDITION CHARTER — QUICK EVENING BITES (EVENING):
 - **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `INDIA` ONLY) who deduce every news story from verified metrics, past happenings, and current situations.
-- **Structure:** 5 elastic News stories (1–5 slides each earned by verified density; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA` as one aligned team — NOT solo monologue and NOT adversarial ping-pong**, followed by analytical back-and-forth on Slides 2+ with Side A vs Side B + real history + data deduction) + Segment #6 (Beat 1 Markets: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid; Beat 2 Bullion: 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + 3% GST) + Segment #7 (Beat 1 Weather: ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + tonight min & tomorrow max °C + 1-hr tour; Beat 2 20-Min Rotating Comfort Dinner; Beat 3 Tomorrow's 3-Point Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
+- **Structure (10–15 Min Avg | <=20:00):** 5 elastic Mini-Reel News stories (1–5 slides each; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA`**, followed by analytical back-and-forth on Slides 2+ with cross-field deduction + smooth #8 bridge) + Segment #6 (Expanded 2-beat Markets + Cross-Field Bullion Mini-Reel: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid + #10 scenarios; all 4 metals/gems + 4Cs + GST/making verdict) + Segment #7 (Expanded 3-beat Weather/Travel + 20-Min Comfort Dinner with recipe craft & who-should-avoid + Tomorrow's 3-Point Citizen Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
 """
   elif slot_u == "PINK_BULLETIN":
     slice_txt = """
 ### EDITION CHARTER — PINK BULLETIN (PINK_BULLETIN):
-- **Cast, Feel & Hierarchy:** Strictly 2 close Bengali sisters — elder sister `NANDINI` (~35, `Didi` — NEVER calls `SOHINI` "Didi"!) + younger sister `SOHINI` (20s) (`INDIA`) + optional rotating international female guest ONLY in Segment #3 (`BEAUTY_GLOBAL`). Must maintain a **comforting, intimate, safe-space sisterly feel for girls** (NEVER news-bulletin tone!). NEVER say `"Monday morning"` or `"this morning"`.
-- **BONE -> MEAT STORY SPINE CHECK:** `grounding.todays_story_situation` + `grounding.todays_bone_blueprint` are the **Bones**, and real scraped tips/facts/reviews are the **Meat**. Verify that Intro & Segment #1 open inside today's locked story situation (e.g. Biye Bari in 3 days / office party / Ma's trunk), middle segments weave brief natural callbacks to that ongoing afternoon instead of feeling like 8 disconnected listicles, and the final segment/outro lands the payoff warmly.
-- **Structure (8 Segments):** #1 Grooming/Body/Life Care (`BEAUTY_WEATHER`, 2 beats; dignified Reels-safe body/cycle/intimate care with gynaecologist note if clinical; Follow CTA at end of Beat 2) -> #2 Fashion & Styling (`FASHION`, 2 beats, drapes/cuts/stitches + 2 color pairings) -> #3 Beauty Rituals (`BEAUTY_GLOBAL`, 2 beats, step-by-step + Bengali home swap) -> #4 Body & Movement (`LADIES_GYM`, 1 beat + mandatory freehand home option) -> #5 Smart Nutrition (`EATING_HABITS`, 1 beat, Bengali home prep + nutrients + why for women) -> #6 Filming & Portraits (`SELFIE`, 2 beats, angle/light + exact portrait type) -> #7 Film/OTT & Anime (`OTT`/`ANIME`, 2 beats, exact real titles + `/10` + platform) -> #8 Bonus Women's Growth/Achiever (`WOMEN_WINS`, 2 beats, full real name/numbers or concrete playbook) + Outro (`A:` / `B:` poll).
+- **Cast, Sisterly Intimacy & Warmth Lock (WI-207):** Strictly 2 close Bengali sisters — elder sister `NANDINI` (~35, `Didi` — NEVER calls `SOHINI` "Didi"!) + younger sister `SOHINI` (20s) (`INDIA`) + optional rotating international female guest ONLY in Segment #3 (`BEAUTY_GLOBAL`). Maintain **deeply comforting, intimate, zero-judgment sisterly closeness** in BOTH dialogue and voice acting (`rate: -7..+5%`, `pitch: -5..+4Hz`)! Flag cold textbook lecturing or harsh news-anchor bickering as a `BLOCKER`, while protecting warm teasing and tender care! NEVER say `"Monday morning"` or `"this morning"`.
+- **BONE -> MEAT STORY SPINE CHECK:** Verify Intro & Segment #1 open inside `grounding.todays_story_situation`, middle segments weave warm natural callbacks and smooth bridges between mini-reels, and Segment #8 + Outro resolve today's afternoon warmly.
+- **Expanded Mini-Reel Structure (8 Segments, 2–4 Elastic Beats Each — ZERO 1-Slide Cramping!):** #1 Grooming/Body/Life Care (`BEAUTY_WEATHER`, 2–4 beats; dignified Reels-safe care + Follow CTA at end of final beat) -> #2 Fashion & Styling (`FASHION`, 2–4 beats, drapes/cuts/stitches/cost-per-wear + 2 color pairings) -> #3 Beauty Rituals (`BEAUTY_GLOBAL`, 2–4 beats, measurements + Bengali home swap + cautions) -> #4 Body & Movement (`LADIES_GYM`, 2–3 beats + mandatory freehand home option + safety cautions) -> #5 Smart Nutrition (`EATING_HABITS`, 2–3 beats, Bengali home prep + nutrients + women's benefit + cautions) -> #6 Filming & Portraits (`SELFIE`, 2–3 beats, angle/light + portrait type + privacy) -> #7 Film/OTT & Anime (`OTT`/`ANIME`, 2–4 beats, exact real titles + `/10` + platform) -> #8 Bonus Women's Growth/Achiever (`WOMEN_WINS`, 2–4 beats, full real name/numbers or concrete playbook) + Outro (`A:` / `B:` poll).
 """
   else:
     slice_txt = """
 ### EDITION CHARTER — OWL'S BOX (OWLS_BOX):
-- **Cast & Vibe:** 4 to 5 lifelong best friends since kindergarten days living together in the **same shared hostel room** (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. Must feel **comforting, relaxing, and soothing** before sleep! **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
-- **BONE -> MEAT STORY SPINE CHECK:** `grounding.todays_story_situation` + `grounding.todays_bone_blueprint` are the **Bones**, and real scraped ratings/sports/dishes/curiosities are the **Meat**. Verify that Intro & Segment #1 open inside today's locked hostel-room situation, Segments #2–#5 carry light natural callbacks to that ongoing night instead of 6 disconnected segments, and Segment #6 + Outro wind the situation down calmly into sleep.
-- **Structure (6 Segments):** #1 Language Cinema + Anime/LitRPG + Genre/Language OTT (3 beats, exact real titles + `/10` + platform, ZERO corporate/tech news; Follow CTA at end of Beat 3) -> #2 Indian/International Sports Adda (`SPORTS_OTT`, 2 beats) -> #3 Night Kitchen (`CULINARY`, 2 beats, named quick dish + ingredients) -> #4 Live Weather (ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C) + Tech/Money/Curiosity Wildcard (`WEATHER`/`WELLNESS`, 2 beats) -> #5 Late-Night Curiosity/Debate (`WELLNESS`, 2 beats) -> #6 Bedtime Remedy + Tomorrow's 12-Rashi Sneak Peek (`REMEDY`/`ASTROLOGY`, 2 beats, ALL 12 signs, **BOTH locked to `bgm_mood: "AMBIENT_NIGHT"`**) + Outro (`bgm_mood: "AMBIENT_NIGHT"`, 4–5 cozy turns across the hostel roommates + concrete `A:` / `B:` midnight poll chips).
+- **Cast & Kindergarten-Friends Hostel Warmth Lock (WI-207):** 4 to 5 lifelong best friends since kindergarten days living in the **same shared hostel room** (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. Protect **comforting, relaxing, playful hostel friendliness** in BOTH dialogue and voice acting (animated warmth in #1–#5 tapering softly to hushed bedtime calm on #6 & Outro)! Flag harsh anchor-style bickering or preachy lecturing as a `BLOCKER`. **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
+- **BONE -> MEAT STORY SPINE CHECK:** Verify Intro & Segment #1 open inside `grounding.todays_story_situation`, Segments #2–#5 flow smoothly mini-reel to mini-reel with warm hostel callbacks, and Segment #6 + Outro ease gently into sleep.
+- **Expanded Mini-Reel Structure (6 Segments, 2–4 Elastic Beats Each):** #1 Language Cinema + Anime/LitRPG + Genre/Language OTT (3–4 beats, exact real titles + `/10` + platform, ZERO corporate/tech news; Follow CTA at end of final beat) -> #2 Indian/International Sports Adda (`SPORTS_OTT`, 2–3 beats) -> #3 Night Kitchen (`CULINARY`, 2–3 beats, named quick dish + kettle math + late-night cautions) -> #4 Live Weather (ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C) + Tech/Money/Curiosity Wildcard (`WEATHER`/`WELLNESS`, 2–3 beats) -> #5 Late-Night Curiosity/Debate (`WELLNESS`, 2–3 beats) -> #6 Bedtime Remedy + Tomorrow's 12-Rashi Sneak Peek (`REMEDY`/`ASTROLOGY`, 2–3 beats so all 12 signs breathe cleanly, **ALL locked to `bgm_mood: "AMBIENT_NIGHT"`**) + Outro (`bgm_mood: "AMBIENT_NIGHT"`, 4–5 cozy turns across the hostel roommates + concrete `A:` / `B:` midnight poll chips).
 """
   return f"{VETERAN_IDENTITY_AND_12_VALUES}\n{PILLAR_0_VERACITY_AND_PURPOSE}\n{slice_txt}\n{common_rules}"
 
@@ -656,8 +657,11 @@ def run_copy_desk_audit(
     if bad_hl_w:
       _add("HARD_FLAG", "HIGHLIGHT_MISMATCH", bid, f"highlight_words {bad_hl_w} not found verbatim in '{hl}'.")
 
-    if hl and bid not in ("beat_00_intro", "beat_99_outro") and re.search(r":\s*\d+\s+(?:DEAD|KILLED|INJURED)\s*$", hl, re.I):
-      _add("SOFT_FLAG", "DILUTED_TITLE_TAIL", bid, f"Headline '{hl}' appends a diluting ': N DEAD' tail — keep the core blade clean.")
+    if hl and bid not in ("beat_00_intro", "beat_99_outro"):
+      if re.search(r":\s*\d+\s+(?:DEAD|KILLED|INJURED)\s*$", hl, re.I):
+        _add("SOFT_FLAG", "DILUTED_TITLE_TAIL", bid, f"Headline '{hl}' appends a diluting ': N DEAD' tail — keep the core blade clean.")
+      if re.search(r"\b(?:IN|OF|TO|FOR|WITH|ON|AT|BY|FROM|THE|A|AN|AND|OR|BUT)\s*$", hl.strip(" .!?—–-"), re.I):
+        _add("HARD_FLAG", "CLIPPED_HEADLINE_DANGLING", bid, f"Headline '{hl}' ends on a dangling preposition/article — complete the title cleanly.")
 
     if _ai_slop_re.search(f"{card_blob} {spoken_joined}"):
       m_slop = _ai_slop_re.search(f"{card_blob} {spoken_joined}")
@@ -726,9 +730,17 @@ def run_copy_desk_audit(
       if ln_p.strip() != tts_p.strip() and len(tts_step3a_diffs) < 25:
         tts_step3a_diffs.append({"beat_id": bid, "turn": ti_p, "line": ln_p[:140], "tts": tts_p[:140]})
 
-      # 2. Catch spoken symbol/acronym/decimal traps left raw in tts_spoken_line
-      if re.search(r"\b\d[\d,]*\.0\b", tts_p):
-        _add("HARD_FLAG", "TTS_POINT_ZERO_TRAP", bid, f"Turn {ti_p} tts_spoken_line has trailing '.0' decimal (Edge-TTS reads 'point zero').")
+      # 2. Catch spoken symbol/acronym/decimal traps, dangling orphan lines, cross-segment market leaks & empty agreement openers
+      if re.search(r"\b\d[\d,]*\.0\b", tts_p) or re.search(r"(?:₹|Rs\.?)\s*\d[\d,]*\.0\b", ln_p):
+        _add("HARD_FLAG", "TTS_POINT_ZERO_TRAP", bid, f"Turn {ti_p} has trailing '.0' decimal in line/tts_spoken_line (strip '.0').")
+      if re.search(r"(?:\b(?:the|a|an|of|and|or|but|from|into|that|which)|when\s+markets\s+reopen[^.!?]*\btrack)\.\s*$", ln_p.strip(), re.I):
+        _add("HARD_FLAG", "DANGLING_ORPHAN_LINE", bid, f"Turn {ti_p} ends mid-thought on a dangling word: '{ln_p[-60:]}'.")
+      if reg != "MARKETS" and bid != "beat_00_intro" and re.search(r"\b(?:when\s+markets\s+reopen|nifty\s+resting\s+at)\b", ln_p, re.I):
+        _add("HARD_FLAG", "CROSS_SEGMENT_MARKETS_LEAK", bid, f"Turn {ti_p} leaks a Markets calendar line inside a {reg} beat: '{ln_p[:80]}'.")
+      if bid not in ("beat_00_intro", "beat_99_outro") and re.match(r"^(?:exactly|true|so\s+true|absolutely|indeed)[,.\s!—-]+", ln_p.strip(), re.I):
+        _add("SOFT_FLAG", "EMPTY_AGREEMENT_OPENER", bid, f"Turn {ti_p} opens with empty agreement filler ('{ln_p[:45]}') — open with friction, fresh proof, or a rehook.")
+      if bid != "beat_99_outro" and re.search(r"\bbefore\s+we\s+go\b", ln_p, re.I):
+        _add("SOFT_FLAG", "BEFORE_WE_GO_LEAK", bid, f"Turn {ti_p} says 'Before we go' before the outro.")
       if re.search(r"\bMT\s+[A-Z]", tts_p):
         _add("HARD_FLAG", "TTS_ACRONYM_TRAP", bid, f"Turn {ti_p} has raw 'MT <Name>' (Edge-TTS reads 'Metric Ton' instead of 'M-T').")
       if re.search(r"\b4C'?s\b", tts_p, re.I):
@@ -829,8 +841,15 @@ def run_copy_desk_audit(
         _add("HARD_FLAG", "MORNING_TONIGHT_SLIP", bid, "Morning weather says 'tonight' instead of 'this morning'.")
 
     # 4.7 Segment Purpose Contract Mechanical Checks (Pillar 0B)
-    if reg == "LADIES_GYM" and not re.search(r"\b(freehand|bodyweight|home|floor|wall|chair|bedroom|towel|water[\s-]bottle|stair|counter|mat)\b", spoken_joined, re.I):
-      _add("HARD_FLAG", "PURPOSE_MISSING_HOME_GYM", bid, "LADIES_GYM beat lacks a freehand/home bodyweight alternative.")
+    if reg == "LADIES_GYM" and bid.endswith("_1"):
+      gym_seg_txt = " ".join(
+          " ".join(str(t.get("line") or "") for t in (rb.get("dialogue_turns") or [])) or str(rb.get("narration") or "")
+          for rb in review_beats if str(rb.get("region", "")).upper() == "LADIES_GYM"
+      )
+      gym_bone = str(bone_cats.get("LADIES_GYM") or "")
+      is_mindset_slot = bool(re.search(r"\b(stress|anxiety|burnout|confidence|boundaries|overthinking|journaling|loneliness|criticism|emotional|time\s+management|saying\s+no|resilience|mindful|sleep)\b", gym_bone, re.I))
+      if not is_mindset_slot and not re.search(r"\b(freehand|bodyweight|home|floor|wall|chair|bedroom|towel|water[\s-]bottle|stair|counter|mat)\b", gym_seg_txt, re.I):
+        _add("HARD_FLAG", "PURPOSE_MISSING_HOME_GYM", bid, "LADIES_GYM segment lacks a freehand/home bodyweight alternative.")
     if reg in ("OTT", "ANIME") and bid != "beat_99_outro":
       if not re.search(r"\d+(?:\.\d+)?\s*(?:/\s*10|out\s+of\s+10)", f"{spoken_joined} {card_blob}", re.I):
         _add("SOFT_FLAG", "PURPOSE_MISSING_RATING", bid, f"{reg} beat lacks an explicit /10 rating.")
@@ -845,7 +864,8 @@ def run_copy_desk_audit(
   if not is_news:
     _news_jargon_re = re.compile(
         r"\b(statutory\s+rights|judicial\s+review|division\s+bench|divorce\s+decree|bureaucratic\s+harassment|"
-        r"portfolio\s+career|systemic\s+barriers|acquisition\s+deal|d-limonene|active\s+agent)\b",
+        r"portfolio\s+career|systemic\s+barriers|acquisition\s+deal|d-limonene|active\s+agent|"
+        r"as\s+per\s+clinical\s+protocol|in\s+summary,?\s+viewers\s+should|moving\s+to\s+the\s+next\s+agenda\s+item)\b",
         re.I,
     )
     seg_fingerprints: dict[int, tuple[str, set[str]]] = {}

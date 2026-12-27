@@ -148,9 +148,11 @@ def build_top_header_png(bulletin_title: str, edition_slot: str, out_png: str) -
   px2 = px1 + pill_w
 
   draw.rounded_rectangle([px1, 2, px2, hud_h - 2], radius=22, fill=bg_rgba, outline=edge_rgba, width=1)
-  draw.line([(px1 + 22, 3), (px2 - 22, 3)], fill=(255, 255, 255, 85), width=1)
+  draw.rounded_rectangle([px1 + 2, 4, px2 - 2, hud_h - 4], radius=20, outline=(255, 255, 255, 34), width=1)
+  draw.line([(px1 + 24, 3), (px2 - 24, 3)], fill=(255, 255, 255, 118), width=1)
 
   dot_x = px1 + 14
+  draw.ellipse([dot_x + 1, (hud_h - 20) // 2, dot_x + 21, (hud_h + 20) // 2], fill=(accent_rgba[0], accent_rgba[1], accent_rgba[2], 78))
   draw.ellipse([dot_x + 4, (hud_h - 14) // 2, dot_x + 18, (hud_h + 14) // 2], fill=accent_rgba)
   _draw_centered_in_box(draw, (px1 + 38, 2, px2 - 14, hud_h - 2), label_txt, f_hud, (246, 250, 255, 248))
 
@@ -451,6 +453,8 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     if arr is None or len(arr) == 0:
       return False
     eff_vol = min(vol, 0.44) if is_restraint else vol
+    if slot_u in ("PINK_BULLETIN", "OWLS_BOX") and base_k in ("slam", "screech", "alert", "impact", "thud", "glass_break"):
+      eff_vol = min(eff_vol, 0.32)
     pos = max(0, int(at_sec * sr))
     end = min(total_samples, pos + len(arr))
     if end <= pos:
@@ -925,7 +929,9 @@ def apply_spectral_vocal_ducking(
     mid_gain = (1.0 - 0.62 * env_full)[:, None]   # -8.4 dB in vocal pocket when speaking
     rest_gain = (1.0 - 0.19 * env_full)[:, None]  # -1.8 dB gentle tuck on bass & highs
     ducked = (bgm_rest * rest_gain + bgm_mid * mid_gain) * float(bgm_vol)
+    del bgm_rest, bgm_mid, vox, env_full
     pcm16 = (np.clip(ducked, -0.96, 0.96) * 32767.0).astype(np.int16)
+    del ducked
     with wave.open(out_wav, "wb") as wf:
       wf.setnchannels(2)
       wf.setsampwidth(2)
@@ -1019,7 +1025,7 @@ def render_final_broadcast():
 
   bgm_idx = None
   sfx_idx = None
-  bgm_vol_f = 0.22 if slot_u == "PINK_BULLETIN" else 0.24
+  bgm_vol_f = 0.21 if slot_u == "OWLS_BOX" else (0.22 if slot_u == "PINK_BULLETIN" else 0.24)
   spectral_bgm_wav = os.path.join("build", "master_bgm_spectral.wav")
   used_spectral_duck = bool(
       has_bgm and apply_spectral_vocal_ducking(MASTER_BGM_WAV, MASTER_AUDIO_MP3, spectral_bgm_wav, bgm_vol=bgm_vol_f)

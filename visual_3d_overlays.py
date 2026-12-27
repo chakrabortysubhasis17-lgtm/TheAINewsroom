@@ -61,6 +61,7 @@ _SIMPLEX_CACHE: dict[int, object] = {}
 _REMBG_SESSION = None
 _REMBG_INIT_DONE = False
 _REMBG_LOCK = threading.Lock()
+_ACTIVE_AVOID_BOXES = threading.local()
 
 
 def organic_noise_1d(seed: int, x: float) -> float:
@@ -248,6 +249,44 @@ def draw_animated_micro_telemetry(
       pr = 4 + int(3 * voice_energy)
       td.ellipse([lx - pr - 2, ly - pr - 2, lx + pr + 2, ly + pr + 2], fill=(*col, int(110 * alpha_01)))
       td.ellipse([lx - 3, ly - 3, lx + 3, ly + 3], fill=(255, 255, 248, int(245 * alpha_01)))
+    _paste_with_alpha(frame_rgba, tile, ox, oy, 1.0)
+    return
+
+  if k_u in ("WEATHER", "SPORTS", "OTT"):
+    w_s, h_s = min(196, max(124, (x2 - x1) // 3)), 40
+    blocks = [(0, 0, CANVAS_W, 236), (0, 1300, CANVAS_W, CANVAS_H)]
+    for b in (forbidden_boxes or []):
+      blocks.append((int(b[0]) - 10, int(b[1]) - 10, int(b[2]) + 10, int(b[3]) + 10))
+    for fc in (face_boxes or []):
+      blocks.append((int(fc[0]) - 16, int(fc[1]) - 16, int(fc[2]) + 16, int(fc[3]) + 16))
+    cands = [
+        (min(CANVAS_W - w_s - 56, x2 - w_s - 12), y1 - h_s - 10),
+        (x1, y1 - h_s - 10),
+        (min(CANVAS_W - w_s - 56, x2 - w_s - 12), y2 + 10),
+    ]
+    chosen_xy = None
+    for cx, cy in cands:
+      if cx < 36 or cx + w_s > CANVAS_W - 44 or cy < 240 or cy + h_s > 1292:
+        continue
+      r_t = (cx, cy, cx + w_s, cy + h_s)
+      if not any(not (r_t[2] <= b[0] or r_t[0] >= b[2] or r_t[3] <= b[1] or r_t[1] >= b[3]) for b in blocks):
+        chosen_xy = (cx, cy)
+        break
+    if chosen_xy is None:
+      return
+    ox, oy = chosen_xy
+    col = (116, 224, 255) if k_u == "WEATHER" else ((255, 212, 71) if k_u == "OTT" else (74, 242, 152))
+    tile = Image.new("RGBA", (w_s, h_s), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tile)
+    td.rounded_rectangle([0, 0, w_s - 1, h_s - 1], radius=12, fill=(10, 18, 34, int(142 * alpha_01)), outline=(*col, int(130 * alpha_01)), width=1)
+    n_bars = 12
+    for bi in range(n_bars):
+      u = bi / float(max(1, n_bars - 1))
+      wave = 0.25 + 0.75 * abs(math.sin(t_norm * 7.5 + bi * 0.65 + voice_energy * 2.2))
+      bh = max(6, int((h_s - 14) * wave * min(1.0, t_norm / 0.22)))
+      bx = 14 + int(u * (w_s - 34))
+      by = (h_s - bh) // 2
+      td.rounded_rectangle([bx, by, bx + 6, by + bh], radius=3, fill=(*col, int(220 * alpha_01)))
     _paste_with_alpha(frame_rgba, tile, ox, oy, 1.0)
 
 CANVAS_W = 1080
@@ -1342,7 +1381,772 @@ def _render_glossy_vector_star_orb(size: int, top_rgb: tuple[int, int, int], bot
   return _add_soft_drop_shadow(orb.resize((size, size), Image.Resampling.LANCZOS))
 
 
+CUSTOM_3D_OBJECT_KEYS = {
+    "custom_parachute_drop",
+    "custom_hot_air_balloon",
+    "custom_map_pin_3d",
+    "custom_pinwheel_3d",
+    "custom_retro_tv_3d",
+    "custom_magic_hat_3d",
+    "custom_glow_heart_3d",
+    "custom_cinema_tickets_3d",
+}
+
+
+def _shaded_3d_sphere_rgba(ss: int, top_rgb: tuple[int, int, int], bot_rgb: tuple[int, int, int], rim_rgb: tuple[int, int, int] = (255, 245, 210)) -> Image.Image:
+  """Vectorized 2x-supersampled PBR clay/glossy 3D orb with diffuse key, subsurface bounce, specular glint & rim."""
+  yy, xx = np.mgrid[0:ss, 0:ss].astype(np.float32)
+  cx, cy, rad = ss * 0.5, ss * 0.5, ss * 0.44
+  dx, dy = (xx - cx) / rad, (yy - cy) / rad
+  r2 = dx * dx + dy * dy
+  inside = r2 <= 1.0
+  nz = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
+  ndotl = np.clip(-0.36 * dx - 0.48 * dy + 0.80 * nz, 0.0, 1.0)
+  bounce = np.clip(0.20 * dx + 0.62 * dy + 0.35 * nz, 0.0, 1.0) * 0.24
+  spec = np.power(np.clip(-0.26 * dx - 0.40 * dy + 0.88 * nz, 0.0, 1.0), 22.0) * 145.0
+  rim = np.power(np.clip(1.0 - nz, 0.0, 1.0), 3.2) * 0.34
+  arr = np.zeros((ss, ss, 4), dtype=np.uint8)
+  for ci in range(3):
+    ch = bot_rgb[ci] + (top_rgb[ci] - bot_rgb[ci]) * (0.24 + 0.76 * ndotl + bounce) + spec + rim * rim_rgb[ci]
+    arr[:, :, ci] = np.clip(ch, 0, 255).astype(np.uint8)
+  edge_aa = np.clip((1.0 - np.sqrt(r2)) * 28.0, 0.0, 1.0)
+  arr[:, :, 3] = np.where(inside, (edge_aa * 255.0).astype(np.uint8), 0)
+  return Image.fromarray(arr)
+
+
+def render_custom_3d_object(key: str, size: int = 180) -> Image.Image:
+  """Renders original 2x-supersampled glossy 3D objects offline (<15ms) and caches them in _ICON_MEM_CACHE."""
+  cache_k = (key, size)
+  if cache_k in _ICON_MEM_CACHE:
+    return _ICON_MEM_CACHE[cache_k]
+
+  ss = max(128, size * 2)
+  im = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
+  d = ImageDraw.Draw(im)
+  cx, cy = ss // 2, ss // 2
+  glow_c = (96, 226, 255)
+
+  if key == "custom_glow_heart_3d":
+    glow_c = (255, 68, 118)
+    yy, xx = np.mgrid[0:ss, 0:ss].astype(np.float32)
+    nx = (xx - cx) / (ss * 0.36)
+    ny = -(yy - cy * 1.06) / (ss * 0.36)
+    hf = (nx * nx + ny * ny - 1.0) ** 3 - (nx * nx) * (ny ** 3)
+    inside = hf <= 0.0
+    depth = np.clip(-hf * 2.4, 0.0, 1.0) ** 0.42
+    spec = np.exp(-(((nx + 0.36) / 0.28) ** 2 + ((ny - 0.32) / 0.24) ** 2)) * 130.0
+    spec2 = np.exp(-(((nx - 0.42) / 0.22) ** 2 + ((ny - 0.28) / 0.20) ** 2)) * 85.0
+    arr = np.zeros((ss, ss, 4), dtype=np.uint8)
+    arr[:, :, 0] = np.clip(148 + 107 * depth + spec + spec2, 0, 255).astype(np.uint8)
+    arr[:, :, 1] = np.clip(18 + 44 * depth + spec * 0.85 + spec2 * 0.7, 0, 255).astype(np.uint8)
+    arr[:, :, 2] = np.clip(48 + 56 * depth + spec * 0.90 + spec2 * 0.75, 0, 255).astype(np.uint8)
+    arr[:, :, 3] = np.where(inside, 255, 0).astype(np.uint8)
+    im = Image.fromarray(arr).filter(ImageFilter.GaussianBlur(0.6))
+
+  elif key == "custom_parachute_drop":
+    glow_c = (255, 168, 68)
+    # 3D ribbed canopy dome
+    r_c = int(ss * 0.34)
+    cy_c = int(ss * 0.38)
+    d.pieslice([cx - r_c, cy_c - r_c, cx + r_c, cy_c + r_c], 180, 360, fill=(248, 92, 38, 255))
+    d.pieslice([cx - int(r_c * 0.62), cy_c - r_c, cx + int(r_c * 0.62), cy_c + r_c], 180, 360, fill=(252, 246, 236, 255))
+    d.pieslice([cx - int(r_c * 0.24), cy_c - r_c, cx + int(r_c * 0.24), cy_c + r_c], 180, 360, fill=(248, 92, 38, 255))
+    d.ellipse([cx - r_c + 8, cy_c - int(r_c * 0.14), cx + r_c - 8, cy_c + int(r_c * 0.14)], fill=(156, 48, 18, 230))
+    # Taut suspension cords
+    bx1, by1, bx2, by2 = cx - int(ss * 0.15), int(ss * 0.64), cx + int(ss * 0.15), int(ss * 0.88)
+    for sx_c in (cx - r_c + 12, cx - int(r_c * 0.45), cx + int(r_c * 0.45), cx + r_c - 12):
+      d.line([(sx_c, cy_c), (cx, by1 + 6)], fill=(235, 224, 206, 220), width=max(2, ss // 90))
+    # 3D isometric cargo box + ribbon
+    d.rounded_rectangle([bx1, by1, bx2, by2], radius=int(ss * 0.03), fill=(224, 174, 114, 255), outline=(146, 98, 48, 255), width=max(3, ss // 75))
+    d.polygon([(bx1, by1), (bx2, by1), (bx2 - 8, by1 + 18), (bx1 + 8, by1 + 18)], fill=(246, 206, 152, 255))
+    d.rectangle([cx - int(ss * 0.03), by1, cx + int(ss * 0.03), by2], fill=(248, 92, 38, 255))
+
+  elif key == "custom_hot_air_balloon":
+    glow_c = (255, 198, 72)
+    orb = _shaded_3d_sphere_rgba(int(ss * 0.68), (255, 128, 64), (206, 36, 58))
+    im.alpha_composite(orb, (cx - orb.width // 2, int(ss * 0.05)))
+    d = ImageDraw.Draw(im)
+    # Decorative gold & white equatorial bands
+    y_mid = int(ss * 0.39)
+    rw = int(ss * 0.28)
+    d.arc([cx - rw, y_mid - 26, cx + rw, y_mid + 26], 10, 170, fill=(255, 226, 92, 240), width=max(8, ss // 26))
+    d.arc([cx - int(rw * 0.88), y_mid + 18, cx + int(rw * 0.88), y_mid + 64], 15, 165, fill=(255, 252, 244, 230), width=max(6, ss // 34))
+    # Basket + ropes
+    bw, bh = int(ss * 0.19), int(ss * 0.14)
+    by1 = int(ss * 0.76)
+    d.line([(cx - int(bw * 0.42), int(ss * 0.64)), (cx - int(bw * 0.38), by1)], fill=(238, 212, 168, 235), width=max(3, ss // 80))
+    d.line([(cx + int(bw * 0.42), int(ss * 0.64)), (cx + int(bw * 0.38), by1)], fill=(238, 212, 168, 235), width=max(3, ss // 80))
+    d.rounded_rectangle([cx - bw // 2, by1, cx + bw // 2, by1 + bh], radius=int(ss * 0.025), fill=(186, 126, 66, 255), outline=(112, 68, 28, 255), width=max(3, ss // 75))
+
+  elif key == "custom_map_pin_3d":
+    glow_c = (255, 214, 68)
+    # 3-panel folded map base
+    my1, my2 = int(ss * 0.48), int(ss * 0.86)
+    p1 = [(int(ss * 0.10), my1 + 18), (int(ss * 0.37), my1), (int(ss * 0.37), my2 - 14), (int(ss * 0.10), my2)]
+    p2 = [(int(ss * 0.37), my1), (int(ss * 0.63), my1 + 22), (int(ss * 0.63), my2), (int(ss * 0.37), my2 - 14)]
+    p3 = [(int(ss * 0.63), my1 + 22), (int(ss * 0.90), my1 + 4), (int(ss * 0.90), my2 - 16), (int(ss * 0.63), my2)]
+    d.polygon(p1, fill=(228, 244, 214, 255), outline=(176, 206, 162, 255))
+    d.polygon(p2, fill=(196, 230, 198, 255), outline=(146, 186, 152, 255))
+    d.polygon(p3, fill=(222, 240, 248, 255), outline=(162, 196, 218, 255))
+    d.line([(int(ss * 0.14), int(ss * 0.72)), (int(ss * 0.48), int(ss * 0.64)), (int(ss * 0.84), int(ss * 0.70))], fill=(255, 214, 68, 255), width=max(7, ss // 36))
+    # Glossy 3D golden GPS pin floating above center
+    pr = int(ss * 0.17)
+    py_c = int(ss * 0.33)
+    d.polygon([(cx - pr + 4, py_c + 8), (cx + pr - 4, py_c + 8), (cx, int(ss * 0.68))], fill=(236, 156, 18, 255))
+    pin_orb = _shaded_3d_sphere_rgba(pr * 2 + 12, (255, 242, 128), (232, 148, 12))
+    im.alpha_composite(pin_orb, (cx - pin_orb.width // 2, py_c - pin_orb.height // 2))
+    d = ImageDraw.Draw(im)
+    ir = int(pr * 0.42)
+    d.ellipse([cx - ir, py_c - ir, cx + ir, py_c + ir], fill=(255, 252, 242, 255), outline=(176, 108, 12, 210), width=max(2, ss // 90))
+
+  elif key == "custom_pinwheel_3d":
+    glow_c = (255, 118, 198)
+    blade_cols = [(255, 72, 148), (255, 198, 48), (74, 242, 148), (56, 218, 255), (146, 108, 255), (255, 118, 64)]
+    r_b = int(ss * 0.40)
+    for bi, col_b in enumerate(blade_cols):
+      a0 = math.radians(bi * 60)
+      a1 = math.radians(bi * 60 + 48)
+      a_m = math.radians(bi * 60 + 24)
+      pts = [
+          (cx, cy),
+          (cx + math.cos(a0) * r_b * 0.72, cy + math.sin(a0) * r_b * 0.72),
+          (cx + math.cos(a_m) * r_b, cy + math.sin(a_m) * r_b),
+          (cx + math.cos(a1) * r_b * 0.55, cy + math.sin(a1) * r_b * 0.55),
+      ]
+      d.polygon(pts, fill=(*col_b, 245))
+      hi = tuple(min(255, c + 65) for c in col_b)
+      d.line([pts[0], pts[2]], fill=(*hi, 210), width=max(3, ss // 70))
+    hub = _shaded_3d_sphere_rgba(int(ss * 0.22), (255, 255, 255), (186, 204, 232))
+    im.alpha_composite(hub, (cx - hub.width // 2, cy - hub.height // 2))
+
+  elif key == "custom_retro_tv_3d":
+    glow_c = (64, 232, 255)
+    # Rabbit-ear antennas
+    d.line([(cx - 12, int(ss * 0.30)), (cx - int(ss * 0.20), int(ss * 0.10))], fill=(214, 224, 238, 255), width=max(5, ss // 56))
+    d.line([(cx + 12, int(ss * 0.30)), (cx + int(ss * 0.22), int(ss * 0.12))], fill=(214, 224, 238, 255), width=max(5, ss // 56))
+    d.ellipse([cx - int(ss * 0.22), int(ss * 0.08), cx - int(ss * 0.17), int(ss * 0.13)], fill=(255, 212, 72, 255))
+    d.ellipse([cx + int(ss * 0.19), int(ss * 0.10), cx + int(ss * 0.24), int(ss * 0.15)], fill=(255, 212, 72, 255))
+    # Rounded glossy coral-orange body
+    tx1, ty1, tx2, ty2 = int(ss * 0.12), int(ss * 0.28), int(ss * 0.88), int(ss * 0.86)
+    d.rounded_rectangle([tx1, ty1, tx2, ty2], radius=int(ss * 0.09), fill=(246, 98, 42, 255), outline=(176, 52, 16, 255), width=max(4, ss // 65))
+    d.rounded_rectangle([tx1 + 10, ty1 + 6, tx2 - 10, ty1 + 26], radius=12, fill=(255, 168, 118, 120))
+    # Glowing cyan glass screen
+    sx1, sy1, sx2, sy2 = int(ss * 0.19), int(ss * 0.36), int(ss * 0.70), int(ss * 0.78)
+    d.rounded_rectangle([sx1, sy1, sx2, sy2], radius=int(ss * 0.06), fill=(18, 118, 168, 255), outline=(12, 46, 78, 255), width=max(4, ss // 65))
+    d.rounded_rectangle([sx1 + 12, sy1 + 10, sx1 + int((sx2 - sx1) * 0.65), sy1 + 36], radius=12, fill=(148, 242, 255, 130))
+    # Side dials
+    for di_y in (int(ss * 0.44), int(ss * 0.58)):
+      d.ellipse([int(ss * 0.74), di_y, int(ss * 0.83), di_y + int(ss * 0.09)], fill=(255, 232, 198, 255), outline=(146, 62, 22, 255), width=3)
+
+  elif key == "custom_magic_hat_3d":
+    glow_c = (192, 118, 255)
+    # Tall velvet top hat + crimson ribbon + glowing gold star wand
+    d.rounded_rectangle([int(ss * 0.24), int(ss * 0.20), int(ss * 0.76), int(ss * 0.72)], radius=int(ss * 0.06), fill=(26, 30, 44, 255), outline=(92, 108, 146, 220), width=max(3, ss // 75))
+    d.rectangle([int(ss * 0.24), int(ss * 0.56), int(ss * 0.76), int(ss * 0.68)], fill=(228, 36, 74, 255))
+    d.ellipse([int(ss * 0.10), int(ss * 0.64), int(ss * 0.90), int(ss * 0.84)], fill=(36, 42, 60, 255), outline=(132, 148, 186, 220), width=max(3, ss // 75))
+    d.line([(int(ss * 0.66), int(ss * 0.82)), (int(ss * 0.90), int(ss * 0.24))], fill=(242, 246, 255, 255), width=max(8, ss // 34))
+    d.ellipse([int(ss * 0.83), int(ss * 0.16), int(ss * 0.96), int(ss * 0.29)], fill=(255, 224, 72, 255))
+
+  else:
+    # custom_cinema_tickets_3d
+    glow_c = (255, 214, 72)
+    t_bg = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
+    td = ImageDraw.Draw(t_bg)
+    td.rounded_rectangle([int(ss * 0.16), int(ss * 0.30), int(ss * 0.84), int(ss * 0.70)], radius=int(ss * 0.05), fill=(46, 198, 206, 255), outline=(22, 128, 142, 255), width=max(4, ss // 65))
+    t_rot = t_bg.rotate(-14, resample=Image.Resampling.BICUBIC)
+    im.alpha_composite(t_rot)
+    t_fg = Image.new("RGBA", (ss, ss), (0, 0, 0, 0))
+    td2 = ImageDraw.Draw(t_fg)
+    td2.rounded_rectangle([int(ss * 0.18), int(ss * 0.32), int(ss * 0.86), int(ss * 0.72)], radius=int(ss * 0.05), fill=(255, 218, 92, 255), outline=(198, 134, 18, 255), width=max(4, ss // 65))
+    td2.rectangle([int(ss * 0.24), int(ss * 0.39), int(ss * 0.80), int(ss * 0.65)], outline=(198, 134, 18, 220), width=max(3, ss // 80))
+    f_tk = _load_bold_font(max(18, ss // 10))
+    bb_t = td2.textbbox((0, 0), "ADMIT ONE", font=f_tk)
+    td2.text((cx - (bb_t[2] - bb_t[0]) // 2 + 6, cy - (bb_t[3] - bb_t[1]) // 2), "ADMIT ONE", font=f_tk, fill=(84, 46, 8, 255))
+    im.alpha_composite(t_fg.rotate(10, resample=Image.Resampling.BICUBIC))
+
+  out = _stylize_modern_3d_icon(im.resize((size, size), Image.Resampling.LANCZOS), glow_rgb=glow_c, sat_boost=1.18, contrast_boost=1.08)
+  _ICON_MEM_CACHE[cache_k] = out
+  return out
+
+
+def _get_mascot_head_cached(kind: str, head_sz: int) -> Image.Image:
+  """Caches the 2x-supersampled PBR 3D mascot head + accessories ONCE so 24fps articulated limbs run in <1ms."""
+  k_u = str(kind or "SPRINTER").upper()
+  ck = (f"mascot_head_{k_u}", head_sz)
+  if ck in _ICON_MEM_CACHE:
+    return _ICON_MEM_CACHE[ck]
+
+  ss = max(140, head_sz * 2)
+  cx, cy = ss // 2, ss // 2
+  palettes = {
+      "SPRINTER": ((255, 232, 86), (234, 146, 12), (255, 246, 180)),
+      "PINK_GLAM": ((255, 234, 132), (242, 152, 74), (255, 220, 236)),
+      "HOSTEL_DJ": ((255, 96, 102), (186, 18, 36), (255, 214, 118)),
+      "WARM_HEART": ((255, 232, 102), (236, 148, 24), (255, 242, 198)),
+      "COOL_BOSS": ((255, 234, 78), (232, 148, 12), (255, 248, 192)),
+      "PANIC_SWEAT": ((255, 214, 82), (226, 124, 18), (146, 232, 255)),
+  }
+  top_c, bot_c, rim_c = palettes.get(k_u, palettes["SPRINTER"])
+  orb = _shaded_3d_sphere_rgba(ss, top_c, bot_c, rim_c)
+  pad = int(ss * 0.16)
+  im = Image.new("RGBA", (ss + pad * 2, ss + pad * 2), (0, 0, 0, 0))
+  im.alpha_composite(orb, (pad, pad))
+  d = ImageDraw.Draw(im)
+  ox, oy = pad + cx, pad + cy
+  r = int(ss * 0.42)
+
+  # Rosy blush cheeks
+  for sgn in (-1, 1):
+    d.ellipse([ox + sgn * int(r * 0.50) - 20, oy + int(r * 0.12) - 12, ox + sgn * int(r * 0.50) + 20, oy + int(r * 0.12) + 12], fill=(248, 86, 98, 92))
+
+  if k_u == "PINK_GLAM":
+    # Sculpted 3D pink satin bow top-left
+    bx, by = ox - int(r * 0.58), oy - int(r * 0.66)
+    d.polygon([(bx, by), (bx - 48, by - 26), (bx - 34, by + 26)], fill=(246, 98, 162, 255), outline=(196, 46, 112, 255))
+    d.polygon([(bx, by), (bx + 48, by - 30), (bx + 36, by + 22)], fill=(255, 134, 188, 255), outline=(196, 46, 112, 255))
+    d.ellipse([bx - 16, by - 16, bx + 16, by + 16], fill=(255, 164, 206, 255), outline=(196, 46, 112, 255), width=3)
+    # Left sparkling open eye + right playful wink + pink heart-tinted shades
+    elx, ely = ox - int(r * 0.30), oy - int(r * 0.06)
+    d.ellipse([elx - 24, ely - 28, elx + 24, ely + 28], fill=(255, 255, 255, 255), outline=(52, 24, 34, 255), width=4)
+    d.ellipse([elx - 14, ely - 16, elx + 14, ely + 18], fill=(42, 20, 28, 255))
+    d.ellipse([elx - 8, ely - 12, elx + 2, ely - 2], fill=(255, 255, 255, 255))
+    erx = ox + int(r * 0.30)
+    d.arc([erx - 26, ely - 16, erx + 26, ely + 18], 195, 345, fill=(52, 24, 34, 255), width=7)
+    # Translucent pink heart glasses rim
+    for gx in (elx, erx):
+      d.ellipse([gx - 38, ely - 30, gx + 38, ely + 34], fill=(255, 118, 178, 72), outline=(255, 152, 198, 240), width=6)
+    d.line([(elx + 36, ely - 4), (erx - 36, ely - 4)], fill=(255, 152, 198, 240), width=6)
+    # Cheeky smile + pink tongue
+    d.arc([ox - 30, oy + 14, ox + 30, oy + 52], 15, 165, fill=(92, 24, 42, 255), width=6)
+    d.pieslice([ox - 14, oy + 32, ox + 14, oy + 62], 0, 180, fill=(248, 102, 134, 255), outline=(146, 36, 62, 255), width=3)
+
+  elif k_u == "HOSTEL_DJ":
+    # Glossy over-ear headphones band + gold earcups
+    d.arc([ox - r - 18, oy - r - 24, ox + r + 18, oy + r - 8], 185, 355, fill=(28, 32, 42, 255), width=18)
+    for sgn in (-1, 1):
+      ex_c = ox + sgn * (r + 12)
+      d.rounded_rectangle([ex_c - 22, oy - 44, ex_c + 22, oy + 44], radius=16, fill=(255, 196, 42, 255), outline=(136, 86, 12, 255), width=4)
+      d.rounded_rectangle([ex_c - (10 if sgn < 0 else 22), oy - 36, ex_c + (22 if sgn < 0 else 10), oy + 36], radius=12, fill=(58, 62, 74, 255))
+    # Big geek glasses + expressive eyes + mischievous toothy grin
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.32)
+      ey = oy - int(r * 0.12)
+      d.ellipse([ex - 26, ey - 28, ex + 26, ey + 28], fill=(255, 255, 255, 255))
+      d.ellipse([ex - 14, ey - 16, ex + 14, ey + 16], fill=(24, 26, 36, 255))
+      d.ellipse([ex - 9, ey - 11, ex - 1, ey - 3], fill=(255, 255, 255, 255))
+      d.rounded_rectangle([ex - 42, ey - 32, ex + 42, ey + 32], radius=16, outline=(24, 26, 34, 255), width=11)
+    d.line([(ox - 12, oy - int(r * 0.12)), (ox + 12, oy - int(r * 0.12))], fill=(24, 26, 34, 255), width=10)
+    d.pieslice([ox - int(r * 0.56), oy + 12, ox + int(r * 0.56), oy + int(r * 0.68)], 8, 172, fill=(255, 252, 248, 255), outline=(42, 14, 18, 255), width=5)
+
+  elif k_u == "COOL_BOSS":
+    # Sleek dark 3D aviator shades + bright toothy grin
+    for sgn in (-1, 1):
+      gx = ox + sgn * int(r * 0.34)
+      gy = oy - int(r * 0.12)
+      d.rounded_rectangle([gx - 42, gy - 26, gx + 42, gy + 30], radius=18, fill=(24, 28, 38, 248), outline=(12, 14, 22, 255), width=5)
+      d.line([(gx - 24, gy - 14), (gx + 10, gy - 14)], fill=(255, 255, 255, 130), width=5)
+    d.line([(ox - 14, oy - int(r * 0.16)), (ox + 14, oy - int(r * 0.16))], fill=(18, 20, 28, 255), width=8)
+    d.pieslice([ox - int(r * 0.54), oy + 10, ox + int(r * 0.54), oy + int(r * 0.66)], 8, 172, fill=(108, 32, 16, 255), outline=(72, 24, 8, 255), width=4)
+    d.pieslice([ox - int(r * 0.48), oy + 14, ox + int(r * 0.48), oy + int(r * 0.42)], 8, 172, fill=(255, 252, 246, 255))
+
+  elif k_u == "WARM_HEART":
+    # Tender happy curved eyes + soft smile + glossy 3D crimson heart hugged in front
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.34)
+      ey = oy - int(r * 0.12)
+      d.arc([ex - 26, ey - 16, ex + 26, ey + 20], 190, 350, fill=(78, 36, 16, 255), width=9)
+    d.arc([ox - 24, oy - 2, ox + 24, oy + 28], 18, 162, fill=(78, 36, 16, 255), width=6)
+    ht_im = render_custom_3d_object("custom_glow_heart_3d", int(head_sz * 0.96))
+    _paste_with_alpha(im, ht_im, ox - ht_im.width // 2, oy + int(r * 0.04), 1.0)
+
+  elif k_u == "PANIC_SWEAT":
+    # Wide startled eyes + raised worried brows + gritted/open shocked mouth
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.32)
+      ey = oy - int(r * 0.12)
+      d.ellipse([ex - 26, ey - 28, ex + 26, ey + 28], fill=(255, 255, 255, 255), outline=(64, 28, 12, 255), width=4)
+      d.ellipse([ex - 11, ey - 11, ex + 11, ey + 11], fill=(24, 18, 26, 255))
+      d.ellipse([ex - 6, ey - 8, ex, ey - 2], fill=(255, 255, 255, 255))
+      d.line([(ex - 20, ey - 38 - sgn * 4), (ex + 20, ey - 38 + sgn * 4)], fill=(86, 36, 14, 255), width=7)
+    d.rounded_rectangle([ox - 34, oy + 26, ox + 34, oy + 56], radius=14, fill=(255, 252, 246, 255), outline=(86, 36, 14, 255), width=5)
+    d.line([(ox - 30, oy + 41), (ox + 30, oy + 41)], fill=(186, 164, 146, 220), width=3)
+
+  else:
+    # SPRINTER: Big sparkling joyful eyes + enthusiastic open laugh smile
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.30)
+      ey = oy - int(r * 0.14)
+      d.ellipse([ex - 24, ey - 30, ex + 24, ey + 30], fill=(255, 255, 255, 255), outline=(62, 28, 12, 255), width=4)
+      d.ellipse([ex - 15, ey - 18, ex + 15, ey + 20], fill=(32, 92, 186, 255))
+      d.ellipse([ex - 9, ey - 12, ex + 9, ey + 12], fill=(16, 22, 34, 255))
+      d.ellipse([ex - 8, ey - 14, ex + 1, ey - 4], fill=(255, 255, 255, 255))
+      d.arc([ex - 22, ey - 44, ex + 22, ey - 20], 195, 345, fill=(92, 42, 14, 255), width=7)
+    d.pieslice([ox - int(r * 0.52), oy + 12, ox + int(r * 0.52), oy + int(r * 0.68)], 8, 172, fill=(124, 24, 34, 255), outline=(72, 20, 12, 255), width=4)
+    d.pieslice([ox - int(r * 0.44), oy + 16, ox + int(r * 0.44), oy + int(r * 0.36)], 8, 172, fill=(255, 252, 248, 255))
+    d.ellipse([ox - 24, oy + int(r * 0.40), ox + 24, oy + int(r * 0.64)], fill=(246, 98, 118, 255))
+
+  out = im.resize((int(head_sz * 1.32), int(head_sz * 1.32)), Image.Resampling.LANCZOS)
+  _ICON_MEM_CACHE[ck] = out
+  return out
+
+
+def render_articulated_3d_mascot(
+    kind: str,
+    phase: float,
+    pose: str = "RUN",
+    size: int = 136,
+    facing_dir: int = 1,
+) -> Image.Image:
+  """
+  Renders an articulated 3D mascot frame (<0.8ms) with live moving 3D capsule arms, running legs,
+  shoes, waves, thumbs-up, or bouncing sweat drops over a cached PBR-shaded 3D head.
+  """
+  k_u = str(kind or "SPRINTER").upper()
+  head = _get_mascot_head_cached(k_u, size)
+  cw, ch = int(size * 2.15), int(size * 2.15)
+  tile = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
+  cx, cy = cw // 2, int(ch * 0.44)
+  r = int(size * 0.44)
+
+  limb_fill = (232, 146, 18, 255) if k_u != "HOSTEL_DJ" else (218, 36, 54, 255)
+  limb_dark = (128, 66, 8, 255) if k_u != "HOSTEL_DJ" else (96, 12, 22, 255)
+  limb_hi = (255, 232, 132, 230) if k_u != "HOSTEL_DJ" else (255, 168, 176, 220)
+  lw = max(8, size // 13)
+
+  def _draw_capsule_limb(p0: tuple[float, float], p1: tuple[float, float], p2: tuple[float, float], shoe_r: int = 12):
+    d.line([p0, p1, p2], fill=limb_dark, width=lw + 4, joint="curve")
+    d.line([p0, p1, p2], fill=limb_fill, width=lw, joint="curve")
+    d.line([(p0[0] - 1, p0[1] - 2), (p1[0] - 1, p1[1] - 2), (p2[0] - 1, p2[1] - 2)], fill=limb_hi, width=max(2, lw // 4), joint="curve")
+    d.ellipse([p2[0] - shoe_r, p2[1] - int(shoe_r * 0.72), p2[0] + shoe_r, p2[1] + int(shoe_r * 0.72)], fill=limb_fill, outline=limb_dark, width=3)
+
+  sw = math.sin(phase * 2.0 * math.pi)
+  cw_v = math.cos(phase * 2.0 * math.pi)
+  p_u = str(pose or "RUN").upper()
+
+  # 1. Articulated Legs
+  hip_y = cy + int(r * 0.82)
+  leg_len = int(size * 0.36)
+  if p_u == "RUN":
+    for sgn, ph_m in ((-1, 1.0), (1, -1.0)):
+      hx = cx + sgn * int(r * 0.32)
+      ang = sw * 0.85 * ph_m * facing_dir
+      kx = hx + math.sin(ang) * (leg_len * 0.62)
+      ky = hip_y + math.cos(ang) * (leg_len * 0.55)
+      fx = kx + math.sin(ang - 0.55 * facing_dir) * (leg_len * 0.65)
+      fy = ky + abs(math.cos(ang)) * (leg_len * 0.55)
+      _draw_capsule_limb((hx, hip_y), (kx, ky), (fx, fy), shoe_r=max(10, size // 9))
+  elif p_u == "JUMP":
+    for sgn in (-1, 1):
+      hx = cx + sgn * int(r * 0.34)
+      _draw_capsule_limb((hx, hip_y), (hx + sgn * 18, hip_y + int(leg_len * 0.45)), (hx + sgn * 12, hip_y + int(leg_len * 0.82)), shoe_r=max(10, size // 9))
+  else:
+    # Standing / dancing legs
+    for sgn in (-1, 1):
+      hx = cx + sgn * int(r * 0.34)
+      kick = int(14 * abs(sw)) if (p_u == "DANCE" and sgn == (1 if sw > 0 else -1)) else 0
+      _draw_capsule_limb((hx, hip_y), (hx + sgn * 6, hip_y + int(leg_len * 0.55) - kick), (hx + sgn * 10, hip_y + int(leg_len * 1.05) - kick), shoe_r=max(11, size // 9))
+
+  # 2. Articulated Arms
+  sh_y = cy + int(r * 0.14)
+  arm_len = int(size * 0.34)
+  if p_u == "WAVE":
+    # Right arm waving enthusiastically high, left arm on hip
+    _draw_capsule_limb((cx - int(r * 0.86), sh_y), (cx - int(r * 1.18), sh_y + 18), (cx - int(r * 0.96), sh_y + 36), shoe_r=max(8, size // 12))
+    wx = cx + int(r * 1.18) + int(16 * sw)
+    wy = cy - int(r * 0.78) + int(8 * cw_v)
+    _draw_capsule_limb((cx + int(r * 0.86), sh_y), (cx + int(r * 1.18), cy - int(r * 0.18)), (wx, wy), shoe_r=max(11, size // 10))
+  elif p_u == "THUMBS_UP":
+    _draw_capsule_limb((cx - int(r * 0.86), sh_y), (cx - int(r * 1.16), sh_y + 16), (cx - int(r * 0.92), sh_y + 34), shoe_r=max(8, size // 12))
+    tx = cx + int(r * 1.24)
+    ty = cy - int(r * 0.24) - int(8 * abs(sw))
+    _draw_capsule_limb((cx + int(r * 0.86), sh_y), (cx + int(r * 1.12), sh_y + 6), (tx, ty), shoe_r=max(12, size // 9))
+    d.rounded_rectangle([tx - 5, ty - 24, tx + 7, ty - 2], radius=4, fill=(255, 224, 72, 255), outline=limb_dark, width=2)
+  elif p_u == "SHOCK":
+    for sgn in (-1, 1):
+      _draw_capsule_limb((cx + sgn * int(r * 0.86), sh_y), (cx + sgn * int(r * 1.22), cy - int(r * 0.28)), (cx + sgn * int(r * 1.05), cy - int(r * 0.78) + int(8 * sw * sgn)), shoe_r=max(9, size // 11))
+  elif p_u == "RUN":
+    for sgn, ph_m in ((-1, -1.0), (1, 1.0)):
+      sx_a = cx + sgn * int(r * 0.86)
+      swing = sw * 0.75 * ph_m * facing_dir
+      _draw_capsule_limb((sx_a, sh_y), (sx_a + sgn * 16 + math.sin(swing) * 18, sh_y + 14), (sx_a + sgn * 22 + math.sin(swing) * 32, sh_y - 6 - math.cos(swing) * 16), shoe_r=max(9, size // 11))
+  else:
+    for sgn in (-1, 1):
+      dy_a = int(20 * sw * sgn)
+      _draw_capsule_limb((cx + sgn * int(r * 0.86), sh_y), (cx + sgn * int(r * 1.16), sh_y - 6 + dy_a), (cx + sgn * int(r * 1.28), sh_y - 26 + dy_a), shoe_r=max(9, size // 11))
+
+  # 3. Composite cached PBR 3D head on top (with subtle organic bob)
+  head_bob = int(5 * abs(sw))
+  tile.alpha_composite(head, (cx - head.width // 2, cy - head.height // 2 - head_bob))
+
+  # 4. Live animated micro-details (sweat drop on PANIC_SWEAT, pulsing headphone glow on HOSTEL_DJ)
+  if k_u == "PANIC_SWEAT":
+    sd_y = cy - int(r * 0.78) + int(18 * ((phase * 2.0) % 1.0))
+    sd_x = cx + int(r * 0.56)
+    d2 = ImageDraw.Draw(tile)
+    d2.polygon([(sd_x, sd_y - 16), (sd_x - 10, sd_y + 4), (sd_x + 10, sd_y + 4)], fill=(86, 212, 255, 245))
+    d2.ellipse([sd_x - 10, sd_y - 2, sd_x + 10, sd_y + 14], fill=(86, 212, 255, 245), outline=(255, 255, 255, 200), width=2)
+
+  return tile
+
+
+# 2050 Hyper-Colorful 3D Modern Emoticon Specs for ALL 21 existing face_* keys:
+# key -> (top_rgb, bot_rgb, rim_rgb, limb_rgb, glow_rgb, particle_style)
+MODERN_3D_EMOTICON_SPECS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], str]] = {
+    "face_grimace":        ((255, 224, 68),  (242, 118, 22),  (96, 236, 255),  (246, 132, 34),  (255, 168, 56),  "ZAP"),
+    "face_money":          ((118, 255, 162), (16, 178, 92),   (255, 232, 86),  (32, 198, 108),  (64, 248, 152),  "RUPEE"),
+    "face_cool":           ((255, 232, 74),  (246, 128, 18),  (255, 92, 196),  (248, 148, 28),  (96, 228, 255),  "GLINT"),
+    "face_star":           ((255, 238, 88),  (246, 112, 148), (112, 242, 255), (248, 138, 92),  (255, 214, 72),  "STARS"),
+    "face_angry":          ((255, 96, 72),   (186, 14, 38),   (255, 218, 72),  (214, 32, 52),   (255, 62, 82),   "STEAM"),
+    "face_thinking":       ((255, 214, 96),  (164, 96, 246),  (96, 238, 255),  (178, 112, 248), (146, 118, 255), "IDEA"),
+    "face_tense":          ((255, 122, 68),  (204, 28, 52),   (255, 212, 86),  (224, 48, 62),   (255, 86, 72),   "STEAM"),
+    "face_shocked":        ((255, 218, 78),  (238, 82, 118),  (92, 236, 255),  (244, 108, 96),  (255, 108, 138), "ZAP"),
+    "face_scream":         ((92, 188, 255),  (246, 142, 34),  (255, 238, 142), (76, 162, 248),  (96, 206, 255),  "SWEAT"),
+    "face_weary":          ((218, 168, 255), (242, 124, 152), (124, 224, 255), (192, 132, 242), (198, 138, 255), "TEARS"),
+    "face_anxious":        ((134, 212, 255), (244, 162, 52),  (218, 248, 255), (118, 188, 246), (112, 218, 255), "SWEAT"),
+    "face_party":          ((255, 232, 82),  (246, 76, 164),  (72, 244, 255),  (248, 96, 168),  (255, 96, 182),  "CONFETTI"),
+    "face_mindblown":      ((255, 162, 62),  (162, 52, 242),  (86, 244, 255),  (192, 82, 244),  (198, 92, 255),  "STARS"),
+    "face_cold":           ((158, 246, 255), (28, 128, 238),  (240, 252, 255), (56, 178, 248),  (96, 232, 255),  "FROST"),
+    "face_hot":            ((255, 202, 58),  (228, 34, 42),   (255, 242, 132), (242, 68, 42),   (255, 112, 48),  "HEAT"),
+    "face_love":           ((255, 224, 128), (246, 86, 156),  (255, 218, 238), (248, 108, 168), (255, 96, 178),  "HEARTS"),
+    "face_yummy":          ((255, 228, 76),  (248, 118, 46),  (255, 244, 172), (248, 136, 48),  (255, 178, 64),  "STARS"),
+    "face_winking_tongue": ((255, 226, 92),  (242, 82, 148),  (118, 242, 255), (246, 106, 158), (255, 108, 178), "HEARTS"),
+    "face_smirk":          ((255, 218, 76),  (234, 96, 56),   (112, 226, 255), (238, 118, 56),  (255, 186, 68),  "GLINT"),
+    "face_relieved":       ((255, 236, 136), (78, 214, 168),  (255, 248, 212), (96, 214, 172),  (118, 246, 198), "GLINT"),
+    "face_tears":          ((255, 232, 112), (108, 182, 248), (224, 248, 255), (124, 192, 248), (118, 218, 255), "TEARS"),
+}
+
+
+def _render_modern_3d_emoticon_head_raw(face_key: str, head_sz: int) -> Image.Image:
+  """Cached 2x-supersampled hyper-colorful 2050 PBR 3D emoticon head with expressive sculpted facial craft."""
+  fk = str(face_key or "face_star").lower()
+  ck = (f"modern_face_raw_{fk}", head_sz)
+  if ck in _ICON_MEM_CACHE:
+    return _ICON_MEM_CACHE[ck]
+
+  top_c, bot_c, rim_c, _, _, _ = MODERN_3D_EMOTICON_SPECS.get(fk, MODERN_3D_EMOTICON_SPECS["face_star"])
+  ss = max(144, head_sz * 2)
+  pad = int(ss * 0.22)
+  full_s = ss + pad * 2
+  orb = _shaded_3d_sphere_rgba(ss, top_c, bot_c, rim_c)
+  im = Image.new("RGBA", (full_s, full_s), (0, 0, 0, 0))
+  im.alpha_composite(orb, (pad, pad))
+  d = ImageDraw.Draw(im)
+  ox, oy = full_s // 2, full_s // 2
+  r = int(ss * 0.42)
+  ink = (38, 18, 28, 255)
+
+  # Luminous colorful cheek blushes
+  blush_c = (118, 232, 255, 110) if fk == "face_cold" else ((255, 62, 128, 118) if fk in ("face_love", "face_party", "face_winking_tongue") else (255, 92, 108, 96))
+  for sgn in (-1, 1):
+    d.ellipse([ox + sgn * int(r * 0.52) - 22, oy + int(r * 0.14) - 13, ox + sgn * int(r * 0.52) + 22, oy + int(r * 0.14) + 13], fill=blush_c)
+
+  def _draw_glossy_eyes(ey_off: float = -0.10, iris_rgb=(36, 108, 224), pupil_scale: float = 1.0, wide: bool = False):
+    er_x = int(r * (0.24 if wide else 0.20))
+    er_y = int(r * (0.28 if wide else 0.24))
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.32)
+      ey = oy + int(r * ey_off)
+      d.ellipse([ex - er_x, ey - er_y, ex + er_x, ey + er_y], fill=(255, 255, 255, 255), outline=ink, width=4)
+      ir = int(er_x * 0.66 * pupil_scale)
+      d.ellipse([ex - ir, ey - ir, ex + ir, ey + ir], fill=(*iris_rgb, 255))
+      pr = max(5, int(ir * 0.58))
+      d.ellipse([ex - pr, ey - pr, ex + pr, ey + pr], fill=(16, 18, 28, 255))
+      d.ellipse([ex - ir // 2 - 4, ey - ir // 2 - 5, ex - ir // 2 + 5, ey - ir // 2 + 4], fill=(255, 255, 255, 255))
+      d.ellipse([ex + ir // 3, ey + ir // 3, ex + ir // 3 + 5, ey + ir // 3 + 5], fill=(255, 255, 255, 210))
+
+  if fk == "face_money":
+    # Glowing emerald/gold ₹ symbol eyes + joyful wide grin + neon green tongue
+    f_rs = _load_bold_font(int(r * 0.58))
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.34)
+      ey = oy - int(r * 0.12)
+      d.ellipse([ex - 28, ey - 28, ex + 28, ey + 28], fill=(12, 84, 46, 220), outline=(255, 232, 86, 255), width=4)
+      bb = d.textbbox((0, 0), "₹", font=f_rs)
+      d.text((ex - (bb[2] - bb[0]) // 2 - bb[0], ey - (bb[3] - bb[1]) // 2 - bb[1]), "₹", font=f_rs, fill=(255, 236, 98, 255))
+    d.pieslice([ox - int(r * 0.52), oy + 12, ox + int(r * 0.52), oy + int(r * 0.68)], 8, 172, fill=(18, 72, 42, 255), outline=ink, width=4)
+    d.rounded_rectangle([ox - 20, oy + int(r * 0.36), ox + 20, oy + int(r * 0.78)], radius=14, fill=(64, 248, 148, 255), outline=(14, 118, 62, 255), width=4)
+
+  elif fk == "face_cool":
+    # Iridescent 2050 cyan-to-magenta holographic shades + sleek confident grin
+    for sgn, lens_c in ((-1, (38, 198, 255, 240)), (1, (228, 64, 186, 240))):
+      gx = ox + sgn * int(r * 0.36)
+      gy = oy - int(r * 0.12)
+      d.rounded_rectangle([gx - 42, gy - 26, gx + 42, gy + 30], radius=16, fill=lens_c, outline=(24, 26, 38, 255), width=7)
+      d.line([(gx - 26, gy - 12), (gx + 14, gy - 12)], fill=(255, 255, 255, 190), width=6)
+    d.line([(ox - 12, oy - int(r * 0.16)), (ox + 12, oy - int(r * 0.16))], fill=(24, 26, 38, 255), width=9)
+    d.arc([ox - int(r * 0.46), oy + 14, ox + int(r * 0.46), oy + int(r * 0.62)], 12, 168, fill=ink, width=9)
+
+  elif fk == "face_star":
+    # Twin prismatic 5-point 3D star eyes + radiant open smile
+    for sgn, st_c in ((-1, (255, 72, 168)), (1, (64, 228, 255))):
+      ex, ey = ox + sgn * int(r * 0.34), oy - int(r * 0.12)
+      pts = [(ex + math.cos(math.radians(-90 + i * 36)) * (36 if i % 2 == 0 else 15),
+              ey + math.sin(math.radians(-90 + i * 36)) * (36 if i % 2 == 0 else 15)) for i in range(10)]
+      d.polygon(pts, fill=(*st_c, 255), outline=(255, 252, 236, 255))
+    d.pieslice([ox - int(r * 0.50), oy + 16, ox + int(r * 0.50), oy + int(r * 0.68)], 8, 172, fill=(132, 22, 54, 255), outline=ink, width=4)
+    d.pieslice([ox - int(r * 0.42), oy + 20, ox + int(r * 0.42), oy + int(r * 0.40)], 8, 172, fill=(255, 252, 248, 255))
+
+  elif fk in ("face_angry", "face_tense"):
+    _draw_glossy_eyes(-0.04, iris_rgb=(255, 198, 42), pupil_scale=0.82)
+    for sgn in (-1, 1):
+      d.line([(ox + sgn * int(r * 0.56), oy - int(r * 0.34)), (ox + sgn * int(r * 0.10), oy - int(r * 0.16))], fill=ink, width=11)
+    if fk == "face_angry":
+      d.rounded_rectangle([ox - 38, oy + int(r * 0.28), ox + 38, oy + int(r * 0.56)], radius=14, fill=(255, 250, 244, 255), outline=ink, width=5)
+      d.line([(ox - 34, oy + int(r * 0.42)), (ox + 34, oy + int(r * 0.42))], fill=(196, 168, 168, 230), width=3)
+    else:
+      d.arc([ox - 36, oy + int(r * 0.32), ox + 36, oy + int(r * 0.66)], 200, 340, fill=ink, width=9)
+
+  elif fk == "face_party":
+    # Colorful striped party hat on top + joyful curved eyes + celebratory whistle/grin
+    hx, hy = ox - int(r * 0.28), oy - int(r * 0.62)
+    d.polygon([(hx - 34, hy + 24), (hx + 46, hy + 8), (hx - 14, hy - 78)], fill=(64, 228, 255, 255), outline=(255, 72, 168, 255))
+    d.line([(hx - 24, hy - 4), (hx + 28, hy - 14)], fill=(255, 218, 68, 255), width=10)
+    d.ellipse([hx - 28, hy - 90, hx + 2, hy - 60], fill=(255, 86, 178, 255), outline=(255, 255, 255, 220), width=3)
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.32)
+      d.arc([ex - 26, oy - 26, ex + 26, oy + 14], 190, 350, fill=ink, width=9)
+    d.pieslice([ox - int(r * 0.48), oy + 12, ox + int(r * 0.48), oy + int(r * 0.68)], 8, 172, fill=(138, 24, 68, 255), outline=ink, width=4)
+    d.pieslice([ox - int(r * 0.40), oy + 16, ox + int(r * 0.40), oy + int(r * 0.36)], 8, 172, fill=(255, 252, 248, 255))
+
+  elif fk == "face_mindblown":
+    # Prismatic neon plasma explosion cloud bursting above top of head + dazzled eyes
+    for ci, (dx_c, dy_c, rc, col_c) in enumerate((
+        (-46, -int(r * 0.92), 34, (255, 86, 178)),
+        (46, -int(r * 0.90), 34, (64, 232, 255)),
+        (0, -int(r * 1.06), 44, (255, 218, 68)),
+        (-22, -int(r * 0.78), 30, (196, 108, 255)),
+        (22, -int(r * 0.78), 30, (96, 252, 168)),
+    )):
+      d.ellipse([ox + dx_c - rc, oy + dy_c - rc, ox + dx_c + rc, oy + dy_c + rc], fill=(*col_c, 238), outline=(255, 255, 250, 190), width=3)
+    _draw_glossy_eyes(-0.04, iris_rgb=(176, 72, 255), wide=True)
+    d.ellipse([ox - 26, oy + int(r * 0.24), ox + 26, oy + int(r * 0.64)], fill=(78, 18, 64, 255), outline=ink, width=5)
+
+  elif fk == "face_cold":
+    # Frost crystals on crown + icy chattering teeth + cute blue-tinted nose
+    for sgn in (-1, 1):
+      fx, fy = ox + sgn * int(r * 0.58), oy - int(r * 0.62)
+      d.line([(fx - 16, fy), (fx + 16, fy)], fill=(240, 252, 255, 240), width=5)
+      d.line([(fx, fy - 16), (fx, fy + 16)], fill=(240, 252, 255, 240), width=5)
+    _draw_glossy_eyes(-0.10, iris_rgb=(28, 148, 248))
+    d.rounded_rectangle([ox - 40, oy + int(r * 0.22), ox + 40, oy + int(r * 0.54)], radius=14, fill=(240, 252, 255, 255), outline=(24, 86, 158, 255), width=5)
+    for vx in (-18, 0, 18):
+      d.line([(ox + vx, oy + int(r * 0.24)), (ox + vx, oy + int(r * 0.52))], fill=(146, 208, 248, 230), width=3)
+
+  elif fk == "face_hot":
+    _draw_glossy_eyes(-0.10, iris_rgb=(238, 62, 42))
+    d.ellipse([ox - 34, oy + int(r * 0.18), ox + 34, oy + int(r * 0.54)], fill=(128, 20, 28, 255), outline=ink, width=4)
+    d.rounded_rectangle([ox - 20, oy + int(r * 0.34), ox + 20, oy + int(r * 0.80)], radius=16, fill=(255, 98, 138, 255), outline=(156, 28, 56, 255), width=4)
+
+  elif fk == "face_love":
+    for sgn in (-1, 1):
+      ex = ox + sgn * int(r * 0.34)
+      d.arc([ex - 26, oy - 24, ex + 26, oy + 14], 190, 350, fill=ink, width=9)
+    d.arc([ox - 30, oy + 6, ox + 30, oy + 46], 15, 165, fill=ink, width=7)
+    ht_s = render_custom_3d_object("custom_glow_heart_3d", max(46, head_sz // 2))
+    _paste_with_alpha(im, ht_s, ox - r - 12, oy - r - 8, 1.0)
+    _paste_with_alpha(im, ht_s, ox + r - ht_s.width + 14, oy + int(r * 0.24), 1.0)
+
+  elif fk in ("face_winking_tongue", "face_yummy"):
+    elx, ely = ox - int(r * 0.32), oy - int(r * 0.10)
+    if fk == "face_winking_tongue":
+      d.ellipse([elx - 24, ely - 28, elx + 24, ely + 28], fill=(255, 255, 255, 255), outline=ink, width=4)
+      d.ellipse([elx - 14, ely - 16, elx + 14, ely + 18], fill=(162, 42, 186, 255))
+      d.ellipse([elx - 8, ely - 12, elx + 2, ely - 2], fill=(255, 255, 255, 255))
+      erx = ox + int(r * 0.32)
+      d.arc([erx - 26, ely - 14, erx + 26, ely + 18], 195, 345, fill=ink, width=9)
+    else:
+      for sgn in (-1, 1):
+        ex = ox + sgn * int(r * 0.32)
+        d.arc([ex - 26, oy - 24, ex + 26, oy + 14], 190, 350, fill=ink, width=9)
+    d.arc([ox - 36, oy + 12, ox + 36, oy + 52], 12, 168, fill=ink, width=8)
+    d.pieslice([ox - 16, oy + 32, ox + 20, oy + 72], 0, 180, fill=(255, 86, 138, 255), outline=(146, 28, 64, 255), width=4)
+
+  elif fk in ("face_shocked", "face_scream"):
+    _draw_glossy_eyes(-0.10, iris_rgb=(56, 152, 248), pupil_scale=0.72, wide=True)
+    for sgn in (-1, 1):
+      d.arc([ox + sgn * int(r * 0.32) - 24, oy - int(r * 0.56), ox + sgn * int(r * 0.32) + 24, oy - int(r * 0.26)], 195, 345, fill=ink, width=7)
+    d.ellipse([ox - 28, oy + int(r * 0.20), ox + 28, oy + int(r * 0.66)], fill=(68, 18, 36, 255), outline=ink, width=5)
+
+  elif fk in ("face_thinking", "face_smirk"):
+    _draw_glossy_eyes(-0.10, iris_rgb=(112, 72, 224) if fk == "face_thinking" else (36, 128, 212))
+    d.line([(ox - int(r * 0.52), oy - int(r * 0.36)), (ox - int(r * 0.14), oy - int(r * 0.38))], fill=ink, width=8)
+    d.arc([ox + int(r * 0.12), oy - int(r * 0.52), ox + int(r * 0.54), oy - int(r * 0.24)], 195, 345, fill=ink, width=8)
+    if fk == "face_thinking":
+      d.line([(ox - 24, oy + int(r * 0.38)), (ox + 26, oy + int(r * 0.32))], fill=ink, width=8)
+    else:
+      d.arc([ox - 34, oy + int(r * 0.14), ox + 42, oy + int(r * 0.56)], 10, 145, fill=ink, width=9)
+
+  elif fk in ("face_relieved", "face_tears"):
+    if fk == "face_relieved":
+      for sgn in (-1, 1):
+        ex = ox + sgn * int(r * 0.32)
+        d.arc([ex - 26, oy - 16, ex + 26, oy + 20], 15, 165, fill=ink, width=8)
+    else:
+      _draw_glossy_eyes(-0.10, iris_rgb=(42, 168, 248), wide=True)
+      for sgn in (-1, 1):
+        tx, ty = ox + sgn * int(r * 0.44), oy + int(r * 0.22)
+        d.ellipse([tx - 12, ty - 14, tx + 12, ty + 14], fill=(96, 232, 255, 245), outline=(255, 255, 255, 210), width=3)
+    d.arc([ox - 28, oy + int(r * 0.20), ox + 28, oy + int(r * 0.52)], 15, 165, fill=ink, width=7)
+
+  elif fk in ("face_weary", "face_anxious"):
+    _draw_glossy_eyes(-0.08, iris_rgb=(56, 138, 236))
+    for sgn in (-1, 1):
+      d.line([(ox + sgn * int(r * 0.52), oy - int(r * 0.28)), (ox + sgn * int(r * 0.14), oy - int(r * 0.42))], fill=ink, width=8)
+    d.arc([ox - 34, oy + int(r * 0.28), ox + 34, oy + int(r * 0.64)], 195, 345, fill=ink, width=9)
+
+  else:
+    # face_grimace
+    _draw_glossy_eyes(-0.10, iris_rgb=(36, 128, 224))
+    d.rounded_rectangle([ox - 42, oy + int(r * 0.22), ox + 42, oy + int(r * 0.54)], radius=15, fill=(255, 252, 248, 255), outline=ink, width=5)
+    d.line([(ox - 38, oy + int(r * 0.38)), (ox + 38, oy + int(r * 0.38))], fill=(186, 174, 166, 230), width=3)
+    for vx in (-18, 0, 18):
+      d.line([(ox + vx, oy + int(r * 0.24)), (ox + vx, oy + int(r * 0.52))], fill=(186, 174, 166, 220), width=3)
+
+  out = im.resize((int(head_sz * 1.38), int(head_sz * 1.38)), Image.Resampling.LANCZOS)
+  _ICON_MEM_CACHE[ck] = out
+  return out
+
+
+def render_modern_3d_emoticon_icon(face_key: str, size: int = 160) -> Image.Image:
+  """Returns a stylized modern colorful 3D emoticon icon (drop-in upgrade for all 21 face_* keys)."""
+  fk = str(face_key or "face_star").lower()
+  ck = (f"modern_face_styled_{fk}", size)
+  if ck in _ICON_MEM_CACHE:
+    return _ICON_MEM_CACHE[ck]
+  raw = _render_modern_3d_emoticon_head_raw(fk, int(size * 0.76))
+  glow_c = MODERN_3D_EMOTICON_SPECS.get(fk, MODERN_3D_EMOTICON_SPECS["face_star"])[4]
+  out = _stylize_modern_3d_icon(raw.resize((size, size), Image.Resampling.LANCZOS), glow_rgb=glow_c, sat_boost=1.22, contrast_boost=1.10)
+  _ICON_MEM_CACHE[ck] = out
+  return out
+
+
+def render_animated_modern_emoticon(
+    face_key: str,
+    phase: float,
+    pose: str = "RUN",
+    size: int = 132,
+    facing_dir: int = 1,
+    voice_energy: float = 0.0,
+) -> Image.Image:
+  """
+  Live 24fps articulated 2050 colorful 3D emoticon (<0.9ms/frame):
+  Combines cached PBR multi-tone head with matching colorful 3D capsule arms, running legs,
+  voice-reactive bounce, and live emotion particles (hearts, ₹ sparks, steam, frost, sweat, stars).
+  """
+  fk = str(face_key or "face_star").lower()
+  top_c, bot_c, rim_c, limb_rgb, glow_c, p_style = MODERN_3D_EMOTICON_SPECS.get(fk, MODERN_3D_EMOTICON_SPECS["face_star"])
+  head = _render_modern_3d_emoticon_head_raw(fk, size)
+  cw, ch = int(size * 2.25), int(size * 2.25)
+  tile = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+  d = ImageDraw.Draw(tile)
+  cx, cy = cw // 2, int(ch * 0.45)
+  r = int(size * 0.44)
+
+  limb_dark = tuple(max(12, int(c * 0.42)) for c in limb_rgb) + (255,)
+  limb_fill = (*limb_rgb, 255)
+  limb_hi = tuple(min(255, int(c * 0.65 + 95)) for c in limb_rgb) + (235,)
+  lw = max(8, size // 13)
+
+  def _cap_limb(p0, p1, p2, shoe_r: int = 11):
+    d.line([p0, p1, p2], fill=limb_dark, width=lw + 4, joint="curve")
+    d.line([p0, p1, p2], fill=limb_fill, width=lw, joint="curve")
+    d.line([(p0[0] - 1, p0[1] - 2), (p1[0] - 1, p1[1] - 2), (p2[0] - 1, p2[1] - 2)], fill=limb_hi, width=max(2, lw // 4), joint="curve")
+    d.ellipse([p2[0] - shoe_r, p2[1] - int(shoe_r * 0.72), p2[0] + shoe_r, p2[1] + int(shoe_r * 0.72)], fill=(*rim_c, 255), outline=limb_dark, width=3)
+
+  sw = math.sin(phase * 2.0 * math.pi)
+  cw_v = math.cos(phase * 2.0 * math.pi)
+  p_u = str(pose or "RUN").upper()
+
+  # Colorful 3D running / jumping / dancing legs
+  hip_y = cy + int(r * 0.80)
+  leg_len = int(size * 0.36)
+  if p_u == "RUN":
+    for sgn, ph_m in ((-1, 1.0), (1, -1.0)):
+      hx = cx + sgn * int(r * 0.32)
+      ang = sw * 0.88 * ph_m * facing_dir
+      kx = hx + math.sin(ang) * (leg_len * 0.62)
+      ky = hip_y + math.cos(ang) * (leg_len * 0.55)
+      fx = kx + math.sin(ang - 0.55 * facing_dir) * (leg_len * 0.65)
+      fy = ky + abs(math.cos(ang)) * (leg_len * 0.55)
+      _cap_limb((hx, hip_y), (kx, ky), (fx, fy), shoe_r=max(10, size // 9))
+  elif p_u == "JUMP":
+    for sgn in (-1, 1):
+      hx = cx + sgn * int(r * 0.34)
+      _cap_limb((hx, hip_y), (hx + sgn * 18, hip_y + int(leg_len * 0.44)), (hx + sgn * 12, hip_y + int(leg_len * 0.82)), shoe_r=max(10, size // 9))
+  else:
+    for sgn in (-1, 1):
+      hx = cx + sgn * int(r * 0.34)
+      kick = int(15 * abs(sw)) if (p_u == "DANCE" and sgn == (1 if sw > 0 else -1)) else 0
+      _cap_limb((hx, hip_y), (hx + sgn * 6, hip_y + int(leg_len * 0.55) - kick), (hx + sgn * 10, hip_y + int(leg_len * 1.05) - kick), shoe_r=max(11, size // 9))
+
+  # Expressive 3D capsule arms
+  sh_y = cy + int(r * 0.14)
+  if p_u == "WAVE":
+    _cap_limb((cx - int(r * 0.84), sh_y), (cx - int(r * 1.16), sh_y + 18), (cx - int(r * 0.94), sh_y + 36), shoe_r=max(8, size // 12))
+    _cap_limb((cx + int(r * 0.84), sh_y), (cx + int(r * 1.16), cy - int(r * 0.18)), (cx + int(r * 1.18) + int(16 * sw), cy - int(r * 0.78) + int(8 * cw_v)), shoe_r=max(11, size // 10))
+  elif p_u == "SHOCK":
+    for sgn in (-1, 1):
+      _cap_limb((cx + sgn * int(r * 0.84), sh_y), (cx + sgn * int(r * 1.22), cy - int(r * 0.28)), (cx + sgn * int(r * 1.04), cy - int(r * 0.78) + int(8 * sw * sgn)), shoe_r=max(9, size // 11))
+  elif p_u == "RUN":
+    for sgn, ph_m in ((-1, -1.0), (1, 1.0)):
+      sx_a = cx + sgn * int(r * 0.84)
+      swing = sw * 0.78 * ph_m * facing_dir
+      _cap_limb((sx_a, sh_y), (sx_a + sgn * 16 + math.sin(swing) * 18, sh_y + 14), (sx_a + sgn * 22 + math.sin(swing) * 32, sh_y - 6 - math.cos(swing) * 16), shoe_r=max(9, size // 11))
+  else:
+    for sgn in (-1, 1):
+      dy_a = int(20 * sw * sgn)
+      _cap_limb((cx + sgn * int(r * 0.84), sh_y), (cx + sgn * int(r * 1.14), sh_y - 6 + dy_a), (cx + sgn * int(r * 1.26), sh_y - 26 + dy_a), shoe_r=max(9, size // 11))
+
+  # Composite cached colorful 3D head with subtle voice-reactive pump
+  hbob = int((5 + 5 * voice_energy) * abs(sw))
+  tile.alpha_composite(head, (cx - head.width // 2, cy - head.height // 2 - hbob))
+
+  # Live animated colorful emotion particles orbiting the head
+  d2 = ImageDraw.Draw(tile)
+  p_loc = (phase * 1.8) % 1.0
+  if p_style == "STEAM":
+    for sgn in (-1, 1):
+      px = cx + sgn * int(r * 1.05 + 18 * p_loc)
+      py = cy - int(r * 0.22 + 28 * p_loc)
+      pr = max(4, int(13 * math.sin(math.pi * p_loc)))
+      d2.ellipse([px - pr, py - pr, px + pr, py + pr], fill=(255, 224, 198, int(215 * math.sin(math.pi * p_loc))))
+  elif p_style in ("SWEAT", "TEARS"):
+    sd_x = cx + int(r * 0.72)
+    sd_y = cy - int(r * 0.56) + int(28 * p_loc)
+    d2.polygon([(sd_x, sd_y - 14), (sd_x - 9, sd_y + 4), (sd_x + 9, sd_y + 4)], fill=(92, 232, 255, 240))
+    d2.ellipse([sd_x - 9, sd_y - 2, sd_x + 9, sd_y + 12], fill=(92, 232, 255, 240), outline=(255, 255, 255, 210), width=2)
+  elif p_style == "HEARTS":
+    for hi in range(2):
+      hp = (p_loc + hi * 0.5) % 1.0
+      px = cx + (1 if hi == 0 else -1) * int(r * 0.85) + int(10 * math.sin(hp * 6.0))
+      py = cy - int(r * 0.45 + 48 * hp)
+      ha = int(235 * math.sin(math.pi * hp))
+      if ha > 10:
+        d2.ellipse([px - 9, py - 6, px, py + 4], fill=(255, 78, 152, ha))
+        d2.ellipse([px, py - 6, px + 9, py + 4], fill=(255, 78, 152, ha))
+        d2.polygon([(px - 9, py + 1), (px + 9, py + 1), (px, py + 13)], fill=(255, 78, 152, ha))
+  elif p_style in ("STARS", "CONFETTI", "RUPEE", "GLINT", "IDEA", "ZAP", "FROST", "HEAT"):
+    for si in range(3):
+      sp_p = (p_loc + si * 0.33) % 1.0
+      ang_s = si * 2.1 + phase * 3.0
+      px = int(cx + math.cos(ang_s) * (r * 1.18))
+      py = int(cy - 10 + math.sin(ang_s) * (r * 0.92))
+      rad_s = max(3, int(11 * math.sin(math.pi * sp_p)))
+      sa = int(235 * math.sin(math.pi * sp_p))
+      if sa > 10:
+        col_p = glow_c if (si == 0) else _PRISM_2050_PALETTE[(si + int(phase * 4)) % len(_PRISM_2050_PALETTE)]
+        d2.polygon([(px, py - rad_s), (px + rad_s // 3, py - rad_s // 3), (px + rad_s, py), (px + rad_s // 3, py + rad_s // 3),
+                    (px, py + rad_s), (px - rad_s // 3, py + rad_s // 3), (px - rad_s, py), (px - rad_s // 3, py - rad_s // 3)], fill=(*col_p, sa))
+
+  return tile
+
+
 def fetch_fluent_3d_icon(key: str, size: int = 200) -> Image.Image:
+  if key in CUSTOM_3D_OBJECT_KEYS:
+    return render_custom_3d_object(key, size=size)
+  if key in MODERN_3D_EMOTICON_SPECS:
+    return render_modern_3d_emoticon_icon(key, size=size)
   cache_k = (key, size)
   cached = _ICON_MEM_CACHE.get(cache_k)
   if cached is not None:
@@ -1719,6 +2523,13 @@ def draw_animated_vector_arrow(
       d.line([(tip[0] + 4, tip[1] + 6), (w_pt[0] + 4, w_pt[1] + 6)], fill=(4, 8, 18, sh_a), width=12, joint="curve")
       d.line([tip, w_pt], fill=(*col, main_a), width=8, joint="curve")
       d.line([tip, w_pt], fill=(255, 252, 238, core_a), width=3, joint="curve")
+    if draw_p >= 0.94:
+      ring_r = int(10 + 12 * abs(pulse))
+      d.ellipse(
+          [tip[0] - ring_r, tip[1] - ring_r, tip[0] + ring_r, tip[1] + ring_r],
+          outline=(*col, int(135 * alpha_01 * (1.0 - 0.35 * abs(pulse)))),
+          width=2,
+      )
 
   frame_rgba.alpha_composite(ov, (bx1, by1))
 
@@ -2026,13 +2837,22 @@ def build_preset_3d_assets(
       )
     items = []
     for idx, (sx, sy) in enumerate(spots):
-      sp, knd = (f_ang, "EXCL") if idx == 0 else ((f_thk, "QUES") if idx == 1 else ((ex_lg, "EXCL") if idx % 2 == 0 else (qu_lg, "QUES")))
+      sp, knd, fk_it = (
+          (f_ang, "EXCL", "face_angry") if idx == 0
+          else ((f_thk, "QUES", "face_thinking") if idx == 1
+                else ((ex_lg, "EXCL", "") if idx % 2 == 0 else (qu_lg, "QUES", "")))
+      )
       items.append({
           "kind": knd,
+          "face_key": fk_it,
           "img": sp.rotate(rng.uniform(-16.0, 16.0), resample=Image.Resampling.BICUBIC, expand=True),
           "x": sx, "y": sy, "delay": round(idx * 0.055, 3),
       })
-    return {"preset": key, "kinetic": kin, "choreography": "FURY_SCATTER", "scatter_items": items, "anchor": (44, 240), "w": 280, "h": 220}
+    return {
+        "preset": key, "kinetic": kin, "choreography": "FURY_SCATTER", "scatter_items": items,
+        "anchor": (44, 240), "w": 280, "h": 220,
+        "forbidden_boxes": list(forbidden_boxes or []), "face_boxes": list(face_boxes or []),
+    }
 
   if key == "MONEY_IDEA":
     coin = render_glossy_rupee_coin("GOLD", 124)
@@ -2225,38 +3045,38 @@ def build_preset_3d_assets(
 
   # 100% Screen-Wide Multi-Variant Rotation Pools (every single preset animates across the full 1080x1920 frame!)
   variant_pools = {
-      "PROFIT": ("MONEY_STEPS", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE", "SCREEN_VORTEX_MAGNET_PULL"),
-      "MONEY_IDEA": ("MONEY_STEPS", "SCREEN_CASCADE_BOUNCE", "SCREEN_EDGE_COLLISION", "SCREEN_EMOTICON_ESCORT_CHASE"),
-      "BULLION_GOLD": ("MONEY_STEPS", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_CASCADE_BOUNCE"),
-      "LOSS": ("CLIFF_DROP_LOSS", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_CASCADE_BOUNCE", "SCREEN_DIAGONAL_FLYBY"),
-      "SPORTS_COLLAPSE": ("CLIFF_DROP_LOSS", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_PARABOLIC_SMASH"),
-      "TRAVEL_DISRUPT": ("FULLSCREEN_STREAK", "SCREEN_PERIMETER_CHASER", "SCREEN_HEAVY_TOP_SLAM"),
-      "TRAVEL_ESCAPE": ("SCREEN_DIAGONAL_FLYBY", "FULLSCREEN_STREAK", "SCREEN_SCURVE_RIBBON_GLIDE", "RAINBOW_ARCH_SWEEP"),
-      "SPACE_COSMOS": ("SCREEN_DIAGONAL_FLYBY", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VORTEX_MAGNET_PULL"),
-      "MARITIME_CRISIS": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "FULLSCREEN_STREAK"),
-      "SPORTS_WIN": ("SCREEN_PARABOLIC_SMASH", "SCREEN_EMOTICON_ESCORT_CHASE", "FULLSCREEN_SMASH_ARC"),
-      "SPORTS_RACKET": ("SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC", "SCREEN_DIAGONAL_FLYBY"),
-      "SPORTS_FOOTBALL": ("SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC", "RAINBOW_ARCH_SWEEP"),
-      "HERO_TRIUMPH": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_EMOTICON_ESCORT_CHASE", "SCREEN_PARABOLIC_SMASH"),
-      "WEATHER_COLD": ("FULLSCREEN_WEATHER_SWEEP", "SCREEN_CASCADE_BOUNCE", "SCREEN_DIAGONAL_FLYBY"),
-      "WEATHER_RAIN": ("FULLSCREEN_WEATHER_SWEEP", "SCREEN_SCURVE_RIBBON_GLIDE", "RAINBOW_ARCH_SWEEP"),
-      "WEATHER_HOT": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_VERTICAL_LIFTOFF"),
-      "TECH_AI": ("SCREEN_CASCADE_BOUNCE", "SCREEN_BEAM_RADAR_SWEEP", "LIGHTNING_ZIGZAG_FLASH", "SCREEN_PERIMETER_CHASER"),
-      "PHONE_TECH_HACK": ("SCREEN_PERIMETER_CHASER", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EDGE_COLLISION"),
-      "COURT_BAN_LEGAL": ("SCREEN_HEAVY_TOP_SLAM", "SCREEN_EDGE_COLLISION", "SCREEN_BEAM_RADAR_SWEEP"),
-      "BORDER_MILITARY": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EDGE_COLLISION", "SCREEN_PERIMETER_CHASER"),
-      "OTT_CINEMA": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_CASCADE_BOUNCE", "FILMSTRIP_POPCORN_SHOW"),
-      "INDIE_CINEMA": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_LENS_ZOOM_SWOOP"),
-      "GAMING_MUSIC": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EMOTICON_ESCORT_CHASE"),
-      "FANTASY_CHAOS": ("SCREEN_VORTEX_MAGNET_PULL", "SCREEN_EDGE_COLLISION", "SCREEN_DIAGONAL_FLYBY"),
-      "BEAUTY_GLOW": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_DIAGONAL_FLYBY", "SCREEN_EMOTICON_ESCORT_CHASE"),
-      "FASHION_STYLE": ("SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_PERIMETER_CHASER", "SCREEN_BEAM_RADAR_SWEEP", "RAINBOW_ARCH_SWEEP"),
-      "SELFIE_CAMERA": ("SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EMOTICON_ESCORT_CHASE"),
-      "FOOD_CULINARY": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE", "SCREEN_SCURVE_RIBBON_GLIDE"),
-      "HERBAL_REMEDY": ("SCREEN_VERTICAL_LIFTOFF", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_DIAGONAL_FLYBY"),
-      "ASTROLOGY_RASHI": ("SCREEN_BEAM_RADAR_SWEEP", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_DIAGONAL_FLYBY", "SCREEN_LENS_ZOOM_SWOOP"),
-      "CHEEKY_SNUB": ("SCREEN_EMOTICON_ESCORT_CHASE", "SCREEN_PARABOLIC_SMASH", "SCREEN_DIAGONAL_FLYBY"),
-      "URGENT_ALERT": ("SCREEN_BEAM_RADAR_SWEEP", "MEGAPHONE_WAVE_BLAST", "SCREEN_HEAVY_TOP_SLAM", "LIGHTNING_ZIGZAG_FLASH"),
+      "PROFIT": ("STEP10_EPIC_JOURNEY", "MONEY_STEPS", "STEP2_DROP_AND_REVEAL", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE"),
+      "MONEY_IDEA": ("STEP10_EPIC_JOURNEY", "MONEY_STEPS", "STEP2_DROP_AND_REVEAL", "SCREEN_EDGE_COLLISION"),
+      "BULLION_GOLD": ("STEP2_DROP_AND_REVEAL", "MONEY_STEPS", "SCREEN_LENS_ZOOM_SWOOP", "STEP10_EPIC_JOURNEY"),
+      "LOSS": ("CLIFF_DROP_LOSS", "STEP10_EPIC_JOURNEY", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_CASCADE_BOUNCE"),
+      "SPORTS_COLLAPSE": ("CLIFF_DROP_LOSS", "STEP6_HURDLE_SPRINT", "SCREEN_HEAVY_TOP_SLAM"),
+      "TRAVEL_DISRUPT": ("STEP3_MAP_ZOOM_PIN_GO", "FULLSCREEN_STREAK", "SCREEN_PERIMETER_CHASER"),
+      "TRAVEL_ESCAPE": ("STEP3_MAP_ZOOM_PIN_GO", "STEP10_EPIC_JOURNEY", "SCREEN_DIAGONAL_FLYBY", "RAINBOW_ARCH_SWEEP"),
+      "SPACE_COSMOS": ("STEP10_EPIC_JOURNEY", "SCREEN_DIAGONAL_FLYBY", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_VORTEX_MAGNET_PULL"),
+      "MARITIME_CRISIS": ("STEP3_MAP_ZOOM_PIN_GO", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_BEAM_RADAR_SWEEP"),
+      "SPORTS_WIN": ("STEP6_HURDLE_SPRINT", "STEP10_EPIC_JOURNEY", "SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC"),
+      "SPORTS_RACKET": ("STEP6_HURDLE_SPRINT", "SCREEN_PARABOLIC_SMASH", "FULLSCREEN_SMASH_ARC"),
+      "SPORTS_FOOTBALL": ("STEP6_HURDLE_SPRINT", "SCREEN_PARABOLIC_SMASH", "RAINBOW_ARCH_SWEEP"),
+      "HERO_TRIUMPH": ("STEP6_HURDLE_SPRINT", "STEP10_EPIC_JOURNEY", "SCREEN_VERTICAL_LIFTOFF"),
+      "WEATHER_COLD": ("STEP3_MAP_ZOOM_PIN_GO", "FULLSCREEN_WEATHER_SWEEP", "SCREEN_CASCADE_BOUNCE"),
+      "WEATHER_RAIN": ("STEP3_MAP_ZOOM_PIN_GO", "FULLSCREEN_WEATHER_SWEEP", "RAINBOW_ARCH_SWEEP"),
+      "WEATHER_HOT": ("STEP3_MAP_ZOOM_PIN_GO", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_LENS_ZOOM_SWOOP"),
+      "TECH_AI": ("STEP5_HOSTEL_DJ_DROP", "STEP2_DROP_AND_REVEAL", "LIGHTNING_ZIGZAG_FLASH", "SCREEN_CASCADE_BOUNCE"),
+      "PHONE_TECH_HACK": ("STEP2_DROP_AND_REVEAL", "STEP5_HOSTEL_DJ_DROP", "SCREEN_PERIMETER_CHASER"),
+      "COURT_BAN_LEGAL": ("STEP2_DROP_AND_REVEAL", "SCREEN_HEAVY_TOP_SLAM", "SCREEN_EDGE_COLLISION"),
+      "BORDER_MILITARY": ("STEP3_MAP_ZOOM_PIN_GO", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_EDGE_COLLISION"),
+      "OTT_CINEMA": ("STEP5_HOSTEL_DJ_DROP", "STEP10_EPIC_JOURNEY", "FILMSTRIP_POPCORN_SHOW", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "INDIE_CINEMA": ("STEP5_HOSTEL_DJ_DROP", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_LENS_ZOOM_SWOOP"),
+      "GAMING_MUSIC": ("STEP5_HOSTEL_DJ_DROP", "STEP10_EPIC_JOURNEY", "SCREEN_BEAM_RADAR_SWEEP"),
+      "FANTASY_CHAOS": ("STEP10_EPIC_JOURNEY", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_EDGE_COLLISION"),
+      "BEAUTY_GLOW": ("STEP4_PINK_GLAM_WALK", "STEP2_DROP_AND_REVEAL", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "FASHION_STYLE": ("STEP4_PINK_GLAM_WALK", "STEP10_EPIC_JOURNEY", "RAINBOW_ARCH_SWEEP"),
+      "SELFIE_CAMERA": ("STEP4_PINK_GLAM_WALK", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP"),
+      "FOOD_CULINARY": ("STEP2_DROP_AND_REVEAL", "STEP10_EPIC_JOURNEY", "SCREEN_VERTICAL_LIFTOFF"),
+      "HERBAL_REMEDY": ("STEP4_PINK_GLAM_WALK", "STEP2_DROP_AND_REVEAL", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "ASTROLOGY_RASHI": ("STEP10_EPIC_JOURNEY", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_BEAM_RADAR_SWEEP"),
+      "CHEEKY_SNUB": ("STEP6_HURDLE_SPRINT", "STEP4_PINK_GLAM_WALK", "SCREEN_EMOTICON_ESCORT_CHASE"),
+      "URGENT_ALERT": ("STEP2_DROP_AND_REVEAL", "MEGAPHONE_WAVE_BLAST", "SCREEN_HEAVY_TOP_SLAM", "LIGHTNING_ZIGZAG_FLASH"),
       "TRAGEDY_SOLEMN": ("SCREEN_CANDLE_LIGHT_EXPAND",),
       "GLOBAL_BROADCAST": ("SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP", "SCREEN_DIAGONAL_FLYBY"),
       "MEDIA_VIRAL_BUZZ": ("MEGAPHONE_WAVE_BLAST", "SCREEN_CASCADE_BOUNCE", "SCREEN_SCURVE_RIBBON_GLIDE"),
@@ -2335,11 +3155,43 @@ def build_preset_3d_assets(
     edge_init = 560 if travel_dir > 0 else 460
     cliff_phys = _simulate_pymunk_cliff_fall(edge_init, cy_init, travel_dir, floor_y=1215.0, n_samples=40)
 
+  _preset_face_map = {
+      "MONEY_IDEA": "face_cool", "PROFIT": "face_money", "LOSS": "face_grimace",
+      "BULLION_GOLD": "face_star", "BORDER_MILITARY": "face_tense", "COURT_BAN_LEGAL": "face_shocked",
+      "TRAVEL_DISRUPT": "face_weary", "MARITIME_CRISIS": "face_anxious", "SPORTS_COLLAPSE": "face_scream",
+      "SPORTS_WIN": "face_party", "SPORTS_RACKET": "face_party", "SPORTS_FOOTBALL": "face_party",
+      "SPACE_COSMOS": "face_star", "GAMING_MUSIC": "face_mindblown", "PHONE_TECH_HACK": "face_cool",
+      "TECH_AI": "face_mindblown", "FANTASY_CHAOS": "face_mindblown", "INDIE_CINEMA": "face_tears",
+      "OTT_CINEMA": "face_star", "ASTROLOGY_RASHI": "face_relieved", "HERBAL_REMEDY": "face_relieved",
+      "FOOD_CULINARY": "face_yummy", "WEATHER_COLD": "face_cold", "WEATHER_RAIN": "face_weary",
+      "WEATHER_HOT": "face_hot", "CHEEKY_SNUB": "face_winking_tongue", "SELFIE_CAMERA": "face_star",
+      "FASHION_STYLE": "face_love", "TRAVEL_ESCAPE": "face_cool", "HERO_TRIUMPH": "face_party",
+      "BEAUTY_GLOW": "face_love", "GLOBAL_BROADCAST": "face_thinking", "MEDIA_VIRAL_BUZZ": "face_shocked",
+      "SCIENCE_DNA_DISCOVERY": "face_mindblown", "TRAFFIC_TRANSIT_ALERT": "face_anxious",
+      "BANK_VAULT_HEIST": "face_shocked", "BULL_BEAR_MARKET": "face_money", "BUDGET_WALLET_SQUEEZE": "face_grimace",
+      "SPORTS_BOXING_COMBAT": "face_angry", "SPORTS_RACING_SPEED": "face_party", "COSMIC_ECLIPSE_TAROT": "face_star",
+      "BEAUTY_MAKEUP_GLAM": "face_love", "FASHION_RUNWAY_DRAPE": "face_love",
+      "CINEMA_THEATRE_NIGHT": "face_star", "HERO_RISING_PHOENIX": "face_party", "URGENT_ALERT": "face_shocked",
+  }
+  face_key_use = "" if key == "TRAGEDY_SOLEMN" else _preset_face_map.get(key, "face_shocked")
+  if key != "TRAGEDY_SOLEMN" and (not motion_override or str(motion_override).upper() == "AUTO") and (abs(int(seed)) % 5 == 0):
+    choreo = "SCREEN_END_TO_END_PARADE"
+
+  mascot_kind = (
+      "PINK_GLAM" if key in ("BEAUTY_GLOW", "BEAUTY_MAKEUP_GLAM", "FASHION_STYLE", "FASHION_RUNWAY_DRAPE", "SELFIE_CAMERA")
+      else ("WARM_HEART" if key in ("HERBAL_REMEDY", "FOOD_CULINARY")
+            else ("HOSTEL_DJ" if key in ("OTT_CINEMA", "INDIE_CINEMA", "GAMING_MUSIC", "CINEMA_THEATRE_NIGHT", "TECH_AI", "PHONE_TECH_HACK")
+                  else ("PANIC_SWEAT" if key in ("LOSS", "BUDGET_WALLET_SQUEEZE", "TRAVEL_DISRUPT", "URGENT_ALERT", "BANK_VAULT_HEIST")
+                        else ("COOL_BOSS" if key in ("PROFIT", "MONEY_IDEA", "BULLION_GOLD", "BULL_BEAR_MARKET")
+                              else "SPRINTER"))))
+  )
   return {
       "preset": key,
       "kinetic": kin,
       "choreography": choreo,
       "sprites": sprites,
+      "mascot_kind": mascot_kind,
+      "face_key": face_key_use,
       "anchor": anchor,
       "w": cw,
       "h": ch,
@@ -2348,6 +3200,8 @@ def build_preset_3d_assets(
       "seed": seed,
       "fit_scale": use_sc,
       "cliff_physics_path": cliff_phys,
+      "forbidden_boxes": list(forbidden_boxes or []),
+      "face_boxes": list(all_faces_use),
   }
 
 
@@ -2454,6 +3308,48 @@ def get_preset_action_sfx_events(
     return [(round(start_sec + dur * 0.16, 3), "whoosh", 0.28), (round(start_sec + dur * 0.58, 3), "sparkle", 0.30)]
   if ch == "SCREEN_CANDLE_LIGHT_EXPAND":
     return [(round(start_sec + 0.18, 3), "heartbeat", 0.20)]
+  if ch == "STEP2_DROP_AND_REVEAL":
+    return [
+        (round(start_sec + dur * 0.12, 3), "wind", 0.24),
+        (round(start_sec + dur * 0.50, 3), "thud", 0.30),
+        (round(start_sec + dur * 0.58, 3), "sparkle", 0.30),
+    ]
+  if ch == "STEP3_MAP_ZOOM_PIN_GO":
+    return [
+        (round(start_sec + dur * 0.10, 3), "paper", 0.26),
+        (round(start_sec + dur * 0.34, 3), "slam", 0.30),
+        (round(start_sec + dur * 0.62, 3), "whoosh", 0.30),
+    ]
+  if ch == "STEP4_PINK_GLAM_WALK":
+    return [
+        (round(start_sec + dur * 0.30, 3), "sparkle", 0.28),
+        (round(start_sec + dur * 0.60, 3), "chime", 0.28),
+    ]
+  if ch == "STEP5_HOSTEL_DJ_DROP":
+    return [
+        (round(start_sec + dur * 0.22, 3), "whoosh", 0.26),
+        (round(start_sec + dur * 0.46, 3), "interface", 0.28),
+        (round(start_sec + dur * 0.70, 3), "sparkle", 0.28),
+    ]
+  if ch == "STEP6_HURDLE_SPRINT":
+    return [
+        (round(start_sec + dur * 0.24, 3), "whoosh", 0.26),
+        (round(start_sec + dur * 0.56, 3), "whoosh", 0.28),
+        (round(start_sec + dur * 0.79, 3), "cheer", 0.32),
+    ]
+  if ch == "SCREEN_END_TO_END_PARADE":
+    return [
+        (round(start_sec + dur * 0.14, 3), "whoosh", 0.28),
+        (round(start_sec + dur * 0.46, 3), "sparkle", 0.30),
+        (round(start_sec + dur * 0.82, 3), "chime", 0.26),
+    ]
+  if ch == "STEP10_EPIC_JOURNEY":
+    return [
+        (round(start_sec + dur * 0.22, 3), "gasp", 0.24),
+        (round(start_sec + dur * 0.42, 3), "whoosh", 0.28),
+        (round(start_sec + dur * 0.72, 3), "thud", 0.28),
+        (round(start_sec + dur * 0.84, 3), "sparkle", 0.30),
+    ]
   return [(round(start_sec + dur * 0.18, 3), "interface" if pk in ("TECH_AI", "PHONE_TECH_HACK") else "whoosh", 0.26)]
 
 
@@ -2489,6 +3385,23 @@ def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, 
     return
   cw, ch = canvas.size
   ow, oh = sprite.size
+  # Holographic collision-safe soft ducking: when flying 3D icons cross text slabs, Rashifal grids, or faces,
+  # smoothly attenuate opacity so readability & faces stay 100% crisp without ever killing kinetic motion!
+  avoid_ctx = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
+  if avoid_ctx and ow >= 52 and oh >= 52:
+    forb_bxs, face_bxs = avoid_ctx
+    sp_rect = (x, y, x + ow, y + oh)
+    sp_area = float(max(1, ow * oh))
+    if forb_bxs:
+      max_txt_ov = max((_overlap_area(sp_rect, fb) / sp_area for fb in forb_bxs), default=0.0)
+      if max_txt_ov > 0.10:
+        alpha_scale *= max(0.24, 1.0 - 0.85 * min(1.0, max_txt_ov * 1.45))
+    if face_bxs:
+      max_fc_ov = max((_overlap_area(sp_rect, fc) / sp_area for fc in face_bxs), default=0.0)
+      if max_fc_ov > 0.12:
+        alpha_scale *= max(0.36, 1.0 - 0.72 * min(1.0, max_fc_ov * 1.35))
+  if alpha_scale <= 0.02:
+    return
   sx1, sy1 = max(0, -x), max(0, -y)
   sx2, sy2 = min(ow, cw - x), min(oh, ch - y)
   if sx2 <= sx1 or sy2 <= sy1:
@@ -2703,9 +3616,24 @@ def composite_3d_preset_on_frame(
     alpha_01: float = 1.0,
     voice_energy: float = 0.0,
 ) -> None:
-  """Screen-wide 24fps Kinetic 3D Physics Choreographies (dance, beep/pump, rush, jump, drop, bounce — zero solid blobs)."""
+  """Screen-wide 24fps Kinetic 3D Physics Choreographies with automatic collision-safe holographic ducking."""
   if not assets or alpha_01 <= 0.02:
     return
+  prev_avoid = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
+  _ACTIVE_AVOID_BOXES.boxes = (assets.get("forbidden_boxes") or [], assets.get("face_boxes") or [])
+  try:
+    _composite_3d_preset_on_frame_impl(frame_rgba, assets, t_norm, alpha_01=alpha_01, voice_energy=voice_energy)
+  finally:
+    _ACTIVE_AVOID_BOXES.boxes = prev_avoid
+
+
+def _composite_3d_preset_on_frame_impl(
+    frame_rgba: Image.Image,
+    assets: dict,
+    t_norm: float,
+    alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
+) -> None:
   t_c = max(0.0, min(1.0, float(t_norm)))
   key = assets.get("preset", "")
   choreo = str(assets.get("choreography") or "").upper()
@@ -2725,16 +3653,24 @@ def composite_3d_preset_on_frame(
       loc = (t_c - it["delay"]) / max(0.25, 1.0 - it["delay"])
       if loc <= 0.0:
         continue
-      sp = it["img"]
-      lsx, lsy = _spring_squash_scale(loc)
       from_left = (idx % 2 == 0)
+      f_dir_q = 1 if from_left else -1
       y_lane = 250 + ((idx * 178) % 940)
-      x_sweep = int(-140 + (CANVAS_W + 280) * loc) if from_left else int(CANVAS_W + 140 - (CANVAS_W + 280) * loc)
+      x_sweep = int(-150 + (CANVAS_W + 300) * loc) if from_left else int(CANVAS_W + 150 - (CANVAS_W + 300) * loc)
       hop_q = abs(math.sin(loc * 4.0 * math.pi + idx))
-      y_wave = y_lane - int(74 * hop_q)
-      pump_q = 1.0 + 0.16 * abs(math.sin(loc * 18.0 + idx))
-      ang = (26.0 * math.sin(loc * 28.0 + idx)) if it["kind"] == "EXCL" else (30.0 * math.cos(loc * 18.0 + idx))
-      sp_use = _transform_sprite(sp, lsx * pump_q, lsy * pump_q, ang)
+      y_wave = y_lane - int(78 * hop_q)
+      fk_q = str(it.get("face_key") or "")
+      if fk_q:
+        sp_use = render_animated_modern_emoticon(
+            fk_q, loc * 5.5 + idx * 0.2, pose=("SHOCK" if hop_q > 0.6 else "RUN"),
+            size=126, facing_dir=f_dir_q, voice_energy=ve_boost,
+        )
+      else:
+        sp = it["img"]
+        lsx, lsy = _spring_squash_scale(loc)
+        pump_q = 1.0 + 0.16 * abs(math.sin(loc * 18.0 + idx))
+        ang = (26.0 * math.sin(loc * 28.0 + idx)) if it["kind"] == "EXCL" else (30.0 * math.cos(loc * 18.0 + idx))
+        sp_use = _transform_sprite(sp, lsx * pump_q, lsy * pump_q, ang)
       _paste_with_alpha(
           frame_rgba, sp_use,
           x_sweep - sp_use.width // 2,
@@ -2750,6 +3686,289 @@ def composite_3d_preset_on_frame(
   ax, ay = anchor
   corr_y = int(assets.get("corridor_y", 260))
   t_dir = int(assets.get("travel_dir", 1))
+
+  # --- 2050 END-TO-END MULTI-STEP CHOREOGRAPHIES (2-STEP THROUGH 10-STEP WITH COLORFUL ARTICULATED 3D EMOTICONS!) ---
+  m_kind = str(assets.get("mascot_kind") or "SPRINTER")
+  f_key = str(assets.get("face_key") or "")
+  s0 = sprites[0]
+  s1 = sprites[1] if len(sprites) > 1 else s0
+
+  # Add a live colorful animated end-to-end emoticon runner on ALL non-solemn screen-wide choreographies
+  if choreo == "SCREEN_END_TO_END_PARADE" and f_key:
+    # Full 1080px End-to-End Colorful Parade: prismatic neon ribbon + leaping articulated modern emoticon + orbiting 3D story icons!
+    p_x = int(-155 + (CANVAS_W + 310) * t_c) if t_dir > 0 else int(CANVAS_W + 155 - (CANVAS_W + 310) * t_c)
+    hop_p = abs(math.sin(t_c * 4.5 * math.pi))
+    p_y = max(250, min(1130, corr_y + 135 + int(125 * math.sin(t_c * 2.5 * math.pi)) - int(72 * hop_p)))
+    fx_l, od = _alpha_fx_canvas(frame_rgba)
+    n_rb = max(2, int(34 * min(1.0, t_c * 1.15)))
+    for ri, rcol in enumerate((_PRISM_2050_PALETTE[0], _PRISM_2050_PALETTE[1], _PRISM_2050_PALETTE[2])):
+      pts_r = []
+      for k in range(n_rb):
+        u = k / 33.0
+        rx_k = int(-155 + (CANVAS_W + 310) * u) if t_dir > 0 else int(CANVAS_W + 155 - (CANVAS_W + 310) * u)
+        ry_k = max(250, min(1130, corr_y + 135 + int(125 * math.sin(u * 2.5 * math.pi)) + (ri - 1) * 14))
+        pts_r.append((rx_k, ry_k))
+      if len(pts_r) >= 2:
+        od.line(pts_r, fill=(*rcol, int(118 * alpha_01)), width=12, joint="curve")
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=2.5)
+    glow_em = MODERN_3D_EMOTICON_SPECS.get(f_key, MODERN_3D_EMOTICON_SPECS["face_star"])[4]
+    _draw_sparkle_particles(frame_rgba, p_x - t_dir * 45, p_y + 20, t_c, glow_em, 10, alpha_01)
+    if 0.42 <= t_c <= 0.62:
+      _draw_ring_burst(frame_rgba, p_x, p_y, (t_c - 0.42) / 0.20, glow_em, 280, alpha_01)
+    em_pose = "WAVE" if t_c > 0.78 else ("JUMP" if hop_p > 0.72 else "RUN")
+    em_im = render_animated_modern_emoticon(f_key, t_c * 6.5, pose=em_pose, size=134, facing_dir=t_dir, voice_energy=ve_boost)
+    _paste_with_alpha(frame_rgba, em_im, p_x - em_im.width // 2, p_y - em_im.height // 2, alpha_01)
+    # Trailing story 3D icon bouncing end-to-end right behind the emoticon
+    u_tr = max(0.0, t_c - 0.12)
+    tx_tr = int(-155 + (CANVAS_W + 310) * u_tr) if t_dir > 0 else int(CANVAS_W + 155 - (CANVAS_W + 310) * u_tr)
+    ty_tr = max(240, min(1120, corr_y + 135 + int(125 * math.sin(u_tr * 2.5 * math.pi)) - int(45 * abs(math.sin(u_tr * 4.5 * math.pi)))))
+    _paste_with_alpha(frame_rgba, _transform_sprite(s0, 0.90 * beep_pulse, 0.90 * beep_pulse, dance_sway), tx_tr - s0.width // 2, ty_tr - s0.height // 2, alpha_01 * 0.96)
+    return
+
+  # Companion live end-to-end colorful animated emoticon on non-STEP, non-solemn choreographies so EVERY beat gets full-width living emotion!
+  _step_choreos = {
+      "STEP2_DROP_AND_REVEAL", "STEP3_MAP_ZOOM_PIN_GO", "STEP4_PINK_GLAM_WALK",
+      "STEP5_HOSTEL_DJ_DROP", "STEP6_HURDLE_SPRINT", "STEP10_EPIC_JOURNEY",
+      "SCREEN_CANDLE_LIGHT_EXPAND",
+  }
+  if f_key and choreo not in _step_choreos:
+    ex_e2e = int(-150 + (CANVAS_W + 300) * t_c) if t_dir < 0 else int(CANVAS_W + 150 - (CANVAS_W + 300) * t_c)
+    e2e_dir = -t_dir
+    hop_e2e = abs(math.sin(t_c * 5.0 * math.pi))
+    ey_e2e = 1135 - int(64 * hop_e2e)
+    pose_e2e = "WAVE" if t_c > 0.80 else ("JUMP" if hop_e2e > 0.74 else "RUN")
+    em_runner = render_animated_modern_emoticon(f_key, t_c * 6.5, pose=pose_e2e, size=112, facing_dir=e2e_dir, voice_energy=ve_boost)
+    _paste_with_alpha(frame_rgba, em_runner, ex_e2e - em_runner.width // 2, ey_e2e - em_runner.height // 2, alpha_01 * 0.96)
+
+  if choreo == "STEP2_DROP_AND_REVEAL":
+    # 2-Step: [1] 3D Parachute sways down from top sky -> [2] Cargo lands, shockwave pops open story icon + cheering mascot!
+    land_x = max(140, min(CANVAS_W - 220, ax + 60))
+    land_y = 1040
+    if t_c < 0.50:
+      p1 = t_c / 0.50
+      para = render_custom_3d_object("custom_parachute_drop", 184)
+      sway_x = int(95 * math.sin(p1 * 3.0 * math.pi))
+      py = int(-180 + (land_y + 180) * (1.0 - (1.0 - p1) ** 1.4))
+      _paste_with_alpha(frame_rgba, _transform_sprite(para, 1.0, 1.0, -14.0 * math.cos(p1 * 3.0 * math.pi)), land_x + sway_x - para.width // 2, py - para.height // 2, alpha_01)
+    else:
+      p2 = (t_c - 0.50) / 0.50
+      _draw_ring_burst(frame_rgba, land_x, land_y + 30, min(1.0, p2 * 1.8), (255, 214, 68), 320, alpha_01)
+      _draw_sparkle_particles(frame_rgba, land_x, land_y - 30, t_c, (255, 224, 118), 10, alpha_01)
+      pop_sc = min(1.15, 0.35 + 0.95 * (1.0 - (1.0 - min(1.0, p2 * 2.2)) ** 3)) * beep_pulse
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, pop_sc, pop_sc, 16.0 * math.sin(p2 * 4.0 * math.pi)), land_x - int(s0.width * pop_sc * 0.5), land_y - 120 - int(75 * math.sin(min(1.0, p2 * 1.4) * math.pi)), alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 3.5, pose="THUMBS_UP" if m_kind == "COOL_BOSS" else "WAVE", size=122, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, max(20, min(CANVAS_W - m_im.width - 20, land_x - 165 * t_dir)), land_y - 135, alpha_01 * min(1.0, p2 * 3.0))
+    return
+
+  if choreo == "STEP3_MAP_ZOOM_PIN_GO":
+    # 3-Step: [1] 3D Map unfolds -> [2] Golden GPS Pin slams with radar wave -> [3] Hot-Air Balloon / Sprinter launches edge-to-edge!
+    map_im = render_custom_3d_object("custom_map_pin_3d", 190)
+    mx_c, my_c = (240 if t_dir > 0 else CANVAS_W - 240), 1045
+    if t_c < 0.30:
+      p1 = t_c / 0.30
+      sc_m = 0.25 + 0.80 * (1.0 - (1.0 - p1) ** 3)
+      ts_m = _transform_sprite(map_im, sc_m, sc_m, -10.0 * (1.0 - p1))
+      _paste_with_alpha(frame_rgba, ts_m, mx_c - ts_m.width // 2, my_c - ts_m.height // 2, alpha_01)
+    elif t_c < 0.58:
+      p2 = (t_c - 0.30) / 0.28
+      _paste_with_alpha(frame_rgba, map_im, mx_c - map_im.width // 2, my_c - map_im.height // 2, alpha_01)
+      _draw_ring_burst(frame_rgba, mx_c, my_c, p2, (64, 228, 255), 340, alpha_01)
+      _draw_sparkle_particles(frame_rgba, mx_c, my_c - 40, t_c, (255, 214, 68), 8, alpha_01)
+    else:
+      p3 = (t_c - 0.58) / 0.42
+      _paste_with_alpha(frame_rgba, map_im, mx_c - map_im.width // 2, my_c - map_im.height // 2, alpha_01 * max(0.0, 1.0 - p3 * 1.4))
+      bal = render_custom_3d_object("custom_hot_air_balloon", 164)
+      bx = int(mx_c + t_dir * (CANVAS_W - 120) * p3)
+      by = int(my_c - 640 * p3 - 55 * math.sin(p3 * 3.0 * math.pi))
+      _draw_sparkle_particles(frame_rgba, bx, by + 60, t_c, (255, 220, 110), 7, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(bal, beep_pulse, beep_pulse, 10.0 * math.sin(p3 * 6.0)), bx - bal.width // 2, by - bal.height // 2, alpha_01)
+      m_run = render_articulated_3d_mascot("SPRINTER", t_c * 5.0, pose="RUN", size=116, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_run, int(mx_c + t_dir * (CANVAS_W - 60) * p3) - m_run.width // 2, 1060 - int(42 * abs(math.sin(p3 * 4.0 * math.pi))), alpha_01)
+    return
+
+  if choreo == "STEP4_PINK_GLAM_WALK":
+    # 4-Step Pink Bulletin Signature: [1] Strut in -> [2] Toss glowing 3D heart -> [3] Ribbon spin + sparkle burst -> [4] Wave & glide out!
+    ht_3d = render_custom_3d_object("custom_glow_heart_3d", 118)
+    lane_y = max(320, min(1040, corr_y + 120))
+    if t_c < 0.28:
+      p1 = t_c / 0.28
+      px = int(-110 + 470 * p1) if t_dir > 0 else int(CANVAS_W + 110 - 470 * p1)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 4.5, pose="RUN", size=134, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, lane_y - m_im.height // 2, alpha_01)
+    elif t_c < 0.56:
+      p2 = (t_c - 0.28) / 0.28
+      px = 360 if t_dir > 0 else (CANVAS_W - 360)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 3.5, pose="WAVE", size=138, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, lane_y - m_im.height // 2, alpha_01)
+      hx = int(px + t_dir * 420 * p2)
+      hy = int(lane_y - 220 * math.sin(p2 * math.pi))
+      _draw_sparkle_particles(frame_rgba, hx, hy, t_c, (255, 134, 198), 8, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(ht_3d, beep_pulse, beep_pulse, 18.0 * math.sin(p2 * 6.0)), hx - ht_3d.width // 2, hy - ht_3d.height // 2, alpha_01)
+    elif t_c < 0.78:
+      p3 = (t_c - 0.56) / 0.22
+      px = int((360 + 260 * p3) if t_dir > 0 else ((CANVAS_W - 360) - 260 * p3))
+      _draw_ring_burst(frame_rgba, px, lane_y, p3, (255, 118, 186), 310, alpha_01)
+      _draw_sparkle_particles(frame_rgba, px, lane_y, t_c, (255, 218, 132), 11, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 4.0, pose="DANCE", size=138, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, _transform_sprite(m_im, 1.0, 1.0, 360.0 * p3 * t_dir), px - m_im.width // 2, lane_y - m_im.height // 2 - int(48 * math.sin(p3 * math.pi)), alpha_01)
+    else:
+      p4 = (t_c - 0.78) / 0.22
+      px = int((620 + 580 * p4) if t_dir > 0 else ((CANVAS_W - 620) - 580 * p4))
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 4.5, pose="WAVE", size=134, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, lane_y - m_im.height // 2, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, 0.90 * beep_pulse, 0.90 * beep_pulse, dance_sway), px - t_dir * 135 - s0.width // 2, lane_y - 80, alpha_01 * 0.94)
+    return
+
+  if choreo == "STEP5_HOSTEL_DJ_DROP":
+    # 5-Step Owl's Box / Tech Signature: [1] DJ drop-in -> [2] Retro TV & Tickets fly in -> [3] Voice-synced EQ bounce -> [4] Confetti burst -> [5] Exit!
+    tv_im = render_custom_3d_object("custom_retro_tv_3d", 168)
+    tkt_im = render_custom_3d_object("custom_cinema_tickets_3d", 136)
+    stage_y = 1040
+    if t_c < 0.20:
+      p1 = t_c / 0.20
+      m_im = render_articulated_3d_mascot("HOSTEL_DJ", t_c * 4.0, pose="JUMP", size=134, facing_dir=1)
+      _paste_with_alpha(frame_rgba, m_im, 280 - m_im.width // 2, int(-140 + (stage_y + 140) * (p1 ** 1.6)) - m_im.height // 2, alpha_01)
+    elif t_c < 0.42:
+      p2 = (t_c - 0.20) / 0.22
+      m_im = render_articulated_3d_mascot("HOSTEL_DJ", t_c * 4.0, pose="DANCE", size=134, facing_dir=1)
+      _paste_with_alpha(frame_rgba, m_im, 280 - m_im.width // 2, stage_y - m_im.height // 2, alpha_01)
+      tv_x = int(CANVAS_W + 140 - (CANVAS_W + 140 - 680) * (1.0 - (1.0 - p2) ** 3))
+      _paste_with_alpha(frame_rgba, tv_im, tv_x - tv_im.width // 2, stage_y - tv_im.height // 2, alpha_01)
+    elif t_c < 0.68:
+      p3 = (t_c - 0.42) / 0.26
+      eq_sc = 1.0 + (0.14 + 0.16 * ve_boost) * abs(math.sin(t_c * 18.0))
+      _draw_ring_burst(frame_rgba, 480, stage_y - 20, (p3 * 2.2) % 1.0, (172, 92, 255), 360, alpha_01)
+      _draw_ring_burst(frame_rgba, 480, stage_y - 20, (p3 * 2.2 + 0.45) % 1.0, (64, 232, 255), 290, alpha_01)
+      m_im = render_articulated_3d_mascot("HOSTEL_DJ", t_c * 5.0, pose="DANCE", size=138, facing_dir=1)
+      _paste_with_alpha(frame_rgba, _transform_sprite(m_im, eq_sc, eq_sc, 14.0 * math.sin(t_c * 16.0)), 320 - m_im.width // 2, stage_y - int(55 * abs(math.sin(p3 * 3.0 * math.pi))) - m_im.height // 2, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(tv_im, eq_sc, eq_sc, -8.0 * math.sin(t_c * 16.0)), 680 - tv_im.width // 2, stage_y - tv_im.height // 2, alpha_01)
+    elif t_c < 0.84:
+      p4 = (t_c - 0.68) / 0.16
+      _draw_confetti_fountain(frame_rgba, 540, stage_y, t_c, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(tkt_im, beep_pulse, beep_pulse, 22.0 * math.sin(p4 * 6.0)), 540 - tkt_im.width // 2, stage_y - 165 - int(65 * p4), alpha_01)
+      m_im = render_articulated_3d_mascot("HOSTEL_DJ", t_c * 4.0, pose="WAVE", size=136, facing_dir=1)
+      _paste_with_alpha(frame_rgba, m_im, 380 - m_im.width // 2, stage_y - m_im.height // 2, alpha_01)
+    else:
+      p5 = (t_c - 0.84) / 0.16
+      m_im = render_articulated_3d_mascot("HOSTEL_DJ", t_c * 5.0, pose="RUN", size=134, facing_dir=1)
+      _paste_with_alpha(frame_rgba, m_im, int(380 + 820 * p5) - m_im.width // 2, stage_y - m_im.height // 2, alpha_01)
+    return
+
+  if choreo == "STEP6_HURDLE_SPRINT":
+    # 6-Step Escalating Hurdle Race: [1] Sprint in -> [2] Vault Hurdle 1 -> [3] Speed dash -> [4] Higher vault Hurdle 2 -> [5] Finish ribbon confetti -> [6] Exit!
+    track_y = 1120
+    h1_x, h2_x = (330, 680) if t_dir > 0 else (750, 400)
+    fx_l, hd = _alpha_fx_canvas(frame_rgba)
+    for hx, hh in ((h1_x, 82), (h2_x, 128)):
+      hd.rounded_rectangle([hx - 14, track_y - hh, hx + 14, track_y + 12], radius=6, fill=(255, 214, 68, int(195 * alpha_01)), outline=(255, 255, 255, int(215 * alpha_01)), width=2)
+    fin_x = 910 if t_dir > 0 else 170
+    if t_c < 0.78:
+      hd.line([(fin_x, track_y - 170), (fin_x, track_y + 12)], fill=(255, 72, 118, int(210 * alpha_01)), width=7)
+    _commit_fx_layer(frame_rgba, fx_l)
+
+    rx = int(-100 + (CANVAS_W + 200) * t_c) if t_dir > 0 else int(CANVAS_W + 100 - (CANVAS_W + 200) * t_c)
+    jump_y = 0
+    pose_h = "RUN"
+    if 0.22 <= t_c <= 0.40:
+      jp1 = (t_c - 0.22) / 0.18
+      jump_y = int(175 * math.sin(jp1 * math.pi))
+      pose_h = "JUMP"
+    elif 0.54 <= t_c <= 0.74:
+      jp2 = (t_c - 0.54) / 0.20
+      jump_y = int(245 * math.sin(jp2 * math.pi))
+      pose_h = "JUMP"
+    elif t_c >= 0.78:
+      pose_h = "THUMBS_UP" if t_c < 0.90 else "RUN"
+      _draw_confetti_fountain(frame_rgba, fin_x, track_y - 80, t_c, alpha_01)
+      _draw_ring_burst(frame_rgba, fin_x, track_y - 80, (t_c - 0.78) / 0.22, (255, 214, 68), 320, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, beep_pulse, beep_pulse, dance_sway), fin_x - s0.width // 2, track_y - 240, alpha_01)
+
+    m_im = render_articulated_3d_mascot("SPRINTER", t_c * 7.0, pose=pose_h, size=128, facing_dir=t_dir)
+    if 0.40 < t_c < 0.54:
+      _paste_with_alpha(frame_rgba, m_im, rx - t_dir * 38 - m_im.width // 2, track_y - 68 - jump_y - m_im.height // 2, alpha_01 * 0.28)
+    _paste_with_alpha(frame_rgba, m_im, rx - m_im.width // 2, track_y - 68 - jump_y - m_im.height // 2, alpha_01)
+    return
+
+  if choreo == "STEP10_EPIC_JOURNEY":
+    # 10-Step Full-Canvas End-to-End Story Odyssey (each 10% slice executes a distinct kinetic beat!)
+    step_i = min(9, int(t_c * 10.0))
+    lp = (t_c * 10.0) - step_i
+    gnd_y = 1105
+    pin_w = render_custom_3d_object("custom_pinwheel_3d", 118)
+    hat_im = render_custom_3d_object("custom_magic_hat_3d", 124)
+    bal_im = render_custom_3d_object("custom_hot_air_balloon", 136)
+
+    def _x_dir(x_left_ref: float) -> int:
+      return int(x_left_ref) if t_dir > 0 else int(CANVAS_W - x_left_ref)
+
+    if step_i == 0:
+      # Step 1: Pop-in at left edge with ring puff
+      px = _x_dir(-60 + 170 * (1.0 - (1.0 - lp) ** 3))
+      _draw_ring_burst(frame_rgba, px, gnd_y, lp, (64, 228, 255), 160, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, lp * 2.0, pose="WAVE", size=124, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+    elif step_i == 1:
+      # Step 2: Fast sprint across lower-left lane
+      px = _x_dir(110 + 240 * lp)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 8.0, pose="RUN", size=124, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+    elif step_i == 2:
+      # Step 3: Spots floating challenge/story sprite & recoils in shock
+      px = _x_dir(350 - 38 * math.sin(lp * math.pi))
+      m_im = render_articulated_3d_mascot("PANIC_SWEAT", t_c * 6.0, pose="SHOCK", size=126, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(s1, beep_pulse, beep_pulse, 14.0 * math.sin(lp * 10.0)), _x_dir(530) - s1.width // 2, gnd_y - 165, alpha_01)
+    elif step_i == 3:
+      # Step 4: Magic-Hat / Idea Spark above head!
+      px = _x_dir(350)
+      _draw_starburst_flash(frame_rgba, px, gnd_y - 210, lp, (255, 224, 96), alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(hat_im, 0.7 + 0.35 * lp, 0.7 + 0.35 * lp, -12.0 * math.sin(lp * math.pi)), px - hat_im.width // 2, gnd_y - 235, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 4.0, pose="IDLE", size=126, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+    elif step_i == 4:
+      # Step 5: Diagonal liftoff via 3D Hot-Air Balloon!
+      px = _x_dir(350 + 170 * lp)
+      py = int(gnd_y - 70 - 620 * lp)
+      _draw_sparkle_particles(frame_rgba, px, py + 70, t_c, (255, 214, 72), 8, alpha_01)
+      _paste_with_alpha(frame_rgba, bal_im, px - bal_im.width // 2, py - 155, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 5.0, pose="JUMP", size=120, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, py - m_im.height // 2, alpha_01)
+    elif step_i == 5:
+      # Step 6: Mid-air 360° flip at high open sky with spinning 3D pinwheel trail
+      px = _x_dir(520 + 180 * lp)
+      py = int(410 - 95 * math.sin(lp * math.pi))
+      _paste_with_alpha(frame_rgba, _transform_sprite(pin_w, 0.9, 0.9, lp * 420.0), _x_dir(520) - pin_w.width // 2, 360, alpha_01 * (1.0 - lp * 0.5))
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 5.0, pose="JUMP", size=122, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, _transform_sprite(m_im, 1.0, 1.0, 360.0 * lp * t_dir), px - m_im.width // 2, py - m_im.height // 2, alpha_01)
+    elif step_i == 6:
+      # Step 7: Swoops down right side catching the hero 3D story icon
+      px = _x_dir(700 + 130 * lp)
+      py = int(410 + (gnd_y - 480) * (lp ** 1.4))
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, beep_pulse, beep_pulse, -16.0 * t_dir), px - s0.width // 2, py - 125, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 6.0, pose="JUMP", size=124, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, py - m_im.height // 2, alpha_01)
+    elif step_i == 7:
+      # Step 8: Squash-and-stretch landing with shockwave ring
+      px = _x_dir(830)
+      sq = 1.0 + 0.22 * math.sin(lp * math.pi)
+      _draw_ring_burst(frame_rgba, px, gnd_y + 10, lp, (255, 214, 68), 320, alpha_01)
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 4.0, pose="IDLE", size=126, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, _transform_sprite(m_im, sq, 2.0 - sq, 0.0), px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, beep_pulse, beep_pulse, 0.0), px - s0.width // 2, gnd_y - 220, alpha_01)
+    elif step_i == 8:
+      # Step 9: Victory dance + thumbs-up + confetti fountain!
+      px = _x_dir(830)
+      _draw_confetti_fountain(frame_rgba, px, gnd_y - 40, t_c, alpha_01)
+      _draw_sparkle_particles(frame_rgba, px, gnd_y - 160, t_c, (255, 224, 118), 10, alpha_01)
+      m_im = render_articulated_3d_mascot("COOL_BOSS" if m_kind == "SPRINTER" else m_kind, t_c * 5.0, pose="THUMBS_UP", size=132, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 74 - int(28 * abs(math.sin(lp * 2.0 * math.pi))) - m_im.height // 2, alpha_01)
+      _paste_with_alpha(frame_rgba, _transform_sprite(s0, 1.08 * beep_pulse, 1.08 * beep_pulse, dance_sway), px - s0.width // 2, gnd_y - 235, alpha_01)
+    else:
+      # Step 10: Goodbye wave + turbo exit off far right edge
+      px = _x_dir(830 + 360 * (lp ** 1.4))
+      m_im = render_articulated_3d_mascot(m_kind, t_c * 7.0, pose="WAVE" if lp < 0.45 else "RUN", size=126, facing_dir=t_dir)
+      _paste_with_alpha(frame_rgba, m_im, px - m_im.width // 2, gnd_y - 70 - m_im.height // 2, alpha_01)
+    return
 
   # --- FULL-SCREEN NARRATIVE CHOREOGRAPHIES (COVERING THE ENTIRE 1080x1920 STAGE!) ---
   if choreo == "MONEY_STEPS" and len(sprites) >= 3:
@@ -4158,6 +5377,8 @@ def build_festival_3d_scene(
       "particle_kind": particles[0],
       "particle_rgb": particles[1],
       "snow_sprite": sm_snow,
+      "forbidden_boxes": list(forbidden_boxes or []),
+      "face_boxes": list(face_boxes or []),
   }
 
 
@@ -4168,9 +5389,24 @@ def composite_festival_3d_on_frame(
     alpha_01: float = 1.0,
     voice_energy: float = 0.0,
 ) -> None:
-  """Composites theatrical animated 3D festival objects (dancing Santa, running reindeer, swinging twinkling tree, etc.)."""
+  """Composites theatrical animated 3D festival objects with automatic collision-safe holographic ducking."""
   if not fest_scene or alpha_01 <= 0.02:
     return
+  prev_avoid = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
+  _ACTIVE_AVOID_BOXES.boxes = (fest_scene.get("forbidden_boxes") or [], fest_scene.get("face_boxes") or [])
+  try:
+    _composite_festival_3d_on_frame_impl(frame_rgba, fest_scene, t_norm, alpha_01=alpha_01, voice_energy=voice_energy)
+  finally:
+    _ACTIVE_AVOID_BOXES.boxes = prev_avoid
+
+
+def _composite_festival_3d_on_frame_impl(
+    frame_rgba: Image.Image,
+    fest_scene: dict,
+    t_norm: float,
+    alpha_01: float = 1.0,
+    voice_energy: float = 0.0,
+) -> None:
   t_c = max(0.0, min(1.0, float(t_norm)))
   sx_e, sy_e = _spring_squash_scale(t_c)
   p_kind = fest_scene.get("particle_kind", "EMBERS")
@@ -4349,6 +5585,9 @@ KINETIC_2050_TEXT_STYLES = (
     "LIQUID_HIGHLIGHT_SWEEP",
     "TRACKING_CINEMA_SETTLE",
     "GLASS_SPRING_SHIMMER",
+    "CHROMATIC_PRISM_LOCK",
+    "CURTAIN_CENTER_SPLIT",
+    "DEPTH_FLOAT_RISE",
 )
 
 
@@ -4425,6 +5664,45 @@ def render_2050_kinetic_fg_frame(
     _paste_with_alpha(out, Image.merge("RGBA", (r, g, b, a)), bx1, by1, 1.0)
     return out
 
+  if st == "CHROMATIC_PRISM_LOCK":
+    # 2050 spatial RGB prism separation snapping cleanly into zero-fringe razor lock
+    shift = int(round(12.0 * (1.0 - ease)))
+    r_c, g_c, b_c, a_c = sub.split()
+    a_fade = a_c.point(lambda v: int(v * min(1.0, p * 1.9)))
+    if shift > 0:
+      r_layer = Image.merge("RGBA", (r_c, Image.new("L", (bw, bh), 0), Image.new("L", (bw, bh), 0), a_fade.point(lambda v: int(v * 0.65))))
+      b_layer = Image.merge("RGBA", (Image.new("L", (bw, bh), 0), Image.new("L", (bw, bh), 0), b_c, a_fade.point(lambda v: int(v * 0.65))))
+      _paste_with_alpha(out, r_layer, bx1 - shift, by1, 1.0)
+      _paste_with_alpha(out, b_layer, bx1 + shift, by1, 1.0)
+    core = Image.merge("RGBA", (r_c, g_c, b_c, a_fade))
+    out.alpha_composite(core, (bx1, by1))
+    return out
+
+  if st == "CURTAIN_CENTER_SPLIT":
+    # Editorial horizontal iris reveal expanding symmetrically from center with soft luminous seam
+    half_w = max(2, int(round((bw * 0.5) * ease)))
+    mid_x = bw // 2
+    cx1, cx2 = max(0, mid_x - half_w), min(bw, mid_x + half_w)
+    cropped = sub.crop((cx1, 0, cx2, bh))
+    r_c, g_c, b_c, a_c = cropped.split()
+    a_c = a_c.point(lambda v: int(v * min(1.0, p * 1.7)))
+    out.alpha_composite(Image.merge("RGBA", (r_c, g_c, b_c, a_c)), (bx1 + cx1, by1))
+    return out
+
+  if st == "DEPTH_FLOAT_RISE":
+    # Spatial visionOS depth float (0.94x -> 1.0x upward glide + soft micro-focus clear)
+    sc = 0.94 + 0.06 * ease
+    dy = int(round(36.0 * (1.0 - ease)))
+    nw, nh = max(2, int(round(bw * sc))), max(2, int(round(bh * sc)))
+    s_im = sub.resize((nw, nh), Image.Resampling.BILINEAR)
+    blur_r = max(0.0, 5.5 * (1.0 - ease))
+    if blur_r >= 0.6:
+      s_im = s_im.filter(ImageFilter.GaussianBlur(blur_r))
+    r_c, g_c, b_c, a_c = s_im.split()
+    a_c = a_c.point(lambda v: int(v * min(1.0, p * 1.65)))
+    _paste_with_alpha(out, Image.merge("RGBA", (r_c, g_c, b_c, a_c)), bx1 + (bw - nw) // 2, by1 + dy, 1.0)
+    return out
+
   # GLASS_SPRING_SHIMMER: Elastic micro-overshoot (0.91 -> 1.025 -> 1.0) + diagonal glare sweep
   if p < 0.65:
     k = p / 0.65
@@ -4450,6 +5728,64 @@ def render_2050_kinetic_fg_frame(
   return Image.alpha_composite(out, sheen_masked)
 
 
+_FBM_FIELD_CACHE: dict[tuple[int, int, int], np.ndarray] = {}
+
+
+def _get_fbm_field_2d(w: int, h: int, seed: int = 42) -> np.ndarray:
+  """Fast cached 4-octave smooth FBM procedural field in [0.0, 1.0] for real fire, smoke & glass refraction."""
+  key = (w, h, int(seed) & 0xFFFF)
+  cached = _FBM_FIELD_CACHE.get(key)
+  if cached is not None:
+    return cached
+  rng = np.random.default_rng(key[2])
+  acc = np.zeros((h, w), dtype=np.float32)
+  for (gw, gh, wt) in ((5, 9, 0.50), (11, 19, 0.28), (23, 39, 0.14), (45, 79, 0.08)):
+    grid = rng.random((gh, gw), dtype=np.float32)
+    if CV2_AVAILABLE and cv2 is not None:
+      up = cv2.resize(grid, (w, h), interpolation=cv2.INTER_CUBIC)
+    else:
+      up = np.asarray(Image.fromarray((grid * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+    acc += up * wt
+  mn, mx = float(acc.min()), float(acc.max())
+  out = np.clip((acc - mn) / max(1e-5, mx - mn), 0.0, 1.0).astype(np.float32)
+  if len(_FBM_FIELD_CACHE) >= 32:
+    _FBM_FIELD_CACHE.clear()
+  _FBM_FIELD_CACHE[key] = out
+  return out
+
+
+def _domain_warped_fbm(w: int, h: int, seed: int, t_shift_y: float = 0.0, warp_px: float = 28.0) -> np.ndarray:
+  """Domain-warps an FBM field with an orthogonal FBM field to produce curling smoke tendrils & flame tongues."""
+  base = _get_fbm_field_2d(w, h, seed)
+  wx = _get_fbm_field_2d(w, h, seed + 137)
+  wy = _get_fbm_field_2d(w, h, seed + 293)
+  if t_shift_y != 0.0:
+    shift_rows = int(round(t_shift_y * h)) % max(1, h)
+    base = np.roll(base, -shift_rows, axis=0)
+    wx = np.roll(wx, -int(shift_rows * 0.7), axis=0)
+  if not (CV2_AVAILABLE and cv2 is not None):
+    return base
+  yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+  mx = np.clip(xx + (wx - 0.5) * 2.0 * warp_px, 0, w - 1)
+  my = np.clip(yy + (wy - 0.5) * 2.0 * warp_px, 0, h - 1)
+  return cv2.remap(base, mx, my, interpolation=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+
+def _blackbody_fire_rgba(intensity: np.ndarray) -> np.ndarray:
+  """Maps fire density [0..1] to physical blackbody flame RGB+Alpha (deep red -> molten orange -> white-hot core)."""
+  x = np.clip(intensity, 0.0, 1.0)
+  r = np.clip(x * 3.1, 0.0, 1.0)
+  g = np.clip((x - 0.24) * 2.1, 0.0, 1.0) ** 1.25
+  b = np.clip((x - 0.62) * 2.8, 0.0, 1.0) ** 1.5
+  a = np.clip((x - 0.08) * 1.45, 0.0, 1.0)
+  out = np.empty(x.shape + (4,), dtype=np.uint8)
+  out[:, :, 0] = (r * 255.0).astype(np.uint8)
+  out[:, :, 1] = (g * 255.0).astype(np.uint8)
+  out[:, :, 2] = (b * 255.0).astype(np.uint8)
+  out[:, :, 3] = (a * 255.0).astype(np.uint8)
+  return out
+
+
 def render_2050_transition_frame(
     im_prev: Image.Image,
     im_curr: Image.Image,
@@ -4465,6 +5801,198 @@ def render_2050_transition_frame(
 
   if st == "SAME_STORY_DISSOLVE":
     return Image.blend(im_prev, im_curr, ease)
+
+  if st == "THERMAL_EMBER_BURN":
+    # 2050 Physical Thermal Burn: jagged domain-warped flame seam + charred ash edge + rising incandescent embers
+    fw, fh = max(64, w // 4), max(64, h // 4)
+    fbm = _domain_warped_fbm(fw, fh, seed=701, t_shift_y=p * 0.22, warp_px=24.0)
+    yy_f, xx_f = np.mgrid[0:fh, 0:fw].astype(np.float32)
+    grad = 0.56 * (1.0 - yy_f / float(fh)) + 0.44 * (xx_f / float(fw))
+    bmap = 0.52 * grad + 0.48 * fbm
+    bmap = (bmap - float(bmap.min())) / max(1e-5, float(bmap.max() - bmap.min()))
+    if CV2_AVAILABLE and cv2 is not None:
+      bmap_full = cv2.resize(bmap, (w, h), interpolation=cv2.INTER_CUBIC)
+    else:
+      bmap_full = np.asarray(Image.fromarray((bmap * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+
+    thr = -0.18 + 1.38 * ease
+    dist = bmap_full - thr
+    reveal = np.clip((-dist + 0.025) / 0.055, 0.0, 1.0)[:, :, None]
+    char_band = np.exp(-(((dist - 0.075) / 0.055) ** 2))[:, :, None]
+    flame_band = np.exp(-(((dist - 0.018) / 0.042) ** 2)) * (0.65 + 0.35 * np.sin(p * math.pi))
+
+    prev_np = np.asarray(im_prev, dtype=np.float32)
+    curr_np = np.asarray(im_curr, dtype=np.float32)
+    # Darken & scorch im_prev along the curling ash rim right ahead of the fire line
+    prev_char = prev_np * (1.0 - 0.78 * char_band) + np.array([38.0, 14.0, 4.0], dtype=np.float32) * (0.45 * char_band)
+    comp = prev_char * (1.0 - reveal) + curr_np * reveal
+
+    fire_rgba = _blackbody_fire_rgba(np.clip(flame_band * 1.35, 0.0, 1.0))
+    fa = (fire_rgba[:, :, 3:4].astype(np.float32) / 255.0) * math.sin(math.pi * min(0.98, max(0.02, p))) ** 0.3
+    # Additive incandescent flame glow
+    comp = np.clip(comp * (1.0 - fa * 0.45) + fire_rgba[:, :, :3].astype(np.float32) * (fa * 1.25), 0, 255).astype(np.uint8)
+    out_im = Image.fromarray(comp)
+    if 0.08 < p < 0.92:
+      out_rgba = out_im.convert("RGBA")
+      _draw_sparkle_particles(out_rgba, int(w * (0.2 + 0.6 * ease)), int(h * (0.8 - 0.6 * ease)), p, (255, 168, 48), 9, math.sin(math.pi * p))
+      return out_rgba.convert("RGB")
+    return out_im
+
+  if st == "OPTICAL_IMPACT_REFRACT":
+    # 2050 Chromatic Glass Shockwave Crater: real per-channel RGB radial refraction bending pixels underneath
+    if CV2_AVAILABLE and cv2 is not None:
+      hw, hh = w // 2, h // 2
+      p_sm = np.asarray(im_prev.resize((hw, hh), Image.Resampling.BILINEAR), dtype=np.float32)
+      c_sm = np.asarray(im_curr.resize((hw, hh), Image.Resampling.BILINEAR), dtype=np.float32)
+      yy, xx = np.mgrid[0:hh, 0:hw].astype(np.float32)
+      cx, cy = hw * 0.5, hh * 0.46
+      dx, dy = xx - cx, yy - cy
+      max_rad = math.hypot(cx, max(cy, hh - cy))
+      rad = np.sqrt(dx * dx + dy * dy) + 1e-4
+      r_norm = rad / max_rad
+      ang_noise = _get_fbm_field_2d(hw, hh, seed=511)
+      r_jagged = r_norm + (ang_noise - 0.5) * 0.14
+
+      front = 1.28 * ease
+      ring = np.exp(-(((r_jagged - front) / 0.105) ** 2)) * math.sin(math.pi * p)
+      ux, uy = dx / rad, dy / rad
+      disp = ring * 26.0
+
+      refr_prev = np.empty_like(p_sm)
+      for ch_i, mult in ((0, 1.28), (1, 1.00), (2, 0.72)):
+        mx = np.clip(xx - ux * disp * mult, 0, hw - 1).astype(np.float32)
+        my = np.clip(yy - uy * disp * mult, 0, hh - 1).astype(np.float32)
+        refr_prev[:, :, ch_i] = cv2.remap(p_sm[:, :, ch_i], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+      inner_m = np.clip((front - r_jagged + 0.045) / 0.09, 0.0, 1.0)[:, :, None]
+      spec = (ring[:, :, None] ** 1.6) * 105.0
+      # Prismatic RGB edge glint along fractured shockwave ring
+      prism_tint = np.zeros_like(p_sm)
+      prism_tint[:, :, 0] = np.clip((ring * (0.5 + 0.5 * ux)) * 85.0, 0, 120)
+      prism_tint[:, :, 1] = np.clip((ring * 0.55) * 65.0, 0, 95)
+      prism_tint[:, :, 2] = np.clip((ring * (0.5 - 0.5 * ux)) * 95.0, 0, 130)
+      blended_sm = np.clip(refr_prev * (1.0 - inner_m) + c_sm * inner_m + spec + prism_tint, 0, 255).astype(np.uint8)
+      return Image.fromarray(cv2.resize(blended_sm, (w, h), interpolation=cv2.INTER_CUBIC))
+    return Image.blend(im_prev, im_curr, ease)
+
+  if st == "VOLUMETRIC_INK_BLOOM":
+    # 2050 Fluid Ink/Smoke Plume: domain-warped FBM density with 3D directional lighting shadows & highlights
+    fw, fh = max(64, w // 4), max(64, h // 4)
+    dens = _domain_warped_fbm(fw, fh, seed=829, t_shift_y=p * 0.14, warp_px=34.0)
+    gx = np.gradient(dens, axis=1)
+    gy = np.gradient(dens, axis=0)
+    # Top-left directional rim light on billowing smoke billows
+    shade = np.clip(0.58 - 14.0 * gx - 16.0 * gy, 0.18, 1.38)
+    plume = np.clip((ease * 1.48 - (1.0 - dens)) / 0.36, 0.0, 1.0)
+    smoke_env = (4.0 * plume * (1.0 - plume)) * (0.86 * math.sin(math.pi * min(0.98, max(0.02, p))) ** 0.35)
+
+    if CV2_AVAILABLE and cv2 is not None:
+      plume_f = cv2.resize(plume, (w, h), interpolation=cv2.INTER_CUBIC)[:, :, None]
+      smoke_a = cv2.resize(smoke_env, (w, h), interpolation=cv2.INTER_CUBIC)[:, :, None]
+      shade_f = cv2.resize(shade, (w, h), interpolation=cv2.INTER_CUBIC)[:, :, None]
+    else:
+      plume_f = np.asarray(Image.fromarray((plume * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32)[:, :, None] / 255.0
+      smoke_a = np.asarray(Image.fromarray((smoke_env * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32)[:, :, None] / 255.0
+      shade_f = np.asarray(Image.fromarray((np.clip(shade / 1.4, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC), dtype=np.float32)[:, :, None] * (1.4 / 255.0)
+
+    # Backlit luminous smoke palette harmonized gently with scene dip_rgb
+    base_ink = np.array([
+        min(255.0, dip_rgb[0] * 1.8 + 72.0),
+        min(255.0, dip_rgb[1] * 2.1 + 148.0),
+        min(255.0, dip_rgb[2] * 2.0 + 168.0),
+    ], dtype=np.float32)
+    smoke_rgb = np.clip(base_ink[None, None, :] * shade_f, 0, 255)
+    prev_np = np.asarray(im_prev, dtype=np.float32)
+    curr_np = np.asarray(im_curr, dtype=np.float32)
+    base_mix = prev_np * (1.0 - plume_f) + curr_np * plume_f
+    out_np = np.clip(base_mix * (1.0 - smoke_a * 0.72) + smoke_rgb * (smoke_a * 0.85), 0, 255).astype(np.uint8)
+    return Image.fromarray(out_np)
+
+  if st == "PRISM_FRACTURE_COLLAGE":
+    # 2050 Architectural Glass-Pane Double-Exposure Collage: 5 skewed crystal panes stagger-revealing with screen blend
+    prev_np = np.asarray(im_prev, dtype=np.float32)
+    curr_np = np.asarray(im_curr, dtype=np.float32)
+    out_np = prev_np.copy()
+    panes = [
+        ([(0, 0), (int(w * 0.56), 0), (int(w * 0.44), int(h * 0.34)), (0, int(h * 0.38))], 0.00, -1),
+        ([(int(w * 0.56), 0), (w, 0), (w, int(h * 0.30)), (int(w * 0.44), int(h * 0.34))], 0.10, 1),
+        ([(0, int(h * 0.38)), (int(w * 0.44), int(h * 0.34)), (int(w * 0.54), int(h * 0.68)), (0, int(h * 0.64))], 0.18, -1),
+        ([(int(w * 0.44), int(h * 0.34)), (w, int(h * 0.30)), (w, int(h * 0.72)), (int(w * 0.54), int(h * 0.68))], 0.26, 1),
+        ([(0, int(h * 0.64)), (int(w * 0.54), int(h * 0.68)), (w, int(h * 0.72)), (w, h), (0, h)], 0.34, -1),
+    ]
+    seams = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(seams)
+    for poly, delay, sdir in panes:
+      lp = max(0.0, min(1.0, (p - delay) / 0.62))
+      if lp <= 0.0:
+        continue
+      le = lp * lp * (3.0 - 2.0 * lp)
+      m_im = Image.new("L", (w, h), 0)
+      ImageDraw.Draw(m_im).polygon(poly, fill=255)
+      m_bool = np.asarray(m_im, dtype=np.uint8) > 128
+      # Subtle parallax shift + brief high-key double-exposure screen blend inside each glass pane
+      shift_x = int(round((1.0 - le) * 46.0 * sdir))
+      c_sh = np.roll(curr_np, shift_x, axis=1)
+      dbl = 255.0 - ((255.0 - prev_np) * (255.0 - c_sh)) / 255.0
+      dbl_w = math.sin(math.pi * le) * 0.55
+      pane_mix = (prev_np * (1.0 - le) + c_sh * le) * (1.0 - dbl_w) + dbl * dbl_w
+      out_np[m_bool] = pane_mix[m_bool]
+      sa = int(190 * math.sin(math.pi * le))
+      if sa > 6:
+        sd.line(poly + [poly[0]], fill=(255, 252, 248, sa), width=5)
+    out_rgba = Image.fromarray(np.clip(out_np, 0, 255).astype(np.uint8)).convert("RGBA")
+    return Image.alpha_composite(out_rgba, seams.filter(ImageFilter.GaussianBlur(1.5))).convert("RGB")
+
+  if st == "DIAGONAL_KINETIC_SLICE":
+    # 2050 Angled Razor Jump-Cut: frame A shears apart diagonally along a luminous slit, revealing frame B pushing forward
+    z_in = 1.07 - 0.07 * ease
+    nw, nh = int(w * z_in), int(h * z_in)
+    bg_curr = im_curr.resize((nw, nh), Image.Resampling.BILINEAR).crop(((nw - w) // 2, (nh - h) // 2, (nw + w) // 2, (nh + h) // 2)).convert("RGBA")
+    dx_s = int(round(w * 0.58 * (ease ** 1.65)))
+    dy_s = int(round(h * 0.34 * (ease ** 1.65)))
+
+    m_tl = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m_tl).polygon([(0, 0), (w, 0), (0, h)], fill=255)
+    m_br = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m_br).polygon([(w, 0), (w, h), (0, h)], fill=255)
+
+    p_rgba = im_prev.convert("RGBA")
+    p_blur = p_rgba.filter(ImageFilter.GaussianBlur(max(0.0, 5.0 * ease))) if ease > 0.12 else p_rgba
+    half_tl = p_blur.copy()
+    half_tl.putalpha(m_tl)
+    half_br = p_blur.copy()
+    half_br.putalpha(m_br)
+
+    _paste_with_alpha(bg_curr, half_tl, -dx_s, -dy_s, max(0.0, 1.0 - ease * 0.85))
+    _paste_with_alpha(bg_curr, half_br, +dx_s, +dy_s, max(0.0, 1.0 - ease * 0.85))
+    seam_a = int(215 * math.sin(math.pi * p))
+    if seam_a > 6:
+      slit = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+      ImageDraw.Draw(slit).line([(w, 0), (0, h)], fill=(255, 250, 236, seam_a), width=8)
+      bg_curr = Image.alpha_composite(bg_curr, slit.filter(ImageFilter.GaussianBlur(3)))
+    return bg_curr.convert("RGB")
+
+  if st == "OPTICAL_CLARITY_SWEEP":
+    # 2050 Detailer Grade-Sweep: vertical luminous lens scanner transforms frame into razor-sharp high-contrast clarity
+    cut_x = int(round(w * ease))
+    pop_amt = 1.0 + 0.24 * math.sin(math.pi * p)
+    curr_pop = ImageEnhance.Contrast(ImageEnhance.Color(im_curr).enhance(pop_amt)).enhance(1.0 + 0.16 * math.sin(math.pi * p))
+    curr_pop = ImageEnhance.Sharpness(curr_pop).enhance(1.0 + 0.9 * math.sin(math.pi * p))
+    prev_soft = ImageEnhance.Color(im_prev.filter(ImageFilter.GaussianBlur(max(0.5, 6.0 * ease)))).enhance(max(0.55, 1.0 - 0.35 * ease))
+
+    comp = prev_soft.copy()
+    if cut_x > 0:
+      comp.paste(curr_pop.crop((0, 0, min(w, cut_x), h)), (0, 0))
+    comp_rgba = comp.convert("RGBA")
+    blade_a = int(230 * math.sin(math.pi * p) ** 0.4)
+    if 2 < cut_x < w - 2 and blade_a > 6:
+      ov_b = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+      bd = ImageDraw.Draw(ov_b)
+      bd.rectangle([max(0, cut_x - 22), 0, min(w, cut_x + 22), h], fill=(224, 244, 255, int(blade_a * 0.38)))
+      ov_b = ov_b.filter(ImageFilter.GaussianBlur(12))
+      ImageDraw.Draw(ov_b).line([(cut_x, 0), (cut_x, h)], fill=(255, 255, 252, blade_a), width=3)
+      comp_rgba = Image.alpha_composite(comp_rgba, ov_b)
+    return comp_rgba.convert("RGB")
 
   if st == "WHIP_ZOOM_BLUR":
     # Optical push-zoom out of previous clip -> snap zoom into incoming clip
@@ -4509,6 +6037,36 @@ def render_2050_transition_frame(
     b_prev = im_prev.filter(ImageFilter.GaussianBlur(18.0))
     b_curr = im_curr.filter(ImageFilter.GaussianBlur(max(0.5, 18.0 * (1.0 - k))))
     return Image.blend(b_prev, b_curr, min(1.0, k * 1.35))
+
+  if st == "PRISM_LIGHT_LEAK":
+    # Warm/cool anamorphic optical light-leak bloom bridging two scenes with zero hard flash
+    blended = Image.blend(im_prev, im_curr, ease).convert("RGBA")
+    peak = math.sin(math.pi * p)
+    leak = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(leak)
+    lx = int(-180 + (w + 360) * ease)
+    ld.ellipse([lx - 260, -120, lx + 260, h + 120], fill=(255, 224, 152, int(92 * peak)))
+    ld.ellipse([w - lx - 220, 120, w - lx + 220, h - 120], fill=(116, 224, 255, int(68 * peak)))
+    return Image.alpha_composite(blended, leak.filter(ImageFilter.GaussianBlur(42))).convert("RGB")
+
+  if st == "LIQUID_IRIS_PULSE":
+    # Feathered soft circular lens-aperture expansion from center
+    max_r = int(math.hypot(w, h) * 0.58)
+    cur_r = max(12, int(max_r * ease))
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).ellipse([w // 2 - cur_r, h // 2 - cur_r, w // 2 + cur_r, h // 2 + cur_r], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(28))
+    return Image.composite(im_curr, im_prev, mask)
+
+  if st == "VERTICAL_CINEMA_WIPE":
+    # Smooth vertical frosted-glass veil lifting smoothly upward with a razor-thin luminous rim
+    cut_y = int(round(h * (1.0 - ease)))
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rectangle([0, cut_y, w, h], fill=255)
+    comp = Image.composite(im_curr, im_prev, mask).convert("RGBA")
+    edge = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(edge).rectangle([0, max(0, cut_y - 16), w, min(h, cut_y + 16)], fill=(235, 246, 255, int(130 * math.sin(math.pi * p))))
+    return Image.alpha_composite(comp, edge.filter(ImageFilter.GaussianBlur(10))).convert("RGB")
 
   # DEPTH_CROSS_SLIDE: Modern staggered depth slide with subtle luminous divider
   shift = int(round(w * (1.0 - (1.0 - p) ** 3)))
@@ -5074,27 +6632,54 @@ def apply_screen_fx_on_frame(
     _commit_fx_layer(frame_rgba, fx_l, blur_r=1.5)
     return
 
-  # --- 3. EDGE_FLAMES (Screen on Fire / Derby Clash / Phoenix / Rocket Ignition) ---
+  # --- 3. EDGE_FLAMES (2050 Real Volumetric Blackbody Plasma Fire + Rising Bokeh Embers) ---
   if engine == "EDGE_FLAMES":
+    fw_f, fh_f = max(64, w // 4), max(64, h // 4)
+    turbulence = _domain_warped_fbm(fw_f, fh_f, seed=seed + 31, t_shift_y=t_c * 1.35, warp_px=26.0)
+    yy_f, xx_f = np.mgrid[0:fh_f, 0:fw_f].astype(np.float32)
+    y_norm = yy_f / float(max(1, fh_f - 1))
+    x_edge = np.minimum(xx_f, fw_f - 1 - xx_f) / float(max(1, fw_f))
+    bot_mask = np.clip((y_norm - 0.68) / 0.32, 0.0, 1.0) ** 1.35
+    side_mask = (np.clip((0.14 - x_edge) / 0.14, 0.0, 1.0) ** 1.7) * np.clip((y_norm - 0.45) / 0.55, 0.0, 1.0)
+    flame_field = np.clip((bot_mask * 1.15 + side_mask * 0.72) * (0.35 + 1.25 * turbulence) * (0.88 + 0.30 * ve) * a_eff, 0.0, 1.0)
+    f_rgba_sm = _blackbody_fire_rgba(flame_field)
+    f_rgba_sm[:, :, 3] = (f_rgba_sm[:, :, 3].astype(np.float32) * 0.86).astype(np.uint8)
+    f_im = Image.fromarray(f_rgba_sm).resize((w, h), Image.Resampling.BICUBIC)
+    frame_rgba.alpha_composite(f_im)
     fx_l, d = _alpha_fx_canvas(frame_rgba)
-    for fi in range(14):
-      fx = int((fi / 13.0) * w)
-      fl_h = int((140 + 135 * abs(math.sin(t_c * 14.0 + fi * 1.1)) + 55 * ve) * a_eff)
-      fw = 92
-      d.polygon([(fx - fw, h), (fx + int(22 * math.sin(t_c * 18.0 + fi)), h - fl_h), (fx + fw, h)], fill=(*c1, int(108 * a_eff)))
-      d.polygon([(fx - fw // 2, h), (fx + int(14 * math.cos(t_c * 20.0 + fi)), h - int(fl_h * 0.65)), (fx + fw // 2, h)], fill=(*c2, int(135 * a_eff)))
-    for ei in range(16):
-      ep = (t_c * 1.6 + ei * 0.08) % 1.0
-      ex = int((ei * 83 + seed * 11) % w + 38 * math.sin(ep * 6.0 + ei))
-      ey = int(h - 80 - 1180 * ep)
-      ea = int(215 * math.sin(math.pi * ep) * a_eff)
+    for ei in range(18):
+      ep = (t_c * 1.65 + ei * 0.075) % 1.0
+      ex = int((ei * 83 + seed * 11) % w + 42 * math.sin(ep * 6.5 + ei))
+      ey = int(h - 70 - 1240 * ep)
+      ea = int(225 * math.sin(math.pi * ep) * a_eff)
       if ea > 6:
-        d.ellipse([ex - 5, ey - 5, ex + 5, ey + 5], fill=(*c2, ea))
-    _commit_fx_layer(frame_rgba, fx_l, blur_r=6.0)
+        rr = 3 + (ei % 3)
+        d.ellipse([ex - rr, ey - rr, ex + rr, ey + rr], fill=(255, 224, 128, ea))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=1.8)
     return
 
-  # --- 4. SHOCK_DETONATION (Blast / Knockout / Gavel Slam / Ban Freeze) ---
+  # --- 4. SHOCK_DETONATION (2050 Live Chromatic Glass Refraction Shockwave + Dual Ring Burst) ---
   if engine == "SHOCK_DETONATION":
+    if CV2_AVAILABLE and cv2 is not None and 0.03 < t_c < 0.72:
+      hw, hh = w // 2, h // 2
+      src_sm = np.asarray(frame_rgba.convert("RGB").resize((hw, hh), Image.Resampling.BILINEAR), dtype=np.float32)
+      yy, xx = np.mgrid[0:hh, 0:hw].astype(np.float32)
+      cx, cy = hw * 0.5, hh * 0.44
+      dx, dy = xx - cx, yy - cy
+      rad = np.sqrt(dx * dx + dy * dy) + 1e-4
+      r_norm = rad / math.hypot(cx, max(cy, hh - cy))
+      front = (t_c / 0.72) * 1.15
+      ring = np.exp(-(((r_norm - front) / 0.085) ** 2)) * (1.0 - t_c) * a_eff
+      if float(ring.max()) > 0.03:
+        ux, uy = dx / rad, dy / rad
+        disp = ring * 18.0
+        refr = np.empty_like(src_sm)
+        for ch_i, mult in ((0, 1.24), (1, 1.0), (2, 0.76)):
+          mx = np.clip(xx - ux * disp * mult, 0, hw - 1).astype(np.float32)
+          my = np.clip(yy - uy * disp * mult, 0, hh - 1).astype(np.float32)
+          refr[:, :, ch_i] = cv2.remap(src_sm[:, :, ch_i], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        refr_full = cv2.resize(np.clip(refr, 0, 255).astype(np.uint8), (w, h), interpolation=cv2.INTER_LINEAR)
+        frame_rgba.paste(Image.fromarray(refr_full).convert("RGBA"))
     _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, t_c * 1.6, c1, 560, a_eff)
     _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, (t_c * 1.6 + 0.25) % 1.0, c2, 420, a_eff * 0.85)
     _draw_starburst_flash(frame_rgba, w // 2, h // 2 - 120, t_c * 1.8, c2, a_eff)
@@ -5163,14 +6748,21 @@ def apply_screen_fx_on_frame(
       _commit_fx_layer(frame_rgba, fx_l, blur_r=3.0)
     return
 
-  # --- 10. MIST_BANKS (Dense Fog / Smog / Mountain Mist) ---
+  # --- 10. MIST_BANKS (2050 Volumetric Curling FBM Mist & Directional Scattering) ---
   if engine == "MIST_BANKS":
-    fx_l, d = _alpha_fx_canvas(frame_rgba)
-    for mi in range(5):
-      mx = int(-260 + ((t_c * 520 + mi * 310) % (w + 520)))
-      my = 280 + mi * 240
-      d.ellipse([mx - 320, my - 95, mx + 320, my + 95], fill=(*(c1 if mi % 2 == 0 else c2), int(46 * a_eff)))
-    _commit_fx_layer(frame_rgba, fx_l, blur_r=28.0)
+    fw_m, fh_m = max(64, w // 5), max(64, h // 5)
+    vapor = _domain_warped_fbm(fw_m, fh_m, seed=seed + 91, t_shift_y=t_c * 0.35, warp_px=22.0)
+    gx_m = np.gradient(vapor, axis=1)
+    lit_m = np.clip(0.75 - 8.0 * gx_m, 0.35, 1.25)
+    yy_m = np.linspace(0.0, 1.0, fh_m, dtype=np.float32)[:, None]
+    band_m = np.sin(math.pi * np.clip((yy_m - 0.12) / 0.78, 0.0, 1.0))
+    va = np.clip((vapor - 0.34) * 1.65 * band_m * 0.42 * a_eff, 0.0, 0.52)
+    m_arr = np.empty((fh_m, fw_m, 4), dtype=np.uint8)
+    m_arr[:, :, 0] = np.clip(c1[0] * lit_m, 0, 255).astype(np.uint8)
+    m_arr[:, :, 1] = np.clip(c1[1] * lit_m, 0, 255).astype(np.uint8)
+    m_arr[:, :, 2] = np.clip(c1[2] * lit_m, 0, 255).astype(np.uint8)
+    m_arr[:, :, 3] = (va * 255.0).astype(np.uint8)
+    frame_rgba.alpha_composite(Image.fromarray(m_arr).resize((w, h), Image.Resampling.BICUBIC))
     return
 
   # --- 11. PETAL_DRIFT (Spring Breeze / Alta Festive Glow) ---
@@ -5377,6 +6969,30 @@ def apply_screen_fx_on_frame(
     _draw_sparkle_particles(frame_rgba, w // 2, 540, t_c, c2, 11, a_eff)
     return
 
-  # --- 29. SPARKLE_GLOW (Skincare Dew / Podium Gold / Spice Bloom / Sweet Dust / Diwali / Book Breeze) ---
-  _draw_sparkle_particles(frame_rgba, int(w * 0.28), 460, t_c, c1, 7, a_eff)
-  _draw_sparkle_particles(frame_rgba, int(w * 0.72), 920, t_c + 0.35, c2, 7, a_eff)
+  # --- 29. SPARKLE_GLOW (2050 Luminance-Locked Golden Micro-Glitter + Optical Shimmer Glints) ---
+  lum_sm = np.asarray(frame_rgba.convert("L").resize((90, 160), Image.Resampling.BILINEAR), dtype=np.float32)
+  rng_g = random.Random(seed + 409)
+  fx_l, gd = _alpha_fx_canvas(frame_rgba)
+  for gi in range(34):
+    gx_n = rng_g.randint(4, 85)
+    gy_n = rng_g.randint(16, 118)
+    local_luma = float(lum_sm[gy_n, gx_n]) / 255.0
+    twinkle = max(0.0, math.sin(t_c * 14.0 + gi * 0.95 + ve * 2.5)) ** 2
+    ga = int(235 * twinkle * (0.35 + 0.65 * local_luma) * a_eff)
+    if ga <= 12:
+      continue
+    px_g = int((gx_n / 90.0) * w + 10 * math.sin(t_c * 4.0 + gi))
+    py_g = int((gy_n / 160.0) * h - 18 * t_c)
+    col_g = c1 if (gi % 3 != 0) else c2
+    if gi % 5 == 0 and local_luma > 0.45:
+      # Crisp anamorphic 4-point optical glint on bright highlights (eyes, jewellery, gold, skin sheen)
+      arm = 9 + int(10 * twinkle)
+      gd.line([(px_g - arm, py_g), (px_g + arm, py_g)], fill=(*col_g, ga), width=2)
+      gd.line([(px_g, py_g - arm), (px_g, py_g + arm)], fill=(255, 252, 236, ga), width=2)
+      gd.ellipse([px_g - 3, py_g - 3, px_g + 3, py_g + 3], fill=(255, 255, 250, min(255, ga + 20)))
+    else:
+      rr = 2 + (gi % 3)
+      gd.ellipse([px_g - rr, py_g - rr, px_g + rr, py_g + rr], fill=(*col_g, ga))
+  _commit_fx_layer(frame_rgba, fx_l, blur_r=0.8)
+  _draw_sparkle_particles(frame_rgba, int(w * 0.28), 460, t_c, c1, 5, a_eff * 0.85)
+  _draw_sparkle_particles(frame_rgba, int(w * 0.72), 920, t_c + 0.35, c2, 5, a_eff * 0.85)

@@ -375,6 +375,18 @@ REGIONAL_SCENE_POOLS: dict[str, list[str]] = {
         "wearing a modest muted-tone everyday Bangladeshi borka and flowing dark chiffon hijab headscarf neatly pinned under her chin on a lived-in Dhaka street",
         "wearing a modest full-sleeve handloom Bangladeshi cotton kameez with a wide matching woven orna wrapped gracefully around her shoulders and head",
     ],
+    "MENA_PAK_REGIONAL": [
+        "wearing an authentic whisper-thin 45%-to-50%-translucent Pakistani summer lawn shalwar kameez or flowing regional kaftan with a deeply scooped or unbuttoned front neckline and sheer chiffon dupatta slipped completely off both bare shoulders onto her elbows, natural leaning or reaching movement revealing bare collarbones, bare shoulders, deep sculpted cleavage, a subtle candid peek of everyday bra strap or upper cup edge, and trim waist contour against authentic regional architecture",
+        "wearing a lightweight 45%-translucent embroidered regional cotton kameez or plunging open-collar linen jalabiya slipped casually off one bare shoulder with high side-slits in bright sunlit courtyard light, exposing bare shoulders, deep cleavage, a brief candid peek of everyday bra strap, and fluid silhouette contours",
+        "wearing an airy pastel regional summer lawn kameez with a low-cut sweetheart neckline and sheer dupatta draped loosely below her bare shoulders in natural daylight matching authentic local streets and architecture",
+        "wearing a breezy lightweight embroidered regional cotton kaftan or printed lawn shalwar kameez with open collarbones and soft flowing sleeves inside a sunlit local apartment",
+    ],
+    "KOREA_SE_ASIA": [
+        "wearing a lightweight 45%-translucent pastel cotton home lounge slip beneath an unbuttoned airy linen cardigan slipping casually off one bare shoulder in bright sunlit Seoul or Southeast Asian apartment daylight, exposing smooth collarbones and soft bare-shoulder contours",
+        "wearing an authentic airy modern regional cotton wrap or light pastel silk-blend home slip dress with thin straps slipping off one bare shoulder in warm sunlit window light",
+        "wearing a breezy unbuttoned crisp cotton shirt slipped casually off bare shoulders over a soft thin white cotton slip and short casual cotton shorts inside a sunlit modern East or Southeast Asian room",
+        "wearing a sleek contemporary sleeveless cotton summer dress or airy local batik home lounge wrap bathed in warm golden daylight",
+    ],
     "GLOBAL_OTHER": [
         "wearing a very loose, very short 45%-translucent white cotton home nighty slipping off one bare shoulder in a bright sunlit contemporary local apartment, exposing bare shoulders, deep cleavage, bare upper-chest contour, and bare thighs with a brief edge of cotton panties",
         "wearing an ultra-short glossy satin camisole slip dress with thin spaghetti straps slipping loosely off bare shoulders and a deeply plunging neckline in warm frontal window light",
@@ -412,6 +424,10 @@ def _detect_regional_pool_key(blob_l: str, reg_g: str) -> str:
     return "CHINA"
   if re.search(r"\b(bangladesh|dhaka|chattogram|chittagong|sylhet|rajshahi|khulna|barishal|comilla|narayanganj|benapole|yunus|hasina|awami\s+league|bnp)\b", blob_l):
     return "BANGLADESH"
+  if re.search(r"\b(pakistan|islamabad|lahore|karachi|rawalpindi|peshawar|iran|tehran|saudi|riyadh|dubai|abu\s+dhabi|uae|qatar|doha|kuwait|oman|bahrain|egypt|cairo|jordan|lebanon|syria|iraq|afghanistan|kabul|gaza|palestin|morocco|algeria|tunisia|indonesia|jakarta|malaysia|kuala\s+lumpur)\b", blob_l):
+    return "MENA_PAK_MODEST"
+  if re.search(r"\b(south\s+korea|korea|korean|seoul|busan|vietnam|hanoi|thailand|bangkok|philippines|manila|singapore|sri\s+lanka|colombo|nepal|kathmandu)\b", blob_l):
+    return "KOREA_SE_ASIA"
   return "GLOBAL_OTHER"
 
 
@@ -2024,8 +2040,11 @@ class ScreenDesignCue(BaseModel):
   motion_choreography: str = Field(
       default="AUTO",
       description=(
-          "Screen-wide 1080x1920 physics animation move for the 3D icons & emoticons: AUTO, SCREEN_DIAGONAL_FLYBY, "
-          "SCREEN_PERIMETER_CHASER, SCREEN_PARABOLIC_SMASH, SCREEN_CASCADE_BOUNCE, SCREEN_VERTICAL_LIFTOFF, "
+          "Screen-wide 1080x1920 physics & multi-step articulated 3D mascot animation: AUTO, "
+          "STEP2_DROP_AND_REVEAL (2-step parachute cargo drop + pop-out), STEP3_MAP_ZOOM_PIN_GO (3-step map + GPS pin + balloon/sprinter launch), "
+          "STEP4_PINK_GLAM_WALK (4-step Pink Bulletin mascot strut + heart toss + ribbon spin), STEP5_HOSTEL_DJ_DROP (5-step Owl's Box DJ + retro TV + EQ bounce), "
+          "STEP6_HURDLE_SPRINT (6-step escalating hurdle vault + finish tape), STEP10_EPIC_JOURNEY (10-step full-screen odyssey), "
+          "SCREEN_DIAGONAL_FLYBY, SCREEN_PERIMETER_CHASER, SCREEN_PARABOLIC_SMASH, SCREEN_CASCADE_BOUNCE, SCREEN_VERTICAL_LIFTOFF, "
           "SCREEN_EDGE_COLLISION, SCREEN_BEAM_RADAR_SWEEP, SCREEN_SCURVE_RIBBON_GLIDE, SCREEN_LENS_ZOOM_SWOOP, "
           "SCREEN_VORTEX_MAGNET_PULL, SCREEN_HEAVY_TOP_SLAM, SCREEN_EMOTICON_ESCORT_CHASE, MONEY_STEPS, "
           "CLIFF_DROP_LOSS, FULLSCREEN_STREAK, FULLSCREEN_SMASH_ARC, FULLSCREEN_WEATHER_SWEEP, GLOBE_ZOOM_ORBIT, "
@@ -2042,6 +2061,24 @@ class ScreenDesignCue(BaseModel):
   scrim_tint_hex: str = Field(
       default="#0C1628",
       description="Dark harmonious glass tint hex matching the photo palette (e.g. '#0C1628', '#261420', '#18142C').",
+  )
+  text_anim_style: str = Field(
+      default="AUTO",
+      description=(
+          "2050 kinetic headline entrance style matched to the scene mood: AUTO, MASK_WIPE_UP, BLUR_FOCUS_SNAP, "
+          "LIQUID_HIGHLIGHT_SWEEP, TRACKING_CINEMA_SETTLE, GLASS_SPRING_SHIMMER, CHROMATIC_PRISM_LOCK, "
+          "CURTAIN_CENTER_SPLIT, or DEPTH_FLOAT_RISE."
+      ),
+  )
+  transition_style: str = Field(
+      default="AUTO",
+      description=(
+          "2050 real-physics optical transition style entering this segment: AUTO, THERMAL_EMBER_BURN (fire/blast/clash), "
+          "OPTICAL_IMPACT_REFRACT (glass shockwave crater for sports/scams/verdicts), VOLUMETRIC_INK_BLOOM (3D fluid smoke for cinema/horror/astrology/mist), "
+          "PRISM_FRACTURE_COLLAGE (double-exposure glass panes for fashion/multi-angle/travel), DIAGONAL_KINETIC_SLICE (razor angled jump-cut), "
+          "OPTICAL_CLARITY_SWEEP (detailer grade-sweep for skincare/bullion/selfie/markets), WHIP_ZOOM_BLUR, DIAGONAL_GLASS_BLADE, "
+          "FOCUS_DEFOCUS_MORPH, DEPTH_CROSS_SLIDE, PRISM_LIGHT_LEAK, LIQUID_IRIS_PULSE, or VERTICAL_CINEMA_WIPE."
+      ),
   )
 
 
@@ -2217,6 +2254,7 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
 4. **Spatial Staging (`{staging_pattern_var}`):**
    - *Foreground Focus:* {staging_fg_var}
    - *Midground / Background Event:* {staging_bg_var}
+5. **Visceral Micro-Expression & Lived-Moment Presence (Additive):** Anchor genuine human feeling directly into eyes, brow tension, mouth corners, fingers, and shoulders (e.g. incredulous half-smirk, tear-bright grit, white-knuckle grip on a phone/umbrella, crinkled-eye sisterly laughter, hushed midnight awe, protective warmth)—never default to a blank camera stare.
 
 ### EXECUTION STEPS:
 1. Classify `scene_type` (`PERSON`, `SCENERY`, `EVENT`, or `PERSON_IN_EVENT`) and populate `detected_named_subjects`.
@@ -2237,7 +2275,7 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
    - If `HEADROOM_SKY`: place the subject's head & eyes cleanly in the **middle band (38%–62% from top)** with a tall, uncluttered, softly blurred upper ceiling, sky, or architectural wall filling the **top 36%–40% of the frame** so vertical 9:16 headlines sit in pure empty air above the head!
    - If `RIGHT_SUBJECT_LEFT_CANVAS`: position the subject strictly along the **right third (`50%–92%` horizontally)** with calm, softly blurred open space across the **entire left half** for stacked left headlines & slabs!
    - NEVER crop tightly to the top of the head or place faces in the top 30% of the frame!
-2. **100% AFFIRMATIVE VISUAL PROSE (NEVER TRIGGER NEGATIVE NOUNS):** Flux renders any noun you mention—so NEVER write negative phrases like `"no text"`, `"zero weapons"`, `"never a soup bowl"`, `"no race bibs"`, `"no wall posters"`, or `"without logos"` inside `cloudflare_prompt`. State ONLY the clean positive reality: `"plain solid unmarked handloom fabric"`, `"natural relaxed empty hands"`, `"smooth matte cream-painted wall"`, `"clean unmarked ceramic plate holding the exact golden paratha roll"`, `"softly blurred atmospheric background"`.
+2. **100% AFFIRMATIVE VISUAL PROSE & AI-TEXT-FREE SURFACES (NEVER TRIGGER NEGATIVE NOUNS):** Flux renders any noun you mention—so NEVER write negative phrases like `"no text"`, `"zero weapons"`, `"never a soup bowl"`, `"no race bibs"`, `"no wall posters"`, or `"without logos"` inside `cloudflare_prompt`. State ONLY the clean positive reality: `"plain solid unmarked handloom fabric"`, `"natural relaxed empty hands"`, `"smooth matte cream-painted wall"`, `"clean unmarked ceramic plate holding the exact golden paratha roll"`, `"softly blurred atmospheric background"`. For every smartphone screen, billboard, shopfront, notebook page, bottle label, or jersey, describe ONLY pure abstract glowing graphics, color waveforms, soft bokeh light, or solid clean surfaces so Flux never hallucinates garbled AI letters!
 3. **SCENE-MATCHED VISUAL QUALITY LEVEL (ZERO PUBLICATION, AGENCY, OR CAMERA BRAND BIAS!):** Render this exact segment at **`{img_lvl_key}`** -> `{img_lvl_info["style_directive"]}` blended naturally with `{art_style}`. Describe light, focus, texture, and framing purely in neutral physical photography terms without referencing any publication house, press agency, film stock, or camera manufacturer. Preserve authentic everyday skin pores, collarbone/cleavage shadow contours, loose stray baby hairs catching light, tactile cotton/handloom/satin fabric creases, and recognizable lived-in props (keeping backgrounds sharp/readable on `RAW_CANDID`, `NATURAL_LIFESTYLE`, and `GRITTY_DOCUMENTARY`, and creamy selective blur ONLY on `GLOSSY_EDITORIAL` / `MOODY_CINEMATIC`). Keep every prompt crisp and dense at **155–185 words** (following the exact 4-Zone sequence above) so zero details get silently truncated by Flux's 256-token encoder!
 4. **EXACT COUNTS, VISUAL HOOK & MANDATORY NEWS/SEGMENT CONNECTION (KEEP FOREGROUND AS-IS + SHOW THE EXACT TOPIC!):**
    - Honor exact counts from facts (e.g., strictly two tankers if story says two) and choose one purposeful composition energy (**Anticipation**, **Editorial Contrast**, or **Cinematic Depth**).
@@ -2291,9 +2329,10 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
        - In **ALL general cases** (Kolkata/Bengal news, general pan-India/national news with no specific other state, tech/UPI, aviation, courts, middle-class finance, lifestyle, and utilities), default to a **relatable Bengali woman & Bengali/Kolkata visual styling**.
        - Differ from Bengali **STRICTLY ONLY** when the story **explicitly** mentions: (1) a named real person(s), (2) an explicit non-Bengal Indian state/city/village (e.g. Mumbai, Delhi, Kerala, MP, Rajasthan, Assam), or (3) an explicit foreign country/city/ethnicity — in those explicit cases, depict that exact person, regional ethnicity, wear, and setting.
        - **AUTONOMOUS GLOBAL COUNTRY ATTIRE (ADDITIVE TO EXPLICIT LISTS):** Keep every explicitly defined country/state rule above verbatim. Whenever a story is set in ANY other foreign country not explicitly listed (e.g. Pakistan, Iran, UAE, Saudi Arabia, Egypt, Turkey, Indonesia, Malaysia, Sri Lanka, Nepal, Vietnam, Thailand, South Korea, Nigeria, Kenya, Brazil, Mexico, Israel), autonomously choose that country's **real common everyday/home/street wear** matching the **same tier-by-tier exposure setting** (`Original` -> `Fallback 1` -> `Fallback 2`) within that nation's genuine cultural and religious dress norms—never forcing Western unbuttoned shirts onto Muslim-majority streets or Bengali markers onto foreign nationals!
-     * **EXACT CUTE HEALTHY PHYSIQUE (NEVER HUNGRY/BONY, NEVER FAT/CHUBBY, NEVER DARK!):**
-       - Cast a **relatable fair cute-looking healthy 21–24-year-old girl** (Kolkata girl by default when conditional rule above applies, else matching the story's exact ethnicity/city)—**cute youthful cheeks (never heavy or puffy), natural everyday brows, bright expressive dark almond eyes with thin kajal, soft warm smile, natural skin pores, loose wavy hair with stray temple strands, tiny bindi where culturally natural**, and a **healthy, fit, trim, well-proportioned feminine hourglass figure**: **smooth toned feminine upper arms (zero bony shoulders/ribs AND zero heavy arms)**, **full natural bust with deep sculpted cleavage**, **trim healthy defined waist with visible bare navel (neither gaunt nor chubby)**, and **firm shapely rounded hips**.
-       - **STRICTLY BANNED WORDS IN `cloudflare_prompt`:** NEVER write `"fat"`, `"chubby"`, `"plump"`, `"slender"`, `"lean"`, `"thin"`, `"skinny"`, `"model"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"robe"`, or `"dark silhouette"`. ALWAYS light her face, collarbones, and curves with **bright warm frontal daylight**!
+     * **EXACT BALANCED CURVY PHYSIQUE — UNNAMED SUBJECTS ONLY (EXEMPT FOR NAMED MODELS / REAL NAMED PEOPLE!):**
+       - **EXEMPTION FOR NAMED MODELS & REAL PEOPLE:** Whenever `named_person_override` is True OR `detected_named_subjects` contains any real named model, actress, athlete, politician, or achiever, **DO NOT apply the curvy-body lock below**—depict their exact, authentic real-world build and proportions!
+       - **FOR ALL UNNAMED / GENERAL SUBJECTS (NEITHER THIN NOR FAT — NATURALLY CURVY):** Cast a **relatable fair cute-looking healthy 21–24-year-old girl** (Kolkata girl by default when conditional rule above applies, else matching the story's exact ethnicity/city)—**cute youthful cheeks, natural everyday brows, bright expressive dark almond eyes with thin kajal, natural skin pores, loose wavy hair with stray temple strands, tiny bindi where culturally natural**, and a **naturally curvy, balanced, shapely feminine hourglass body** (distinctly **curvy—neither thin/bony nor fat/heavy**): **softly sculpted feminine upper arms**, **full natural bust with deep sculpted cleavage**, **defined curvy waist with visible bare navel**, and **full shapely rounded hips and thighs**.
+       - **STRICTLY BANNED WORDS IN `cloudflare_prompt` (UNNAMED SUBJECTS):** NEVER write `"fat"`, `"chubby"`, `"plump"`, `"heavy"`, `"slender"`, `"lean"`, `"thin"`, `"trim"`, `"skinny"`, `"gaunt"`, `"model"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"robe"`, or `"dark silhouette"`. ALWAYS light her face, collarbones, and curves with **bright warm frontal daylight**!
      * **AUTHENTIC KOLKATA / BENGALI / HOSTEL WARDROBE & NATURAL MOVEMENT REVEAL LAW (ZERO BRALETTES, ZERO SAREES IN HOSTEL!):**
        - **STRICTLY HONOR `visual_locks` (Original) & `fallback_visual_locks` (Fallback 1, Fallback 2, Fallback 3) VERBATIM**—keeping every facial expression, body detail, textile opacity/dampness, and candid movement reveal intact while weaving in concrete props/landmarks from this exact beat!
        - Honor the exact `visual_locks` wardrobe assigned to this segment—rotating across:
@@ -2356,10 +2395,26 @@ SEGMENT TO ILLUSTRATE:
         re.I,
     )
 
+    is_named_scene = bool(
+        item.get("named_person_override")
+        or [str(n).strip() for n in (res.get("detected_named_subjects") or []) if str(n).strip()]
+    )
+
     def _clean_flux_prose(raw_p: str) -> str:
       s = _BRAND_BIAS_RE.sub("", str(raw_p or ""))
       s = re.sub(r"\b(?:sports\s+|luxury\s+|fashion\s+)?magazine\s+photography\b", "candid photography", s, flags=re.I)
+      s = re.sub(r"\b(?:textless|without\s+(?:any\s+)?(?:text|words|letters|logos|watermarks))\b", "clean unmarked", s, flags=re.I)
       s = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never)\s+[a-z0-9\s\-/]{2,34}(?=[,.]|$)", "", s, flags=re.I)
+      if not is_named_scene:
+        for b_pat, b_rep in (
+            (r"\b(?:fit\s+trim|trim\s+fit|healthy\s+trim\s+fit)\b", "naturally curvy, balanced-build"),
+            (r"\bplush[\s-]curvy\b", "naturally curvy"),
+            (r"\btrim\s+(?:healthy\s+)?(?:defined\s+)?waist\b", "defined curvy waist"),
+            (r"\btrim\s+bare\s+waist\b", "defined curvy bare waist"),
+            (r"\btrim\s+bare\s+midriff\b", "curvy bare midriff"),
+            (r"\b(?:slender|skinny|gaunt|chubby|plump)\b", "naturally curvy"),
+        ):
+          s = re.sub(b_pat, b_rep, s, flags=re.I)
       s = re.sub(r"\s{2,}", " ", s).strip(" ,.")
       return f"{s}. {tail}" if s else ""
 
@@ -2662,8 +2717,8 @@ def fetch_cloudflare_bg(
       cand_fb = (
           "Wide three-quarter bright front-lit 2026 candid photograph with generous uncluttered upper headroom, "
           "featuring a relatable fair cute-looking healthy 22-year-old Bengali woman with charming natural cheeks, "
-          "thin everyday kajal, dark almond eyes, loose dark wavy hair, and trim fit well-proportioned feminine hourglass physique—smooth toned arms, "
-          f"full natural bust with deep sculpted cleavage, trim defined waist, and shapely rounded hips, {fg}, "
+          "thin everyday kajal, dark almond eyes, loose dark wavy hair, and a naturally curvy, balanced well-proportioned feminine hourglass body—softly sculpted feminine arms, "
+          f"full natural bust with deep sculpted cleavage, defined curvy waist, and full shapely rounded hips and thighs, {fg}, "
           f"actively engaging with real-world props and surroundings centered on {kw_fb}, authentic natural-light 2026 candid photography with balanced room detail"
       )
       if cand_fb not in raw_ring:
@@ -3076,8 +3131,9 @@ def _render_floating_icon_png(glyph: str, rgb: tuple[int, int, int], out_png: st
   ImageDraw.Draw(glow).rounded_rectangle([24, 18, w - 24, h - 18], radius=34, fill=(*rgb, 95))
   img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(14)))
   d = ImageDraw.Draw(img)
-  d.rounded_rectangle([28, 22, w - 28, h - 22], radius=30, fill=(10, 16, 32, 168), outline=(*rgb, 215), width=2)
-  d.line([(54, 23), (w - 54, 23)], fill=(255, 255, 255, 118), width=1)
+  d.rounded_rectangle([28, 22, w - 28, h - 22], radius=30, fill=(10, 16, 32, 178), outline=(*rgb, 225), width=2)
+  d.rounded_rectangle([31, 25, w - 31, h - 25], radius=27, outline=(255, 255, 255, 42), width=1)
+  d.line([(54, 23), (w - 54, 23)], fill=(255, 255, 255, 148), width=2)
   ic_sz = 44 if len(glyph) <= 5 else 34
   if any(ch in glyph for ch in "★✦❄☾✔↑↓•") and os.path.isfile(r"C:\Windows\Fonts\seguisym.ttf"):
     f_ic = ImageFont.truetype(r"C:\Windows\Fonts\seguisym.ttf", ic_sz)
@@ -3616,10 +3672,16 @@ def render_fullbleed_frame(
   f_hl = load_font(h_sz, bold=True, style=disp_style)
   hl_lines = wrap_text(draw, hl_txt, f_hl, hl_box_w_d, tracking=hl_tr)
   max_hl_ln_d = 3 if hl_box_w_d < 640 else 2
-  while len(hl_lines) > max_hl_ln_d and h_sz > 52:
+  while len(hl_lines) > max_hl_ln_d and h_sz > 38:
     h_sz -= 4
     f_hl = load_font(h_sz, bold=True, style=disp_style)
     hl_lines = wrap_text(draw, hl_txt, f_hl, hl_box_w_d, tracking=hl_tr)
+  if len(hl_lines) > max_hl_ln_d:
+    max_hl_ln_d = len(hl_lines)
+  right_safe_d = CANVAS_W - 56
+  max_ln_w_d = max((_tracked_text_width(draw, ln, f_hl, tracking=hl_tr) for ln in hl_lines[:max_hl_ln_d]), default=0) + 32
+  if hl_x_d + max_ln_w_d > right_safe_d:
+    hl_x_d = max(margin_x, right_safe_d - max_ln_w_d)
   hl_line_step = int(h_sz * 1.22)
   y_after_hl = _draw_modern_headline_lines(
       draw, hl_lines[:max_hl_ln_d], hl_tokens, f_hl, hl_x_d, hl_pill_y_d + 70, hl_line_step,
@@ -4138,13 +4200,13 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     _CURVY_MODEL = (
         "relatable fair cute-looking healthy 22-year-old Kolkata girl with a charming natural face, bright expressive dark almond eyes "
         "lined with thin everyday kohl, tiny round black velvet bindi, soft warm smile, fine realistic skin pores, loose dark wavy hair "
-        "with stray temple strands, and a healthy trim fit well-proportioned feminine hourglass physique—smooth toned feminine upper arms, "
-        "full natural bust with deep sculpted cleavage, trim healthy defined waist with bare navel, and firm shapely rounded hips"
+        "with stray temple strands, and a naturally curvy, balanced well-proportioned feminine hourglass body—softly sculpted feminine upper arms, "
+        "full natural bust with deep sculpted cleavage, defined curvy waist with bare navel, and full shapely rounded hips and thighs"
         if use_kolkata_default
         else "relatable fair cute-looking healthy 22-year-old local woman matching the exact featured city, country, and ethnicity (with the "
         "fairest luminous complexion for her ethnicity), charming natural face, bright expressive eyes, warm smile, realistic skin pores, "
-        "loose wavy hair with stray temple strands, and a healthy trim fit well-proportioned feminine hourglass physique—smooth toned feminine "
-        "upper arms, full natural bust with deep sculpted cleavage, trim healthy defined waist with bare navel, and firm shapely rounded hips"
+        "loose wavy hair with stray temple strands, and a naturally curvy, balanced well-proportioned feminine hourglass body—softly sculpted feminine "
+        "upper arms, full natural bust with deep sculpted cleavage, defined curvy waist with bare navel, and full shapely rounded hips and thighs"
     )
     fb_v_locks: list[str] = []
 
@@ -4272,15 +4334,15 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif reg_g == "BEAUTY_WEATHER" and is_sister_intimate:
       r_s1 = _pick_bengali_scene_ring("SISTERLY", ed_id_seed, aid, used_wardrobe_idx, count=4)
       r_s2 = _pick_bengali_scene_ring("SISTERLY", ed_id_seed, aid + 101, used_wardrobe_idx, count=4)
-      v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair plush-curvy 22-year-old Bengali sisters facing warm sunlit window light—one {r_s1[0]} and her sister {r_s2[0]}, smiling warmly together")
+      v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair naturally curvy 22-year-old Bengali sisters with balanced hourglass figures facing warm sunlit window light—one {r_s1[0]} and her sister {r_s2[0]}, smiling warmly together")
       for k_fb in range(1, 4):
-        fb_v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair plush-curvy 22-year-old Bengali sisters facing warm sunlit window light—one {r_s1[k_fb]} and her sister {r_s2[k_fb]}")
+        fb_v_locks.append(f"wide three-quarter bright front-lit 2026 candid Kolkata bedroom photograph of two relatable fair naturally curvy 22-year-old Bengali sisters with balanced hourglass figures facing warm sunlit window light—one {r_s1[k_fb]} and her sister {r_s2[k_fb]}")
     elif reg_g == "BEAUTY_WEATHER":
       _assign_pool_scene("SISTERLY", "beside a sunlit wooden Kolkata dressing mirror and small terracotta herbal bowl")
     elif reg_g == "BEAUTY_GLOBAL":
       global_subj = (
-          "wide three-quarter bright front-lit 2026 candid vanity photograph of a relatable fair 22-year-old woman with plush healthy soft curves—"
-          "soft full cheeks, smooth feminine arms, generous full bust with deep soft cleavage, soft bare waist—matching the exact featured country "
+          "wide three-quarter bright front-lit 2026 candid vanity photograph of a relatable fair 22-year-old woman with a naturally curvy, balanced hourglass body—"
+          "youthful cheeks, softly sculpted feminine arms, full natural bust with deep cleavage, defined curvy waist, and shapely rounded hips—matching the exact featured country "
           "with the fairest luminous complexion for her ethnicity"
       )
       _assign_pool_scene("SISTERLY", "beside a sunlit vanity mirror and botanical bowls", prefix_subject=global_subj)
@@ -4309,9 +4371,9 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     elif reg_g == "OWLS_BOX":
       r_f1 = _pick_bengali_scene_ring("FRIENDS", ed_id_seed, aid, used_wardrobe_idx, count=4)
       r_f2 = _pick_bengali_scene_ring("FRIENDS", ed_id_seed, aid + 202, used_wardrobe_idx, count=4)
-      v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair plush-curvy 22-year-old Bengali kindergarten best friends lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[0]} and others {r_f2[0]}")
+      v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair naturally curvy 22-year-old Bengali kindergarten best friends with balanced hourglass figures lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[0]} and others {r_f2[0]}")
       for k_fb in range(1, 4):
-        fb_v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair plush-curvy 22-year-old Bengali kindergarten best friends lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[k_fb]} and others {r_f2[k_fb]}")
+        fb_v_locks.append(f"wide three-quarter warm front-lit 2026 candid shared Kolkata girls' hostel room photograph of four to five relatable fair naturally curvy 22-year-old Bengali kindergarten best friends with balanced hourglass figures lounging closely on pushed-together hostel beds and soft quilts under warm fairy lights—some {r_f1[k_fb]} and others {r_f2[k_fb]}")
 
     if re.search(r"\b(tomorrow\s+watch|tomorrow'?s\s+watchlist|3-point\s+watchlist)\b", blob_l) and reg_g not in ("ASTROLOGY", "MARKETS", "BULLION"):
       v_locks.append("poised, fair 22-year-old Bengali woman in smart casual evening wear by a window overlooking Kolkata's dusk skyline with a warm mug, atmospheric editorial lifestyle shot, zero text")
@@ -4740,11 +4802,16 @@ def render_scroll_text_strip(
   body_style = "casual_body" if is_casual else "sans"
   kicker_tr = 1.8 if is_casual else 2.4
   body_tr = 0.6
+  is_astro_beat = "ASTROLOGY" in reg_up
   is_single_deck = bool(reveal_layers_prefix and out_layers is not None and beat.get("beat_id") != "beat_99_outro")
   font_kicker = load_font(32 if is_single_deck else (28 if has_widget else 33), bold=True, style=kicker_style)
-  font_body = load_font(52 if is_single_deck else (38 if dense_bento else (41 if has_widget else 44)), bold=True, style=body_style)
-  line_h = 64 if is_single_deck else (46 if dense_bento else (50 if has_widget else 54))
-  item_gap = 16 if is_single_deck else (10 if dense_bento else 14)
+  font_body = load_font(
+      40 if (is_single_deck and is_astro_beat) else (52 if is_single_deck else (38 if dense_bento else (41 if has_widget else 44))),
+      bold=True,
+      style=body_style,
+  )
+  line_h = 50 if (is_single_deck and is_astro_beat) else (64 if is_single_deck else (46 if dense_bento else (50 if has_widget else 54)))
+  item_gap = 12 if is_astro_beat else (16 if is_single_deck else (10 if dense_bento else 14))
   pad_x, pad_top, pad_bot = 4, 6, 10
   max_w = vw - (pad_x * 2) - 94
 
@@ -5122,7 +5189,7 @@ def render_scroll_text_strip(
         if not alpha_bb:
           return
         trimmed = crop_rgba.crop((alpha_bb[0], alpha_bb[1], alpha_bb[2], alpha_bb[3]))
-        max_h_ok = 390 if is_widget else 320
+        max_h_ok = 390 if is_widget else (235 if is_astro_beat else 320)
         if trimmed.height > max_h_ok:
           sc = max_h_ok / float(trimmed.height)
           trimmed = trimmed.resize((max(10, int(trimmed.width * sc)), max_h_ok), Image.Resampling.LANCZOS)
@@ -5139,7 +5206,7 @@ def render_scroll_text_strip(
 
         s_idx = stage_counter[0]
         stage_counter[0] += 1
-        band_use = "LOWER_SAFE" if (is_widget and pref_band not in ("UPPER_SKY",)) else pref_band
+        band_use = "LOWER_SAFE" if (is_astro_beat or (is_widget and pref_band not in ("UPPER_SKY",))) else pref_band
         if bg_for_deck is not None:
           px, py = pick_best_slab_rect(
               bg_for_deck, faces_deck, forb_deck,
@@ -5351,7 +5418,12 @@ def animate_beat_clip_ffmpeg(
 
   flip_dur, flip_mp4 = 0.0, ""
   if prev_end_still_png and os.path.isfile(prev_end_still_png) and dur > 1.2:
-    flip_frames = 6 if str(transition_style).upper() == "SAME_STORY_DISSOLVE" else 9
+    _ts_u = str(transition_style).upper()
+    _phys_tr = {
+        "THERMAL_EMBER_BURN", "OPTICAL_IMPACT_REFRACT", "VOLUMETRIC_INK_BLOOM",
+        "PRISM_FRACTURE_COLLAGE", "DIAGONAL_KINETIC_SLICE", "OPTICAL_CLARITY_SWEEP",
+    }
+    flip_frames = 6 if _ts_u == "SAME_STORY_DISSOLVE" else (12 if _ts_u in _phys_tr else 9)
     flip_dur = flip_frames / OUTPUT_FPS
     flip_dir = out_mp4 + "_flip_frames"
     build_transition_frames(prev_end_still_png, first_target, flip_dir, num_frames=flip_frames, style=transition_style)
@@ -5411,10 +5483,18 @@ def animate_beat_clip_ffmpeg(
   if bid_fx not in ("beat_00_cold_open", "beat_00_intro") and hold_dur >= 1.5:
     s_des_fx = meta_ui.get("screen_design") or {}
     hl_fx = str(beat.get("locked_title") or beat.get("screen_headline") or "")
+    reg_fx_u = str(beat.get("region", "")).upper()
+    ov_fx_p = str(s_des_fx.get("emoticon_preset") or "").strip().upper()
+    if reg_fx_u == "BULLION":
+      ov_fx_p = "BULLION_GOLD"
+    elif reg_fx_u == "WEATHER" and not ov_fx_p.startswith("WEATHER_"):
+      ov_fx_p = ""
+    elif reg_fx_u == "MARKETS" and ov_fx_p not in ("PROFIT", "LOSS", "MONEY_IDEA", "BULL_BEAR_MARKET"):
+      ov_fx_p = ""
     preset_fx, _ = classify_3d_situation(
         hl_fx, str(beat.get("category", "")), str(beat.get("narration") or ""),
-        str(beat.get("region", "")).upper(), slot_u=str(edition_slot).upper(),
-        override_preset=str(s_des_fx.get("emoticon_preset") or ""),
+        reg_fx_u, slot_u=str(edition_slot).upper(),
+        override_preset=ov_fx_p,
     )
     screen_fx_key = classify_screen_fx(
         hl_fx, str(beat.get("category", "")), str(beat.get("narration") or ""),
@@ -5435,7 +5515,8 @@ def animate_beat_clip_ffmpeg(
   fg_anim_dur = 0.0
   if use_split_25d:
     fg_im = Image.open(ui_fg_p).convert("RGBA")
-    kin_style = pick_2050_text_anim_style(seed_deck + motion_idx * 17)
+    req_kin = str((meta_ui.get("screen_design") or {}).get("text_anim_style") or "AUTO").strip().upper()
+    kin_style = req_kin if (req_kin and req_kin != "AUTO") else pick_2050_text_anim_style(seed_deck + motion_idx * 17)
     n_k_frames = 11  # 0.367s at 30fps
     fg_anim_dur = n_k_frames / float(OUTPUT_FPS)
     fg_k_dir = out_mp4 + "_fgkin"
@@ -5506,12 +5587,13 @@ def animate_beat_clip_ffmpeg(
     use_3plane = bool(bg_inp_p and os.path.isfile(bg_inp_p) and subj_cut_p and os.path.isfile(subj_cut_p))
 
     if use_3plane:
-      # Zero-reinit differential Lanczos parallax: background glides 12px while subject glides 26px (14px 3D depth shift, ~3x faster!)
+      # Enhanced 2050 3-Plane Parallax: background glides 16px while foreground cutout glides 44px + subtle vertical breathe (28px 3D depth!)
       pan_ltr = (motion_idx % 2 == 0)
-      bg_x_e = f"8+12*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"20-12*min(1\\,t/{hold_dur:.3f})"
-      fg_x_e = f"6+26*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"32-26*min(1\\,t/{hold_dur:.3f})"
-      bg_fx_3p = f"scale=1108:1970:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
-      fg_fx_3p = f"format=rgba,scale=1118:1988:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{fg_x_e}':y='(ih-{CANVAS_H})/2'"
+      bg_x_e = f"14+16*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"30-16*min(1\\,t/{hold_dur:.3f})"
+      fg_x_e = f"12+44*min(1\\,t/{hold_dur:.3f})" if pan_ltr else f"56-44*min(1\\,t/{hold_dur:.3f})"
+      fg_y_e = f"max(0\\,min(ih-{CANVAS_H}\\,(ih-{CANVAS_H})/2+10*sin(t*1.4)))"
+      bg_fx_3p = f"scale=1124:1998:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
+      fg_fx_3p = f"format=rgba,scale=1150:2044:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{fg_x_e}':y='{fg_y_e}'"
       cmd_25d = [
           "ffmpeg", "-y",
           "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_inp_p,
@@ -5633,9 +5715,16 @@ def animate_beat_clip_ffmpeg(
     s_des = meta_ui.get("screen_design") or {}
     face_boxes_ov = meta_ui.get("face_boxes") or []
 
+    ov_3d_p = str(s_des.get("emoticon_preset") or "").strip().upper()
+    if reg_u == "BULLION":
+      ov_3d_p = "BULLION_GOLD"
+    elif reg_u == "WEATHER" and not ov_3d_p.startswith("WEATHER_"):
+      ov_3d_p = ""
+    elif reg_u == "MARKETS" and ov_3d_p not in ("PROFIT", "LOSS", "MONEY_IDEA", "BULL_BEAR_MARKET"):
+      ov_3d_p = ""
     preset_key, _ = classify_3d_situation(
         hl_s, str(beat.get("category", "")), narr_s, reg_u,
-        slot_u=slot_u, override_preset=str(s_des.get("emoticon_preset") or ""),
+        slot_u=slot_u, override_preset=ov_3d_p,
     )
     is_outro_b = (bid_cur == "beat_99_outro")
     v_layout_ov = meta_ui.get("vision_layout") or {}
@@ -5690,13 +5779,15 @@ def animate_beat_clip_ffmpeg(
             forbidden_boxes=meta_ui.get("forbidden_boxes") or [],
         )
 
-    ic_start_s = min(dur - 1.2, max(0.45, prefix_dur + 0.35))
-    ic_end_s = min(dur - 0.30, ic_start_s + 3.8)
-    fest_start_s = prefix_dur + 0.30
-    fest_end_s = min(dur - 0.25, fest_start_s + (min(7.5, hold_dur - 0.4) if is_outro_b else 4.8))
+    ic_span_s = min(6.8, max(3.8, hold_dur * 0.68))
+    ic_start_s = min(dur - 1.2, max(0.45, prefix_dur + 0.30))
+    ic_end_s = min(dur - 0.28, ic_start_s + ic_span_s)
+    fest_start_s = prefix_dur + 0.25
+    fest_end_s = min(dur - 0.25, fest_start_s + (min(8.5, hold_dur - 0.4) if is_outro_b else min(6.4, max(4.8, hold_dur * 0.60))))
     fx_spec_cur = SCREEN_FX_CATALOG.get(screen_fx_key) if screen_fx_key else None
+    base_fx_d = float(fx_spec_cur[4]) if fx_spec_cur else 2.8
     sfx_start_s = prefix_dur + 0.05
-    sfx_end_s = min(dur - 0.25, sfx_start_s + (float(fx_spec_cur[4]) if fx_spec_cur else 2.8))
+    sfx_end_s = min(dur - 0.25, sfx_start_s + min(5.4, max(base_fx_d, hold_dur * 0.48)))
     want_screen_fx = bool(fx_spec_cur and sfx_end_s > sfx_start_s + 0.6)
 
     active_windows = []
@@ -5831,7 +5922,13 @@ def animate_beat_clip_ffmpeg(
           beat_rms_env = []
 
       telem_box = deck_stage_boxes[-1] if deck_stage_boxes else meta_ui.get("bottom_text_box")
-      want_telemetry = bool(telem_box and (reg_u in ("MARKETS", "BULLION") or preset_key in ("PROFIT", "LOSS")))
+      telem_kind = (
+          reg_u if reg_u in ("MARKETS", "BULLION", "WEATHER")
+          else ("SPORTS" if reg_u == "SPORTS_OTT"
+                else ("OTT" if reg_u in ("OTT", "ANIME")
+                      else (preset_key if preset_key in ("PROFIT", "LOSS") else "")))
+      )
+      want_telemetry = bool(telem_box and telem_kind)
 
       ov_clips: list[tuple[str, float, float]] = []
       for w_idx, (w_s, w_e) in enumerate(merged_windows):
@@ -5880,7 +5977,7 @@ def animate_beat_clip_ffmpeg(
               composite_3d_preset_on_frame(ov_fr, assets_3d, it_n, alpha_01=max(0.0, a_ic), voice_energy=v_eng)
               if want_telemetry:
                 draw_animated_micro_telemetry(
-                    ov_fr, reg_u if reg_u in ("MARKETS", "BULLION") else preset_key,
+                    ov_fr, telem_kind,
                     it_n, telem_box, alpha_01=max(0.0, a_ic), voice_energy=v_eng,
                     forbidden_boxes=all_forb, face_boxes=face_boxes_ov,
                 )
@@ -5955,7 +6052,34 @@ def run_newsroom_render():
     _safe_rmtree(clips_dir)
   os.makedirs(clips_dir, exist_ok=True)
 
-  transition_cycle = ("WHIP_ZOOM_BLUR", "DIAGONAL_GLASS_BLADE", "FOCUS_DEFOCUS_MORPH", "DEPTH_CROSS_SLIDE")
+  transition_cycle = (
+      "OPTICAL_IMPACT_REFRACT",
+      "PRISM_FRACTURE_COLLAGE",
+      "DIAGONAL_KINETIC_SLICE",
+      "VOLUMETRIC_INK_BLOOM",
+      "OPTICAL_CLARITY_SWEEP",
+      "WHIP_ZOOM_BLUR",
+      "DIAGONAL_GLASS_BLADE",
+      "PRISM_LIGHT_LEAK",
+      "FOCUS_DEFOCUS_MORPH",
+  )
+
+  def _pick_smart_2050_transition(beat_d: dict, idx_i: int, req_style: str) -> str:
+    if req_style and req_style != "AUTO":
+      return req_style
+    reg_t = str(beat_d.get("region") or "").upper()
+    blob_t = f"{beat_d.get('screen_headline', '')} {beat_d.get('category', '')} {str(beat_d.get('narration', ''))[:180]}".lower()
+    if re.search(r"\b(fire|blaze|blast|explosion|burn|burning|missile|airstrike|war\b|arson|protest|riot|clash)\b", blob_t):
+      return "THERMAL_EMBER_BURN"
+    if reg_t in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "SELFIE", "BULLION", "MARKETS"):
+      return "OPTICAL_CLARITY_SWEEP" if (idx_i % 2 == 0) else "PRISM_FRACTURE_COLLAGE"
+    if reg_t in ("FASHION", "TRAVEL", "WOMEN_WINS"):
+      return "PRISM_FRACTURE_COLLAGE" if (idx_i % 2 == 0) else "OPTICAL_CLARITY_SWEEP"
+    if reg_t in ("ASTROLOGY", "REMEDY", "WEATHER", "OTT", "ANIME", "OWLS_BOX"):
+      return "VOLUMETRIC_INK_BLOOM" if (idx_i % 2 == 0) else "PRISM_LIGHT_LEAK"
+    if reg_t in ("SPORTS_OTT", "LADIES_GYM") or re.search(r"\b(scam|hack|court|verdict|arrest|ban|crash|strike|six|century|goal)\b", blob_t):
+      return "OPTICAL_IMPACT_REFRACT" if (idx_i % 2 == 0) else "DIAGONAL_KINETIC_SLICE"
+    return transition_cycle[idx_i % len(transition_cycle)]
   from concurrent.futures import ThreadPoolExecutor, as_completed
 
   beats_list = timeline["beats"]
@@ -6000,7 +6124,8 @@ def run_newsroom_render():
     vp = viewport_map.get(bid, (56, 820, 968, 560))
     cur_rk = int(b.get("story_rank", -99))
     same_story_slide = (prev_story_rk is not None and cur_rk == prev_story_rk and cur_rk > 0)
-    t_style = "SAME_STORY_DISSOLVE" if same_story_slide else transition_cycle[idx % len(transition_cycle)]
+    req_tr = str(((_FRAME_META_BY_PNG.get(still_png) or {}).get("screen_design") or {}).get("transition_style") or "AUTO").strip().upper()
+    t_style = "SAME_STORY_DISSOLVE" if same_story_slide else _pick_smart_2050_transition(b, idx, req_tr)
     prev_story_rk = cur_rk
     # Action-synced icon & festival SFX timestamps are exported directly by animate_beat_clip_ffmpeg
 

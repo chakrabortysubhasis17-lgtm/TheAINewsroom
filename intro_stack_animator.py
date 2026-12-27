@@ -55,6 +55,7 @@ from visual_3d_overlays import (
     pick_2050_text_anim_style,
     pick_best_headline_zone,
     render_2050_kinetic_fg_frame,
+    render_2050_transition_frame,
 )
 
 
@@ -213,12 +214,14 @@ def _prepare_glass_slab(
   card.alpha_composite(photo_rgba, (pad, pad))
 
   rim = Image.new("RGBA", card.size, (0, 0, 0, 0))
-  ImageDraw.Draw(rim).rounded_rectangle(
+  rd = ImageDraw.Draw(rim)
+  rd.rounded_rectangle(
       [pad, pad, pad + slab_w - 1, pad + slab_h - 1],
       radius=16,
-      outline=(*rim_rgb, 150),
+      outline=(*rim_rgb, 156),
       width=2,
   )
+  rd.line([(pad + 22, pad + 2), (pad + slab_w - 22, pad + 2)], fill=(255, 255, 255, 138), width=2)
   return Image.alpha_composite(card, rim)
 
 
@@ -819,11 +822,8 @@ def render_stacked_intro_clip(
           out_rgb = Image.blend(white_flash, bumper_rgb, (bf - 3) / 6.0)
         elif f >= handoff_start_frame:
           z_prog = min(1.0, (f - handoff_start_frame + 1) / handoff_frames)
-          dip_dark = Image.new("RGB", (canvas_w, canvas_h), (8, 12, 22))
-          if z_prog <= 0.5:
-            out_rgb = Image.blend(bumper_rgb, dip_dark, z_prog * 2.0)
-          else:
-            out_rgb = Image.blend(dip_dark, detail_target, (z_prog - 0.5) * 2.0)
+          tr_style = "OPTICAL_CLARITY_SWEEP" if slot_u == "PINK_BULLETIN" else ("VOLUMETRIC_INK_BLOOM" if slot_u == "OWLS_BOX" else "DIAGONAL_KINETIC_SLICE")
+          out_rgb = render_2050_transition_frame(bumper_rgb, detail_target, z_prog, style=tr_style)
         else:
           out_rgb = bumper_rgb
         proc.stdin.write(out_rgb.tobytes())
