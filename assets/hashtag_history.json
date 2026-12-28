@@ -1,48 +1,6 @@
 {
   "NEWS": [
     {
-      "date": "2026-12-18",
-      "slot": "MORNING",
-      "tags": [
-        "#ChinakuriMineBlast",
-        "#StrandRoadFire",
-        "#AbhishekBanerjee",
-        "#IndiaNewsToday",
-        "#BreakingNewsIndia",
-        "#KolkataUpdates",
-        "#Kolkata",
-        "#WinterSession"
-      ]
-    },
-    {
-      "date": "2026-12-18",
-      "slot": "EVENING",
-      "tags": [
-        "#ChinakuriMine",
-        "#AdaniGreen",
-        "#ShahPawar",
-        "#BengalUpdates",
-        "#DailyBriefingIndia",
-        "#WorldNewsToday",
-        "#Kolkata",
-        "#KerchBridge"
-      ]
-    },
-    {
-      "date": "2026-12-19",
-      "slot": "MORNING",
-      "tags": [
-        "#ChinakuriMineBlast",
-        "#KolkataGoldRate",
-        "#BSEOptions",
-        "#IndianEconomy",
-        "#KolkataLive",
-        "#MorningBriefing",
-        "#Kolkata",
-        "#NagalandDGP"
-      ]
-    },
-    {
       "date": "2026-12-19",
       "slot": "EVENING",
       "tags": [
@@ -322,6 +280,57 @@
         "#Nifty50",
         "#bengalpolitics",
         "#kolkatadiaries"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#BilalAbuIssa",
+        "#MohammedShami",
+        "#Alipore",
+        "#stockmarketindia"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#RadomirSaicic",
+        "#FirhadHakim",
+        "#VaibhavSooryavanshi",
+        "#YesBank"
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#HavanaPort",
+        "#RahulGandhi",
+        "#AidenMarkram",
+        "#Nifty50"
       ]
     }
   ],
@@ -702,6 +711,23 @@
         "#Gariahat",
         "#MulmulCotton",
         "#makeup"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#indianfashion",
+        "#womenshealth",
+        "#selfcare",
+        "#PanchayatSeason5",
+        "#Dakshinapan",
+        "#Gariahat",
+        "#Hatibagan"
       ]
     }
   ]

@@ -1964,5 +1964,205 @@
     "subjects": [
       "Everyone wants your time today... pause, breathe, sit with us."
     ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Post-lunch slump hitting hard? Let's turn it into a glow-up."
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Zero judgment, real talk... just two sisters figuring it out."
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Red Flags & Toxic Dynamics",
+      "DAILY MENTAL PEACE"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Handbags & Everyday Totes"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Himalayan Rosewater & Apricot-Oil Rituals",
+      "Botanical Skin Barrier Care"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Time Management & Daily Rhythm",
+      "Mindful Rest & Weekly Rhythm"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Tok Doi",
+      "Fermented Curd",
+      "Gut Health",
+      "Probiotic Curd Prep",
+      "Kitchen Science",
+      "6 Hours"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Audio Setup",
+      "Lavalier Mic",
+      "Window Lighting",
+      "Smartphone Portraits"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Panchayat Season 5",
+      "PANCHAYAT S5: PURE SUNDAY COMFORT",
+      "YouTube Originals",
+      "SHORT INDIE WINS",
+      "Relaxing Weekend Watch Verdict",
+      "PROTECT YOUR SLEEP"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Exam Prep & Study Desk Reset",
+      "SIX-GATE EXAM STRATEGY",
+      "Source Verification & Fee Checking",
+      "DODGE STUDY SCAMS",
+      "Focus Hacks & Daily Habits",
+      "MASTER DEEP FOCUS",
+      "Career Confidence & Wrap-Up",
+      "BUILDING CONFIDENCE"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Red Flags & Toxic Dynamics",
+      "Handbags & Everyday Totes",
+      "Himalayan Rosewater & Apricot-Oil Rituals",
+      "Time Management & Daily Rhythm",
+      "Fermented Foods & Probiotic Curd Habits",
+      "Audio, Mic & Lighting Setup",
+      "Short Series, YouTube Originals & Weekend Watches",
+      "Exam Prep & Study Hacks"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_SITUATION",
+    "subjects": [
+      "Chilly Afternoon Cupboard Detox"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Traffic crawled, markets moved... here is the short, honest version."
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Royal Hyderabadi Mutton Marag",
+      "ROYAL MUTTON MARAG BROTH"
+    ]
+  },
+  {
+    "date": "2026-12-27",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "No politics, no panic... just four tired friends unwinding together."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Fresh morning, same traffic... let's get you ahead of both."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Seven PM already? Time to drop the stress and keep the facts."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Long commute, loud city... let's make sense of today in minutes."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Macher Matha Diye Dal Craft",
+      "HOT DAL COMFORT"
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Laptop shut, mind still racing? Let's close the day clean."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Tired eyes, wide-awake brain? Pull up a cushion right here."
+    ]
   }
 ]

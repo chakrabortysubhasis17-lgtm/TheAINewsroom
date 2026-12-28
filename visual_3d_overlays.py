@@ -2640,7 +2640,7 @@ def classify_3d_situation(
 
   if re.search(r"\b(bus\s+crash|lives\s+lost|death\s+toll|passes?\s+away|passed\s+away|died\s+at|obituary|funeral|mourns?|fatal|tragedy|miners?\s+trapped|bodies\s+recovered)\b", blob, re.I):
     return "TRAGEDY_SOLEMN", "heartbeat"
-  if re.search(r"\b(flights?\s+cancel|cancelled|airport|fog\s+grounds|indigo|air\s+india|dgca|runway|metro\s+halt|train\s+cancel|freight\s+suspended|stranded)\b", blob, re.I):
+  if re.search(r"\b(flights?\s+cancel|cancelled|airport|fog\s+grounds|indigo\s+(?:airlines?|flights?|pilots?|engines?|jets?|planes?|crews?|delays?|cancel\w*|disrupt\w*|crisis|chaos|ground\w*|dgca|aviation|airport|passengers?)|air\s+india|dgca|runway|metro\s+halt|train\s+cancel|freight\s+suspended|stranded)\b", blob, re.I):
     return "TRAVEL_DISRUPT", "screech"
   if re.search(r"\b(tanker|tankers|oil\s+ship|vessel|strait\s+of\s+hormuz|missing\s+at\s+sea|maritime|naval|cargo\s+ship)\b", blob, re.I):
     return "MARITIME_CRISIS", "heartbeat"
@@ -3069,11 +3069,11 @@ def build_preset_3d_assets(
       "INDIE_CINEMA": ("STEP5_HOSTEL_DJ_DROP", "SCREEN_SCURVE_RIBBON_GLIDE", "SCREEN_LENS_ZOOM_SWOOP"),
       "GAMING_MUSIC": ("STEP5_HOSTEL_DJ_DROP", "STEP10_EPIC_JOURNEY", "SCREEN_BEAM_RADAR_SWEEP"),
       "FANTASY_CHAOS": ("STEP10_EPIC_JOURNEY", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_EDGE_COLLISION"),
-      "BEAUTY_GLOW": ("STEP4_PINK_GLAM_WALK", "STEP2_DROP_AND_REVEAL", "SCREEN_SCURVE_RIBBON_GLIDE"),
-      "FASHION_STYLE": ("STEP4_PINK_GLAM_WALK", "STEP10_EPIC_JOURNEY", "RAINBOW_ARCH_SWEEP"),
+      "BEAUTY_GLOW": ("STEP4_PINK_GLAM_WALK", "LIPSTICK_SPARKLE_GLIDE", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "FASHION_STYLE": ("STEP4_PINK_GLAM_WALK", "RAINBOW_ARCH_SWEEP", "SCREEN_SCURVE_RIBBON_GLIDE"),
       "SELFIE_CAMERA": ("STEP4_PINK_GLAM_WALK", "SCREEN_LENS_ZOOM_SWOOP", "SCREEN_BEAM_RADAR_SWEEP"),
-      "FOOD_CULINARY": ("STEP2_DROP_AND_REVEAL", "STEP10_EPIC_JOURNEY", "SCREEN_VERTICAL_LIFTOFF"),
-      "HERBAL_REMEDY": ("STEP4_PINK_GLAM_WALK", "STEP2_DROP_AND_REVEAL", "SCREEN_SCURVE_RIBBON_GLIDE"),
+      "FOOD_CULINARY": ("RISING_BUBBLES_POP", "SCREEN_VERTICAL_LIFTOFF", "SCREEN_CASCADE_BOUNCE"),
+      "HERBAL_REMEDY": ("RISING_BUBBLES_POP", "STEP4_PINK_GLAM_WALK", "SCREEN_SCURVE_RIBBON_GLIDE"),
       "ASTROLOGY_RASHI": ("STEP10_EPIC_JOURNEY", "SCREEN_VORTEX_MAGNET_PULL", "SCREEN_BEAM_RADAR_SWEEP"),
       "CHEEKY_SNUB": ("STEP6_HURDLE_SPRINT", "STEP4_PINK_GLAM_WALK", "SCREEN_EMOTICON_ESCORT_CHASE"),
       "URGENT_ALERT": ("STEP2_DROP_AND_REVEAL", "MEGAPHONE_WAVE_BLAST", "SCREEN_HEAVY_TOP_SLAM", "LIGHTNING_ZIGZAG_FLASH"),
@@ -3392,14 +3392,16 @@ def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, 
     forb_bxs, face_bxs = avoid_ctx
     sp_rect = (x, y, x + ow, y + oh)
     sp_area = float(max(1, ow * oh))
+    duck = 1.0
     if forb_bxs:
       max_txt_ov = max((_overlap_area(sp_rect, fb) / sp_area for fb in forb_bxs), default=0.0)
-      if max_txt_ov > 0.10:
-        alpha_scale *= max(0.24, 1.0 - 0.85 * min(1.0, max_txt_ov * 1.45))
+      if max_txt_ov > 0.28:
+        duck = min(duck, max(0.68, 1.0 - 0.35 * min(1.0, max_txt_ov)))
     if face_bxs:
       max_fc_ov = max((_overlap_area(sp_rect, fc) / sp_area for fc in face_bxs), default=0.0)
-      if max_fc_ov > 0.12:
-        alpha_scale *= max(0.36, 1.0 - 0.72 * min(1.0, max_fc_ov * 1.35))
+      if max_fc_ov > 0.22:
+        duck = min(duck, max(0.58, 1.0 - 0.45 * min(1.0, max_fc_ov)))
+    alpha_scale *= duck
   if alpha_scale <= 0.02:
     return
   sx1, sy1 = max(0, -x), max(0, -y)
@@ -6298,7 +6300,7 @@ def classify_screen_fx(
     return "SUMMIT_FLAG_RIBBON"
   if re.search(r"\b(tanker|strait\s+of\s+hormuz|naval|maritime|cargo\s+ship|sea\s+lane)\b", blob):
     return "MARITIME_WAVE_ROLL"
-  if re.search(r"\b(indigo|air\s+india|flight|airport|aviation|runway|airline)\b", blob):
+  if re.search(r"\b(indigo\s+(?:airlines?|flights?|pilots?|engines?|jets?|planes?|crews?|delays?|cancel\w*|disrupt\w*|crisis|chaos|ground\w*|dgca|aviation|airport|passengers?)|air\s+india|flight|airport|aviation|runway|airline)\b", blob):
     return "AVIATION_RUNWAY_SWEEP"
   if re.search(r"\b(train|railway|vande\s+bharat|metro\s+line|sealdah|howrah\s+station)\b", blob):
     return "RAIL_TRACK_RUSH"

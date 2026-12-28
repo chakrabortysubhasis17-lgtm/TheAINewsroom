@@ -265,7 +265,7 @@ def _build_red_headlines_banner(canvas_w: int, canvas_h: int, edition_slot: str 
   d = ImageDraw.Draw(ov)
   slot_u = (edition_slot or "MORNING").upper()
   if slot_u == "PINK_BULLETIN":
-    banner_txt, sub_txt = "TODAY'S PICKS", "PINK BULLETIN"
+    banner_txt, sub_txt = "GETTING READY", "PINK BULLETIN"
     glow_rgba, pill_rgba, hi_rgba, rule_rgb = (212, 48, 118, 85), (196, 42, 108, 214), (255, 224, 236, 150), (244, 134, 178)
   elif slot_u == "OWLS_BOX":
     banner_txt, sub_txt = "TONIGHT'S LINEUP", "OWL'S BOX"
@@ -845,7 +845,8 @@ def render_stacked_intro_clip(
       next_f = (cards_meta[top_active_idx + 1]["drop_sec"] * fps) if (top_active_idx + 1 < total_slabs) else float(bumper_start_frame)
       card_span_f = max(12.0, next_f - start_f)
       rel_f = f - start_f
-      prog = 1.0 if (top_active_idx == 0 and f == 0) else min(1.0, rel_f / drop_anim_frames)
+      eff_drop_f = 0 if top_active_idx == 0 else drop_anim_frames
+      prog = 1.0 if top_active_idx == 0 else min(1.0, rel_f / drop_anim_frames)
 
       if prog < 0.999:
         ease = 1.0 - (1.0 - prog) ** 4
@@ -860,11 +861,11 @@ def render_stacked_intro_clip(
         _safe_alpha_paste(frame, card_img, tx - card_img.width // 2, ty - card_img.height // 2)
         frame = Image.alpha_composite(frame, meta["scrim"])
       else:
-        hold_p = min(1.0, max(0.0, (rel_f - drop_anim_frames) / max(1.0, card_span_f - drop_anim_frames)))
+        hold_p = min(1.0, max(0.0, (rel_f - eff_drop_f) / max(1.0, card_span_f - eff_drop_f)))
         # Dynamic 2-stage push-in + subtle horizontal pan + 3-frame breaking-shock micro-shake
         hz = 1.0 + (0.022 * hold_p if hold_p < 0.45 else 0.010 + 0.042 * (hold_p - 0.45))
         pan_dir = 1 if (top_active_idx % 2 == 0) else -1
-        shake_x = int((6 if (rel_f % 2 == 0) else -6) * (1.0 - (rel_f - drop_anim_frames) / 4.0)) if (meta["is_shock"] and 0 <= (rel_f - drop_anim_frames) < 4) else 0
+        shake_x = int((6 if (rel_f % 2 == 0) else -6) * (1.0 - (rel_f - eff_drop_f) / 4.0)) if (meta["is_shock"] and 0 <= (rel_f - eff_drop_f) < 4) else 0
         if cv2 is not None and settled_photo_np:
           src_np = settled_photo_np[top_active_idx]
           cw_c = max(2, int(round(canvas_w / hz)))
@@ -899,8 +900,8 @@ def render_stacked_intro_clip(
         # 1. Steady scrim strips + diagonal glass light-sweep right after card lands
         for s_im, sx_p, sy_p in meta["scrim_strips"]:
           frame.alpha_composite(s_im, (sx_p, sy_p))
-        if 0 <= (rel_f - drop_anim_frames) < 11:
-          gl_p = (rel_f - drop_anim_frames) / 10.0
+        if 0 <= (rel_f - eff_drop_f) < 11:
+          gl_p = (rel_f - eff_drop_f) / 10.0
           gx = int(-320 + (canvas_w + 460) * gl_p)
           _safe_alpha_paste(frame, glare_img, gx, -120)
 
@@ -917,8 +918,8 @@ def render_stacked_intro_clip(
           composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic), voice_energy=amp_cur)
 
         # 3. Randomized 2050 kinetic entrance on headline + lowered 01/XX badge ONLY (ZERO scrim flash!)
-        post_drop_f = int(rel_f) - drop_anim_frames
-        if 0 <= post_drop_f < 9:
+        post_drop_f = int(rel_f) - eff_drop_f
+        if top_active_idx > 0 and 0 <= post_drop_f < 9:
           k_stamp = render_2050_kinetic_fg_frame(meta["stamp"], (post_drop_f + 1) / 9.0, style=meta.get("stamp_anim", "MASK_WIPE_UP"))
           frame = Image.alpha_composite(frame, k_stamp)
         elif meta.get("stamp_crop"):

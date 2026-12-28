@@ -52,7 +52,174 @@ except Exception:
 PACKAGE_JSON = "broadcast_package.json"
 BUILD_DIR = "build"
 SEGMENTS_DIR = os.path.join(BUILD_DIR, "audio_beats")
+SHOW_PLAN_JSON = os.path.join(BUILD_DIR, "master_show_plan.json")
 PLUGINS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "plugins")
+
+
+def load_master_show_plan(expected_edition_id: str = "") -> dict:
+  """Loads build/master_show_plan.json from Step 2 (verifying edition_id so stale plans are ignored)."""
+  if not os.path.isfile(SHOW_PLAN_JSON):
+    print(f"[Step 3 | Show Plan] {SHOW_PLAN_JSON} not found; proceeding without plan budgets.", flush=True)
+    return {}
+  try:
+    with open(SHOW_PLAN_JSON, "r", encoding="utf-8") as pf:
+      plan = json.load(pf)
+    if not isinstance(plan, dict) or not plan.get("meta"):
+      return {}
+    plan_eid = str((plan.get("meta") or {}).get("edition_id") or "").strip()
+    if expected_edition_id and plan_eid and plan_eid != expected_edition_id:
+      print(
+          f"[Step 3 | Show Plan] Skipping stale plan ({plan_eid} != current {expected_edition_id}).",
+          flush=True,
+      )
+      return {}
+    meta = plan.get("meta") or {}
+    print(
+        f"[Step 3 | Show Plan] Loaded {SHOW_PLAN_JSON} -> "
+        f"{meta.get('planned_total_minutes', '?')} min ({meta.get('planned_total_seconds', '?')}s | "
+        f"{meta.get('target_total_words', '?')}w @ {meta.get('target_wpm', 150)} WPM)",
+        flush=True,
+    )
+    return plan
+  except Exception as exc:
+    print(f"[Step 3 | Show Plan] Could not read {SHOW_PLAN_JSON} ({exc}); proceeding without plan.", flush=True)
+    return {}
+
+
+def resolve_beat_pacing_from_plan(beat: dict, show_plan: dict, seg_actual_beat_counts: dict[int, int]) -> dict:
+  """Maps a Step 3 beat_id to its exact Master Show Plan word/second budget and pacing delta hint."""
+  if not show_plan:
+    return {}
+  bid = str(beat.get("beat_id") or "")
+  wpm = float((show_plan.get("meta") or {}).get("target_wpm") or 150.0)
+  wps = wpm / 60.0
+  turns = beat.get("dialogue_turns") or []
+  actual_w = (
+      sum(len(str(t.get("line") or "").split()) for t in turns)
+      if turns
+      else len(str(beat.get("narration") or "").split())
+  )
+  n_turns = max(1, len(turns))
+
+  def _pack(role: str, tw: int, tsec: float, beat_wpm: float, extra: dict) -> dict:
+    # Account for Step 3's intentional SFX/turn pockets & compare against this beat's own Master-Planned WPM
+    b_wps = max(1.5, float(beat_wpm) / 60.0)
+    if bid == "beat_00_intro":
+      overhead = 0.45 + 0.44 * max(0, n_turns - 1) + 1.80
+    else:
+      overhead = 0.14 * max(0, n_turns - 1)
+    speech_target_s = max(5.0, float(tsec) - overhead)
+    expected_speech_s = actual_w / b_wps
+    # Base tempo bias from planner's chosen WPM relative to neutral 138 WPM Edge-TTS cadence + script-density delta
+    wpm_bias_pct = int(round(((float(beat_wpm) / 138.0) - 1.0) * 65.0))
+    density_pct = int(round(((expected_speech_s / speech_target_s) - 1.0) * 100.0)) if actual_w > 0 else 0
+    hint_pct = max(-8, min(8, wpm_bias_pct + max(-4, min(4, density_pct))))
+    pacing_note = (
+        f"target {int(round(beat_wpm))} WPM ({actual_w}w vs {tw}w plan -> guide tempo around {hint_pct:+d}% within scene emotion)"
+    )
+    out = {
+        "role": role,
+        "planned_wpm": int(round(beat_wpm)),
+        "planned_target_words": int(tw),
+        "planned_target_seconds": round(float(tsec), 1),
+        "actual_words": int(actual_w),
+        "pacing_delta_hint_pct": hint_pct,
+        "pacing_note": pacing_note,
+    }
+    out.update(extra)
+    return out
+
+  if bid == "beat_00_intro":
+    ip = show_plan.get("intro") or {}
+    if ip:
+      i_wpm = float(ip.get("planned_wpm") or wpm)
+      tw = int(ip.get("target_words") or 125)
+      tsec = float(ip.get("target_seconds") or round(tw / (i_wpm / 60.0), 1))
+      return _pack("INTRO_MINI_REEL", tw, tsec, i_wpm, {"expected_turns": ip.get("expected_turns", n_turns)})
+    return {}
+
+  if bid == "beat_99_outro":
+    op = show_plan.get("outro") or {}
+    if op:
+      o_wpm = float(op.get("planned_wpm") or wpm)
+      tw = int(op.get("target_words") or 44)
+      tsec = float(op.get("target_seconds") or round(tw / (o_wpm / 60.0), 1))
+      return _pack("OUTRO", tw, tsec, o_wpm, {"target_turns": op.get("target_turns", n_turns)})
+    return {}
+
+  rk = int(beat.get("story_rank", 0))
+  m_sl = re.search(r"_(\d+)$", bid)
+  slide_idx = int(m_sl.group(1)) if m_sl else 1
+  actual_seg_slides = max(1, int(seg_actual_beat_counts.get(rk, 1)))
+  is_last_in_seg = (slide_idx >= actual_seg_slides)
+
+  # 1. Check main planned segments
+  segs_map = show_plan.get("segments") or {}
+  seg_p = segs_map.get(str(rk)) or segs_map.get(rk)
+  if isinstance(seg_p, dict):
+    s_budgets = seg_p.get("slide_budgets") or []
+    s_wpm = float(seg_p.get("planned_wpm") or wpm)
+    seg_tw = int(seg_p.get("target_words") or 165)
+    seg_tsec = float(seg_p.get("target_seconds") or round(seg_tw / (s_wpm / 60.0), 1))
+    if 1 <= slide_idx <= len(s_budgets):
+      sb = s_budgets[slide_idx - 1]
+      b_wpm = float(sb.get("planned_wpm") or s_wpm)
+      tw = int(sb.get("target_words") or round(seg_tw / actual_seg_slides))
+      tsec = float(sb.get("target_seconds") or round(tw / (b_wpm / 60.0), 1))
+    else:
+      b_wpm = s_wpm
+      tw = int(round(seg_tw / actual_seg_slides))
+      tsec = round(seg_tsec / actual_seg_slides, 1)
+    return _pack(
+        f"SEGMENT_{rk}_SLIDE_{slide_idx}",
+        tw,
+        tsec,
+        b_wpm,
+        {
+            "importance_tier": str(seg_p.get("importance_tier") or ""),
+            "purpose_and_format": str(seg_p.get("purpose_and_format") or ""),
+            "visual_density": str(seg_p.get("visual_density") or ""),
+            "delivery_pacing_note": str(seg_p.get("delivery_pacing_note") or ""),
+            "segment_target_seconds": round(seg_tsec, 1),
+            "transition_style": str(seg_p.get("transition_style") or ""),
+            "is_segment_closing_slide": is_last_in_seg,
+            "editorial_rationale": str(seg_p.get("editorial_rationale") or ""),
+        },
+    )
+
+  # 2. Check Morning / Evening planned utility segments
+  util_segs = (show_plan.get("utilities") or {}).get("segments") or []
+  u_seg = next((u for u in util_segs if int(u.get("story_rank", -1)) == rk), None)
+  if isinstance(u_seg, dict):
+    b_budgets = u_seg.get("beat_budgets") or []
+    u_wpm = float(u_seg.get("planned_wpm") or (show_plan.get("utilities") or {}).get("planned_wpm") or wpm)
+    u_tw = int(u_seg.get("target_words") or 260)
+    u_tsec = float(u_seg.get("target_seconds") or round(u_tw / (u_wpm / 60.0), 1))
+    if 1 <= slide_idx <= len(b_budgets):
+      ub = b_budgets[slide_idx - 1]
+      b_wpm = float(ub.get("planned_wpm") or u_wpm)
+      tw = int(ub.get("target_words") or round(u_tw / actual_seg_slides))
+      tsec = float(ub.get("target_seconds") or round(tw / (b_wpm / 60.0), 1))
+      u_lbl = str(ub.get("label") or "")
+    else:
+      b_wpm = u_wpm
+      tw = int(round(u_tw / actual_seg_slides))
+      tsec = round(u_tsec / actual_seg_slides, 1)
+      u_lbl = ""
+    return _pack(
+        f"UTILITY_{rk}_BEAT_{slide_idx}",
+        tw,
+        tsec,
+        b_wpm,
+        {
+            "utility_label": u_lbl,
+            "segment_target_seconds": round(u_tsec, 1),
+            "transition_style": "BATON_CUT",
+            "is_segment_closing_slide": is_last_in_seg,
+        },
+    )
+
+  return {}
 
 PRIMARY_VOICE = "en-IN-NeerjaExpressiveNeural"
 VOICE_CANDIDATES = [
@@ -134,29 +301,130 @@ VOICE_SAFE_BOUNDARIES: dict[str, tuple[int, int, int, int]] = {
     "GLOBAL_GUEST": (-11, +11, -6, +6),
 }
 
-# 5 situational acting examples (STRICTLY NO hardcoded pitch/rate numbers — teaches Gemini how each mood breathes across all 4 layers)
+# 36 Human Mood Variants (5 original + 31 additive) — ALL operate strictly inside each speaker's existing VOICE_SAFE_BOUNDARIES.
+EMOTION_MOOD_PALETTE: dict[str, str] = {
+    # --- 1. URGENCY & DANGER ---
+    "TENSE_URGENT": "alert, focused breaking momentum; tight phrasing within upper-safe pace",
+    "BREAKING_ALARM": "crisp breathless first-flash shock; fast clean onset without shouting",
+    "COLD_SUSPENSE": "hushed coiled stillness; low restrained tension pulling the listener in",
+    "EERIE_DREAD": "shadowed low unease; unhurried creepy quiet for horror or dark crime",
+    "STERN_WARNING": "firm civic/safety caution; clean consonant attack and steady pace",
+    "CRISIS_CONTROL": "composed grounded command amid fast chaos; steady mid-low authority",
+    # --- 2. ANALYTICAL & SKEPTICAL ---
+    "FORENSIC_CALM": "cool measured data-analyst clarity; crisp precision on ratios and dates",
+    "DRY_SKEPTICAL": "understated raised-eyebrow doubt; slow wry setup against hollow claims",
+    "BITING_IRONY": "deadpan contrast; let opposing facts sit side-by-side cleanly",
+    "SHARP_OUTRAGE": "low biting indignation; restrained anger accelerating into culprit words",
+    "CURIOUS_PROBING": "lean-in detective intrigue; gentle rising curiosity unpacking a clue",
+    "EXHAUSTED_DISBELIEF": "weary sighing incredulity at recurring blunders; slight slow drag",
+    # --- 3. GRIEF, EMPATHY & VULNERABILITY ---
+    "EMPATHETIC_SOFT": "gentle supportive warmth for worried families; unhurried close tone",
+    "SOMBER_GRIEF": "heavy dignified stillness for deaths and tragedies; low pace, zero bounce",
+    "QUIET_HEARTBREAK": "fragile softly falling delivery for personal pain or loss",
+    "TENDER_REASSURANCE": "safe grounding calm easing fear or stress; warm smooth cadence",
+    "BITTERSWEET_NOSTALGIA": "misty fond ache remembering older days, places, or eras",
+    "VULNERABLE_CANDOR": "close unpolished honesty; quiet unadorned voice for real struggles",
+    # --- 4. PRIDE, MOMENTUM & WONDER ---
+    "PROUD_TRIUMPHANT": "bright celebratory lift for major milestones and victories",
+    "ELECTRIFIED_HYPE": "snappy energetic escalation for thrillers, launches, or final overs",
+    "QUIET_ADMIRATION": "warm glowing respect for understated grit, sacrifice, or craft",
+    "FIERCE_DETERMINATION": "forward-driving resolve; crisp punchy landings for comebacks",
+    "AWE_WONDER": "airy wide-eyed amazement for space, science, nature, or beauty",
+    "HOPEFUL_LIFT": "sunlit gently rising optimism looking forward after tough news",
+    # --- 5. PLAYFUL, WRY & SOCIAL BANTER ---
+    "PLAYFUL_TEASING": "smiling friend-to-friend jab; light quick handoffs and bright tilt",
+    "CHEEKY_SMIRK": "amused knowing half-smile for snubs, gossipy twists, or cheeky satire",
+    "WARM_AFFECTION": "fond crinkled-eye closeness between sisters or childhood friends",
+    "MISCHIEVOUS_SPARK": "leaning-in secret excitement for hacks, midnight snacks, or spoilers",
+    "AMUSED_EXASPERATION": "light eye-roll humor at traffic, fees, queues, or everyday quirks",
+    "SENSORY_DELIGHT": "rich savoring warmth for food aromas, monsoon rain, or textures",
+    # --- 6. INTIMATE, UNWIND & LATE-NIGHT CALM ---
+    "COZY_INTIMATE": "close-mic relaxed comfort; natural conversational ease",
+    "VELVET_SOOTHING": "smooth slow calming wrap for skincare, remedies, or self-care",
+    "DREAMY_MISTY": "floating unhurried wonder for twilight, rain windows, or rashifal",
+    "TIRED_CONTENT": "softly worn-out yet happy exhale at the end of a busy day",
+    "SLEEPY_LULL": "whisper-soft gradual deceleration easing peacefully toward sleep",
+    "INTIMATE_WHISPERED": "close hushed secret-sharing energy; delicate low presence",
+}
+
+# 20 Single-Word PCM Sculpting Accents (3 original + 17 additive):
+# (start_db, end_db, shape ['flat'|'swell'|'fall'|'arc'], ramp_ms, pre_dip_ms, pre_dip_mult, tone ['neutral'|'warmth'|'presence'|'air'])
+WORD_ACCENT_SPECS: dict[str, tuple[float, float, str, float, float, float, str]] = {
+    # Impact family
+    "NUDGE": (1.3, 1.3, "flat", 26.0, 0.0, 1.0, "neutral"),          # gentle tap ("small punch")
+    "PUNCH": (2.6, 2.6, "flat", 22.0, 14.0, 0.72, "neutral"),        # crisp standard hit
+    "STRIKE": (3.6, 3.6, "flat", 12.0, 22.0, 0.58, "presence"),      # major shock slam ("big punch")
+    "STING": (2.1, 2.1, "flat", 10.0, 10.0, 0.80, "presence"),       # sharp dry ironic snap
+    # Intimacy & drop family
+    "SOFTEN": (-1.6, -1.6, "flat", 36.0, 0.0, 1.0, "warmth"),        # light tender dip ("soft hush")
+    "HUSH": (-3.2, -3.2, "flat", 34.0, 0.0, 1.0, "warmth"),          # classic intimate drop
+    "WHISPER_DROP": (-4.8, -4.8, "flat", 38.0, 0.0, 1.0, "air"),     # deep close-mic hushed drop
+    "FADE_OUT": (-0.2, -4.0, "fall", 28.0, 0.0, 1.0, "warmth"),      # tapering melancholy trail
+    # Weight & sustain family
+    "POISE": (1.0, 1.0, "flat", 34.0, 0.0, 1.0, "neutral"),          # calm measured lift
+    "LINGER": (1.6, 1.6, "flat", 40.0, 0.0, 1.0, "warmth"),          # warm thoughtful weight
+    "ANCHOR": (2.4, 2.4, "flat", 42.0, 16.0, 0.78, "warmth"),        # deep grave authority
+    "BREATHE": (-0.8, 1.4, "arc", 38.0, 0.0, 1.0, "warmth"),         # gentle swell-and-release
+    # Edge & vocal color family
+    "BITE": (2.7, 2.7, "flat", 8.0, 16.0, 0.68, "presence"),         # sharp indignant attack
+    "SCORN": (-1.5, 1.3, "swell", 24.0, 0.0, 1.0, "presence"),       # flat low turning sharp
+    "SPARK": (1.9, 1.9, "flat", 16.0, 8.0, 0.86, "air"),             # bright playful lift
+    "SMILE": (1.3, 1.3, "flat", 30.0, 0.0, 1.0, "air"),              # warm smiling shimmer
+    # Arc & suspense family
+    "TEASE": (-1.2, 1.8, "swell", 24.0, 0.0, 1.0, "air"),            # cheeky dip-then-lift
+    "HOLD_BACK": (-2.4, -2.4, "flat", 22.0, 20.0, 0.72, "neutral"),  # coiled breath before twist
+    "SWELL": (-1.0, 2.8, "swell", 20.0, 0.0, 1.0, "presence"),       # rising escalation
+    "LAND": (2.1, -0.9, "fall", 20.0, 12.0, 0.78, "warmth"),         # firm decisive close
+}
+
+MOOD_MENU_TEXT = "\n".join(f"  - `{k}`: {v}" for k, v in EMOTION_MOOD_PALETTE.items())
+ACCENT_MENU_TEXT = (
+    "Impact: `NUDGE` (gentle tap), `PUNCH` (crisp hit), `STRIKE` (big shock slam), `STING` (dry snap) | "
+    "Drop: `SOFTEN` (light dip), `HUSH` (intimate drop), `WHISPER_DROP` (deep hushed secret), `FADE_OUT` (trailing taper) | "
+    "Weight: `POISE` (steady clarity), `LINGER` (warm weight), `ANCHOR` (grave authority), `BREATHE` (poetic swell-release) | "
+    "Color: `BITE` (indignant edge), `SCORN` (mocking turn), `SPARK` (bright lift), `SMILE` (warm shimmer) | "
+    "Arc: `TEASE` (dip-then-lift), `HOLD_BACK` (coiled breath), `SWELL` (building hype), `LAND` (firm decisive finish)"
+)
+
+# 18 situational acting examples (5 original preserved + 13 additive — zero fixed rate/pitch numbers)
 SITUATIONAL_ACTING_EXAMPLES = """
-### 5 SITUATIONAL ACTING EXAMPLES (NO FIXED NUMBERS — LET THE SCENE DRIVE YOUR CHOICES INSIDE EACH VOICE'S BOUNDARY):
-1. **HORROR / EERIE SUSPENSE** (*"The corridor went quiet... then the iron door clicked shut behind them."*):
-   - Paragraph arc: Pull back into a hushed, uneasy stillness so the listener leans in.
-   - Sentence & phrase flow: Open slow and shadowed on the first phrase, hold a tense breath across the ellipsis, then tighten slightly on the sudden reveal phrase.
-   - Word sculpting: Soften `"quiet"` (`HUSH`) and give `"clicked"` a crisp sudden edge (`PUNCH`).
-2. **LOVE / INTIMATE WARMTH** (*"Remember how Ma used to warm a drop of coconut oil on chilly mornings? You still deserve that same gentleness."*):
-   - Paragraph arc: Unhurried, close, zero performative broadcast energy—like sitting right beside someone you care about.
-   - Sentence & phrase flow: Soft melodic warmth through the memory, a gentle reflective pause before the reassurance, letting the closing thought settle unhurriedly.
-   - Word sculpting: Let `"gentleness"` bloom warmly (`LINGER`) and keep `"warm"` tender (`HUSH`).
-3. **GRIEF / TRAGEDY & GRAVE EMPATHY** (*"Thirty-six families are still waiting outside the gate in the winter fog, hoping for news that never came."*):
-   - Paragraph arc: Deep, grounded respect—never rushed, never theatrical, zero upbeat bounce.
-   - Sentence & phrase flow: Measured, weighty phrasing on the human toll, a respectful breath before the closing phrase, letting the final clause land softly downward.
-   - Word sculpting: Anchor `"Thirty-six"` with quiet gravity (`LINGER`), soften `"never came"` (`HUSH`).
-4. **BREAKING URGENCY / SHOCKING TWIST** (*"Look at the fine print—families get zero bills, yet local shops face a fifteen percent jump tomorrow!"*):
-   - Paragraph arc: Alert, awake, sharp conversational momentum that escalates cleanly without shouting.
-   - Sentence & phrase flow: Crisp setup on the first phrase, seamless continuous pivot across the em-dash (`pause_after_ms: 0`), then grounded contrast on the catch.
-   - Word sculpting: Give `"zero"` and `"fifteen percent"` clean vocal punch (`PUNCH`).
-5. **PLAYFUL TEASING / WARM BANTER** (*"Excuse me, eight point five out of ten? You only loved it because of that cliffhanger ending!"*):
-   - Paragraph arc: Light, smiling, effortless friend-to-friend ping-pong with snappy handoffs.
-   - Sentence & phrase flow: Quick amused disbelief on the opening jab, bright conversational rhythm rolling smoothly into the punchline without choppy stops.
-   - Word sculpting: Brighten `"Excuse me"` and `"cliffhanger"` (`PUNCH`).
+### 18 SITUATIONAL ACTING EXAMPLES (LET THE SCENE DRIVE YOUR MOOD, RATE, PITCH & ACCENTS INSIDE EACH VOICE'S SAFE BOUNDARY):
+1. **HORROR / EERIE SUSPENSE** (`COLD_SUSPENSE` -> `EERIE_DREAD`) (*"The corridor went quiet... then the iron door clicked shut behind them."*):
+   - Arc: Hushed uneasy stillness; slow shadowed opener, tense breath over ellipsis, sudden tight snap. Accents: `"quiet"` (`HOLD_BACK`), `"clicked"` (`STRIKE`).
+2. **LOVE / INTIMATE WARMTH** (`WARM_AFFECTION` -> `TENDER_REASSURANCE`) (*"Remember how Ma used to warm coconut oil on chilly mornings? You still deserve that gentleness."*):
+   - Arc: Close unhurried softness, reflective pause before reassurance. Accents: `"warm"` (`SOFTEN`), `"gentleness"` (`BREATHE`).
+3. **GRIEF / TRAGEDY** (`SOMBER_GRIEF`) (*"Thirty-six families are still waiting outside the gate in the fog, hoping for news that never came."*):
+   - Arc: Heavy dignified respect, zero upbeat bounce, downward landing. Accents: `"Thirty-six"` (`ANCHOR`), `"never"` (`FADE_OUT`).
+4. **BREAKING URGENCY / TWIST** (`BREAKING_ALARM` -> `BITING_IRONY`) (*"Look at the fine print—families get zero bills, yet local shops face a fifteen percent jump tomorrow!"*):
+   - Arc: Crisp awake onset, seamless pivot across em-dash, sharp contrast on the catch. Accents: `"zero"` (`PUNCH`), `"fifteen"` (`STRIKE`).
+5. **PLAYFUL TEASING / BANTER** (`PLAYFUL_TEASING` -> `CHEEKY_SMIRK`) (*"Excuse me, eight point five out of ten? You only loved it because of that cliffhanger ending!"*):
+   - Arc: Smiling ping-pong, fast handoff, amused disbelief. Accents: `"Excuse"` (`TEASE`), `"cliffhanger"` (`SPARK`).
+6. **CORRUPTION / LOOT OUTRAGE** (`SHARP_OUTRAGE`) (*"Seven hundred crore poured into concrete—and not a single regular flight took off."*):
+   - Arc: Low restrained bite tightening sharply onto the waste. Accents: `"concrete"` (`SCORN`), `"single"` (`BITE`).
+7. **DATA / MARKET NUMBERS** (`FORENSIC_CALM`) (*"Nifty settled at 25,391, while Bank Nifty surged over four hundred points."*):
+   - Arc: Cool analyst precision; gentle clarity dip right across the figures. Accents: `"25,391"` (`POISE`), `"surged"` (`NUDGE`).
+8. **LEGAL VERDICT / COURT WEIGHT** (`CRISIS_CONTROL` -> `STERN_WARNING`) (*"The High Court has given the agency until January eighth—no extensions."*):
+   - Arc: Firm, measured courtroom cadence with decisive final settle. Accents: `"eighth"` (`ANCHOR`), `"extensions"` (`LAND`).
+9. **SPORTS COMEBACK / DRAMA** (`ELECTRIFIED_HYPE` -> `PROUD_TRIUMPHANT`) (*"Two runs left, one ball to go... and he sends it soaring straight into the stands!"*):
+   - Arc: Tightening pulse, brief coiled breath across ellipsis, euphoric release. Accents: `"one"` (`HOLD_BACK`), `"soaring"` (`SWELL`).
+10. **POLITICAL DEADPAN SATIRE** (`DRY_SKEPTICAL` -> `BITING_IRONY`) (*"Officials promise the road will be spotless by monsoon... the exact same promise from last July."*):
+    - Arc: Straight-faced delivery; let the second clause drop dry and flat. Accents: `"spotless"` (`STING`), `"same"` (`SCORN`).
+11. **SCAM / CYBER WARNING** (`STERN_WARNING` -> `TENDER_REASSURANCE`) (*"Never share that OTP over a call—real bank staff will never rush you."*):
+    - Arc: Crisp urgent caution resolving into calm practical reassurance. Accents: `"Never"` (`BITE`), `"calm"`/`"bank"` (`POISE`).
+12. **KITCHEN / FOOD CRAVING** (`SENSORY_DELIGHT`) (*"Crush warm kasuri methi straight into hot mustard oil... and wait for that smoky dhaba aroma to hit."*):
+    - Arc: Smiling sensory savoring; unhurried rhythm letting textures bloom. Accents: `"smoky"` (`LINGER`), `"aroma"` (`SMILE`).
+13. **TRAVEL / ESCAPE** (`HOPEFUL_LIFT` -> `AWE_WONDER`) (*"One crisp hour along the Hooghly—old French balconies, quiet ghats, and warm bakery bread."*):
+    - Arc: Airy sunlit lift with relaxed breathing room between images. Accents: `"French"` (`SPARK`), `"quiet"` (`BREATHE`).
+14. **SKINCARE / SELF-CARE** (`VELVET_SOOTHING`) (*"Pat three drops onto damp skin before bed—zero scrubbing, just gentle moisture."*):
+    - Arc: Smooth calming closeness with gentle cadence. Accents: `"damp"` (`SOFTEN`), `"gentle"` (`BREATHE`).
+15. **CINEMA / ANIME DEBATE** (`CURIOUS_PROBING` -> `MISCHIEVOUS_SPARK`) (*"Wait till episode four drops that flashback... you won't look at the villain the same way."*):
+    - Arc: Leaning-in conspiratorial excitement, playful tease before the claim. Accents: `"flashback"` (`SWELL`), `"same"` (`TEASE`).
+16. **NOSTALGIA / MEMORY** (`BITTERSWEET_NOSTALGIA`) (*"Old Sunday afternoons when the whole neighbourhood smelled like mutton curry and radio cricket."*):
+    - Arc: Soft wistful warmth with gentle pauses letting the picture linger. Accents: `"Sunday"` (`LINGER`), `"radio"` (`SOFTEN`).
+17. **CONFESSION / AWKWARD TRUTH** (`VULNERABLE_CANDOR` -> `AMUSED_EXASPERATION`) (*"Honestly, I checked my EMI bill twice and hid the app till Monday."*):
+    - Arc: Quiet genuine candor tipping into relatable dry humor. Accents: `"twice"` (`NUDGE`), `"hid"` (`STING`).
+18. **BEDTIME WIND-DOWN** (`TIRED_CONTENT` -> `SLEEPY_LULL` -> `INTIMATE_WHISPERED`) (*"Put the phone face-down, drop your shoulders... tomorrow can wait till morning."*):
+    - Arc: Gradual deceleration, softer closeness, wide trailing calm. Accents: `"shoulders"` (`WHISPER_DROP`), `"morning"` (`FADE_OUT`).
 """
 
 PCM_SR = 24000
@@ -325,8 +593,8 @@ def _trim_pcm_breath_safe(
   if n_frames < 4:
     return pcm, 0.0
   rms = np.sqrt(np.mean(pcm[: n_frames * frame].reshape(n_frames, frame) ** 2, axis=1) + 1e-12)
-  start_thresh = 10 ** (-46.0 / 20.0)
-  end_thresh = 10 ** (-48.0 / 20.0)
+  start_thresh = 10 ** (-50.0 / 20.0)
+  end_thresh = 10 ** (-50.0 / 20.0)
   act_start = np.where(rms >= start_thresh)[0]
   act_end = np.where(rms >= end_thresh)[0]
   if len(act_start) == 0 or len(act_end) == 0:
@@ -410,14 +678,38 @@ def _apply_word_accents_pcm(
         for ev in estimate_word_events(seg_text, total_sec)
     ]
 
-  style_db = {"PUNCH": 2.6, "HUSH": -3.2, "LINGER": 1.5}
+  def _tone_blend(seg: "np.ndarray", tone_name: str, win_w: "np.ndarray") -> "np.ndarray":
+    if tone_name == "warmth" and len(seg) >= 9:
+      lp = np.convolve(seg, np.array([0.1, 0.2, 0.4, 0.2, 0.1], dtype=np.float32), mode="same")
+      colored = 0.62 * seg + 0.38 * lp
+    elif tone_name == "presence" and len(seg) >= 7:
+      hp = seg - np.convolve(seg, np.array([0.2, 0.6, 0.2], dtype=np.float32), mode="same")
+      colored = seg + 0.28 * hp
+    elif tone_name == "air" and len(seg) >= 7:
+      hp_s = seg - np.convolve(seg, np.array([0.25, 0.5, 0.25], dtype=np.float32), mode="same")
+      colored = 0.92 * seg + 0.22 * hp_s
+    else:
+      return seg
+    return seg + (colored - seg) * win_w
+
   used_idx: set[int] = set()
   for acc in word_accents[:3]:
     w_target = re.sub(r"[^\w]", "", str(acc.get("word") or "").lower())
-    st = str(acc.get("style") or "PUNCH").upper()
-    gdb = style_db.get(st, 0.0)
-    if not w_target or abs(gdb) < 0.1:
+    st = str(acc.get("style") or "PUNCH").strip().upper()
+    spec = WORD_ACCENT_SPECS.get(st)
+    if not w_target or not spec:
       continue
+    g0_db, g1_db, shape_k, ramp_ms, pre_dip_ms, pre_dip_mult, tone_k = spec
+    ov_db = float(acc.get("gain_override_db") or 0.0)
+    if abs(ov_db) >= 0.2:
+      ov_c = max(-5.0, min(3.8, ov_db))
+      if shape_k == "flat":
+        g0_db = g1_db = ov_c
+      else:
+        g1_db = ov_c
+    if max(abs(g0_db), abs(g1_db)) < 0.1 and tone_k == "neutral":
+      continue
+
     for wi, wb in enumerate(wb_list):
       if wi in used_idx:
         continue
@@ -427,15 +719,34 @@ def _apply_word_accents_pcm(
         s1 = min(len(out), int((float(wb["end"]) + 0.018) * PCM_SR))
         if s1 - s0 >= int(PCM_SR * 0.04):
           n_s = s1 - s0
-          gain_lin = 10.0 ** (gdb / 20.0)
-          ramp = min(n_s // 3, int(PCM_SR * 0.025))
-          env = np.full(n_s, gain_lin, dtype=np.float32)
+          t_norm = np.linspace(0.0, 1.0, n_s, dtype=np.float32)
+          if shape_k == "arc":
+            db_curve = g0_db + (g1_db - g0_db) * np.sin(np.pi * t_norm)
+          elif shape_k in ("swell", "fall"):
+            db_curve = g0_db + (g1_db - g0_db) * t_norm
+          else:
+            db_curve = np.full(n_s, g0_db, dtype=np.float32)
+          gain_curve = (10.0 ** (db_curve / 20.0)).astype(np.float32)
+
+          ramp = min(n_s // 3, max(2, int(PCM_SR * ramp_ms / 1000.0)))
+          edge_w = np.ones(n_s, dtype=np.float32)
           if ramp > 1:
-            up = 1.0 + (gain_lin - 1.0) * 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, ramp, dtype=np.float32)))
-            dn = 1.0 + (gain_lin - 1.0) * 0.5 * (1.0 + np.cos(np.linspace(0.0, np.pi, ramp, dtype=np.float32)))
-            env[:ramp] = up
-            env[-ramp:] = dn
-          out[s0:s1] *= env
+            edge_w[:ramp] = 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, ramp, dtype=np.float32)))
+            edge_w[-ramp:] = 0.5 * (1.0 + np.cos(np.linspace(0.0, np.pi, ramp, dtype=np.float32)))
+          env = 1.0 + (gain_curve - 1.0) * edge_w
+
+          seg_proc = _tone_blend(out[s0:s1], tone_k, edge_w) * env
+          # Soft peak safeguard prevents harsh clipping on STRIKE / BITE while keeping dynamics crisp
+          peak = float(np.max(np.abs(seg_proc))) if len(seg_proc) else 0.0
+          if peak > 0.94:
+            seg_proc = np.tanh(seg_proc * 1.08).astype(np.float32) * 0.96
+          out[s0:s1] = seg_proc
+
+          if pre_dip_ms > 1.0 and pre_dip_mult < 0.99:
+            dip_n = int(PCM_SR * pre_dip_ms / 1000.0)
+            if s0 >= dip_n + 4:
+              dip_env = 1.0 - (1.0 - float(pre_dip_mult)) * np.sin(np.linspace(0.0, np.pi, dip_n, dtype=np.float32))
+              out[s0 - dip_n : s0] *= dip_env.astype(np.float32)
           used_idx.add(wi)
           break
   return out
@@ -824,9 +1135,9 @@ async def _synthesize_context_buffered_segment_pcm(
 
   pcm, lead_shift = _trim_pcm_breath_safe(
       pcm,
-      lead_cushion_ms=(12.0 if is_continuation_start else 20.0),
-      tail_cushion_ms=(16.0 if is_continuation_end else 20.0),
-      fade_in_ms=(4.0 if is_continuation_start else 7.0),
+      lead_cushion_ms=(14.0 if is_continuation_start else 34.0),
+      tail_cushion_ms=(16.0 if is_continuation_end else 24.0),
+      fade_in_ms=(4.0 if is_continuation_start else 5.0),
       fade_out_ms=(8.0 if is_continuation_end else 14.0),
   )
   if w_bounds and lead_shift > 0.0:
@@ -944,18 +1255,39 @@ def master_voiceover_with_pedalboard(input_mp3: str, output_wav: str) -> bool:
 
 class WordAccent(BaseModel):
   word: str = Field(description="Exact single word from this segment/turn to sculpt subtly in PCM.")
-  style: str = Field(description="Strictly one of: PUNCH (crisp emphasis), HUSH (soft intimate dip), LINGER (warm weight).")
+  style: str = Field(
+      description=(
+          "Pick the exact intensity/color from the 20-accent palette: "
+          "NUDGE, PUNCH, STRIKE, STING, SOFTEN, HUSH, WHISPER_DROP, FADE_OUT, "
+          "POISE, LINGER, ANCHOR, BREATHE, BITE, SCORN, SPARK, SMILE, "
+          "TEASE, HOLD_BACK, SWELL, or LAND."
+      )
+  )
+  detail_note: str = Field(default="", description="Optional 2-5 word micro-note on why this word carries vocal weight.")
+  gain_override_db: float = Field(default=0.0, description="Optional fine PCM gain nudge (-4.0 to +3.5 dB; 0.0 uses style default).")
 
 
 class SpokenPhrase(BaseModel):
   text: str = Field(
       description="Clean spoken phrase or sentence (3+ words) copied verbatim from tts_spoken_line so joining phrases reproduces tts_spoken_line word-for-word."
   )
+  phrase_mood: str = Field(
+      default="",
+      description="Optional fine mood shift for THIS phrase from the 36-mood palette (e.g. COLD_SUSPENSE, DRY_SKEPTICAL, VELVET_SOOTHING).",
+  )
+  detail_note: str = Field(
+      default="",
+      description="Short 3-7 word micro-acting note for this exact phrase (e.g. 'drop chest voice softly', 'bright rising smile', 'crisp skeptical snap').",
+  )
+  inflection_note: str = Field(
+      default="STEADY",
+      description="Phrase contour hint: RISE, FALL, STEADY, or HUSH.",
+  )
   rate_pct: int = Field(description="Exact target speed % strictly within this speaker's provided voice boundary.")
   pitch_hz: int = Field(description="Exact target pitch Hz strictly within this speaker's provided voice boundary.")
   gain_db: float = Field(default=0.0, description="Expressive phrase loudness shift in dB from -3.2 to +2.8.")
   pause_after_ms: int = Field(
-      description="0 for seamless continuous intra-sentence join (crossfaded with zero gap), or 45-260ms for an intentional dramatic breath."
+      description="Dynamic silence after this phrase: 0 for seamless continuous crossfade join, or 45-420ms when a twist, big number, or emotional beat needs air."
   )
   word_accents: List[WordAccent] = Field(
       default_factory=list,
@@ -969,6 +1301,14 @@ class DirectedTurn(BaseModel):
       default="",
       description="2-4 word emotional situation YOU identified for this turn (e.g. 'grave empathy', 'playful tease', 'urgent reveal', 'warm comfort').",
   )
+  mood_variant: str = Field(
+      default="",
+      description="Exact human mood chosen from the 36-mood palette (e.g. FORENSIC_CALM, DRY_SKEPTICAL, SOMBER_GRIEF, CHEEKY_SMIRK, SENSORY_DELIGHT, SLEEPY_LULL) operating strictly inside this voice's safe boundary.",
+  )
+  acting_detail_note: str = Field(
+      default="",
+      description="Short 5-12 word director's micro-note describing vocal texture, smile/gravity, breath, and pitch/speed arc before choosing exact numbers.",
+  )
   tts_spoken_line: str = Field(
       description=(
           "MINIMAL-TOUCH spoken English line for Indian Edge-TTS (strictly Latin script, ZERO Bengali Unicode). "
@@ -979,7 +1319,11 @@ class DirectedTurn(BaseModel):
   rate_pct: int = Field(description="Exact target speed % strictly within this speaker's voice boundary.")
   pitch_hz: int = Field(description="Exact target pitch Hz strictly within this speaker's voice boundary.")
   pause_after_ms: int = Field(
-      description="Pause after this turn in ms: 40-80 (snappy clash), 100-170 (conversational), 220-380 (heavy shock / dramatic landing)."
+      description="YOU decide exact dynamic silence after this turn in ms (25-750): 25-65 (rapid banter/interruption), 90-170 (natural reply), 220-420 (shock/stat absorption), 450-750 (heavy grief or dramatic cliffhanger)."
+  )
+  sfx_pocket_ms: int = Field(
+      default=-1,
+      description="Optional dynamic silence BEFORE this turn for SFX/drama (0-550ms; leave -1 to use automatic default).",
   )
   word_accents: List[WordAccent] = Field(
       default_factory=list,
@@ -988,8 +1332,8 @@ class DirectedTurn(BaseModel):
   phrases: List[SpokenPhrase] = Field(
       default_factory=list,
       description=(
-          "Optional 2-3 phrase/sentence acting split ONLY when a turn has a real internal tonal shift "
-          "(setup->twist, bright->grave, multi-sentence shift, or stepped list). Leave [] when one steady contour reads best!"
+          "Optional 2-3 phrase/sentence acting split when a turn (12+ words) has a real internal tonal, rate, or pitch shift "
+          "(setup->twist, bright->grave, stat dip, or stepped list). Leave [] when one steady contour reads best!"
       ),
   )
 
@@ -999,6 +1343,18 @@ class DirectedBeat(BaseModel):
   paragraph_arc: str = Field(
       default="",
       description="Short 4-8 word paragraph-level emotional trajectory for this beat (e.g. 'tense hook into warm reassuring advice').",
+  )
+  lead_in_silence_ms: int = Field(
+      default=0,
+      description="Dynamic silence BEFORE this beat opens (0-650ms): 0 for tight flow, 350-650ms emotional reset when mood flips sharply (e.g. solemn tragedy -> upbeat sports/lifestyle).",
+  )
+  tail_silence_ms: int = Field(
+      default=-1,
+      description="Dynamic silence AFTER this beat closes (60-900ms; -1 uses plan default): 70-120ms for tight intra-story slides, 220-420ms for story handoffs, 450-850ms after solemn tragedies or big reveals.",
+  )
+  silence_rationale: str = Field(
+      default="",
+      description="Short 3-8 word note explaining your lead-in / tail silence timing choice.",
   )
   solo_tts_text: str = Field(
       default="",
@@ -1021,10 +1377,12 @@ _EPISODE_PHONETIC_OVERRIDES: dict[str, str] = {}
 
 def set_episode_phonetic_overrides(overrides: dict[str, str] | None):
   _EPISODE_PHONETIC_OVERRIDES.clear()
+  _blocked_override_keys = {"ott", "rbi", "upi", "gst", "ai", "fir", "cid", "huid"}
   if isinstance(overrides, dict):
     for k, v in overrides.items():
-      ks, vs = str(k or "").strip(), str(v or "").strip()
-      if len(ks) >= 2 and len(vs) >= 2:
+      ks = str(k or "").strip()
+      vs = "".join(c for c in unicodedata.normalize("NFKD", str(v or "").strip()) if not unicodedata.combining(c))
+      if len(ks) >= 2 and len(vs) >= 2 and ks.lower() not in _blocked_override_keys:
         _EPISODE_PHONETIC_OVERRIDES[ks] = vs
 
 
@@ -1050,8 +1408,20 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
-  # Strip trailing '.0' on numbers ('₹2,266.0' -> '₹2,266') so Edge-TTS never says 'point zero'
-  spoken = re.sub(r"\b(\d[\d,]*)\.0\b", r"\1", spoken)
+  # Strip trailing '.0' on numbers, expand 24K/22K gold karats, and smooth noisy decimals on prices & index points
+  spoken = re.sub(r"\b(24|22|18|14)\s*K\b", r"\1 karat", spoken)
+  spoken = re.sub(r"\b(\d[\d,]*)\.0+\b", r"\1", spoken)
+  spoken = re.sub(
+      r"\b(\d{1,3}(?:,\d{2,3})+)\.(\d{1,2})\b",
+      lambda m: f"{int(round(float(m.group(1).replace(',', '') + '.' + m.group(2)))):,}",
+      spoken,
+  )
+  spoken = re.sub(
+      r"\b(\d{2,4})\.(\d{1,2})\s+points\b",
+      lambda m: f"{int(round(float(m.group(1) + '.' + m.group(2))))} points",
+      spoken,
+      flags=re.I,
+  )
   # Prevent 'MT' before ship names ('MT Al Taraf') being read as 'Metric Ton'
   spoken = re.sub(r"\bMT\s+([A-Z])", r"M-T \1", spoken)
 
@@ -1105,6 +1475,8 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(?:SUVs|S-U-Vs|S\.U\.Vs)\b", "S-U-Vees", spoken)
   spoken = re.sub(r"\b(?:MLAs|M-L-As|M\.L\.As)\b", "M-L-Ays", spoken)
   spoken = re.sub(r"\b(?:MPs|M-Ps)\b", "M-Pees", spoken)
+  spoken = re.sub(r"\b(?:FIRs|F-I-Rs)\b", "F-I-Rs", spoken)
+  spoken = re.sub(r"\bUDAN\b", "Oo-daan", spoken)
   _tight_acronyms = {
       "US": "U-S", "UK": "U-K", "UN": "U-N", "UP": "U-P", "EU": "E U", "AI": "A-I", "ED": "E-D",
       "DC": "D-C", "IT": "I-T", "PM": "P-M", "CM": "C-M", "MP": "M-P", "MLA": "M-L-A",
@@ -1116,6 +1488,7 @@ def apply_critical_tts_guard(text: str) -> str:
       "ICICI": "I-C-I-C-I", "TCS": "T-C-S", "ITC": "I-T-C", "NTPC": "N-T-P-C", "ONGC": "O-N-G-C",
       "PMAY": "P-M-A-Y", "MHRC": "M-H-R-C", "ISL": "I-S-L", "ODI": "O-D-I",
       "IIT": "I-I-T", "IIM": "I-I-M", "AIIMS": "Aims", "GST": "G-S-T", "VIP": "V-I-P",
+      "CID": "C-I-D", "HUID": "H-U-I-D",
   }
   spoken = re.sub(
       r"\b(" + "|".join(_tight_acronyms.keys()) + r")\b",
@@ -1228,6 +1601,31 @@ def apply_critical_tts_guard(text: str) -> str:
       spoken = re.sub(rf"\b{re.escape(term_ep)}\b", rep_ep, spoken, flags=re.I)
   for pat_ph, rep_ph in _phonetic_fixes:
     spoken = re.sub(pat_ph, rep_ph, spoken, flags=re.I)
+  # Additive pronunciation polish layer (resolves Edge-TTS slips verified in reel audits without deleting base entries)
+  _additive_phonetic_polish = (
+      (r"\bOw-uls\s+Box\b", "Owls Box"),
+      (r"\bBeh-haa-laa\b", "Bay-haa-laa"),
+      (r"\bah-lee-pore\b", "Aa-lee-pore"),
+      (r"\bAiden\s+Markram\b", "Ay-den Mar-kram"),
+      (r"\bMarkram\b", "Mar-kram"),
+      (r"\bMiguel\s+Diaz[\s-]+Canel\b", "Mee-gel Dee-aaz Kah-nell"),
+      (r"\bDiaz[\s-]+Canel\b", "Dee-aaz Kah-nell"),
+      (r"\bSan\s+Joaquin\b", "San Waa-keen"),
+      (r"\bSikh\b", "Seekh"),
+      (r"\bMacher\s+Matha\s+Diye\s+Dal\b", "Maa-cher Maa-thaa Dee-yay Daal"),
+      (r"\bmoong\s+dal\b", "moong daal"),
+      (r"\bKasuri\s+Methi\b", "Kaa-soo-ree May-thee"),
+      (r"\bBowbazar\b", "Bow-baa-zaar"),
+      (r"\bChandannagar\b", "Chun-dun-nug-ur"),
+      (r"\bHooghly\b", "Hoog-lee"),
+      (r"\bPoush\s+Sankranti\b", "Powsh Shun-kraan-tee"),
+      (r"\bphulkas?\b", "phool-kaas"),
+      (r"\bdhaba\b", "dhaa-baa"),
+      (r"\bAdivasi\b", "Aa-dee-vaa-see"),
+      (r"\bVanvasi\b", "Vun-vaa-see"),
+  )
+  for pat_ap, rep_ap in _additive_phonetic_polish:
+    spoken = re.sub(pat_ap, rep_ap, spoken, flags=re.I)
   # Fix helpline reading slips (never hardcode political titles — trust live scraped articles verbatim)
   # Expand raw NSE ticker codes & fix helpline slips (NEVER rewrite political titles!)
   ticker_spoken = {
@@ -1393,13 +1791,30 @@ def direct_pronunciation_and_acting_with_gemini(
     edition_slot: str,
     voice_cast: dict[str, tuple[str, int, int]],
     edition_id: str = "",
+    show_plan: dict | None = None,
 ):
-  """Step 3A: Whole-script (1 call, or 2 halves if long) 4-layer acting director using per-voice boundaries."""
+  """Step 3A: Whole-script 4-layer acting director guided by per-voice boundaries & Master Show Plan pacing."""
   from step2_gemini_editor import call_gemini_structured, load_gemini_keys
 
   keys = load_gemini_keys()
   slot_u = (edition_slot or "MORNING").upper()
   directed_dump: dict[str, dict] = {}
+  show_plan = show_plan or {}
+  plan_meta = show_plan.get("meta") or {}
+  show_pacing_header = (
+      f"### SENIOR MASTER SHOWRUNNER PACING ORDER (FROM `build/master_show_plan.json` — OBEY THIS AUTHORITY!):\n"
+      f"- **Whole-Show Budget:** **{plan_meta.get('planned_total_minutes', '?')} min** "
+      f"(`{plan_meta.get('planned_total_seconds', '?')}s` | `{plan_meta.get('target_total_words', '?')}w` | Senior Planner Baseline: `{plan_meta.get('target_wpm', '?')} WPM`).\n"
+      + (
+          f"- **Showrunner Pacing Philosophy:** {plan_meta.get('show_pacing_philosophy')}\n"
+          if plan_meta.get("show_pacing_philosophy")
+          else ""
+      )
+      + "- Each beat below carries its own Master-Planned `pacing_budget` (`planned_wpm`, `delivery_pacing_note`, `purpose_and_format`, `visual_density`, `planned_target_seconds`, `pacing_delta_hint_pct`, `transition_style`).\n"
+      "- **HOW TO DIRECT FROM `pacing_budget`:** Follow each beat's `planned_wpm` and `delivery_pacing_note` directly (relaxed & unhurried on Pink Bulletin, tired-and-enjoyful tapering to calm on Owl's Box, crisp vs. measured per segment on News) — never rush tragedies, dense numbers, or bedtime calm, and match the closing `pause_after_ms` to `transition_style` (`BATON_CUT`/`VISUAL_SFX_SNAP` = tight handoff, `ROOM_CALLBACK` = warm breath).\n"
+      if plan_meta
+      else ""
+  )
 
   # Dedicated call for beat_00_intro (the 1:30 Headlines Mini-Reel), then focused 4-beat chunks so voice acting never goes flat!
   total_turns = sum(max(1, len(b.get("dialogue_turns") or [])) for b in beats)
@@ -1408,7 +1823,7 @@ def direct_pronunciation_and_acting_with_gemini(
   body_beats = [b for b in beats if b.get("beat_id") != "beat_00_intro"]
   if intro_only:
     parts.append(intro_only)
-  chunk_size = 4
+  chunk_size = 2
   for ci in range(0, len(body_beats), chunk_size):
     parts.append(body_beats[ci : ci + chunk_size])
 
@@ -1447,6 +1862,7 @@ def direct_pronunciation_and_acting_with_gemini(
           "region": b.get("region", ""),
           "category": b.get("category", ""),
           "emotion": b.get("emotion", "COZY_INTIMATE"),
+          "pacing_budget": b.get("plan_pacing") or {},
           "solo_narration": "" if turns else str(b.get("narration", "")).strip(),
           "dialogue_turns": [
               {
@@ -1493,24 +1909,41 @@ def direct_pronunciation_and_acting_with_gemini(
   - *Outrage / Corruption (`GOVERNMENT GOT LOOTED`):* Low bitter bite (`-4Hz` to `-6Hz`) accelerating sharply (`+6%` to `+10%`) onto the culprit word (`PUNCH`).
 - **INTRA-SENTENCE PHRASE CONTRAST:** When splitting a turn into `phrases`, allow up to `±4 Hz` pitch and `±6%` rate swing between phrases (with `gain_db` `-3.2` to `+2.8`) so twists, hushed reveals, and punchlines genuinely land! Set `pause_after_ms: 0` only on continuous mid-sentence joins."""
 
+    is_cozy_gate = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
+    max_flat_pct_g = 72 if is_cozy_gate else 65
+    min_r_span_g = 4 if is_cozy_gate else 5
+    min_p_span_g = 3 if is_cozy_gate else 4
     director_prompt = f"""
 You are the Executive Voice Actor & Audio Director preparing the complete **{slot_u}** spoken script (Part {p_idx} of {len(parts)}) for neural Edge-TTS synthesis.
 You are reading the full flow of the show—direct it so it sounds genuinely alive in one real room, NEVER like flat AI flashcards.
 {show_acting_profile}
-
+{show_pacing_header}
 ### 1. FULL-RANGE PER-VOICE ACTING BOUNDARIES (USE NATURAL EXPRESSIVE RANGE — NO FLAT POLITE AUTOPILOT!):
 {voice_boundaries_block}
 {acting_contrast_block}
+- **ACTING VARIETY GATE (AUTO-REJECTED IF FLAT):** Across all turns in this chunk, no more than **{max_flat_pct_g}%** of turns may sit flat (`|rate_pct| <= 2` AND `|pitch_hz| <= 1`), AND the chunk MUST achieve at least **{min_r_span_g}%** rate spread OR **{min_p_span_g}Hz** pitch spread.
 
 ### 2. DIRECT ACROSS ALL 4 LAYERS:
 - **a) Paragraph by Paragraph (`paragraph_arc`):** Read each beat as a whole dramatic/conversational unit and shape how energy rises, softens, or lands from Turn 0 to the final turn.
 - **b) Sentence by Sentence (`rate_pct`, `pitch_hz`, `pause_after_ms`):** Set the exact conversational intent, tempo, pitch, and handoff breath for every turn inside the speaker's voice boundary.
-- **c) Phrase by Phrase (`phrases`):** STRICTLY leave `phrases: []` on EVERY `beat_00_intro` turn and ANY turn shorter than 18 words (so short lines synthesize in one unbroken breath with zero mid-clause audio seams!). For turns with 18+ words, split into 2–3 phrases ONLY at real punctuation breaks (`.`, `?`, `!`, `—`, `;`, `...`) — NEVER split inside a prepositional phrase!
+- **c) Phrase by Phrase (`phrases` + `detail_note` + `inflection_note`):** Leave `phrases: []` on `beat_00_intro` turns and turns shorter than 12 words so quick punches stay one unbroken breath. For turns with **12+ words** that have an internal tonal/speed shift (setup -> twist, stat dip, sharp contrast, or warm landing), split into **2–3 phrases** at real punctuation breaks (`.`, `?`, `!`, `—`, `;`, `:`, `...`, or natural `,` clause breaks) with a crisp `detail_note`, `inflection_note`, and up to `±9%` rate / `±6Hz` pitch dynamic contrast inside the speaker's safe boundary!
+- **b2) Exact 36-Mood Nuance (`mood_variant` & optional `phrase_mood` — SAME SAFE VOICE RANGE!):**
+  Choose the single sharpest human mood for EVERY turn (and shift `phrase_mood` inside split phrases when tone pivots mid-sentence), keeping `rate_pct` and `pitch_hz` strictly inside each speaker's boundary above:
+{MOOD_MENU_TEXT}
 - **d) Word by Word (`tts_spoken_line` + `word_accents`):**
-  - Flag **0 to 2** emotionally loaded words per turn/phrase in `word_accents` (`PUNCH`, `HUSH`, or `LINGER`) for subtle local PCM sculpting.
+  - Flag **0 to 2** emotionally loaded words per turn/phrase in `word_accents` using the **20-accent intensity & color palette** (match intensity accurately — don't slap `STRIKE` on ordinary words when `NUDGE` or `POISE` fits better!):
+    {ACCENT_MENU_TEXT}
   - Keep **strictly Latin English** (ZERO Bengali Unicode) and leave standard English words, Western names (`Arnold Dix`, `Trump`, `Burnham`, `Zelenskyy`), and digits verbatim.
   - Surgically respell ONLY words Indian Edge-TTS mispronounces: `Boroline`->`Boro-leen`, `Frieren`->`Free-ren`, `Sohini`->`So-hee-nee`, `narkel tael`->`naar-kel tayl`, `tok doi`->`tok doy`, `kacha holud`->`kaa-cha ho-lood`, `luchi`->`loo-chee`, `Mesh`->`Maysh`, `Brisha`->`Bree-sho`, `Singha`->`Shing-ho`, `Makar`->`Muk-kur`, `Kanya`->`Kun-yaa`, `anime`->`aa-nee-may`, `Dalal Street`->`Duh-laal Street`, `India-EU`->`India, E U`, `SUVs`->`S-U-Vees`, 4-digit helplines as individual digits (`1930`->`one nine three zero`).
   - Refine commas and preserve natural punctuation (`...`, `—`, `?!`, `?`, `!`) so Edge-TTS breathes like a real person. NEVER include speaker names or `"haha"`/`*laughs*` inside spoken lines.
+
+### 3. DYNAMIC SILENCE & MICRO-DIRECTION AUTHORITY (YOU DECIDE EVERY BREATH & MICRO-NOTE!):
+- Fill `acting_detail_note` on EVERY turn (and `detail_note` on phrases/accents) BEFORE choosing `rate_pct` and `pitch_hz` so consecutive turns inside the same story genuinely breathe, rise, soften, and contrast instead of repeating flat numbers!
+- **YOU CONTROL ALL SILENCE:** Set `lead_in_silence_ms` (`0–650ms`), `tail_silence_ms` (`60–900ms`), `turn.pause_after_ms` (`25–750ms`), `phrase.pause_after_ms` (`0–420ms`), and optional `sfx_pocket_ms` (`0–550ms`, or `-1` for auto) intentionally:
+  * **Sharp Mood Flip (e.g. solemn tragedy/shooting -> upbeat sports/lifestyle):** Give the next beat `lead_in_silence_ms: 400–600` AND the solemn closing beat `tail_silence_ms: 450–750` so the emotional shift never feels jarring!
+  * **Snappy Co-Host Banter / Pushback:** Tight `pause_after_ms: 30–65` so replies crackle naturally.
+  * **Big Stat / Twist / Punchline:** Give `pause_after_ms: 240–420` (or `phrase.pause_after_ms: 140–280`) so the number sinks in before the next voice enters.
+  * **Cozy Pink Bulletin / Late-Night Owl's Box:** Unhurried conversational air (`140–280ms` between turns; `320–550ms` at bedtime landings).
 
 {SITUATIONAL_ACTING_EXAMPLES}
 
@@ -1584,6 +2017,10 @@ SCRIPT PART {p_idx}/{len(parts)}:
       bid = orig_b["beat_id"]
       db = by_id_out.get(bid) or {}
       orig_b["paragraph_arc"] = str(db.get("paragraph_arc") or "").strip()
+      orig_b["tts_lead_in_silence_ms"] = max(0, min(650, int(db.get("lead_in_silence_ms") or 0)))
+      raw_tail_ms = int(db.get("tail_silence_ms", -1))
+      orig_b["tts_tail_silence_ms"] = max(60, min(900, raw_tail_ms)) if raw_tail_ms >= 60 else -1
+      orig_b["tts_silence_rationale"] = str(db.get("silence_rationale") or "").strip()
       orig_turns = orig_b.get("dialogue_turns") or []
       if orig_turns:
         t_map = {int(t["turn_index"]): t for t in (db.get("turns") or []) if "turn_index" in t}
@@ -1598,20 +2035,38 @@ SCRIPT PART {p_idx}/{len(parts)}:
 
           raw_spoken = str(dt.get("tts_spoken_line") or "").strip()
           t["tts_spoken_line"] = guard_tts_rewrite(t.get("line", ""), raw_spoken, label=f"{bid}[{t_i}]")
+          raw_mv = str(dt.get("mood_variant") or "").strip().upper()
+          t["tts_mood_variant"] = raw_mv if raw_mv in EMOTION_MOOD_PALETTE else ""
           t["tts_situation"] = str(dt.get("situation") or "").strip()
+          t["tts_detail_note"] = str(dt.get("acting_detail_note") or "").strip()
           t["tts_rate_pct"] = max(r_min, min(r_max, int(dt.get("rate_pct", 0))))
           t["tts_pitch_hz"] = max(p_min, min(p_max, int(dt.get("pitch_hz", 0))))
-          t["tts_pause_ms"] = max(35, min(420, int(dt.get("pause_after_ms", 110))))
-          t["tts_word_accents"] = [
-              {"word": str(wa.get("word") or "").strip(), "style": str(wa.get("style") or "PUNCH").upper()}
-              for wa in (dt.get("word_accents") or [])
-              if isinstance(wa, dict) and str(wa.get("word") or "").strip()
-          ][:2]
+          t["tts_pause_ms"] = max(25, min(750, int(dt.get("pause_after_ms", 110))))
+          raw_sfx_pk = int(dt.get("sfx_pocket_ms", -1))
+          t["tts_sfx_pocket_ms"] = max(0, min(550, raw_sfx_pk)) if raw_sfx_pk >= 0 else -1
+          _valid_acc_styles = set(WORD_ACCENT_SPECS.keys())
+          def _clean_accents(raw_list) -> list[dict]:
+            out_a: list[dict] = []
+            for wa in (raw_list or []):
+              if not isinstance(wa, dict):
+                continue
+              w_toks = str(wa.get("word") or "").strip().split()
+              st_u = str(wa.get("style") or "PUNCH").strip().upper()
+              if w_toks and st_u in _valid_acc_styles:
+                out_a.append({
+                    "word": w_toks[0],
+                    "style": st_u,
+                    "detail_note": str(wa.get("detail_note") or "").strip(),
+                    "gain_override_db": round(max(-5.0, min(3.8, float(wa.get("gain_override_db") or 0.0))), 2),
+                })
+            return out_a[:2]
+
+          t["tts_word_accents"] = _clean_accents(dt.get("word_accents"))
 
           raw_phrases = dt.get("phrases") or []
           valid_p: list[dict] = []
           turn_word_cnt = len(re.findall(r"[A-Za-z0-9]+", str(t.get("line") or "")))
-          allow_phrase_split = (bid != "beat_00_intro") and (turn_word_cnt >= 18)
+          allow_phrase_split = (bid != "beat_00_intro") and (turn_word_cnt >= 12)
           if allow_phrase_split and isinstance(raw_phrases, list) and 2 <= len(raw_phrases) <= 3:
             all_ok = True
             prev_r, prev_p = None, None
@@ -1620,31 +2075,31 @@ SCRIPT PART {p_idx}/{len(parts)}:
                 all_ok = False
                 break
               p_txt = str(ph.get("text") or "").strip()
-              if len(re.findall(r"[A-Za-z0-9]+", p_txt)) < 4:
+              if len(re.findall(r"[A-Za-z0-9]+", p_txt)) < 3:
                 all_ok = False
                 break
-              # Never allow mid-clause cuts (every non-final phrase MUST end at real punctuation!)
-              if p_chk_i < len(raw_phrases) - 1 and not re.search(r"[.?!;—…]\s*$", p_txt):
+              # Allow real punctuation & natural clause commas/colons on non-final phrases
+              if p_chk_i < len(raw_phrases) - 1 and not re.search(r"[.?!;:,—…]\s*$", p_txt):
                 all_ok = False
                 break
               pr = max(r_min, min(r_max, int(ph.get("rate_pct", t["tts_rate_pct"]))))
               pp = max(p_min, min(p_max, int(ph.get("pitch_hz", t["tts_pitch_hz"]))))
-              # Bound intra-sentence steps to ±6% rate / ±4Hz pitch for bold natural delivery without snapping
+              # Wider ±9% rate / ±6Hz pitch dynamic range inside each voice's safe envelope
               if prev_r is not None:
-                pr = max(prev_r - 6, min(prev_r + 6, pr))
-                pp = max(prev_p - 4, min(prev_p + 4, pp))
+                pr = max(prev_r - 9, min(prev_r + 9, pr))
+                pp = max(prev_p - 6, min(prev_p + 6, pp))
               prev_r, prev_p = pr, pp
+              raw_pm = str(ph.get("phrase_mood") or "").strip().upper()
               valid_p.append({
                   "text": p_txt,
+                  "phrase_mood": (raw_pm if raw_pm in EMOTION_MOOD_PALETTE else ""),
+                  "detail_note": str(ph.get("detail_note") or "").strip(),
+                  "inflection_note": str(ph.get("inflection_note") or "STEADY").strip().upper(),
                   "rate_pct": pr,
                   "pitch_hz": pp,
                   "gain_db": round(max(-3.2, min(2.8, float(ph.get("gain_db", 0.0)))), 2),
-                  "pause_after_ms": max(0, min(180, int(ph.get("pause_after_ms", 0)))),
-                  "word_accents": [
-                      {"word": str(wa.get("word") or "").strip(), "style": str(wa.get("style") or "PUNCH").upper()}
-                      for wa in (ph.get("word_accents") or [])
-                      if isinstance(wa, dict) and str(wa.get("word") or "").strip()
-                  ][:2],
+                  "pause_after_ms": max(0, min(420, int(ph.get("pause_after_ms", 0)))),
+                  "word_accents": _clean_accents(ph.get("word_accents")),
               })
             if all_ok:
               joined_p = " ".join(p["text"] for p in valid_p)
@@ -1705,13 +2160,15 @@ async def synthesize_dialogue_beat(
     voice_cast: dict[str, tuple[str, int, int]],
     edition_slot: str = "PINK_BULLETIN",
     beat_id: str = "",
+    lead_in_silence_ms: int = 0,
 ) -> List[dict]:
   """Synthesizes multi-voice 4-layer beats entirely in float32 PCM with context-buffered joins, cosine crossfades & room tone."""
   slot_u = edition_slot.upper()
   is_cozy = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   is_intro_mini_reel = (beat_id == "beat_00_intro")
-  # 0.45s open sonic pocket at 0:00.0 so opening alarm/sigh + high-drive BGM hit boldly before the first word
-  beat_pcm = np.zeros((int(PCM_SR * 0.45), 2), dtype=np.float32) if is_intro_mini_reel else np.zeros((0, 2), dtype=np.float32)
+  # 0.45s open sonic pocket at 0:00.0 on intro, or Gemini's dynamic lead-in silence on emotional flips
+  lead_sec = 0.45 if is_intro_mini_reel else max(0.0, min(0.65, float(lead_in_silence_ms or 0) / 1000.0))
+  beat_pcm = np.zeros((int(PCM_SR * lead_sec), 2), dtype=np.float32) if lead_sec > 0.005 else np.zeros((0, 2), dtype=np.float32)
   word_events: list[dict] = []
 
   async def _synth_seg_with_fallback(
@@ -1767,6 +2224,8 @@ async def synthesize_dialogue_beat(
 
   _spk_strip_re = re.compile(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*[:.\-–—]\s*", re.I)
 
+  _dramatic_pocket_sfx = {"explosion", "gunshot", "glass_break", "slam", "screech", "wardrum", "alert", "gasp"}
+  mid_beat_pockets_used = 0
   pending_gap_ms = 0.0
   prev_spk = ""
 
@@ -1789,8 +2248,8 @@ async def synthesize_dialogue_beat(
     voice_id = _VOICE_FALLBACK_CACHE.get(voice_id, voice_id)
 
     r_min, r_max, p_min, p_max = get_voice_boundary(spk, is_global_guest=is_pink_guest)
-    spk_p_bias = 0 if is_pink_guest else int(round(base_p * 0.55))
-    spk_r_bias = 0 if is_pink_guest else int(round(base_r * 0.45))
+    spk_p_bias = 0 if is_pink_guest else int(round(base_p * 0.35))
+    spk_r_bias = 0 if is_pink_guest else int(round(base_r * 0.30))
     t_rate = max(r_min, min(r_max, int(turn.get("tts_rate_pct", base_r)) + spk_r_bias))
     t_pitch = max(p_min, min(p_max, int(turn.get("tts_pitch_hz", base_p)) + spk_p_bias))
     t_pause_ms = float(turn.get("tts_pause_ms", 95))
@@ -1881,30 +2340,36 @@ async def synthesize_dialogue_beat(
     turn_st = _pan_mono_to_stereo(turn_pcm, speaker=spk, is_guest=is_pink_guest)
 
     # Track exact subtitle & open-air SFX pocket timestamps before stitching into stereo beat_pcm
-    has_turn_sfx = bool(str(turn.get("sfx_cue") or "").strip())
+    raw_sfx_key = re.sub(r"\.mp3$", "", str(turn.get("sfx_cue") or "").strip().lower())
+    dir_sfx_ms = int(turn.get("tts_sfx_pocket_ms", -1))
+    wants_dramatic_pocket = (
+        (dir_sfx_ms > 0)
+        or ((dir_sfx_ms < 0) and (raw_sfx_key in _dramatic_pocket_sfx) and (mid_beat_pockets_used < 1))
+    )
     if not prev_spk:
-      if is_intro_mini_reel:
-        turn["sfx_pocket_sec_in_beat"] = 0.0
+      if len(beat_pcm) > 0:
+        if is_intro_mini_reel:
+          turn["sfx_pocket_sec_in_beat"] = 0.0
         t_start_sec = len(beat_pcm) / PCM_SR
         beat_pcm = np.concatenate([beat_pcm, turn_st], axis=0)
       else:
         t_start_sec = 0.0
         beat_pcm = turn_st
     elif is_intro_mini_reel:
-      # Carve a crisp 440ms open-air SFX pocket before every headline in the 1:30 Mini-Reel
-      pocket_ms = max(440.0, pending_gap_ms)
+      # Honor Gemini's dynamic intro SFX pocket if explicitly set, else default 440ms open-air pocket
+      pocket_ms = float(dir_sfx_ms) if dir_sfx_ms >= 120 else max(440.0, pending_gap_ms)
       turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(beat_pcm, turn_st, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
-    elif has_turn_sfx:
-      # Carve a 340ms sonic pocket before dramatic mid-story SFX turns
-      pocket_ms = max(340.0, pending_gap_ms)
+    elif wants_dramatic_pocket:
+      mid_beat_pockets_used += 1
+      pocket_ms = max(float(dir_sfx_ms), pending_gap_ms) if dir_sfx_ms > 0 else max(300.0, pending_gap_ms)
       turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(beat_pcm, turn_st, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
     else:
-      # Clean non-overlapping speaker handoff (45ms minimum floor prevents voice-on-voice clipping)
-      safe_gap_ms = max(45.0, pending_gap_ms)
+      # Dynamic Gemini-directed speaker handoff (25ms minimum prevents voice-on-voice clipping while allowing rapid banter)
+      safe_gap_ms = max(25.0, pending_gap_ms)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (safe_gap_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(
           beat_pcm, turn_st, pause_ms=safe_gap_ms, xfade_ms=20.0, match_boundary_rms=(prev_spk == spk)
@@ -1920,7 +2385,7 @@ async def synthesize_dialogue_beat(
           "speaker": spk or "ANCHOR",
       })
 
-    pending_gap_ms = max(45.0, min(420.0, t_pause_ms))
+    pending_gap_ms = max(25.0, min(750.0, t_pause_ms))
     prev_spk = spk
 
   if len(beat_pcm) == 0:
@@ -2245,13 +2710,39 @@ async def run_audio_pipeline():
   cursor_sec = 0.0
 
   slot = (package.get("edition_slot") or "MORNING").upper()
+  edition_id_cur = str(package.get("edition_id") or "")
+  show_plan = load_master_show_plan(expected_edition_id=edition_id_cur)
+
+  seg_actual_beat_counts: dict[int, int] = {}
+  for b_cnt in beats:
+    rk_b = int(b_cnt.get("story_rank", 0))
+    if 1 <= rk_b <= 50:
+      seg_actual_beat_counts[rk_b] = seg_actual_beat_counts.get(rk_b, 0) + 1
+
+  for b_p in beats:
+    if b_p.get("beat_id") == "beat_00_cold_open":
+      continue
+    pacing_info = resolve_beat_pacing_from_plan(b_p, show_plan, seg_actual_beat_counts)
+    if pacing_info:
+      b_p["plan_pacing"] = pacing_info
+      # Tune end-of-segment pause cleanly to Master Show Plan's transition_style
+      if pacing_info.get("is_segment_closing_slide"):
+        t_st = str(pacing_info.get("transition_style") or "").upper()
+        if t_st == "BATON_CUT":
+          b_p["pause_after"] = 0.12
+        elif t_st == "VISUAL_SFX_SNAP":
+          b_p["pause_after"] = 0.14
+        elif t_st == "ROOM_CALLBACK":
+          b_p["pause_after"] = 0.20
+
   voice_cast = await resolve_show_voice_cast(slot)
   anchor_voice = voice_cast["ANCHOR"][0]
   direct_pronunciation_and_acting_with_gemini(
       [b for b in beats if b.get("beat_id") != "beat_00_cold_open"],
       slot,
       voice_cast=voice_cast,
-      edition_id=str(package.get("edition_id") or ""),
+      edition_id=edition_id_cur,
+      show_plan=show_plan,
   )
   from step3b_chief_editor import run_chief_editor_gate
   gate_result = run_chief_editor_gate(
@@ -2263,7 +2754,7 @@ async def run_audio_pipeline():
   set_episode_phonetic_overrides(gate_result.get("episode_phonetic_overrides"))
 
   # Story-Locked BGM + Scene-Matched Obituary/Solemn & Cozy Pacing Clamps (protects reruns & fresh runs alike)
-  _solemn_re = re.compile(r"\b(passes?\s+away|passed\s+away|dies?\s+at|died\s+at|obituary|death\s+toll|dead|killed|tragedy|trapped|mourns?|funeral|fire\s+safety|shut\s+down)\b", re.I)
+  _solemn_re = re.compile(r"\b(passes?\s+away|passed\s+away|dies?\s+at|died\s+at|obituary|death\s+toll|dead|killed|tragedy|trapped|mourns?|funeral|fire\s+safety|shut\s+down|shooting|gunfire|hospitalized|mass\s+shooting)\b", re.I)
   _news_specials = {"ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "SPORTS_OTT", "WELLNESS"}
   story_bgm_lock: dict[int, str] = {}
   story_is_solemn: dict[int, bool] = {}
@@ -2285,40 +2776,40 @@ async def run_audio_pipeline():
       b_fix["bgm_mood"] = "DARK_INVESTIGATIVE" if story_is_solemn.get(rk_f) else story_bgm_lock[rk_f]
     if story_is_solemn.get(rk_f) and reg_f not in _news_specials:
       for t_f in (b_fix.get("dialogue_turns") or []):
-        t_f["tts_rate_pct"] = max(-10, min(-4, int(t_f.get("tts_rate_pct", -6))))
-        t_f["tts_pitch_hz"] = max(-7, min(-3, int(t_f.get("tts_pitch_hz", -4))))
-        t_f["tts_pause_ms"] = max(210, int(t_f.get("tts_pause_ms", 220)))
+        t_f["tts_rate_pct"] = max(-11, min(1, int(t_f.get("tts_rate_pct", -6))))
+        t_f["tts_pitch_hz"] = max(-8, min(0, int(t_f.get("tts_pitch_hz", -4))))
+        t_f["tts_pause_ms"] = max(160, int(t_f.get("tts_pause_ms", 240)))
         for ph_f in (t_f.get("tts_phrases") or []):
-          ph_f["rate_pct"] = max(-10, min(-4, int(ph_f.get("rate_pct", -6))))
-          ph_f["pitch_hz"] = max(-7, min(-3, int(ph_f.get("pitch_hz", -4))))
+          ph_f["rate_pct"] = max(-11, min(1, int(ph_f.get("rate_pct", -6))))
+          ph_f["pitch_hz"] = max(-8, min(0, int(ph_f.get("pitch_hz", -4))))
     elif slot == "OWLS_BOX" and (reg_f in ("REMEDY", "ASTROLOGY") or b_fix.get("beat_id") == "beat_99_outro"):
       for t_f in (b_fix.get("dialogue_turns") or []):
-        t_f["tts_rate_pct"] = max(-8, min(-1, int(t_f.get("tts_rate_pct", -4))))
-        t_f["tts_pitch_hz"] = max(-6, min(0, int(t_f.get("tts_pitch_hz", -2))))
-        t_f["tts_pause_ms"] = max(145, int(t_f.get("tts_pause_ms", 160)))
+        t_f["tts_rate_pct"] = max(-10, min(1, int(t_f.get("tts_rate_pct", -4))))
+        t_f["tts_pitch_hz"] = max(-7, min(1, int(t_f.get("tts_pitch_hz", -2))))
+        t_f["tts_pause_ms"] = max(130, int(t_f.get("tts_pause_ms", 180)))
         for ph_f in (t_f.get("tts_phrases") or []):
-          ph_f["rate_pct"] = max(-8, min(-1, int(ph_f.get("rate_pct", -4))))
-          ph_f["pitch_hz"] = max(-6, min(0, int(ph_f.get("pitch_hz", -2))))
+          ph_f["rate_pct"] = max(-10, min(1, int(ph_f.get("rate_pct", -4))))
+          ph_f["pitch_hz"] = max(-7, min(1, int(ph_f.get("pitch_hz", -2))))
     elif slot == "PINK_BULLETIN" and b_fix.get("beat_id") != "beat_00_intro":
       for t_f in (b_fix.get("dialogue_turns") or []):
-        t_f["tts_rate_pct"] = max(-7, min(5, int(t_f.get("tts_rate_pct", 0))))
-        t_f["tts_pitch_hz"] = max(-5, min(4, int(t_f.get("tts_pitch_hz", 0))))
+        t_f["tts_rate_pct"] = max(-9, min(7, int(t_f.get("tts_rate_pct", 0))))
+        t_f["tts_pitch_hz"] = max(-6, min(5, int(t_f.get("tts_pitch_hz", 0))))
         for ph_f in (t_f.get("tts_phrases") or []):
-          ph_f["rate_pct"] = max(-7, min(5, int(ph_f.get("rate_pct", 0))))
-          ph_f["pitch_hz"] = max(-5, min(4, int(ph_f.get("pitch_hz", 0))))
+          ph_f["rate_pct"] = max(-9, min(7, int(ph_f.get("rate_pct", 0))))
+          ph_f["pitch_hz"] = max(-6, min(5, int(ph_f.get("pitch_hz", 0))))
     elif slot == "OWLS_BOX" and b_fix.get("beat_id") != "beat_00_intro":
       for t_f in (b_fix.get("dialogue_turns") or []):
-        t_f["tts_rate_pct"] = max(-7, min(6, int(t_f.get("tts_rate_pct", 0))))
-        t_f["tts_pitch_hz"] = max(-5, min(5, int(t_f.get("tts_pitch_hz", 0))))
+        t_f["tts_rate_pct"] = max(-9, min(8, int(t_f.get("tts_rate_pct", 0))))
+        t_f["tts_pitch_hz"] = max(-6, min(6, int(t_f.get("tts_pitch_hz", 0))))
         for ph_f in (t_f.get("tts_phrases") or []):
-          ph_f["rate_pct"] = max(-7, min(6, int(ph_f.get("rate_pct", 0))))
-          ph_f["pitch_hz"] = max(-5, min(5, int(ph_f.get("pitch_hz", 0))))
+          ph_f["rate_pct"] = max(-9, min(8, int(ph_f.get("rate_pct", 0))))
+          ph_f["pitch_hz"] = max(-6, min(6, int(ph_f.get("pitch_hz", 0))))
     elif reg_f in ("WEATHER", "CULINARY", "REMEDY", "BEAUTY_WEATHER", "BEAUTY_GLOBAL"):
       for t_f in (b_fix.get("dialogue_turns") or []):
-        t_f["tts_rate_pct"] = max(-6, min(-1, int(t_f.get("tts_rate_pct", -3))))
-        t_f["tts_pitch_hz"] = max(-4, min(1, int(t_f.get("tts_pitch_hz", -1))))
+        t_f["tts_rate_pct"] = max(-8, min(3, int(t_f.get("tts_rate_pct", -3))))
+        t_f["tts_pitch_hz"] = max(-5, min(3, int(t_f.get("tts_pitch_hz", -1))))
         for ph_f in (t_f.get("tts_phrases") or []):
-          ph_f["rate_pct"] = max(-6, min(-1, int(ph_f.get("rate_pct", -3))))
+          ph_f["rate_pct"] = max(-8, min(3, int(ph_f.get("rate_pct", -3))))
     # Dynamically target Story #1's actual final beat (works for 1 to 5 elastic slides)
     s1_beats = [b for b in beats if int(b.get("story_rank", 0)) == 1]
     s1_last_bid = s1_beats[-1]["beat_id"] if s1_beats else "beat_01_3"
@@ -2349,7 +2840,12 @@ async def run_audio_pipeline():
           flush=True,
       )
       word_events = await synthesize_dialogue_beat(
-          turns, beat_mp3, voice_cast=voice_cast, edition_slot=slot, beat_id=beat["beat_id"]
+          turns,
+          beat_mp3,
+          voice_cast=voice_cast,
+          edition_slot=slot,
+          beat_id=beat["beat_id"],
+          lead_in_silence_ms=int(beat.get("tts_lead_in_silence_ms") or 0),
       )
     else:
       adj_rate = f"{int(beat.get('solo_rate_pct', 0)):+d}%"
@@ -2371,11 +2867,14 @@ async def run_audio_pipeline():
       )
 
     clip_dur = get_audio_duration(beat_mp3)
-    base_pause = float(beat.get("pause_after", 0.20))
-    pause_dur = max(0.08, round(base_pause + get_sub_perceptual_jitter(beat["beat_id"], "pause", -0.02, 0.03), 3))
+    dir_tail_ms = int(beat.get("tts_tail_silence_ms", -1))
+    base_pause = (dir_tail_ms / 1000.0) if dir_tail_ms >= 60 else float(beat.get("pause_after", 0.20))
+    pause_dur = max(0.06, round(base_pause + get_sub_perceptual_jitter(beat["beat_id"], "pause", -0.02, 0.03), 3))
+    plan_sec_b = (beat.get("plan_pacing") or {}).get("planned_target_seconds")
+    plan_tag = f" [plan {plan_sec_b:.1f}s]" if isinstance(plan_sec_b, (int, float)) else ""
     print(
         f"[Step 3 | Beat {idx}/{len(beats)}] OK: {beat['beat_id']} -> "
-        f"{clip_dur:.2f}s (+{pause_dur:.2f}s pause) in {time.perf_counter() - t_beat:.1f}s",
+        f"{clip_dur:.2f}s (+{pause_dur:.2f}s pause){plan_tag} in {time.perf_counter() - t_beat:.1f}s",
         flush=True,
     )
 
@@ -2414,6 +2913,8 @@ async def run_audio_pipeline():
         "weather_grid": beat.get("weather_grid", []),
         "narration": beat.get("narration", ""),
         "dialogue_turns": turns,
+        "planned_duration_sec": (beat.get("plan_pacing") or {}).get("planned_target_seconds"),
+        "transition_style": (beat.get("plan_pacing") or {}).get("transition_style", ""),
         "start_sec": beat_start,
         "end_sec": beat_end,
         "duration_sec": beat_end - beat_start,
@@ -2433,10 +2934,10 @@ async def run_audio_pipeline():
       "OTT", "ANIME", "WOMEN_WINS", "TRAVEL", "COMEBACK", "REMEDY",
   }
   slot = (package.get("edition_slot") or "MORNING").upper()
-  # Whole-show unified 20:00 (1200s) ceiling (target 10-15 min avg) — never artificially squish News vs Utilities
-  news_cap_sec = 1200.0
+  # Follow saved build/master_show_plan.json ceiling directly (fallback to package max_seconds only if plan file is absent)
+  edition_max_sec = float((show_plan.get("meta") or {}).get("max_seconds") or package.get("max_seconds") or 1200.0)
+  news_cap_sec = edition_max_sec
   special_cap_sec = 0.0
-  edition_max_sec = 1200.0
 
   def render_section_audio(section_beats: List[dict], tag: str, cap_sec: float) -> tuple[str, float]:
     sec_list = os.path.join(BUILD_DIR, f"concat_{tag}.txt")
@@ -2568,13 +3069,16 @@ async def run_audio_pipeline():
   print(f"[Step 3] Writing synced ASS subtitles ({len(global_words)} word events) -> {ass_path}", flush=True)
   write_ass_subtitles(global_words, ass_path, edition_slot=slot)
 
+  plan_tot_sec = (show_plan.get("meta") or {}).get("planned_total_seconds")
   timeline_data = {
       "edition_id": package.get("edition_id", ""),
       "edition_slot": package.get("edition_slot", "DAILY"),
       "edition_date_display": package.get("edition_date_display", ""),
       "lead_boom_catchphrase": package.get("lead_boom_catchphrase", ""),
       "max_seconds": int(edition_max_sec),
+      "planned_duration_sec": plan_tot_sec,
       "total_duration_sec": round(final_duration, 3),
+      "master_show_plan_meta": show_plan.get("meta") or {},
       "voice": PRIMARY_VOICE,
       "master_audio_path": master_voice_mp3,
       "subtitles_ass_path": ass_path,
@@ -2588,7 +3092,8 @@ async def run_audio_pipeline():
   with open(timeline_path, "w", encoding="utf-8") as f:
     json.dump(timeline_data, f, indent=2, ensure_ascii=False)
 
-  print(f"Master Voiceover ready: {final_duration:.2f}s (<= {int(edition_max_sec)}s GUARANTEED)")
+  plan_vs_act = f" | Plan: {float(plan_tot_sec):.1f}s ({final_duration - float(plan_tot_sec):+.1f}s)" if isinstance(plan_tot_sec, (int, float)) else ""
+  print(f"Master Voiceover ready: {final_duration:.2f}s{plan_vs_act} (<= {int(edition_max_sec)}s GUARANTEED)")
 
 
 if __name__ == "__main__":

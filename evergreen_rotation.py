@@ -362,26 +362,20 @@ PINK_STORY_SITUATIONS: list[dict[str, str]] = [
     {"title": "Cousin Visiting Kolkata From Abroad", "setup": "Their NRI cousin is flying in for a week of adda and dinners—Nandini and Sohini are planning their glow-up, outfits, and late-night binge list."},
     {"title": "College Fest & Farewell Prep", "setup": "Sohini is helping her younger cousin prep for a winter farewell—sharing budget-friendly skincare, bold color combos, and camera-angle tricks."},
     {"title": "Weekend Heritage Cafe & Photoshoot", "setup": "The two sisters planned a Saturday heritage cafe hop in South Kolkata and want dewy skin, chic handloom fusion, and natural window selfies."},
-    {"title": "Post-Exam Glow-Up Reset", "setup": "After exhausting late nights and dull tired skin, Sohini asks Nandini for an instant weekend reset from skincare to cozy binge shows."},
-    {"title": "Family Anniversary Dinner Tonight", "setup": "Their parents' anniversary dinner is coming up—Sohini needs a quick glow fix, an elegant saree pairing, and flattering low-light dinner selfies."},
-    {"title": "Chilly Afternoon Cupboard Detox", "setup": "Clearing out their winter wardrobe over afternoon snacks turns into discovering hidden ethnic gems, fixing dry skin, and picking a cozy watch."},
-    {"title": "Last-Minute Reception Invite Rescue", "setup": "A surprise wedding reception invite just landed in the family WhatsApp group—Nandini helps Sohini pull together skin, outfit, and poses in one go."},
-    {"title": "Gariahat & Hatibagan Shopping Haul Trial", "setup": "Back home with bags from Gariahat and Hatibagan, Sohini needs a fast kitchen rescue for dusty tired skin before trying on her new cotton sarees and testing mirror selfies."},
-    {"title": "Cousin's Boubhat Evening Prep", "setup": "The day after a late wedding night, Sohini's skin feels dull from heavy makeup—Nandini whips up a gentle Bengali home glow reset and lighter handloom look for the Boubhat."},
-    {"title": "Kolkata Book Fair (Boi Mela) Day Out", "setup": "Hours of walking around Boi Mela mean dust, sun, and endless book-stall photos—Sohini wants sweat-proof skincare, breathable ethnic fusion, and effortless candid poses."},
-    {"title": "Best Friend's Sangeet & Mehendi Night", "setup": "With a high-energy sangeet night ahead, Sohini wants a natural home-kitchen glow, twirl-friendly Indian wear from her almirah, and blur-free dance-floor photo tips."},
-    {"title": "Sudden Kolkata Shower Commute Rescue", "setup": "Caught in unexpected Kolkata drizzle on the way back, Sohini battles frizz and damp dull skin while Nandini plans a quick home reset and crisp evening outfit swap."},
-    {"title": "Raiding Ma's Vintage Saree Trunk", "setup": "Opening Ma's old steel trunk uncovers classic Tant, Tussar, and Jamdani sarees—Nandini shows Sohini how to style heritage weaves fresh for modern portraits."},
-    {"title": "Big Video-Call Interview Tomorrow", "setup": "Prepping for an important online job interview, Sohini wants fresh camera-ready skin using kitchen staples, sharp solid-color kurtis, and natural window framing."},
-    {"title": "Sunday Morning Princep Ghat & Park Street", "setup": "Planning a breezy riverside walk at Princep Ghat followed by Park Street brunch—needs lightweight skin protection, pastel ethnic wear, and golden-hour selfie angles."},
-    {"title": "Para Cultural Evening & Recital", "setup": "Getting ready for a neighborhood Rabindra Sangeet and cultural evening at the local auditorium—Sohini wants graceful Bengali styling, subtle glow, and stage-light photo fixes."},
-    {"title": "Post-Train Journey Skin Recovery", "setup": "Just stepped off an overnight express train at Howrah feeling dehydrated and rumpled—Nandini guides a 15-minute home skin revival and fresh outfit pick before guests arrive."},
-    {"title": "Cousin's Annaprashan Morning Ceremony", "setup": "A bright morning family rice ceremony means harsh courtyard sunlight and non-stop relatives' cameras—Sohini wants cool radiant skin, comfy festive wear, and relaxed poses."},
-    {"title": "Terrace Birthday Dinner for Bestie", "setup": "Hosting a fairy-lit Kolkata rooftop birthday dinner for a close friend—the sisters trade kitchen glow shortcuts, bold color-block pairings, and clean night-mode selfie tips."},
-    {"title": "Sector V & Metro Week Exhaustion Reset", "setup": "Five days of harsh office AC and Metro dust left Sohini's skin parched—time for a Friday home-remedy spa, effortless weekend ethnic wear, and a comfort binge."},
-    {"title": "Indian Museum & Art Gallery Weekend", "setup": "Planning a quiet afternoon at the Indian Museum and Academy of Fine Arts—Sohini wants artsy handloom fusion, bare-skin glow, and aesthetic candid camera angles."},
-    {"title": "Festive Family Portrait Day at Home", "setup": "Everyone in the family is finally home together for a proper balcony photo session—prepping quick home face masks, coordinated Indian shades, and flattering group poses."},
-    {"title": "Month-End Zero-Cost Glow Challenge", "setup": "Last week before salary day! Sohini challenges Nandini to nail a full skincare fix, almirah outfit remix, and sharp selfies using strictly zero-cost Bengali home staples."},
+    {"title": "Family Anniversary Dinner Tonight", "setup": "Their parents' anniversary dinner is tonight—Sohini is racing to get a fresh glow, pick an elegant saree pairing, and nail warm low-light family portraits."},
+    {"title": "Last-Minute Reception Invite Rescue", "setup": "A surprise wedding reception invite for tomorrow night just landed in the family group—Nandini helps Sohini prep her skin, outfit, energy, and poses in one go."},
+    {"title": "Cousin's Boubhat Evening Prep", "setup": "Before heading to tonight's Boubhat after a tiring wedding day, Sohini's skin feels dull—Nandini preps a gentle home glow reset, lighter handloom look, and easy evening recovery."},
+    {"title": "Kolkata Book Fair (Boi Mela) Outing Tomorrow", "setup": "Getting ready for a full day walking around Boi Mela tomorrow—Sohini is prepping sweat-proof skin, a breathable ethnic look, light snacks, and candid stall photos."},
+    {"title": "Best Friend's Sangeet & Mehendi in 2 Days", "setup": "With her best friend's sangeet night in 2 days, Sohini is prepping a home-kitchen glow, twirl-friendly ethnic wear from Ma's almirah, stamina, and blur-free dance photos."},
+    {"title": "Big Interview & Presentation Tomorrow Morning", "setup": "Prepping for an important interview tomorrow morning, Sohini is getting calm camera-ready skin, a sharp solid-color outfit, steady nutrition, and clean window framing ready."},
+    {"title": "Sunday Morning Princep Ghat & Park Street Brunch", "setup": "Getting ready for tomorrow's Princep Ghat walk and Park Street brunch—prepping lightweight skin protection, pastel ethnic wear, comfortable bag/shoes, and golden-hour angles."},
+    {"title": "Para Cultural Evening & Recital Tonight", "setup": "Getting ready for tonight's neighborhood Rabindra Sangeet evening at the local auditorium—prepping graceful Bengali styling, subtle glow, calm nerves, and stage-light portraits."},
+    {"title": "Cousin's Annaprashan Ceremony Tomorrow Morning", "setup": "Tomorrow morning's family Annaprashan means bright courtyard sun and non-stop relatives' cameras—Sohini is prepping cool radiant skin, comfy festive wear, and relaxed poses."},
+    {"title": "Terrace Birthday Dinner Hosting Tonight", "setup": "Hosting a fairy-lit Kolkata rooftop birthday dinner for their bestie tonight—the sisters prep fast kitchen glow shortcuts, bold color-block looks, light snacks, and night-mode portraits."},
+    {"title": "Indian Museum & Art Gallery Outing This Weekend", "setup": "Prepping for Saturday's outing to the Indian Museum and Academy of Fine Arts—planning artsy handloom fusion, bare-skin glow, light walking comfort, and candid camera angles."},
+    {"title": "Festive Family Portrait Shoot Tomorrow", "setup": "Everyone in the family is gathering tomorrow for a balcony portrait day—the sisters are prepping quick home face packs, coordinated Indian shades, and flattering group poses."},
+    {"title": "Bestie's Engagement Ceremony in 2 Days", "setup": "Her childhood friend's ring ceremony is in 2 days—Sohini is prepping dewy skin, a fuss-free heirloom saree drape, bloat-free meals, and crisp evening lighting tricks."},
+    {"title": "Mashi's Housewarming Griha Pravesh Tomorrow", "setup": "Heading to Mashi's new flat Griha Pravesh tomorrow morning—the sisters are getting morning skincare, breathable traditional wear, smart gifting/budgeting, and family photos sorted."},
     {"title": "Cousins Crashing Over for a Sleepover", "setup": "Cousins are piling into their bedroom tonight—the sisters mix homemade kitchen packs, swap dupattas, test cozy indoor selfies, and shortlist women-led shows."},
     {"title": "College Street & North Kolkata Walk", "setup": "Heading out for a nostalgic North Kolkata lanes and Coffee House morning—needs humidity-proof skin care, retro Bengali handloom styling, and vintage-frame selfie tricks."},
     {"title": "Festive Morning Courtyard Puja Prep", "setup": "A bright festive morning calls for classic yellow-and-contrast ethnic combinations, a quick kacha-holud kitchen glow, and sunlit balcony photo angles."},
@@ -497,6 +491,14 @@ _STOPWORDS = {
     "comedy", "horror", "action", "thriller", "drama", "romance", "mystery", "crime",
     "fantasy", "chicken", "paneer", "masala", "saree", "blouse", "kurta", "kurti",
     "kajal", "eyeliner", "bengal", "cinema", "classic", "regional", "hidden", "sleeper",
+    "wardrobe", "closet", "barrier", "protection", "hydration", "moisture", "moisturizing",
+    "layering", "styling", "ritual", "rituals", "comfort", "support", "basics", "minimalist",
+    "seasonal", "everyday", "traditional", "modern", "budget", "festive", "wedding", "office",
+    "casual", "healthy", "glowing", "soothing", "calming", "cleansing", "fabric", "cotton",
+    "silk", "nutrition", "fitness", "framing", "lighting", "angles", "portrait", "portraits",
+    "cozy", "healing", "feel", "good", "light", "watches", "watch", "dramas", "thrillers",
+    "slice", "life", "romantic", "inspiring", "family", "relationship", "relationships",
+    "short", "weekend", "series", "originals", "books", "podcasts", "music", "playlists",
 }
 
 _SUBJECT_STAT_KEYS = (
@@ -1104,12 +1106,15 @@ def _is_subject_match(candidate_text: str, banned_item: str) -> bool:
   c_norm = _normalize_text(candidate_text)
   if len(b_norm) < 4 or not c_norm:
     return False
-  # 1. Exact phrase match on meaningful multi-char titles/dishes
+  # Ignore purely generic ledger phrases (e.g. 'Winter Wardrobe', 'Barrier Protection') with zero specific core tokens
+  b_toks = set(_core_tokens(banned_item))
+  if not b_toks:
+    return False
+  c_toks = set(_core_tokens(candidate_text))
+  # 1. Exact phrase match on meaningful specific titles/dishes/ingredients
   if re.search(rf"\b{re.escape(b_norm)}\b", c_norm):
     return True
   # 2. High core-token overlap (catches 'Pushpa 2 The Rule' vs 'Pushpa 2')
-  b_toks = set(_core_tokens(banned_item))
-  c_toks = set(_core_tokens(candidate_text))
   if b_toks and c_toks:
     overlap = len(b_toks & c_toks)
     if len(b_toks) >= 2 and overlap / len(b_toks) >= 0.75:
