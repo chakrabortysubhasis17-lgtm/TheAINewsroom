@@ -6,6 +6,7 @@ import re
 import sqlite3
 import time
 from typing import Any, List, Optional
+import unicodedata
 from pydantic import BaseModel, Field
 
 try:
@@ -225,12 +226,33 @@ PILLAR_0_VERACITY_AND_PURPOSE = """
 """
 
 
-def get_edition_constitution_slice(edition_slot: str) -> str:
+def get_edition_constitution_slice(edition_slot: str, show_plan: Optional[dict] = None) -> str:
   slot_u = (edition_slot or "MORNING").upper()
-  common_rules = """
+  try:
+    from step2_gemini_editor import SHOW_AVG_MAX_MINUTES, SHOW_AVG_MIN_MINUTES, SHOW_MAX_MINUTES, SHOW_MIN_MINUTES
+  except Exception:
+    SHOW_MIN_MINUTES, SHOW_AVG_MIN_MINUTES, SHOW_AVG_MAX_MINUTES, SHOW_MAX_MINUTES = 8.0, 9.4, 12.0, 20.0
+
+  sp_meta = (show_plan or {}).get("meta") or {}
+  sp_intro = (show_plan or {}).get("intro") or {}
+  plan_min_lbl = (
+      f"Master Plan: ~{sp_meta['planned_total_minutes']} min / ~{sp_meta.get('target_total_words', '?')}w @ {sp_meta.get('target_wpm', '?')} WPM | "
+      if sp_meta.get("planned_total_minutes")
+      else ""
+  )
+  intro_w_lbl = (
+      f"{sp_intro.get('min_words', 100)}–{sp_intro.get('max_words', 155)}w across {sp_intro.get('expected_turns', '7–9')} turns"
+      if sp_intro.get("target_words")
+      else "~105–155w across 7–11 multi-voice turns"
+  )
+  runtime_band_lbl = f"{SHOW_MIN_MINUTES:g}–{SHOW_AVG_MAX_MINUTES:g} Min Avg (Sweet Spot {SHOW_AVG_MIN_MINUTES:g}–{SHOW_AVG_MAX_MINUTES:g}m | Hard Ceiling {SHOW_MAX_MINUTES:g}:00)"
+
+  common_rules = f"""
 ### UNIVERSAL PIPELINE RULES (STEP 2 + STEP 3A + STEP 4 + STEP 6):
-- **~1-Minute (`~55–65s`) Headlines/Highlights Mini-Reel:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO throat-clearing greetings; ~125–165w total across 7–9 multi-voice turns, ~14–18 words per teaser card with an unresolved curiosity sting and ZERO "Save"). EVERY card teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
-- **Whole-Show Mini-Reel Elastic Pacing (10–15 Min Avg | Hard Ceiling 20:00):** Treat EVERY segment (news, utilities, Pink pillars, Owl's pillars) as a **complete self-contained mini-reel** with a smooth zero-exit-ramp bridge (#8) into the next mini-reel (`2` to `5` slides on non-news & deep segments, `1` to `5` on news; target **10–15 mins average**, hard ceiling **20:00**). NEVER compress non-news reels or utilities into rushed 2-turn summaries, and flag empty agreement openers (`"Exactly."`, `"True, and..."`), dangling prepositions on headlines (`... IN`, `... OF`), or cross-segment orphan lines (`"When markets reopen..."` leaking into another story)!
+- **~1-Minute (`~55–65s`) Headlines/Highlights Mini-Reel:** `beat_00_intro` launches straight into Segment #1 at `0:00.0` (ZERO throat-clearing greetings; {intro_w_lbl} with an unresolved curiosity sting and ZERO "Save"). EVERY card teased in `beat_00_intro` MUST match a real segment in today's `top_stories` 1:1.
+- **Whole-Show Mini-Reel Elastic Pacing ({plan_min_lbl}{runtime_band_lbl}):** Treat EVERY segment (news, utilities, Pink pillars, Owl's pillars) as a **complete self-contained mini-reel** with a smooth zero-exit-ramp bridge (#8) into the next mini-reel (`2` to `5` slides on non-news & deep segments, `1` to `5` on news). NEVER compress non-news reels or utilities into rushed 2-turn summaries, and flag empty agreement openers (`"Exactly."`, `"True, and..."`), dangling prepositions on headlines (`... IN`, `... OF`), or cross-segment orphan lines (`"When markets reopen..."` leaking into another story)!
+- **Step 4 Visual Directive Sync (`story_visual_specs`):** When writing `mandatory_visual_details` for Step 4 Flux, keep `OWLS_BOX` and `PINK_BULLETIN` (except a real named woman achiever on `WOMEN_WINS`) strictly **1 to 3 (max 3) 20-to-22-year-old young women** with ZERO male celebrities/characters in frame, and keep all approved wardrobe families situational across all editions (no edition-wide bans on sarees, petticoats, dori blouses, or unbuttoned shirts). On News, specify real named person(s) when named; otherwise ground the exact venue/props/crowd without inventing random males.
+""" + """
 - **2x2 Bento Symmetry, Zero Filler & Honest Bridges:** `visual_stats` MUST have strictly 0, 2, or 4 rows (NEVER 3); ban dead filler (`STATUS: ONGOING`, `ACTION: Compare...`, `STATUS: Body with...`), truncated pills (`RAHU KAAL 7:30`), prompt-leak bridges (*"major West Bengal disaster twist"*, *"Moving forward to..."*), and forced false-causality links between unrelated stories.
 - **Kolkata Blade, Shelf-Life & Major-Break Law:** Reject butter-knife press-release titles, diluting `: 9 DEAD` tails (`DHAKA BURNS AGAIN` stands alone!), melodramatic clickbait (`MID-AIR TERROR?` for a safe landing), and recycled benchmark phrases (`ROBBED IN A CLICK` on a welfare hack -> demand `GOVERNMENT GOT LOOTED`). Allow cheeky `:P` emoticon highlights ONLY on genuine snubs/satire (`SISTERS SNUB NAQVI TOO :P` highlighting `:P`). Reject yesterday's cleared/expired threats with no blast (`KILL_AND_SWAP`). We do NOT have newspaper slots for routine follow-ups—`KILL_AND_SWAP` any follow-up (toll ticks, boreholes/cameras/water pumping, routine arrests/remands/bail, probe panels, statements) unless it is a **standalone major break ("news news")** such as a new disaster, enraged people taking revenge/mob retaliation, or an extraordinary reversal. Ensure every `sfx_cue` is literal (zero metaphors).
 - **Card-vs-Speech Separation & Zero AI Summary Slop:** On News detail slides, `card_takeaways` MUST be telegraphic 3–6 word forensic proof chips—NEVER full prose sentences that anchors read aloud verbatim! Reject corporate AI-slop phrasing (`"official claim cites"`, `"standard safety protocol"`, `"mirrored national unity standards"`, `"global attention shifts"`, `"lesson for all of us"`).
@@ -244,16 +266,16 @@ def get_edition_constitution_slice(edition_slot: str) -> str:
 """
 
   if slot_u == "MORNING":
-    slice_txt = """
+    slice_txt = f"""
 ### EDITION CHARTER — MORNING RISER (MORNING):
 - **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY) who see, analyze, and deduce every news development from hard metrics, past happenings, and current ground situations.
-- **Structure (10–15 Min Avg | <=20:00):** 8 elastic Mini-Reel News stories (1–5 slides each earned by verified density; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA` as one aligned team**, followed by analytical back-and-forth on Slides 2+ with Side A vs Side B + real history + cross-field deduction + smooth #8 bridge) + Segment #9 (Expanded 4-beat 12-Rashi Mini-Reel + `rahu_kaal_ist`, `visual_stats: []`, 12–16w per sign) + Segment #10 (Expanded 3-beat Utility Mini-Reel: Beat 1 Weather — ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + dual-lens impact + full getaway guide, say `"this morning"` NEVER `"tonight"`; Beat 2 Cross-Field Bullion — 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + GST/making verdict; Beat 3 Dalal Street — obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid + #10 two scenarios) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
+- **Structure ({runtime_band_lbl}):** 8 elastic Mini-Reel News stories (1–5 slides each earned by verified density; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA` as one aligned team**, followed by analytical back-and-forth on Slides 2+ with Side A vs Side B + real history + cross-field deduction + smooth #8 bridge) + Segment #9 (Expanded 4-beat 12-Rashi Mini-Reel + `rahu_kaal_ist`, `visual_stats: []`, 3–4 lines per sign) + Segment #10 (Expanded 3-beat Utility Mini-Reel: Beat 1 Weather — ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + dual-lens impact + full getaway guide, say `"this morning"` NEVER `"tonight"`; Beat 2 Cross-Field Bullion — 24K/22K Gold, Silver, Platinum, 1ct Diamond + 4Cs + P.C. Chandra vs local gold shop bill breakdown; Beat 3 Dalal Street — obey weekend / pre-9:15 AM / live rule + exact #1 Buy & #1 Avoid + #10 two scenarios) + Outro (`MEERA` asks Story #1 A/B debate + `ANANYA` promotes Pink Bulletin 2 PM, Evening 7 PM, Owl's Box tonight; concrete `A:` / `B:` chips).
 """
   elif slot_u == "EVENING":
-    slice_txt = """
+    slice_txt = f"""
 ### EDITION CHARTER — QUICK EVENING BITES (EVENING):
 - **Cast & Analytical Identity:** 2 professional, highly expert data analysts (`ANANYA` + `MEERA`, `INDIA` ONLY) who deduce every news story from verified metrics, past happenings, and current situations.
-- **Structure (10–15 Min Avg | <=20:00):** 5 elastic Mini-Reel News stories (1–5 slides each; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA`**, followed by analytical back-and-forth on Slides 2+ with cross-field deduction + smooth #8 bridge) + Segment #6 (Expanded 2-beat Markets + Cross-Field Bullion Mini-Reel: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid + #10 scenarios; all 4 metals/gems + 4Cs + GST/making verdict) + Segment #7 (Expanded 3-beat Weather/Travel + 20-Min Comfort Dinner with recipe craft & who-should-avoid + Tomorrow's 3-Point Citizen Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
+- **Structure ({runtime_band_lbl}):** 5 elastic Mini-Reel News stories (1–5 slides each; **Slide 1 co-presented smoothly TOGETHER by `ANANYA` + `MEERA`**, followed by analytical back-and-forth on Slides 2+ with cross-field deduction + smooth #8 bridge) + Segment #6 (Expanded 2-beat Markets + Cross-Field Bullion Mini-Reel: obey weekend/closing-bell rule + exact #1 Buy & #1 Avoid + #10 scenarios; all 4 metals/gems + 4Cs + P.C. Chandra vs local gold shop bill breakdown) + Segment #7 (Expanded 3-beat Weather/Travel + 20-Min Comfort Dinner with recipe craft & who-should-avoid + Tomorrow's 3-Point Citizen Watchlist, NO early sign-off) + Outro (Story #1 A/B debate + concrete `A:` / `B:` chips). NEVER mention shutting office laptops on Sat/Sun!
 """
   elif slot_u == "PINK_BULLETIN":
     slice_txt = """
@@ -315,7 +337,12 @@ class PacingOverrideItem(BaseModel):
 class StoryVisualSpec(BaseModel):
   story_rank: int = Field(description="Exact story_rank from top_stories.")
   subject_type: str = Field(description="Strictly one of: PERSON, SITUATION, SUBSTANCE, or HYBRID.")
-  mandatory_visual_details: str = Field(description="Concrete verified visual facts for Step 4 Flux (ethnicity/age/attire/jersey, landmark, dish, lighting).")
+  mandatory_visual_details: str = Field(
+      description=(
+          "Concrete verified venue/props/action facts for Step 4 Flux (landmark, dish, lighting, or exact real named person on News / Pink WOMEN_WINS). "
+          "On OWLS_BOX & non-WOMEN_WINS PINK_BULLETIN (or unnamed scenes), keep strictly 1-3 (max 3 non-crowd) 20-22yo young women with ZERO male subjects and situational wardrobe."
+      )
+  )
   hard_negative_bans: List[str] = Field(
       default_factory=list,
       description="Explicit visual bans for this story (e.g. 'no stock charts', 'plain smooth painted wall, zero posters/frames', 'no blank portrait').",
@@ -669,9 +696,13 @@ def run_copy_desk_audit(
 
     if is_news and reg not in SPECIAL_REGIONS and bid not in ("beat_00_intro", "beat_99_outro") and not bid.endswith("_1"):
       sp_toks_b = normalize_tokens(spoken_joined)
+      sp_joined_clean = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", spoken_joined.lower())).strip()
       for tk_c in (b.get("card_takeaways") or []):
+        tk_clean_c = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", str(tk_c).lower())).strip()
         tk_toks_c = normalize_tokens(str(tk_c))
-        if len(tk_toks_c) >= 5 and len(tk_toks_c & sp_toks_b) / len(tk_toks_c) >= 0.85:
+        is_verb_run = len(tk_clean_c.split()) >= 6 and (tk_clean_c in sp_joined_clean)
+        is_long_parrot = len(tk_toks_c) >= 7 and (len(tk_toks_c & sp_toks_b) / len(tk_toks_c) >= 0.85)
+        if is_verb_run or is_long_parrot:
           _add("HARD_FLAG", "CARD_PARROT_READING", bid, f"Anchor parrots card_takeaway '{str(tk_c)[:60]}' verbatim — make card a 3-6 word forensic chip and rewrite speech.")
           break
 
@@ -722,6 +753,9 @@ def run_copy_desk_audit(
       for tw in tts_words:
         tl = tw.lower()
         if tl in ln_low_set:
+          continue
+        # Allow legitimate Step 3A hyphenated acronym expansions (e.g. RBI->R-B-I, GST->G-S-T, OTT->O-T-T, BJP->B-J-P)
+        if re.fullmatch(r"[A-Z](?:-[A-Z]){1,5}", tw) and tw.replace("-", "").lower() in ln_low_set:
           continue
         if tw.isupper() and len(tw) >= 4 and tw not in ln_words:
           _add("HARD_FLAG", "TTS_REWRITE_CORRUPTION", bid, f"Turn {ti_p} Step 3A corrupted a word into ALL-CAPS '{tw}' in tts_spoken_line.")
@@ -831,12 +865,18 @@ def run_copy_desk_audit(
       if not (r_min <= rt_v <= r_max) or not (p_min <= pt_v <= p_max):
         _add("HARD_FLAG", "VOICE_BOUNDARY_BREACH", bid, f"Turn {ti} ({spk}) rate={rt_v}/pitch={pt_v} outside [{r_min}..{r_max}%, {p_min}..{p_max}Hz].")
 
-    # 4.6 Weather 4-Zone Spoken Check
+    # 4.6 Weather 4-Zone & Live Temp Spoken Check
     if reg == "WEATHER" and slot_u in ("MORNING", "EVENING", "OWLS_BOX"):
       w_low = spoken_joined.lower()
       miss_z = [z for z in ("alipore", "dum dum", "salt lake", "behala") if z not in w_low]
       if miss_z:
         _add("HARD_FLAG", "KOLKATA_ZONES_UNSPOKEN", bid, f"On-screen weather grid shows 4 Kolkata zones, but speech omits: {miss_z}.")
+      temp_hits = re.findall(
+          r"\b\d+(?:\.\d+)?(?=\s*(?:°|degree|celsius|\bc\b|(?:to|and|-|–)\s*\d+(?:\.\d+)?\s*(?:°|degree|celsius|\bc\b)))",
+          w_low,
+      )
+      if len(temp_hits) < 2:
+        _add("HARD_FLAG", "KOLKATA_TEMPS_UNSPOKEN", bid, f"Weather beat speaks fewer than 2 numeric °C/degree temperatures ({len(temp_hits)} found).")
       if slot_u == "MORNING" and re.search(r"\bchill\s+tonight\b", w_low):
         _add("HARD_FLAG", "MORNING_TONIGHT_SLIP", bid, "Morning weather says 'tonight' instead of 'this morning'.")
 
@@ -1043,15 +1083,28 @@ def _build_compact_dossier_for_review(dossier: dict) -> dict:
         "visual_facts_for_artwork": str(sb.get("visual_facts_for_artwork") or "")[:240],
     }
   g_snap = dossier.get("grounding_snapshot") or {}
+  nse_snap = g_snap.get("nse_gainers_losers") or g_snap.get("market_closing_summary") or {}
+  slim_markets = (
+      {
+          "indices": nse_snap.get("indices"),
+          "buy_recommendations": (nse_snap.get("buy_recommendations") or [])[:2],
+          "sell_avoid_recommendations": (nse_snap.get("sell_avoid_recommendations") or [])[:2],
+      }
+      if nse_snap
+      else None
+  )
   slim_grounding = {
       "day_and_holiday_context": g_snap.get("day_and_holiday_context"),
       "active_indian_festival": g_snap.get("active_indian_festival"),
       "verified_metric_deltas": g_snap.get("verified_metric_deltas"),
       "todays_story_situation": g_snap.get("todays_story_situation") or (g_snap.get("todays_bone_blueprint") or {}).get("story_situation"),
       "todays_bone_blueprint": (g_snap.get("todays_bone_blueprint") or {}).get("bone_categories"),
-      "todays_20min_dinner_pick": g_snap.get("todays_20min_dinner_pick"),
+      "todays_20min_dinner_fallback": g_snap.get("todays_20min_dinner_fallback") or g_snap.get("todays_20min_dinner_pick"),
+      "scraped_food_titles": [str(x.get("title_en") or "") for x in (g_snap.get("scraped_food_sources") or [])[:5] if isinstance(x, dict)],
+      "scraped_travel_titles": [str(x.get("title_en") or "") for x in (g_snap.get("scraped_travel_sources") or [])[:5] if isinstance(x, dict)],
       "upcoming_gold_occasion": g_snap.get("upcoming_gold_occasion"),
       "bullion": g_snap.get("bullion_rates_inr") or g_snap.get("bullion_prices_inr"),
+      "markets_live": slim_markets,
       "kolkata_weather": {
           k: v for k, v in (
               g_snap.get("kolkata_and_regional_weather")
@@ -1062,6 +1115,7 @@ def _build_compact_dossier_for_review(dossier: dict) -> dict:
       },
   }
   return {
+      "master_show_plan_meta": (dossier.get("master_show_plan") or {}).get("meta"),
       "stories": out_stories,
       "grounding": slim_grounding,
       "reserve_bench_count": len(dossier.get("reserve_bench") or []),
@@ -1354,18 +1408,34 @@ def _atomic_write_json(path: str, payload: dict):
     pass
 
 
+_EPISODE_SPECIFIC_LESSON_RE = re.compile(
+    r"\b(?:beat_\d{2}_\d+|beat_00_intro|beat_99_outro|story_\d{2}|turn\s+\d+|card_takeaways\[\d+\]|visual_stats\[\d+\])\b",
+    re.I,
+)
+
+
+def _to_clean_ascii_phonetic(text: str) -> str:
+  norm = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode("ascii")
+  return re.sub(r"\s+", " ", norm).strip()
+
+
 def _load_notebook_prompt_slice(edition_slot: str) -> str:
   nb = _load_json_safe(NOTEBOOK_JSON, {"baseline_protection_locks": [], "curated_editorial_lessons": []})
-  locks = [str(x).strip() for x in (nb.get("baseline_protection_locks") or []) if str(x).strip()]
+  locks = [
+      re.sub(r"Save this reel, we have more\.", "Follow The AI Newsroom, we have more.", str(x).strip(), flags=re.I)
+      for x in (nb.get("baseline_protection_locks") or [])
+      if str(x).strip()
+  ]
   slot_u = (edition_slot or "MORNING").upper()
   lessons = [
       l for l in (nb.get("curated_editorial_lessons") or [])
       if isinstance(l, dict)
       and str(l.get("status") or "ACTIVE").upper() == "ACTIVE"
       and str(l.get("scope") or "ALL").upper() in ("ALL", slot_u)
+      and not _EPISODE_SPECIFIC_LESSON_RE.search(str(l.get("correction_rule") or ""))
   ]
   lessons.sort(key=lambda l: int(l.get("hit_count", 1)), reverse=True)
-  top_lessons = lessons[:18]
+  top_lessons = lessons[:14]
   lines = ["### RED-PEN NOTEBOOK BASELINE LOCKS (SACRED):"]
   lines.extend(f"- {x}" for x in locks[:6])
   if top_lessons:
@@ -1409,19 +1479,11 @@ def _update_red_pen_notebook_and_glossary(
     if m:
       next_num = max(next_num, int(m.group(1)) + 1)
 
-  # Collect concrete lessons from resolved blockers + veteran phoenix_lessons
+  # Persist ONLY generalizable cross-episode phoenix_lessons (never one-off beat_XX_Y / turn N surgical patches!)
   candidates: List[tuple[str, str, str]] = []
-  for rnd in (audit_log.get("rounds") or []):
-    if rnd.get("huddle_applied_beats"):
-      for tk in (rnd.get("blockers") or []):
-        pil = str(tk.get("pillar") or "FACTUAL_TRUTH").upper()
-        mistake = f"{tk.get('target_id')}: {tk.get('quoted_evidence') or tk.get('rule_violated')}"
-        rule = str(tk.get("surgical_fix_order") or tk.get("rule_violated") or "").strip()
-        if rule:
-          candidates.append((pil, mistake[:220], rule[:240]))
   for ph_l in (audit_log.get("rounds") or [{}])[-1].get("phoenix_lessons") or []:
     s_l = str(ph_l or "").strip()
-    if len(s_l) >= 12:
+    if len(s_l) >= 16 and not _EPISODE_SPECIFIC_LESSON_RE.search(s_l):
       candidates.append(("KOLKATA_VOICE", s_l[:200], s_l[:220]))
 
   slot_u = (edition_slot or "MORNING").upper()
@@ -1463,7 +1525,7 @@ def _update_red_pen_notebook_and_glossary(
   entries = dict(lp.get("entries") or {})
   for ph in (final_handoff.get("episode_phonetic_overrides") or []):
     term = str(ph.get("term") or "").strip()
-    sp_ph = str(ph.get("spoken_phonetic") or "").strip()
+    sp_ph = _to_clean_ascii_phonetic(ph.get("spoken_phonetic") or "")
     if term and sp_ph and term not in entries:
       entries[term] = sp_ph
   lp["entries"] = entries
@@ -1541,13 +1603,12 @@ def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slo
   phonetics: dict[str, str] = {}
   for ph in (handoff.get("episode_phonetic_overrides") or []):
     term = str(ph.get("term") or "").strip()
-    sp_ph = str(ph.get("spoken_phonetic") or "").strip()
+    sp_ph = _to_clean_ascii_phonetic(ph.get("spoken_phonetic") or "")
     if (
         len(term) >= 2
         and len(sp_ph) >= 2
         and term.lower() != sp_ph.lower()
         and term.lower() not in _protected_phonetic_terms
-        and not re.search(r"[\u0980-\u09FF]", sp_ph)
         and re.match(r"^[A-Za-z0-9][A-Za-z0-9'\-\s]{1,36}$", term)
     ):
       phonetics[term] = sp_ph
@@ -1592,8 +1653,8 @@ def run_chief_editor_gate(
   if os.environ.get("CHIEF_EDITOR_WARN_ONLY", "").strip().lower() in ("1", "true", "yes"):
     warn_only = True
 
-  from step2_gemini_editor import call_gemini_structured, load_gemini_keys
-  from step3_generate_audio import VOICE_SAFE_BOUNDARIES
+  from step2_gemini_editor import AuditReport, call_gemini_structured, load_gemini_keys
+  from step3_generate_audio import VOICE_SAFE_BOUNDARIES, get_voice_boundary
 
   t_gate_start = time.perf_counter()
   slot_u = (edition_slot or package.get("edition_slot") or "MORNING").upper()
@@ -1623,7 +1684,7 @@ def run_chief_editor_gate(
 
   copy_desk_rules = _load_json_safe(COPY_DESK_RULES_JSON, {})
   notebook_slice = _load_notebook_prompt_slice(slot_u)
-  constitution_slice = f"{get_edition_constitution_slice(slot_u)}\n{notebook_slice}"
+  constitution_slice = f"{get_edition_constitution_slice(slot_u, show_plan=dossier.get('master_show_plan'))}\n{notebook_slice}"
   compact_dossier = _build_compact_dossier_for_review(dossier)
   reserve_bench = list(dossier.get("reserve_bench") or [])
   used_reserve_indices: set[int] = set()
@@ -1693,19 +1754,49 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
 
     review_retries = [0]
 
-    def _validate_chief_review(d: dict) -> bool:
+    _MALE_SPEC_LEAK_RE = re.compile(
+        r"\b(man|men|male|males|boy|boys|guy|guys|gentleman|husband|boyfriend|beard|bearded|mustache|brad\s+pitt|steve\s+smith)\b",
+        re.I,
+    )
+
+    def _validate_chief_review(d: dict) -> AuditReport:
+      rep = AuditReport()
       verdict = str(d.get("verdict") or "").strip().upper()
-      if verdict not in ("APPROVED", "REJECTED"):
-        return False
       blk = d.get("blockers") or []
-      if verdict == "APPROVED" and len(blk) > 0:
-        return False
-      if verdict == "REJECTED" and len(blk) == 0:
-        return False
-      for tk in blk:
-        if str(tk.get("target_id") or "") not in all_valid_targets:
-          return False
-      # Ensure every Copy Desk HARD_FLAG is either in blockers or dismissed_copy_desk_flags
+
+      if verdict not in ("APPROVED", "REJECTED"):
+        rep.add_defect(
+            gate="VERDICT_FORMAT", exact_path="verdict", offending_value=str(d.get("verdict") or ""),
+            why_it_failed="`verdict` must be strictly 'APPROVED' or 'REJECTED'.",
+            how_to_fix="Set `verdict` to 'APPROVED' (when `blockers` is `[]`) or 'REJECTED' (when `blockers` has >=1 ticket).",
+            severity=30, category="STRUCTURAL",
+        )
+      elif verdict == "APPROVED" and len(blk) > 0:
+        rep.add_defect(
+            gate="VERDICT_LOGIC", exact_path="verdict / blockers", offending_value=f"APPROVED with {len(blk)} blocker(s)",
+            why_it_failed="Set `verdict: 'APPROVED'` while `blockers` still contains unresolved ticket(s).",
+            how_to_fix="Either change `verdict` to `'REJECTED'` (and `production_handoff_plan: null`) OR clear non-blocking items out of `blockers` into `polish_warnings`.",
+            severity=30, category="STRUCTURAL",
+        )
+      elif verdict == "REJECTED" and len(blk) == 0:
+        rep.add_defect(
+            gate="VERDICT_LOGIC", exact_path="verdict / blockers", offending_value="REJECTED with 0 blockers",
+            why_it_failed="Set `verdict: 'REJECTED'` with an empty `blockers: []` list.",
+            how_to_fix="Either add >=1 concrete `ReviewTicket` into `blockers` OR set `verdict: 'APPROVED'` with a complete `production_handoff_plan`.",
+            severity=30, category="STRUCTURAL",
+        )
+
+      for bi_k, tk in enumerate(blk):
+        tid_chk = str(tk.get("target_id") or "").strip()
+        if tid_chk not in all_valid_targets:
+          rep.add_defect(
+              gate="INVALID_TARGET_ID", exact_path=f"blockers[{bi_k}].target_id", offending_value=tid_chk,
+              why_it_failed=f"Ticket target_id `{tid_chk}` does not exist in this episode's beat/story IDs.",
+              how_to_fix=f"Replace `{tid_chk}` with an exact beat_id from {sorted(valid_beat_ids)[:12]} (or `story_XX` for KILL_AND_SWAP).",
+              severity=24, category="STRUCTURAL",
+          )
+
+      # Ensure every Copy Desk HARD_FLAG is either elevated to blockers or explicitly justified in dismissed_copy_desk_flags
       if hard_flags:
         blk_targets: set[str] = set()
         for tk in blk:
@@ -1725,32 +1816,64 @@ Review the complete pre-production script, cards, and Step 3A vocal direction sh
         ]
         if unaccounted:
           review_retries[0] += 1
-          print(
-              f"[Step 3B | Gate Validator #{review_retries[0]}] Chief Editor ignored {len(unaccounted)} Copy Desk HARD_FLAG(s) "
-              f"({[u['code'] for u in unaccounted[:3]]}); rotating...",
-              flush=True,
+          miss_lbls = [f"{u['beat_id']}:{u['code']}" for u in unaccounted[:6]]
+          rep.add_defect(
+              gate="UNACCOUNTED_HARD_FLAGS", exact_path="blockers / dismissed_copy_desk_flags",
+              offending_value=", ".join(miss_lbls),
+              why_it_failed=f"Ignored {len(unaccounted)} Copy Desk HARD_FLAG(s): {miss_lbls}.",
+              how_to_fix=f"For EVERY flag in {miss_lbls}, either elevate it into `blockers` (and set `verdict: 'REJECTED'`) OR add a justification entry into `dismissed_copy_desk_flags`.",
+              severity=25, category="STRUCTURAL",
           )
-          return False
+
       if verdict == "APPROVED":
         hp = d.get("production_handoff_plan")
         if not isinstance(hp, dict) or not str(hp.get("approved_pr_angle") or "").strip():
           review_retries[0] += 1
-          print(f"[Step 3B | Gate Validator #{review_retries[0]}] APPROVED verdict missing production_handoff_plan; rotating...", flush=True)
-          return False
-        wl_terms = copy_desk.get("pronunciation_watchlist") or []
-        ph_ov = (hp or {}).get("episode_phonetic_overrides") or []
-        if wl_terms and (
-            len(str(d.get("pronunciation_audit") or "").strip()) < 24
-            or (len(wl_terms) >= 3 and len(ph_ov) == 0)
-        ):
-          review_retries[0] += 1
-          print(
-              f"[Step 3B | Gate Validator #{review_retries[0]}] Chief Editor rubber-stamped {len(wl_terms)} pronunciation watchlist terms "
-              f"with {len(ph_ov)} overrides; forcing real Kolkata phonetic audit...",
-              flush=True,
+          rep.add_defect(
+              gate="HANDOFF_MISSING", exact_path="production_handoff_plan",
+              offending_value="missing or empty approved_pr_angle",
+              why_it_failed="APPROVED verdict requires a complete `production_handoff_plan` with a non-empty `approved_pr_angle`.",
+              how_to_fix="Populate `production_handoff_plan` (including `approved_pr_angle`, `verified_entities`, `episode_phonetic_overrides`, and `story_visual_specs`).",
+              severity=26, category="STRUCTURAL",
           )
-          return False
-      return True
+        else:
+          wl_terms = copy_desk.get("pronunciation_watchlist") or []
+          ph_ov = hp.get("episode_phonetic_overrides") or []
+          if wl_terms and (
+              len(str(d.get("pronunciation_audit") or "").strip()) < 24
+              or (len(wl_terms) >= 3 and len(ph_ov) == 0)
+          ):
+            review_retries[0] += 1
+            rep.add_defect(
+                gate="PRONUNCIATION_AUDIT", exact_path="pronunciation_audit / production_handoff_plan.episode_phonetic_overrides",
+                offending_value=f"audit_chars={len(str(d.get('pronunciation_audit') or '').strip())}, overrides={len(ph_ov)} for {len(wl_terms)} watchlist terms",
+                why_it_failed=f"Rubber-stamped {len(wl_terms)} pronunciation watchlist term(s) ({wl_terms[:8]}) with {len(ph_ov)} phonetic override(s).",
+                how_to_fix=f"Audit {wl_terms[:10]} explicitly in `pronunciation_audit` AND add clean ASCII Latin phonetic respellings to `production_handoff_plan.episode_phonetic_overrides` for tricky Indian/Bengali/foreign names.",
+                severity=20, category="CREATIVE",
+            )
+          # Guard Step 4 female-only shows against male directives inside story_visual_specs
+          if slot_u in ("OWLS_BOX", "PINK_BULLETIN"):
+            for vs_i, vs_item in enumerate(hp.get("story_visual_specs") or []):
+              vs_rk = int(vs_item.get("story_rank", 0) or 0)
+              if slot_u == "PINK_BULLETIN" and vs_rk == 8:
+                continue
+              m_ml = _MALE_SPEC_LEAK_RE.search(str(vs_item.get("mandatory_visual_details") or ""))
+              if m_ml:
+                rep.add_defect(
+                    gate="VISUAL_SPEC_MALE_LEAK", exact_path=f"production_handoff_plan.story_visual_specs[{vs_i}].mandatory_visual_details",
+                    offending_value=m_ml.group(0),
+                    why_it_failed=f"`story_visual_specs[{vs_i}]` for {slot_u} Seg #{vs_rk} mentioned male subject `{m_ml.group(0)}` (conflicts with Step 4 FEMALE_ONLY lock).",
+                    how_to_fix=f"Rewrite `story_visual_specs[{vs_i}].mandatory_visual_details` to specify strictly 1-3 20-22yo young women and concrete room/topic props (ZERO male subjects).",
+                    severity=20, category="CREATIVE",
+                )
+
+      if not rep.passed:
+        print(
+            f"[Step 3B | Gate Validator #{review_retries[0]}] score={rep.fitness_score}/100 | "
+            f"{len(rep.defects)} defect(s): {[(x['gate'], x['offending_value'][:60]) for x in rep.defects]}",
+            flush=True,
+        )
+      return rep
 
     review_res = call_gemini_structured(
         keys=keys,
@@ -1907,21 +2030,92 @@ Our 40+ year Kolkata news industry Chief Editor REJECTED {len(blockers)} specifi
 {json.dumps(reserve_pick_for_huddle, ensure_ascii=False)}
 """
 
-    def _validate_huddle(d: dict) -> bool:
+    def _validate_huddle(d: dict) -> AuditReport:
+      rep = AuditReport()
       p_bts = d.get("patched_beats") or []
       if not p_bts:
-        return False
-      got_ids = {str(x.get("beat_id") or "") for x in p_bts}
-      if got_ids & locked_ids:
-        return False
-      if not got_ids.issubset(target_beat_ids):
-        return False
-      for pb in p_bts:
+        rep.add_defect(
+            gate="HUDDLE_EMPTY", exact_path="patched_beats", offending_value="0 beats",
+            why_it_failed="`patched_beats` is empty; must patch the rejected target beat(s).",
+            how_to_fix=f"Emit patched beat payloads for {sorted(target_beat_ids)}.",
+            severity=40, category="STRUCTURAL",
+        )
+        return rep
+
+      got_ids = {str(x.get("beat_id") or "").strip() for x in p_bts}
+      touched_locked = sorted(got_ids & locked_ids)
+      if touched_locked:
+        rep.add_defect(
+            gate="LOCKED_BEAT_TOUCHED", exact_path="patched_beats", offending_value=str(touched_locked),
+            why_it_failed=f"Huddle modified frozen/locked beat(s): {touched_locked}.",
+            how_to_fix=f"REMOVE {touched_locked} from `patched_beats` — emit ONLY beat IDs inside {sorted(target_beat_ids)}.",
+            severity=35, category="STRUCTURAL",
+        )
+      unknown_ids = sorted(got_ids - target_beat_ids - locked_ids)
+      if unknown_ids:
+        rep.add_defect(
+            gate="INVALID_BEAT_ID", exact_path="patched_beats", offending_value=str(unknown_ids),
+            why_it_failed=f"Huddle emitted non-target beat ID(s): {unknown_ids}.",
+            how_to_fix=f"Keep ONLY exact target beat IDs from {sorted(target_beat_ids)}.",
+            severity=30, category="STRUCTURAL",
+        )
+      missing_targets = sorted(target_beat_ids - got_ids)
+      if missing_targets:
+        rep.add_defect(
+            gate="MISSING_TARGET_BEAT", exact_path="patched_beats", offending_value=str(missing_targets),
+            why_it_failed=f"Huddle omitted targeted BLOCKER beat(s): {missing_targets}.",
+            how_to_fix=f"Keep passing patched beats and ADD fixed payloads for {missing_targets}.",
+            severity=28, category="STRUCTURAL",
+        )
+
+      for p_i, pb in enumerate(p_bts):
+        bid_p = str(pb.get("beat_id") or f"patched_beats[{p_i}]")
         if not str(pb.get("screen_headline") or "").strip():
-          return False
-        if not (pb.get("dialogue_turns") or []) and not str(pb.get("solo_narration") or "").strip():
-          return False
-      return True
+          rep.add_defect(
+              gate="EMPTY_HEADLINE", exact_path=f"patched_beats[{p_i}].screen_headline", offending_value="empty",
+              why_it_failed=f"`{bid_p}` has an empty `screen_headline`.",
+              how_to_fix=f"Provide a crisp 2-5 word `screen_headline` for `{bid_p}`.",
+              severity=20, category="STRUCTURAL",
+          )
+        p_turns = pb.get("dialogue_turns") or []
+        if not p_turns and not str(pb.get("solo_narration") or "").strip():
+          rep.add_defect(
+              gate="EMPTY_DIALOGUE", exact_path=f"patched_beats[{p_i}].dialogue_turns", offending_value="empty",
+              why_it_failed=f"`{bid_p}` has neither `dialogue_turns` nor `solo_narration`.",
+              how_to_fix=f"Populate `dialogue_turns` (or `solo_narration`) for `{bid_p}`.",
+              severity=25, category="STRUCTURAL",
+          )
+        for ti_h, pt_h in enumerate(p_turns):
+          tts_h = str(pt_h.get("tts_spoken_line") or "")
+          if re.search(r"[\u0980-\u09FF]", tts_h):
+            rep.add_defect(
+                gate="NON_LATIN_TTS", exact_path=f"patched_beats[{p_i}].dialogue_turns[{ti_h}].tts_spoken_line",
+                offending_value=tts_h[:60],
+                why_it_failed=f"`{bid_p}` turn {ti_h} contains Bengali Unicode in `tts_spoken_line`.",
+                how_to_fix="Use strictly clean ASCII Latin phonetic spelling in `tts_spoken_line`.",
+                severity=20, category="STRUCTURAL",
+            )
+          spk_h = str(pt_h.get("speaker") or "ANCHOR").strip().upper()
+          acc_h = str(pt_h.get("voice_accent") or "INDIA").strip().upper()
+          is_g_h = (slot_u == "PINK_BULLETIN" and acc_h not in ("INDIA", "IN", "ELDER_INDIA", "") and spk_h not in ("NANDINI", "SOHINI"))
+          r_lo, r_hi, p_lo, p_hi = get_voice_boundary(spk_h, is_global_guest=is_g_h)
+          rt_h, pt_v_h = int(pt_h.get("rate_pct", 0)), int(pt_h.get("pitch_hz", 0))
+          if not (r_lo <= rt_h <= r_hi) or not (p_lo <= pt_v_h <= p_hi):
+            rep.add_defect(
+                gate="VOICE_BOUNDARY_BREACH", exact_path=f"patched_beats[{p_i}].dialogue_turns[{ti_h}]",
+                offending_value=f"{spk_h} rate={rt_h}/pitch={pt_v_h} outside [{r_lo}..{r_hi}%, {p_lo}..{p_hi}Hz]",
+                why_it_failed=f"Turn {ti_h} ({spk_h}) exceeded its safe voice boundary.",
+                how_to_fix=f"Clamp `rate_pct` inside [{r_lo}..{r_hi}] and `pitch_hz` inside [{p_lo}..{p_hi}] for `{spk_h}`.",
+                severity=18, category="STRUCTURAL",
+            )
+
+      if not rep.passed:
+        print(
+            f"[Step 3B | Huddle Audit] score={rep.fitness_score}/100 | "
+            f"{len(rep.defects)} defect(s): {[(x['gate'], x['offending_value'][:60]) for x in rep.defects]}",
+            flush=True,
+        )
+      return rep
 
     print(
         f"[Step 3B | Editorial Huddle Round {round_idx}] Sitting Script Editor + Voice Director together "

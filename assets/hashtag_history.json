@@ -4,20 +4,6 @@
       "date": "2026-12-19",
       "slot": "EVENING",
       "tags": [
-        "#DiljitKolkata",
-        "#ChinakuriMineBlast",
-        "#SoniaGandhiFIR",
-        "#WestBengalNews",
-        "#EveningNewsIndia",
-        "#CityOfJoy",
-        "#Kolkata",
-        "#ChildSafetyRules"
-      ]
-    },
-    {
-      "date": "2026-12-19",
-      "slot": "EVENING",
-      "tags": [
         "#BreakingNews",
         "#IndiaNews",
         "#KolkataNews",
@@ -331,6 +317,23 @@
         "#RahulGandhi",
         "#AidenMarkram",
         "#Nifty50"
+      ]
+    },
+    {
+      "date": "2026-12-29",
+      "slot": "MORNING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#kolkataweatherupdate",
+        "#WestBengalNews",
+        "#ManojAgarwal",
+        "#ChinakuriMine",
+        "#MohunBagan",
+        "#SunPharma"
       ]
     }
   ],

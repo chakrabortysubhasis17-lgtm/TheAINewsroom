@@ -2164,5 +2164,110 @@
     "subjects": [
       "Tired eyes, wide-awake brain? Pull up a cushion right here."
     ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Before you waste an hour picking a show... listen to this first."
+    ]
+  },
+  {
+    "date": "2026-12-28",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Sleep can wait ten minutes... the real adda starts after dark."
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Still scrolling past eleven? Put the noise away and hang with us."
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Phones down soon, promise... right after tonight's watchlist and remedy."
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "The Further Mis-Adventures of Cliff Booth",
+      "Local Indie Gems",
+      "CLIFF BOOTH",
+      "BRAD PITT RETURNS BRILLIANTLY",
+      "INDIE SCI-FI",
+      "LOCAL SCREENS",
+      "INDIE CINEMA THRILLS FANS",
+      "Indie Sci-Fi",
+      "Quentin Tarantino Script",
+      "UNIFIED CINEMATIC UNIVERSES WIN",
+      "Cinematic Standouts & OTT Picks",
+      "CINEMA VERDICT IS SETTLED"
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "HOSTEL MUG CAKE HACK",
+      "CHOCO MUG CAKE",
+      "CERAMIC MUG",
+      "PERFECT MUG CAKE STEPS",
+      "MIDNIGHT COMFORT VERDICT"
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "KOLKATA COMMUTE REALITY",
+      "LitRPG Anatomy",
+      "Smartphone Battery Hacks",
+      "LitRPG Skill Progression"
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Upcoming Global Theatre Releases",
+      "Ensemble & Character Chemistry",
+      "Apocalypse & Survival LitRPG",
+      "Formula 1 & Global Motorsport",
+      "Snacks, Tikkis, Toasties & Fritters",
+      "Gentle Morning-Prep Rituals Before Sleep",
+      "City Life & Commuter Observations",
+      "How Everyday Gadgets Actually Work Inside"
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_SITUATION",
+    "subjects": [
+      "Secret College-Gang Reunion Plot in Hostel"
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Still negotiating with your blanket? Let's wake up smart."
+    ]
   }
 ]

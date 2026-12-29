@@ -7,9 +7,11 @@ import math
 import os
 import re
 import shutil
+from datetime import datetime, timedelta, timezone
 import subprocess
+import threading as _th_4b
 import time
-from typing import List
+from typing import List, Optional
 
 from google import genai
 from google.genai import types
@@ -43,6 +45,8 @@ from visual_3d_overlays import (
     pick_arrow_style_for_situation,
     pick_best_headline_zone,
     pick_best_slab_rect,
+    VALID_ARROW_STYLES,
+    VALID_PRESETS,
     render_2050_kinetic_fg_frame,
     render_2050_transition_frame,
 )
@@ -58,6 +62,37 @@ PACKAGE_JSON = "broadcast_package.json"
 DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
 BG_ART_DIR = os.path.join("build", "cf_backgrounds")
 SCENE_DESIGNS_JSON = os.path.join(BG_ART_DIR, "scene_designs.json")
+STEP4_GEMINI_LOG_JSON = os.path.join("build", "step4_gemini_prompts_log.json")
+STEP4_CF_LOG_JSON = os.path.join("build", "step4_cloudflare_prompts_log.json")
+_STEP4_LOG_LOCK = _th_4b.Lock()
+_IST_S4 = timezone(timedelta(hours=5, minutes=30))
+
+
+def _reset_step4_json_log(log_path: str):
+  with _STEP4_LOG_LOCK:
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    with open(log_path, "w", encoding="utf-8") as lf:
+      json.dump([], lf)
+
+
+def _append_step4_json_log(log_path: str, entry: dict):
+  with _STEP4_LOG_LOCK:
+    os.makedirs(os.path.dirname(log_path), exist_ok=True)
+    rows: list[dict] = []
+    if os.path.isfile(log_path):
+      try:
+        with open(log_path, "r", encoding="utf-8") as rf:
+          loaded = json.load(rf)
+          if isinstance(loaded, list):
+            rows = loaded
+      except Exception:
+        rows = []
+    entry_out = {"timestamp_ist": datetime.now(_IST_S4).strftime("%Y-%m-%d %H:%M:%S IST"), **entry}
+    rows.append(entry_out)
+    tmp_p = f"{log_path}.tmp.{os.getpid()}.{_th_4b.get_ident()}"
+    with open(tmp_p, "w", encoding="utf-8") as wf:
+      json.dump(rows, wf, indent=2, ensure_ascii=False)
+    _safe_replace_file(tmp_p, log_path)
 OPENERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "openers")
 _EMOTICON_TOKS = {":P", ":D", ":)", ":/", "?!"}
 
@@ -1109,14 +1144,14 @@ def _pick_situational_scene_ring(
 # =============================================================================
 IMAGE_QUALITY_LEVELS: dict[str, dict[str, str]] = {
     "RAW_CANDID": {
-        "inline_tag": "with raw handheld smartphone candid realism and clear everyday room detail",
+        "inline_tag": "with ultra-crisp natural candid room clarity and sharp optical detail",
         "style_directive": (
-            "RAW SMARTPHONE CANDID REALISM (Level 1): unfiltered everyday handheld phone photography, bright warm frontal indoor lighting, "
-            "authentic luminous skin pores, subtle real-world sensor grain, and medium depth of field so real room surfaces and props stay clearly recognizable"
+            "CRISP CANDID REALISM (Level 1): sharp high-definition everyday indoor candid photography, bright even warm frontal face lighting, "
+            "clear natural skin texture, crisp hands and eyes, and balanced depth of field keeping lived-in room surfaces and unmarked props sharp"
         ),
         "tail": (
-            "Raw unfiltered 2026 candid handheld photography, wide distant full-figure framing placing heads cleanly in the middle-lower 42%-58% height and inside the central horizontal half below an expansive empty uncluttered top 40% wall or ceiling band, "
-            "bright even frontal room light illuminating faces and luminous skin pores with medium depth of field keeping surfaces and unmarked props recognizable."
+            "Ultra-crisp candid photography, subjects centered with generous uncluttered top headroom, "
+            "bright even frontal light, sharp eyes and natural hands, clean unmarked surfaces."
         ),
     },
     "NATURAL_LIFESTYLE": {
@@ -1126,8 +1161,8 @@ IMAGE_QUALITY_LEVELS: dict[str, dict[str, str]] = {
             "and moderate depth of field so balconies, kitchen ingredients, landmarks, and rooms stay cleanly readable"
         ),
         "tail": (
-            "Crisp 2026 natural-light lifestyle photography, wide distant full-figure framing placing heads cleanly in the middle-lower 42%-58% height and inside the central horizontal half below an expansive empty uncluttered top 40% ceiling or sky band, "
-            "bright even frontal daylight and warm rim-light tracing fabric weave and lush curves with balanced depth keeping background context clearly readable."
+            "Crisp natural-light lifestyle photography, subjects centered with generous uncluttered top headroom, "
+            "bright frontal daylight and warm rim-light, sharp focus on faces and fabric texture."
         ),
     },
     "GLOSSY_EDITORIAL": {
@@ -1137,30 +1172,30 @@ IMAGE_QUALITY_LEVELS: dict[str, dict[str, str]] = {
             "vivid natural color separation, sharp fabric and jewellery sparkle, and creamy shallow background blur isolating the subject cleanly"
         ),
         "tail": (
-            "High-definition 2026 fine-detail portrait photography, wide distant full-figure framing placing heads cleanly in the middle-lower 42%-58% height and inside the central horizontal half below an expansive empty uncluttered top 40% ceiling or wall band, "
-            "bright sculpted frontal key-light and warm rim-light highlighting luminous skin sheen, jewellery, and sheer fabric weave against creamy selective blur."
+            "High-definition fine-detail portrait photography, subjects centered with tall uncluttered top headroom, "
+            "bright sculpted frontal key-light, sharp luminous skin and fabric detail against creamy bokeh."
         ),
     },
     "GRITTY_DOCUMENTARY": {
-        "inline_tag": "with raw unstaged street-documentary sharpness and wide environmental focus",
+        "inline_tag": "with sharp unstaged street-documentary realism and wide environmental focus",
         "style_directive": (
-            "GRITTY STREET DOCUMENTARY (Level 4): authentic unbiased ground-level unstaged street and civic realism, natural overcast or outdoor daylight, "
-            "unretouched authentic faces and everyday cotton textures, and wide environmental sharpness so streets, crowds, buildings, and news context stay fully visible"
+            "SHARP STREET DOCUMENTARY (Level 4): authentic unbiased ground-level unstaged street and civic realism, natural outdoor daylight, "
+            "unretouched authentic faces and everyday cotton textures, and wide environmental sharpness so streets, crowds, buildings, and news context stay crisp"
         ),
         "tail": (
-            "Authentic 2026 ground-level documentary photography, wide distant framing placing heads cleanly in the middle-lower 42%-58% height and inside the central horizontal half below an expansive empty uncluttered top 40% sky or architectural band, "
-            "natural outdoor frontal lighting, unretouched real-world textures, and deep environmental focus keeping surrounding streets and news details crisp."
+            "Sharp ground-level documentary photography, subjects centered with generous uncluttered upper sky or architecture headroom, "
+            "natural frontal outdoor light, crisp unretouched detail and deep environmental focus."
         ),
     },
     "MOODY_CINEMATIC": {
-        "inline_tag": "with atmospheric moody cinema-still lighting and rich shadow depth",
+        "inline_tag": "with crisp atmospheric cinema-still lighting and rich shadow depth",
         "style_directive": (
-            "MOODY CINEMATIC FILM STILL (Level 5): high-contrast cinema-grade still frame, bright warm frontal lamp fill paired with fairy lights, twilight blue-hour "
-            "or stadium floodlight rim-glow, rich color atmosphere, and cinematic depth separation with soft glowing bokeh"
+            "MOODY CINEMATIC FILM STILL (Level 5): high-contrast razor-sharp cinema-grade still frame, bright warm frontal lamp fill paired with fairy lights, "
+            "twilight blue-hour or stadium floodlight rim-glow, vivid color separation, and clean depth separation with soft bokeh"
         ),
         "tail": (
-            "Atmospheric 2026 cinematic still photography, wide distant full-figure framing placing heads cleanly in the middle-lower 42%-58% height and inside the central horizontal half below an expansive empty uncluttered top 40% wall or night-sky band, "
-            "bright warm frontal key-light paired with cool twilight or lamp rim-light illuminating faces and tracing lush contours against rich moody depth."
+            "Razor-sharp atmospheric cinematic still photography, subjects centered with generous uncluttered top headroom, "
+            "bright warm frontal face fill paired with cool rim-light and rich depth."
         ),
     },
 }
@@ -2171,16 +2206,16 @@ class SingleForensicSceneOutput(BaseModel):
       default="",
       description=(
           "HARD RULES 2, 4 & 5 — 25-45 word staging plan BEFORE writing prompts: (a) exact real-world news/segment situation & setting, "
-          "(b) exact person count & who is in frame (explicitly specify MULTIPLE distinct people whenever the news/segment involves a clash, debate, queue, crowd, family, responders, fans, sisters, or roommates), "
-          "and (c) if NO real person is named, how relatable impacted young woman/women are directly affected inside THIS exact situation."
+          "(b) exact person count & who is in frame — STRICT MAXIMUM 3 PEOPLE (1, 2, or 3 ONLY) whenever the scene is NOT a public crowd/stadium/mob/protest/queue! "
+          "and (c) whenever NO real person is named (or FEMALE_ONLY is active), EVERY person in frame (foreground AND background) MUST be a relatable 20-to-22-year-old young woman (ZERO males!)."
       ),
   )
   multi_model_cast_plan: str = Field(
       default="",
       description=(
-          "For UNNAMED-GIRL segments (when detected_named_subjects == [] and not solemn mortality): describe 2-3 relatable 20-22-year-old women "
-          "interacting naturally inside THIS story/segment in coordinated attire cut & body-exposure tier with distinct vibrant colors (kept inside central 55% width) "
-          "so the frame reads as a rich editorial segment scene instead of a solo fashion headshot. Leave '' if named real person(s) are featured."
+          "For UNNAMED-GIRL segments (when detected_named_subjects == [] and not solemn mortality): describe 1 to 3 (STRICT MAX 3) relatable 20-to-22-year-old young women "
+          "interacting naturally inside THIS story/segment in coordinated attire cut & body-exposure tier with distinct vibrant colors (kept inside central 55% width, ZERO males anywhere in frame). "
+          "Leave '' if named real person(s) are featured."
       ),
   )
   attire_color_palette: str = Field(
@@ -2268,6 +2303,7 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
       header_label=f"VISUAL COMPOSITION EXAMPLES ({art_key} — 2 RANDOMIZED)",
   )
 
+  _reset_step4_json_log(STEP4_GEMINI_LOG_JSON)
   print(f"[Step 4 - Forensic Art Director] Generating {len(story_items)} dedicated Flux prompt rings (1 primary + 3 fallbacks each)...", flush=True)
 
   def _build_one_scene(s_idx: int, item: dict) -> tuple[int, list[str], dict]:
@@ -2311,8 +2347,27 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
     human_theme_sensuality = str(h_theme_d.get("sensuality_direction") or HUMAN_EXPERIENCE_THEMES["BEAUTY"]["sensuality_direction"])
     human_theme_fb_shift = str(h_theme_d.get("fallback_shift") or HUMAN_EXPERIENCE_THEMES["BEAUTY"]["fallback_shift"])
 
-    is_female_only_lock = str(item.get("gender_lock") or "").upper() == "FEMALE_ONLY"
+    _slot_id_u = str(edition_id or item.get("edition_slot") or "").upper()
+    is_owls_edition = "OWLS" in _slot_id_u
+    is_pink_women_wins = ("PINK" in _slot_id_u) and (reg_r == "WOMEN_WINS")
+    is_male_only_lock = (not is_owls_edition) and ("PINK" not in _slot_id_u) and (str(item.get("gender_lock") or "").upper() == "MALE_ONLY")
+    is_female_only_lock = (
+        str(item.get("gender_lock") or "").upper() == "FEMALE_ONLY"
+        or ("PINK" in _slot_id_u)
+        or is_owls_edition
+    )
     _hint_blob = f"{story_title_var} {segment_description_var}"
+    is_crowd_scene = (not is_owls_edition) and bool(re.search(
+        r"\b(crowd|crowded|mob\b|rally|protest|march|stampede|stadium\s+stands|packed\s+stands|multiplex\s+crowd|ration\s+queue|"
+        r"stranded\s+(?:passengers|commuters|travelers|people)|packed\s+street|human\s+sea|public\s+gathering)\b",
+        _hint_blob,
+        re.I,
+    ))
+    is_mortality_or_military = (human_theme_key == "MORTALITY") or bool(re.search(
+        r"\b(border|bsf|bgb|troops|army|military|coal\s+miners?|workers?\s+trapped|rescue\s+workers?)\b",
+        _hint_blob,
+        re.I,
+    ))
     _seen_pf: set[str] = set()
     pre_flagged_names: list[str] = []
     if not is_female_only_lock:
@@ -2322,17 +2377,18 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
           _seen_pf.add(_nm.lower())
           pre_flagged_names.append(_nm)
     pre_named_override = (not is_female_only_lock) and (bool(pre_flagged_names) or bool(item.get("named_person_override")))
+    is_unnamed_girls_only = is_female_only_lock or ((not pre_named_override) and (not is_mortality_or_military))
     chief_vis_mandate = str(item.get("chief_visual_details") or "").strip()
     chief_vis_bans = item.get("chief_hard_bans") or item.get("hard_negative_bans") or []
 
-    # Rotate approved unnamed-girl attire families AND rich jewel-tone colors across segments (no white/pale-blue monotony!)
+    # Unified situational wardrobe rotation across ALL editions (selected naturally to fit each scene's real setting)
     _attire_rotation_families = [
         "low-draped 45%-translucent vibrant handloom mulmul or chiffon saree with unpinned pallu slipping off bare shoulders over a deeply plunging sweetheart or backless tie-string dori blouse",
         "deeply unbuttoned 45%-translucent jewel-toned chikankari or sheer cotton kurti with gossamer muslin orna low on her elbows over short lounge shorts",
         "tightly fitted deeply scooped jewel-toned raw-silk tie-back dori saree blouse paired with a thin low-tied cotton drawstring petticoat",
         "thin vibrantly colored floral-printed Kolkata cotton home nighty left deeply unbuttoned down the chest and slipped off one bare shoulder",
-        "crisp unbuttoned vibrant cotton or linen shirt slipping wide off bare shoulders over a very loose short translucent slip and casual bottoms",
-        "very loose, very short 50%-translucent vibrant tinted-cotton home nighty (or damp checkered red-mustard cotton gamcha in bath/home scenes) slipping off one bare shoulder",
+        "ultra-short jewel-toned glossy satin camisole slip dress with thin spaghetti straps slipping off bare shoulders, or an unbuttoned oversized cotton shirt over a short translucent slip and lounge shorts",
+        "very loose, very short 50%-translucent vibrant tinted-cotton home nighty (or damp checkered red-mustard cotton gamcha in bath/wash/home scenes) slipping off one bare shoulder",
     ]
     _COLORFUL_ATTIRE_PALETTE = [
         "deep crimson red paired with warm saffron gold accents",
@@ -2350,9 +2406,21 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
 
     # Two-branch named-person guidance: explicit confirmation if pre-detected, else ask Gemini to find ANY person(s) autonomously
     item_for_prompt = dict(item)
-    if is_female_only_lock:
+    if is_pink_women_wins:
+      item_for_prompt["gender_lock"] = "FEMALE_ONLY"
       named_guidance_block = (
-          "   - **FEMALE_ONLY LOCK ACTIVE:** Depict exclusively Indian women matching this segment (even if a male organizer is mentioned in text)."
+          "   - **PINK BULLETIN WOMEN_WINS FEMALE_ONLY LOCK:** Depict EXCLUSIVELY women (ZERO men/male founders/organizers!). "
+          "If a real named woman achiever is featured (e.g. a named founder, athlete, doctor, or artist), list ONLY her name in `detected_named_subjects` "
+          "with full 99% forensic likeness at her authentic real age; if NO real woman is named, leave `detected_named_subjects: []` and depict 1 to 3 (MAX 3) relatable 20-to-22-year-old women."
+      )
+    elif is_female_only_lock:
+      item_for_prompt["gender_lock"] = "FEMALE_ONLY"
+      item_for_prompt.pop("named_person_override", None)
+      named_guidance_block = (
+          "   - **STRICT FEMALE_ONLY LOCK ACTIVE (ABSOLUTE OVERRIDE):** Return `detected_named_subjects: []` and `named_person_forensic_features: []` ALWAYS — "
+          "even if a male actor, athlete, manager, or public figure (e.g. Brad Pitt, Steve Smith, etc.) is discussed in the text! "
+          "Depict **EXCLUSIVELY 1 to 3 (MAX 3) 20-to-22-year-old young women** across the ENTIRE frame (foreground AND background — ZERO men, boys, guys, or male celebrities anywhere!), "
+          "wearing authentic feminine attire from our approved wardrobe catalog matched naturally to THIS exact situation."
       )
     elif pre_flagged_names:
       item_for_prompt.pop("visual_locks", None)
@@ -2404,12 +2472,15 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
 3. **HARD RULE 3 — CAPTURE THE EXACT EMOTION OF THE NEWS IN FACES & POSTURE:**
    - Populate `dominant_emotion_and_expression` BEFORE writing prompts, and build that exact emotion into eyes, furrowed/raised brows, mouth set, jaw, hands, and shoulder posture inside Zone 1–Zone 2 of `cloudflare_prompt` and all 3 `fallback_prompts`.
    - **STRICT EMOTION MATCH:** Stolen vehicle / cyber fraud / empty-airport waste -> stressed, anxious, or exasperated; shooting / tragedy / mine-safety protest -> grave shock, grief, or somber tension (ZERO smiling!); Parliament clash -> intense fiery confrontation; box-office / sports victory -> electric celebratory euphoria; skincare / food / travel -> warm authentic sensory delight.
-4. **HARD RULE 4 — MULTIPLE PERSONS WHENEVER THE SITUATION NEEDS MULTIPLE PERSONS:**
-   - Explicitly decide headcount in `situation_and_cast_plan`. Whenever the news or segment naturally involves **multiple people** — e.g. opposing leaders clashing in Lok Sabha (Rahul Gandhi + Kiren Rijiju + Speaker Om Birla + MPs), a complainant + police officers/queue at a station kiosk, affected families + responders at a temple/accident, packed multiplex moviegoers, cheering stadium fans, 2 sisters on Pink Bulletin, or 3–5 roommates on Owl's Box — **depict multiple clearly distinct people interacting inside the frame** (kept inside the central 65% horizontally and 40%–62% vertically so the 9:16 crop never slices off a face).
-5. **HARD RULE 5 — NO NAME MENTIONED -> RELATE A GIRL AS IMPACTED INSIDE THIS EXACT SITUATION (FOLLOWING ALL EXISTING AGE / EXPOSURE / ATTIRE INSTRUCTIONS):**
-   - ONLY when `detected_named_subjects` is empty `[]` (and not a pure solemn-tragedy or military-border scene), cast a relatable young woman (or multiple women if Rule 4 calls for a pair/group) **directly impacted by and actively living inside THIS exact news/segment situation** with the exact matching emotion from Rule 3!
-   - Keep **100% of our existing unnamed-girl physical, age (`20` & `22`), fairest luminous regional ethnicity, naturally curvy voluptuous hourglass build, authentic Bengali/regional attire, exposure/translucency ladder, and candid movement-reveal instructions** below intact — using `unnamed_girl_fallback_locks` strictly for her attire/exposure guidance while letting THIS story's real situation & emotion drive the setting, action, and face!
-   - **ANTI-CLONE WARDROBE VARIETY (NO REPEATING WHITE OFF-SHOULDER TOPS ACROSS BEATS):** For unnamed-girl news/utility scenes, favor this segment's rotated wardrobe family (`{attire_variety_hint}` — or the exact regional attire from `REGIONAL_INTIMATE_WEAR_GUIDE` if outside Bengal) instead of defaulting every beat to the same white cotton nighty!
+4. **HARD RULE 4 — MULTI-PERSON CAP (STRICT MAXIMUM 3 PEOPLE UNLESS IT IS A CROWD SCENE!):**
+   - Explicitly decide headcount in `situation_and_cast_plan`.
+   - **NON-CROWD SCENES (`is_crowd_scene={is_crowd_scene}`) — HARD CEILING OF 3 PEOPLE MAX:** Whenever the scene is NOT a public crowd/mob/rally/stadium/queue/protest (including ALL hostel rooms, bedrooms, kitchens, offices, balconies, and cafes), **NEVER put 4 or 5 people in frame — stick strictly to 1, 2, or AT MOST 3 people** grouped tightly inside the central 55% width (e.g., 2 sisters on Pink Bulletin; 2 to 3 young female roommates on Owl's Box — NEVER 4 or 5!) so every face and hand renders razor-sharp!
+   - **CROWD SCENES ONLY:** Only when the story explicitly involves a packed public crowd, stadium stands, street mob, rally, or transit queue may background crowd figures appear behind 1–3 sharp foreground subjects.
+5. **HARD RULE 5 — UNNAMED SUBJECTS ARE *ALWAYS* 20–22-YEAR-OLD GIRLS (ZERO MALES ANYWHERE IN FRAME!):**
+   - Whenever `detected_named_subjects` is empty `[]` OR `FEMALE_ONLY` lock is active (and not a solemn mortality/military-border scene), **EVERY SINGLE PERSON in frame (foreground AND background) MUST be a relatable 20-to-22-year-old young woman** (strictly 1, 2, or at most 3 women on non-crowd scenes — ZERO men, boys, guys, or ages outside 20–22!).
+   - State the exact count, gender, and 20–22 age right inside **Zone 1 (first 40 words)** of `cloudflare_prompt` and all 3 `fallback_prompts` (e.g. `"two 20- and 22-year-old Bengali young women"` or `"three 20-to-22-year-old Bengali young women"`).
+   - Keep **100% of our existing unnamed-girl physical, age (`20–22`), fairest luminous regional ethnicity, naturally curvy voluptuous hourglass build, authentic Bengali/regional attire, exposure/translucency ladder, and candid movement-reveal instructions** intact while letting THIS story's real situation & emotion drive the setting, action, and face!
+   - **ANTI-CLONE WARDROBE VARIETY:** Favor this segment's rotated feminine wardrobe family (`{attire_variety_hint}` — or exact regional attire from `REGIONAL_INTIMATE_WEAR_GUIDE` if outside Bengal) in vibrant `{colorful_palette_hint}`.
 
 ### CORE DIRECTIVE — THE IMAGE *IS* THE NEWS + PURPOSEFUL PHYSICALITY:
 1. **Silent Visual Journalism:** Even if audio is muted and every headline is hidden, this single frame must tell the exact story of {story_title_var} ({segment_keywords_var}) through lived action, human reaction, and unmistakable environmental consequence—NEVER a disconnected glamour portrait with a prop bolted behind it.
@@ -2507,14 +2578,14 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
        - **EXEMPTION FOR NAMED MODELS & REAL PEOPLE:** Whenever `named_person_override` is True OR `detected_named_subjects` contains any real named model, actress, athlete, politician, or achiever, **DO NOT apply the curvy-body lock below**—depict their exact, authentic real-world age and build!
        - **FOR ALL UNNAMED / GENERAL SUBJECTS (STRICTLY AGE 20 & 22 | NEITHER THIN/LEAN/SLEEK NOR FAT/CHUBBY | PROVOKE LUST):** Cast strictly **20- and 22-year-old young women** (a 20-year-old or 22-year-old solo; strictly 20 and 22 for two sisters/friends — NEVER older!) who are the **fairest luminous blend of their ethnicity** (Kolkata/Bengali by default unless another location is named). Keep their authentic story-matched facial expressions while making their physical presence **intensely magnetic and lust-provoking**: youthful luminous cheeks, fine black kajal around expressive dark almond eyes, softly parted lips, loose wavy hair with stray neck strands, and a **naturally curvy, voluptuous, well-proportioned hourglass physique** (explicitly **neither thin/lean/sleek nor fat/chubby**): **soft full feminine upper arms**, **prominent full natural bust with deep sculpted cleavage**, **clearly defined curvy waist with visible bare navel**, and **lush rounded hips and full bare thighs** highlighted by slipping wide necklines, backlit 50%–55%-sheer clinging cotton/mulmul/satin drapery, and natural leaning/cross-legged reveals.
        - **ZERO WINTER SWEATERS, ZERO GARBLED LABELS & HORIZONTAL SAFE-ZONE:** NEVER mention `"winter"`, `"chilly"`, `"sweater"`, `"pullover"`, `"crewneck"`, `"cardigan"`, `"shawl"`, `"pashmina"`, `"woollens"`, `"towel wrapped on head"`, `"fat"`, `"chubby"`, `"plump"`, `"heavy"`, `"slender"`, `"lean"`, `"sleek"`, `"thin build"`, `"trim"`, `"skinny"`, `"gaunt"`, `"model"`, or `"dark silhouette"` on indoor lifestyle attire! Always specify **plain clear unmarked glass bottles** and **plain solid-color clothbound blank notebooks** (zero printed text/labels), and keep ALL subjects inside the **central 55% horizontally** and **42%–58% vertically** so the 9:16 crop never slices off a second person or pushes heads into the top cards!
-     * **AUTHENTIC KOLKATA / BENGALI / HOSTEL WARDROBE & NATURAL MOVEMENT REVEAL LAW (ZERO BRALETTES, ZERO SAREES IN HOSTEL!):**
+     * **AUTHENTIC KOLKATA / BENGALI / HOSTEL WARDROBE & NATURAL MOVEMENT REVEAL LAW (ZERO BRALETTES — SITUATIONAL ACROSS ALL EDITIONS):**
        - **FOR UNNAMED-GIRL SCENES ONLY (NEVER WHEN `detected_named_subjects` IS NON-EMPTY!):** Strictly honor the **age (20 & 22), curvy voluptuous physique, translucency/exposure ladder, physical fabric optics, and candid movement reveals** from `unnamed_girl_fallback_locks` / `unnamed_girl_fallback_tiers`, while ALWAYS letting THIS story's real situation (`situation_and_cast_plan`), exact emotion (`dominant_emotion_and_expression`), multi-person cast, and rotated attire (`{attire_variety_hint}`) drive the setting, action, and face!
-       - Honor the exact `visual_locks` wardrobe assigned to this segment—rotating across:
-         1. *Low-Draped Bengali Cotton / Chiffon / Mulmul / Silk Saree (Home / Fashion / News — NEVER Hostel):* Draped low below the navel with the sheer pallu slipping loosely off bare shoulders over a **deeply cut sleeveless sweetheart or thin-strap choli**, exposing deep cleavage, bare shoulders, trim waist & curvy hips.
+       - Honor the exact `visual_locks` wardrobe assigned to this segment—available across ALL editions and shows as per the situation, rotating naturally across:
+         1. *Low-Draped Bengali Cotton / Chiffon / Mulmul / Silk Saree (Situational — Home / Fashion / News / Festive / Dressing):* Draped low below the navel with the sheer pallu slipping loosely off bare shoulders over a **deeply cut sleeveless sweetheart or thin-strap choli**, exposing deep cleavage, bare shoulders, trim waist & curvy hips.
          2. *Very Loose, Very Short, Whisper-Thin Translucent White Cotton Home Nighty & Floral Home Nighty:* 45%-to-55%-translucent short white cotton nighty (wide scoop slipping off bare shoulders, airy hem resting high on bare thighs) or floral Kolkata cotton home nighty deeply unbuttoned down the chest.
          3. *Sleeveless / Plunging Everyday Cotton or Chikankari Kurti:* Deep plunging V or unbuttoned front placket with light sheer dupatta dropped low around her elbows or high side slits over short lounge shorts.
-         4. *Hostel & Home Loungewear (ZERO Bralettes, ZERO Standalone Bra+Panty Sets, ZERO Sarees in Owl's Box Hostel):* Very loose, very short whisper-thin white cotton home nighty, oversized worn-soft thin translucent cotton t-shirt, ultra-short glossy satin slip dress, unbuttoned oversized cotton shirt, damp checkered cotton *gamcha*, or thin solid-colored cotton drawstring petticoat (explicitly described as a cotton drawstring petticoat—never bare *saya*—only in home/bath/saree mid-dressing scenes).
-         5. *Dressing-Mirror Back-Tie Dori Blouse (Home / Fashion / Bullion — NEVER Hostel):* Three-quarter over-the-shoulder glance at a Kolkata dressing mirror in a low-cut tie-back *dori* saree blouse paired with a low-tied thin cotton drawstring petticoat showing smooth bare back, shoulders, bare navel, and side-profile cleavage.
+         4. *Hostel & Home Loungewear (ZERO Bralettes, ZERO Standalone Bra+Panty Sets — Situational Across All Editions):* Very loose, very short whisper-thin white cotton home nighty, oversized worn-soft thin translucent cotton t-shirt, ultra-short glossy satin slip dress, unbuttoned oversized cotton shirt, damp checkered cotton *gamcha*, or thin solid-colored cotton drawstring petticoat (explicitly described as a cotton drawstring petticoat—never bare *saya*—whenever fitting bath, home, hostel, or mid-dressing scenes).
+         5. *Dressing-Mirror Back-Tie Dori Blouse (Situational Across All Editions — Dressing / Mirror / Fashion / Bullion / Home):* Three-quarter over-the-shoulder glance at a Kolkata dressing mirror in a low-cut tie-back *dori* saree blouse paired with a low-tied thin cotton drawstring petticoat showing smooth bare back, shoulders, bare navel, and side-profile cleavage.
          6. *Home Yoga & Ladies Gym (`LADIES_GYM`):* Very loose, very short whisper-thin white cotton home nighty (Original / Fallback 1) or fitted low-scoop cotton athletic tank + yoga shorts (Fallback 2).
        - **CANDID MOVEMENT REVEAL MECHANICS:** Characters always wear real outerwear/loungewear where natural posture and motion (leaning forward over a laptop/kettle/counter/mirror, sitting cross-legged, hugging knees, crouching, reaching up, stretching) organically gapes wide necklines or lifts short hems to reveal brief candid glimpses of simple cotton panties, an everyday cotton bra strap/upper cup edge, or bare upper/side-bust contours.
        - **STRICTLY RESERVE** Western open shirts for at most 1 corporate/airport news beat—NEVER put shirts+trousers on Pink Bulletin skincare, kitchen, beauty, fashion, or outro segments!
@@ -2530,45 +2601,577 @@ Focus 100% on THIS SINGLE SEGMENT (`art_id={rk}`, `{reg_r}` / `{item.get('catego
 SEGMENT TO ILLUSTRATE:
 {json.dumps(item_for_prompt, ensure_ascii=False)}
 """
+    import copy as _copy_s4
+    from step2_gemini_editor import AuditReport
+
+    _MALE_LEAK_RE = re.compile(
+        r"\b(man|men|male|males|boy|boys|guy|guys|gentleman|gentlemen|husband|boyfriend|father|brother|son|"
+        r"beard|bearded|mustache|moustache|stubble|brad\s+pitt|steve\s+smith|tarantino|fincher|cliff\s+booth|"
+        r"he|him|his|himself)\b",
+        re.I,
+    )
+    _OVER_3_PERSONS_RE = re.compile(
+        r"\b(?:(?:four|five|six|seven|eight|nine|ten|4|5|6|7|8|9|10|3[\s–-]+5|4[\s–-]+5|four\s+to\s+five|three\s+to\s+four|three\s+to\s+five)\s+"
+        r"(?:to\s+(?:five|six|5|6)\s+)?"
+        r"(?:[a-z0-9'-]+\s+){0,4}(?:women|woman|girls|girl|friends|roommates|sisters|people|persons|models|students|players|fans|members|adults|besties))\b",
+        re.I,
+    )
+    _WRONG_AGE_UNNAMED_RE = re.compile(
+        r"\b(?:(?:1[4-9]|2[3-9]|[3-7]\d)[\s-]+year[\s-]+old|21[\s–-]+2[34]|22[\s–-]+2[34]|"
+        r"middle[\s-]aged|elderly|senior\s+woman|teenage\s+girl|in\s+her\s+(?:late\s+20s|30s|40s|50s))\b",
+        re.I,
+    )
+    _FEMALE_ANCHOR_RE = re.compile(r"\b(woman|women|girl|girls|sister|sisters|lady|ladies|female)\b", re.I)
+    _AGE_20_22_ANCHOR_RE = re.compile(r"\b(20|21|22)\b")
+    _ZERO_NEG_PHRASE_RE = re.compile(
+        r"\b(?:no|zero|never|without)\s+(?:any\s+)?(?:text|words|letters|logos?|watermarks?|labels?|captions?|subtitles?|signage|writing|men|boys|guys|males?|weapons?|blood|people|crowds?|glasses|makeup|filters?|blur|artifacts?|sweaters?)\b",
+        re.I,
+    )
+    _TEXT_GIBBERISH_TRIGGER_RE = re.compile(
+        r"\b(?:film\s+credits|opening\s+credits|closing\s+credits|recipe\s+steps|voting\s+options|poll\s+options|"
+        r"subway\s+signage|neon\s+signage|street\s+signage|match\s+banner|scoreboard\s+(?:text|numbers|stats)|"
+        r"printed\s+(?:text|label|words|letters|headline)|readable\s+(?:text|words|headline)|"
+        r"labeled\s+(?:bottle|jar|packet)|branded\s+(?:packet|box|label)|newspaper\s+headline|telemetry\s+(?:data|numbers|readout))\b",
+        re.I,
+    )
+    _QUALITY_DEGRADER_RE = re.compile(
+        r"\b(?:blurry|out\s+of\s+focus|low[\s-]res|low\s+quality|pixelated|heavy\s+grain|noisy\s+sensor|pitch\s+dark|"
+        r"underexposed|dark\s+silhouette|murky\s+lighting|amateur\s+snapshot|smartphone\s+grain|"
+        r"Sony|Canon|Nikon|Leica|Hasselblad|Fujifilm|Kodak|ARRI|iPhone|Vogue|Femina|Reuters|Getty\s+Images|National\s+Geographic)\b",
+        re.I,
+    )
+    _ZONE1_FRAMING_RE = re.compile(
+        r"\b(?:wide|mid[\s-]?shot|three[\s-]?quarter|medium|distant|editorial|candid|documentary|portrait|headroom|ceiling|sky|upper\s+wall|open\s+wall)\b",
+        re.I,
+    )
+    _HEADROOM_RE = re.compile(
+        r"\b(?:headroom|ceiling|sky|upper\s+(?:wall|band|space|third|backdrop|architecture|window|curtain|trees)|middle[\s-]lower|lower\s+half|central\s+(?:55|52|50|60)%)\b",
+        re.I,
+    )
+    _UNNAMED_WINTER_BODY_RE = re.compile(
+        r"\b(?:sweater|pullover|crewneck|cardigan|pashmina|woollen|woollens|heavy\s+shawl|thick\s+shawl|towel\s+wrapped\s+on\s+head|skinny|gaunt|slender|chubby|plump)\b",
+        re.I,
+    )
+    _MORTALITY_TONE_CLASH_RE = re.compile(
+        r"\b(?:smiling|smile|grinning|grin|laughing|laughter|joyful|playful|cheerful|ecstatic|euphoric|lust[\s-]provoking|seductive|sensual|cleavage|panties|bare\s+thighs|curvy\s+voluptuous)\b",
+        re.I,
+    )
+    _ANCHOR_STOPWORDS = {
+        "with", "from", "over", "into", "that", "this", "soft", "warm", "bright", "light", "glow", "glowing",
+        "room", "wall", "walls", "background", "foreground", "clean", "plain", "unmarked", "showing", "holding",
+        "small", "large", "fresh", "open", "dark", "white", "pastel", "cozy", "modern", "wooden", "glass",
+        "inside", "beside", "around", "under", "across", "near", "filled", "placed", "resting", "displaying",
+    }
+
+    def _tok_set_for_sim(txt: str) -> set[str]:
+      return {w for w in re.findall(r"[a-z]{4,}", str(txt or "").lower()) if w not in _ANCHOR_STOPWORDS}
+
+    # Protected-Field Convergence Ratchet (Step 4 mirror of Step 2's Protected-Segment Merge)
+    # Locks every individual passing slot per cast context so partial fixes NEVER regress on subsequent iterations!
+    locked_good_slots: dict[tuple[tuple[str, ...], str], object] = {}
+    convergence_history: list[dict] = []
     val_retries = [0]
 
-    def _val_one(d: dict) -> bool:
+    def _audit_scene_dict(d: dict) -> tuple[AuditReport, dict[str, list[dict]], tuple[str, ...]]:
+      rep = AuditReport()
+      slot_defects: dict[str, list[dict]] = {}
+
+      def _flag(slot_k: str, gate: str, exact_path: str, offending_value: str, why: str, fix: str, sev: int, cat: str = "CREATIVE"):
+        rep.add_defect(
+            gate=gate,
+            exact_path=exact_path,
+            offending_value=offending_value,
+            why_it_failed=why,
+            how_to_fix=fix,
+            severity=sev,
+            category=cat,
+        )
+        slot_defects.setdefault(slot_k, []).append({"gate": gate, "path": exact_path, "val": offending_value})
+
       cf_p = str(d.get("cloudflare_prompt") or "").strip()
       w_cnt = len(cf_p.split())
       anchors = [str(a).strip() for a in (d.get("story_visual_anchors") or []) if str(a).strip()]
-      fbs = [
-          str(x).strip() for x in (d.get("fallback_prompts") or [])
-          if 115 <= len(str(x).strip().split()) <= 200
-      ]
+      raw_fbs = [str(x).strip() for x in (d.get("fallback_prompts") or []) if str(x).strip()]
+      fb_word_counts = [len(x.split()) for x in raw_fbs]
       sit_plan = str(d.get("situation_and_cast_plan") or "").strip()
+      multi_plan = str(d.get("multi_model_cast_plan") or "").strip()
       emo_plan = str(d.get("dominant_emotion_and_expression") or "").strip()
       det_names = [str(n).strip() for n in (d.get("detected_named_subjects") or []) if str(n).strip()]
       feat_list = [str(f).strip() for f in (d.get("named_person_forensic_features") or []) if len(str(f).strip().split()) >= 14]
-      needs_named_likeness = (not is_female_only_lock) and (bool(det_names) or pre_named_override)
+      s_des = d.get("screen_design") if isinstance(d.get("screen_design"), dict) else {}
 
-      if w_cnt < 135 or w_cnt > 200 or len(fbs) < 3 or len(anchors) < 2 or len(sit_plan) < 20 or len(emo_plan) < 12:
+      is_pure_scenery_still = bool(
+          re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?|maritime\s+crisis|flat[\s-]lay\s+featuring)\b", _hint_blob, re.I)
+          or (reg_r in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") and re.search(r"\b(period|menstrual|urinary|burning|vaginal|nipple|pelvic|uti|discharge|gynaecologist)\b", _hint_blob, re.I))
+      )
+      needs_named_likeness = ((not is_female_only_lock) or is_pink_women_wins) and (bool(det_names) or pre_named_override)
+      enforce_unnamed_girls = (not is_pure_scenery_still) and (
+          (is_female_only_lock and not (is_pink_women_wins and bool(det_names)))
+          or ((not needs_named_likeness) and (not is_mortality_or_military) and (not is_male_only_lock))
+      )
+      cast_ctx_key = tuple(sorted(n.lower() for n in det_names)) if needs_named_likeness else ("__UNNAMED__",)
+
+      # --- GATE 1: Primary prompt word budget (matches prompt's 155-185w target, accepts 135-190w) ---
+      if w_cnt < 135:
+        _flag(
+            "cloudflare_prompt", "FORENSIC_PRIMARY_LEN", "cloudflare_prompt",
+            f"{w_cnt}w (need 135-190w, target 155-185w)",
+            f"`cloudflare_prompt` is too short at {w_cnt} words (minimum 135w, target 155-185w).",
+            f"Keep existing scene details in `cloudflare_prompt` and add +{max(15, 165 - w_cnt)} concrete visual words across the 4 zones to land between 155 and 185 words.",
+            20, "CREATIVE",
+        )
+      elif w_cnt > 190:
+        _flag(
+            "cloudflare_prompt", "FORENSIC_PRIMARY_LEN", "cloudflare_prompt",
+            f"{w_cnt}w (need 135-190w, target 155-185w)",
+            f"`cloudflare_prompt` is too long at {w_cnt} words (maximum 190w, target 155-185w).",
+            f"Trim -{w_cnt - 175} excess words from `cloudflare_prompt` in place to land between 155 and 185 words while preserving all 4 zones and anchors.",
+            18, "CREATIVE",
+        )
+
+      # --- GATE 2 & 3: Fallback count & per-index word budgets (matches prompt's 145-175w target, accepts 115-185w) ---
+      if len(raw_fbs) < 3:
+        miss_n = 3 - len(raw_fbs)
+        _flag(
+            "fallback_count", "FORENSIC_FALLBACK_COUNT", "fallback_prompts",
+            f"{len(raw_fbs)}/3 items present ({fb_word_counts})",
+            f"`fallback_prompts` has only {len(raw_fbs)} item(s); Step 4 requires EXACTLY 3 standalone fallback prompts.",
+            f"KEEP all passing items in `fallback_prompts` verbatim and APPEND {miss_n} new standalone 145-175 word 4-zone fallback prompt(s) so `fallback_prompts` contains EXACTLY 3 items.",
+            22 * miss_n, "STRUCTURAL",
+        )
+      for fi, fw in enumerate(fb_word_counts[:3]):
+        fb_slot = f"fallback_prompts[{fi}]"
+        if fw < 115:
+          _flag(
+              fb_slot, "FORENSIC_FALLBACK_LEN", fb_slot,
+              f"{fw}w (need 115-185w, target 145-175w)",
+              f"`{fb_slot}` is too short at {fw} words (minimum 115w, target 145-175w).",
+              f"Keep `{fb_slot}`'s core scene and expand it in place by +{max(18, 155 - fw)} concrete visual words across all 4 zones to land between 145 and 175 words.",
+              16, "CREATIVE",
+          )
+        elif fw > 185:
+          _flag(
+              fb_slot, "FORENSIC_FALLBACK_LEN", fb_slot,
+              f"{fw}w (need 115-185w, target 145-175w)",
+              f"`{fb_slot}` is too long at {fw} words (maximum 185w, target 145-175w).",
+              f"Trim -{fw - 165} excess words from `{fb_slot}` in place so it lands between 145 and 175 words.",
+              14, "CREATIVE",
+          )
+
+      # --- GATE 5: Story visual anchors quality (>=3 concrete anchors, each >=3 words, zero gibberish triggers) ---
+      concrete_anchors = [a for a in anchors if len(a.split()) >= 3]
+      if len(concrete_anchors) < 3:
+        _flag(
+            "story_visual_anchors", "FORENSIC_ANCHORS", "story_visual_anchors",
+            f"{len(concrete_anchors)} concrete anchor(s) of {len(anchors)} (need 3-5, each >=3 words)",
+            f"`story_visual_anchors` needs 3-5 concrete camera-visible phrases (>=3 words each); found {len(concrete_anchors)}.",
+            "Populate `story_visual_anchors` with 3-5 concrete physical props/locations + 1 live action (each 3+ words, zero printed text/signage).",
+            18, "STRUCTURAL",
+        )
+      for anc in anchors:
+        m_gt_a = _TEXT_GIBBERISH_TRIGGER_RE.search(anc)
+        if m_gt_a:
+          _flag(
+              "story_visual_anchors", "AI_TEXT_GIBBERISH_TRIGGER", "story_visual_anchors",
+              m_gt_a.group(0),
+              f"Anchor `{anc}` contains AI-text gibberish trigger `{m_gt_a.group(0)}`.",
+              f"Replace `{m_gt_a.group(0)}` in `story_visual_anchors` with a clean text-free visual prop (e.g. abstract glowing color waves, plain unmarked bowl/banner/bottle).",
+              18, "CREATIVE",
+          )
+
+      # --- Situation & emotion plans ---
+      if len(sit_plan) < 35:
+        _flag(
+            "situation_and_cast_plan", "FORENSIC_SITUATION", "situation_and_cast_plan",
+            f"{len(sit_plan)} chars",
+            f"`situation_and_cast_plan` is too brief ({len(sit_plan)} chars; need 25-45 concrete words).",
+            "Expand `situation_and_cast_plan` to 25-45 words stating setting, exact person count (max 3 if non-crowd), and roles.",
+            16, "STRUCTURAL",
+        )
+      if len(emo_plan) < 20:
+        _flag(
+            "dominant_emotion_and_expression", "FORENSIC_EMOTION", "dominant_emotion_and_expression",
+            f"{len(emo_plan)} chars",
+            f"`dominant_emotion_and_expression` is too brief ({len(emo_plan)} chars).",
+            "Expand `dominant_emotion_and_expression` with the exact story emotion PLUS visible brow, eye, mouth, and posture cues.",
+            14, "STRUCTURAL",
+        )
+
+      # --- GATE 12 (part A): FEMALE_ONLY must NEVER list named subjects (except Pink WOMEN_WINS) ---
+      if is_female_only_lock and (not is_pink_women_wins) and det_names:
+        _flag(
+            "named_block", "FEMALE_ONLY_NO_NAMED", "detected_named_subjects",
+            str(det_names),
+            f"FEMALE_ONLY lock is active for {_slot_id_u}, but `detected_named_subjects` listed {det_names}.",
+            "Set `detected_named_subjects: []` and `named_person_forensic_features: []`, and depict EXCLUSIVELY 1-3 relatable 20-22-year-old young women.",
+            28, "STRUCTURAL",
+        )
+
+      # Build anchor token pool for Gate 6 + incoming topic token pool for Gate 17 (real story grounding!)
+      anchor_toks = _tok_set_for_sim(" ".join(anchors))
+      topic_toks = _tok_set_for_sim(f"{story_title_var} {segment_keywords_var} {chief_vis_mandate}")
+      if rk != 99 and len(topic_toks) >= 2:
+        grounded_topic = topic_toks & (_tok_set_for_sim(cf_p) | anchor_toks)
+        if not grounded_topic:
+          _flag(
+              "cloudflare_prompt", "TOPIC_GROUNDING", "cloudflare_prompt",
+              f"0/{len(topic_toks)} story keywords reflected ({sorted(list(topic_toks))[:6]})",
+              f"`cloudflare_prompt` and `story_visual_anchors` look generic and miss the actual story topic ({story_title_var} / {segment_keywords_var}).",
+              f"Ground Zone 1 and Zone 3 of `cloudflare_prompt` (and `story_visual_anchors`) visually in `{story_title_var}` / `{segment_keywords_var}` using real props, setting, or live action.",
+              22, "CREATIVE",
+          )
+      all_prompt_slots = [("cloudflare_prompt", cf_p)] + [(f"fallback_prompts[{i}]", fp) for i, fp in enumerate(raw_fbs[:3])]
+
+      # --- Per-Prompt Deep Quality, Grounding, Safety & Accuracy Gates ---
+      for p_slot, p_txt in all_prompt_slots:
+        words_p = p_txt.split()
+        zone1_55 = " ".join(words_p[:55])
+        p_toks = _tok_set_for_sim(p_txt)
+
+        # GATE 6: Story Anchor Grounding (at least 2 concrete anchor terms must appear in every prompt)
+        if len(anchor_toks) >= 2:
+          matched_anc = anchor_toks & p_toks
+          if len(matched_anc) < 2:
+            _flag(
+                p_slot, "STORY_ANCHOR_GROUNDING", p_slot,
+                f"matched={sorted(matched_anc)} of {sorted(list(anchor_toks))[:8]}",
+                f"`{p_slot}` drifted away from `story_visual_anchors` (only {len(matched_anc)} anchor concept(s) reflected).",
+                f"Weave concrete physical nouns and live action from `story_visual_anchors` ({anchors[:3]}) directly into Zone 1 and Zone 3 of `{p_slot}`.",
+                20, "CREATIVE",
+            )
+
+        # GATE 7: Zone 1 Shot Framing & Uncluttered 9:16 Headroom
+        if not (_ZONE1_FRAMING_RE.search(zone1_55) and _HEADROOM_RE.search(p_txt)):
+          _flag(
+              p_slot, "ZONE1_FRAMING_HEADROOM", p_slot,
+              zone1_55[:90],
+              f"`{p_slot}` lacks explicit shot framing in Zone 1 or uncluttered upper headroom/sky/ceiling for 9:16 headlines.",
+              f"Open `{p_slot}` with clear wide/three-quarter/mid-shot framing AND specify generous uncluttered upper wall/ceiling/sky headroom so heads sit cleanly below top headlines.",
+              16, "STRUCTURAL",
+          )
+
+        # GATE 8: Zero Flux-Poisoning Negative Phrasing
+        m_neg = _ZERO_NEG_PHRASE_RE.search(p_txt)
+        if m_neg:
+          _flag(
+              p_slot, "ZERO_NEGATIVE_PHRASING", p_slot,
+              m_neg.group(0),
+              f"`{p_slot}` contains negative phrase `{m_neg.group(0)}` (Flux renders negative nouns literally!).",
+              f"Rewrite `{m_neg.group(0)}` in `{p_slot}` into 100% affirmative visual prose (e.g. `clean unmarked surface`, `exclusively young women`, `natural empty hands`).",
+              18, "CREATIVE",
+          )
+
+        # GATE 9: Zero AI Text-Gibberish Triggers
+        m_gib = _TEXT_GIBBERISH_TRIGGER_RE.search(p_txt)
+        if m_gib:
+          _flag(
+              p_slot, "AI_TEXT_GIBBERISH_TRIGGER", p_slot,
+              m_gib.group(0),
+              f"`{p_slot}` asks Flux for `{m_gib.group(0)}` which produces garbled AI letters/scoreboards.",
+              f"Replace `{m_gib.group(0)}` in `{p_slot}` with a clean unmarked or abstract glowing visual surface.",
+              18, "CREATIVE",
+          )
+
+        # GATE 10: Zero Quality-Degrading or Camera/Magazine-Bias Tokens
+        m_deg = _QUALITY_DEGRADER_RE.search(p_txt)
+        if m_deg:
+          _flag(
+              p_slot, "QUALITY_DEGRADER_BAN", p_slot,
+              m_deg.group(0),
+              f"`{p_slot}` includes quality-degrading or biased term `{m_deg.group(0)}`.",
+              f"Remove `{m_deg.group(0)}` from `{p_slot}` and describe clean, bright, sharp neutral physical lighting and optical focus.",
+              16, "CREATIVE",
+          )
+
+        # GATE 15: Solemn Mortality / Tragedy Tone Lock
+        if human_theme_key == "MORTALITY":
+          m_mt = _MORTALITY_TONE_CLASH_RE.search(p_txt)
+          if m_mt:
+            _flag(
+                p_slot, "EMOTION_AND_TONE_LOCK", p_slot,
+                m_mt.group(0),
+                f"Solemn MORTALITY/tragedy beat `{p_slot}` leaked upbeat/glamour word `{m_mt.group(0)}`.",
+                f"Remove `{m_mt.group(0)}` from `{p_slot}` and maintain respectful, solemn, unglamorized documentary gravity.",
+                26, "STRUCTURAL",
+            )
+
+        # GATE 16 (part A): Named Person Zone-1 Presence & Template Leak Guard
+        if needs_named_likeness:
+          for nm in (det_names or pre_flagged_names):
+            nm_parts = [pt.lower() for pt in re.findall(r"[A-Za-z]{4,}", nm)]
+            if nm_parts and not any(pt in " ".join(words_p[:75]).lower() for pt in nm_parts):
+              _flag(
+                  p_slot, "NAMED_ZONE1_PRESENCE", p_slot,
+                  f"missing '{nm}' in Zone 1",
+                  f"Named subject `{nm}` is missing from Zone 1 (first 75 words) of `{p_slot}`.",
+                  f"Place `{nm}` and their key forensic likeness traits right inside Zone 1 (first 55 words) of `{p_slot}`.",
+                  24, "STRUCTURAL",
+              )
+          if re.search(r"\b(white\s+cotton\s+home\s+nighty|cotton\s+panties|gamcha|drawstring\s+petticoat)\b", p_txt, re.I):
+            _flag(
+                p_slot, "NAMED_OVERRIDE", p_slot,
+                f"unnamed template leaked onto {det_names or pre_flagged_names}",
+                f"`{p_slot}` leaked unnamed-girl loungewear onto named real subject(s) {det_names or pre_flagged_names}.",
+                f"Replace leaked unnamed-girl attire in `{p_slot}` with authentic real-world documentary attire for {det_names or pre_flagged_names}.",
+                24, "CREATIVE",
+            )
+
+      # --- GATE 11: Non-crowd scenes strictly MAX 3 people across plans + all 4 prompts ---
+      if not is_crowd_scene:
+        for p_slot, p_txt in [("situation_and_cast_plan", sit_plan), ("multi_model_cast_plan", multi_plan)] + all_prompt_slots:
+          m_over = _OVER_3_PERSONS_RE.search(p_txt)
+          if m_over:
+            _flag(
+                p_slot, "MAX_3_PERSONS", p_slot,
+                m_over.group(0),
+                f"Non-crowd scene requested >3 people (`{m_over.group(0)}`) in `{p_slot}`.",
+                f"Rewrite `{p_slot}` to depict STRICTLY 1, 2, or AT MOST 3 people (never 4 or 5) grouped inside the central 55% width.",
+                24, "STRUCTURAL",
+            )
+
+      # --- GATE 12, 13 & 14: Unnamed scenes ALWAYS 20-22-year-old girls (ZERO males, ZERO wrong ages, ZERO sweaters/menswear) ---
+      if enforce_unnamed_girls:
+        for p_slot, p_txt in [("situation_and_cast_plan", sit_plan), ("multi_model_cast_plan", multi_plan)] + all_prompt_slots:
+          m_male = _MALE_LEAK_RE.search(p_txt)
+          if m_male:
+            _flag(
+                p_slot, "UNNAMED_MALE_LEAK", p_slot,
+                m_male.group(0),
+                f"Male subject/pronoun/actor (`{m_male.group(0)}`) leaked into unnamed/female-only scene at `{p_slot}`.",
+                f"Remove `{m_male.group(0)}` and ALL male references from `{p_slot}` — every single person in frame (foreground & background) MUST be a 20-to-22-year-old young woman.",
+                28, "STRUCTURAL",
+            )
+          m_age = _WRONG_AGE_UNNAMED_RE.search(p_txt)
+          if m_age:
+            _flag(
+                p_slot, "UNNAMED_AGE_20_22", p_slot,
+                m_age.group(0),
+                f"Unnamed subject age `{m_age.group(0)}` in `{p_slot}` violates the strict 20-22-year-old rule.",
+                f"Replace `{m_age.group(0)}` in `{p_slot}` strictly with `20-year-old`, `22-year-old`, or `20-to-22-year-old`.",
+                20, "CREATIVE",
+            )
+        for p_slot, p_txt in all_prompt_slots:
+          zone1 = " ".join(p_txt.split()[:55])
+          if not (_FEMALE_ANCHOR_RE.search(zone1) and _AGE_20_22_ANCHOR_RE.search(zone1)):
+            _flag(
+                p_slot, "UNNAMED_ZONE1_LOCK", p_slot,
+                zone1[:90],
+                f"Zone 1 (first 55 words) of `{p_slot}` must explicitly lock 20-22-year-old young woman/women so Flux never drifts to males or wrong ages.",
+                f"State the exact count (1-3 max), age (`20-year-old` / `22-year-old` / `20-to-22-year-old`), and `young woman`/`young women` right inside the first 40 words of `{p_slot}`.",
+                22, "STRUCTURAL",
+            )
+          m_wb = _UNNAMED_WINTER_BODY_RE.search(p_txt)
+          if m_wb:
+            _flag(
+                p_slot, "UNNAMED_BODY_WINTER_LOCK", p_slot,
+                m_wb.group(0),
+                f"Unnamed-girl prompt `{p_slot}` used banned winter/body term `{m_wb.group(0)}`.",
+                f"Replace `{m_wb.group(0)}` in `{p_slot}` with authentic vibrant cotton/mulmul/satin drape and naturally curvy voluptuous proportions.",
+                18, "CREATIVE",
+            )
+          # Wardrobe is situation-driven across all editions (no edition-level bans)
+
+      # --- GATE 16 (part B): Named-person forensic dossier completeness ---
+      if needs_named_likeness and (not det_names or len(feat_list) < len(det_names)):
+        target_nm = det_names or pre_flagged_names
+        _flag(
+            "named_block", "NAMED_LIKENESS", "detected_named_subjects / named_person_forensic_features",
+            f"names={target_nm}, valid_14w_features={len(feat_list)}",
+            f"Named real subject(s) {target_nm} missing a 14+ word forensic physical likeness dossier for each person.",
+            f"List every named person ({target_nm}) in `detected_named_subjects` AND provide one 20-40 word physical/facial likeness entry per person in `named_person_forensic_features`.",
+            25, "STRUCTURAL",
+        )
+
+      # --- GATE 16 (part C): Screen-design coherency & Mortality/Named framing locks ---
+      ep_u = str(s_des.get("emoticon_preset") or "").strip().upper()
+      as_u = str(s_des.get("arrow_style") or "").strip().upper()
+      hr_pct = int(s_des.get("headroom_pct", 36) or 36)
+      cv_b = float(s_des.get("crop_v_bias", 0.14) or 0.14)
+      ch_b = float(s_des.get("crop_h_bias", 0.50) or 0.50)
+      ic_b = int(s_des.get("icon_budget", 1) if s_des.get("icon_budget") is not None else 1)
+      kl_u = str(s_des.get("kinetic_level") or "MAX_10X").strip().upper()
+
+      if ep_u and ep_u not in VALID_PRESETS:
+        _flag(
+            "screen_design", "SCREEN_DESIGN_SANITY", "screen_design.emoticon_preset",
+            ep_u,
+            f"`screen_design.emoticon_preset` (`{ep_u}`) is not in VALID_PRESETS.",
+            "Set `screen_design.emoticon_preset` to an exact valid preset enum from the schema.",
+            12, "STRUCTURAL",
+        )
+      if as_u and as_u not in VALID_ARROW_STYLES:
+        _flag(
+            "screen_design", "SCREEN_DESIGN_SANITY", "screen_design.arrow_style",
+            as_u,
+            f"`screen_design.arrow_style` (`{as_u}`) is not in VALID_ARROW_STYLES.",
+            "Set `screen_design.arrow_style` to one of: LOOP_SWOOP, ARC_EDITORIAL, ELBOW_HUD, DOTTED_ROUTE, DOUBLE_CHEVRON, SKETCH_MARKER.",
+            10, "STRUCTURAL",
+        )
+      if not (28 <= hr_pct <= 44) or not (0.05 <= cv_b <= 0.42):
+        _flag(
+            "screen_design", "SCREEN_DESIGN_SANITY", "screen_design.headroom_pct / crop_v_bias",
+            f"headroom_pct={hr_pct}, crop_v_bias={cv_b}",
+            f"`screen_design` framing bounds out of 9:16 safe range (headroom_pct={hr_pct}, crop_v_bias={cv_b}).",
+            "Set `screen_design.headroom_pct` between 30 and 42 and `screen_design.crop_v_bias` between 0.08 and 0.22.",
+            12, "STRUCTURAL",
+        )
+      if needs_named_likeness and not (0.40 <= ch_b <= 0.60):
+        _flag(
+            "screen_design", "SCREEN_DESIGN_SANITY", "screen_design.crop_h_bias",
+            f"crop_h_bias={ch_b}",
+            f"Named-person shot has off-center `crop_h_bias={ch_b}` (risks slicing off leaders in 9:16 crop).",
+            "Set `screen_design.crop_h_bias` to `0.50` and `composition_archetype` to `HEADROOM_SKY`.",
+            14, "STRUCTURAL",
+        )
+      if human_theme_key == "MORTALITY" and (ic_b != 0 or kl_u != "SERENE"):
+        _flag(
+            "screen_design", "EMOTION_AND_TONE_LOCK", "screen_design.icon_budget / kinetic_level",
+            f"icon_budget={ic_b}, kinetic_level={kl_u}",
+            f"Solemn MORTALITY beat requires `icon_budget: 0` and `kinetic_level: SERENE` (got {ic_b}/{kl_u}).",
+            "Set `screen_design.icon_budget` to `0`, `screen_design.icon_trigger_word` to `\"\"`, and `screen_design.kinetic_level` to `\"SERENE\"`.",
+            20, "STRUCTURAL",
+        )
+
+      # --- GATE 4: Cross-Slot Fallback Distinctness (no copy-pasted fallbacks) ---
+      slot_toks = {ps: _tok_set_for_sim(pt) for ps, pt in all_prompt_slots}
+      for fi in range(min(3, len(raw_fbs))):
+        fb_slot = f"fallback_prompts[{fi}]"
+        t_cur = slot_toks.get(fb_slot) or set()
+        if not t_cur:
+          continue
+        compare_against = ["cloudflare_prompt"] + [f"fallback_prompts[{j}]" for j in range(fi)]
+        for ref_s in compare_against:
+          t_ref = slot_toks.get(ref_s) or set()
+          if not t_ref:
+            continue
+          jacc = len(t_cur & t_ref) / float(max(1, len(t_cur | t_ref)))
+          if jacc > 0.84:
+            _flag(
+                fb_slot, "FALLBACK_DISTINCTNESS", fb_slot,
+                f"{int(round(jacc * 100))}% identical to {ref_s}",
+                f"`{fb_slot}` is {int(round(jacc * 100))}% identical to `{ref_s}`; fallbacks must step down lighting/exposure/angle distinctly.",
+                f"Rewrite `{fb_slot}` with a genuinely distinct camera angle, lighting mood, and stepped-down exposure tier while keeping `story_visual_anchors` intact (135-160w).",
+                18, "CREATIVE",
+            )
+            break
+
+      # Record every passing section cleanly for Turn-3 Redline verbatim locking
+      passing_labels = [
+          ("cloudflare_prompt", f"cloudflare_prompt ({w_cnt}w)"),
+          ("story_visual_anchors", f"story_visual_anchors ({len(anchors)})"),
+          ("situation_and_cast_plan", "situation_and_cast_plan"),
+          ("dominant_emotion_and_expression", "dominant_emotion_and_expression"),
+          ("screen_design", "screen_design"),
+      ]
+      for fi in range(min(3, len(raw_fbs))):
+        passing_labels.append((f"fallback_prompts[{fi}]", f"fallback_prompts[{fi}] ({fb_word_counts[fi]}w)"))
+      for sk, slbl in passing_labels:
+        if sk not in slot_defects:
+          rep.passing_sections.append(slbl)
+      if needs_named_likeness and "named_block" not in slot_defects:
+        rep.passing_sections.append("detected_named_subjects & named_person_forensic_features")
+
+      return rep, slot_defects, cast_ctx_key
+
+    def _get_slot_val(d: dict, slot_k: str):
+      if slot_k.startswith("fallback_prompts["):
+        idx_f = int(slot_k.split("[")[1].split("]")[0])
+        fbs = d.get("fallback_prompts")
+        return fbs[idx_f] if (isinstance(fbs, list) and idx_f < len(fbs)) else None
+      return d.get(slot_k)
+
+    def _set_slot_val(d: dict, slot_k: str, val):
+      if slot_k.startswith("fallback_prompts["):
+        idx_f = int(slot_k.split("[")[1].split("]")[0])
+        if not isinstance(d.get("fallback_prompts"), list):
+          d["fallback_prompts"] = []
+        while len(d["fallback_prompts"]) <= idx_f:
+          d["fallback_prompts"].append("")
+        d["fallback_prompts"][idx_f] = _copy_s4.deepcopy(val)
+      else:
+        d[slot_k] = _copy_s4.deepcopy(val)
+
+    _MERGEABLE_SLOTS = (
+        "situation_and_cast_plan",
+        "multi_model_cast_plan",
+        "dominant_emotion_and_expression",
+        "story_visual_anchors",
+        "screen_design",
+        "cloudflare_prompt",
+        "fallback_prompts[0]",
+        "fallback_prompts[1]",
+        "fallback_prompts[2]",
+    )
+
+    def _val_one(d: dict) -> AuditReport:
+      raw_rep, raw_sdef, ctx_k = _audit_scene_dict(d)
+      raw_score = raw_rep.fitness_score
+
+      # 1. Snapshot every slot that cleanly passed on THIS attempt into locked_good_slots
+      for sk in _MERGEABLE_SLOTS:
+        if sk not in raw_sdef:
+          cur_v = _get_slot_val(d, sk)
+          if cur_v not in (None, "", [], {}):
+            locked_good_slots[(ctx_k, sk)] = _copy_s4.deepcopy(cur_v)
+
+      # 2. Protected-Field Convergence Merge: if a slot regressed here, restore its locked passing version in-place!
+      restored_slots: list[str] = []
+      if not raw_rep.passed:
+        backup_d = _copy_s4.deepcopy(d)
+        for sk in _MERGEABLE_SLOTS:
+          if sk in raw_sdef and (ctx_k, sk) in locked_good_slots:
+            # Skip restoring a fallback if the ONLY failure was FALLBACK_DISTINCTNESS (forces fresh variation)
+            only_dup = all(x["gate"] == "FALLBACK_DISTINCTNESS" for x in raw_sdef[sk])
+            if only_dup:
+              continue
+            _set_slot_val(d, sk, locked_good_slots[(ctx_k, sk)])
+            restored_slots.append(sk)
+
+        if restored_slots:
+          merged_rep, merged_sdef, _ = _audit_scene_dict(d)
+          if merged_rep.fitness_score > raw_score or (merged_rep.passed and not raw_rep.passed):
+            raw_rep = merged_rep
+            raw_sdef = merged_sdef
+            # Lock any slots still passing after merge
+            for sk in _MERGEABLE_SLOTS:
+              if sk not in raw_sdef:
+                cur_v = _get_slot_val(d, sk)
+                if cur_v not in (None, "", [], {}):
+                  locked_good_slots[(ctx_k, sk)] = _copy_s4.deepcopy(cur_v)
+            print(
+                f"     [Step 4 | Convergent Merge] art_id={rk}: restored {restored_slots} -> "
+                f"score {raw_score} -> {raw_rep.fitness_score}/100 (remaining={len(raw_rep.defects)})",
+                flush=True,
+            )
+          else:
+            # Revert cleanly if merge didn't strictly improve score
+            d.clear()
+            d.update(backup_d)
+            restored_slots = []
+
+      w_cnt_log = len(str(d.get("cloudflare_prompt") or "").split())
+      fbs_log = [len(str(x).split()) for x in (d.get("fallback_prompts") or []) if str(x).strip()]
+      convergence_history.append({
+          "iteration": len(convergence_history) + 1,
+          "raw_score": raw_score,
+          "final_score": raw_rep.fitness_score,
+          "passed": raw_rep.passed,
+          "restored_slots": restored_slots,
+          "primary_words": w_cnt_log,
+          "fallback_words": fbs_log,
+          "passing_sections": list(raw_rep.passing_sections),
+          "defects": [{"gate": x["gate"], "path": x["exact_path"], "val": x["offending_value"]} for x in raw_rep.defects],
+      })
+
+      if not raw_rep.passed:
         val_retries[0] += 1
         print(
-            f"     [Step 4 | Forensic Guard #{val_retries[0]}] art_id={rk} primary={w_cnt}w (target 155-185w), "
-            f"anchors={len(anchors)}, fallbacks={len(fbs)}/3, sit={len(sit_plan)}c, emo={len(emo_plan)}c; regenerating...",
+            f"     [Step 4 | Forensic Audit #{val_retries[0]}] art_id={rk} score={raw_rep.fitness_score}/100 | "
+            f"primary={w_cnt_log}w, fallbacks={fbs_log}, locked={len(raw_rep.passing_sections)}, "
+            f"defects={[(x['gate'], x['exact_path']) for x in raw_rep.defects]}",
             flush=True,
         )
-        return False
-      if needs_named_likeness and (not det_names or not feat_list):
-        val_retries[0] += 1
-        print(
-            f"     [Step 4 | Named Likeness Guard #{val_retries[0]}] art_id={rk} named={det_names or pre_flagged_names} missing forensic features; regenerating...",
-            flush=True,
-        )
-        return False
-      if needs_named_likeness and re.search(r"\b(white\s+cotton\s+home\s+nighty|cotton\s+panties|gamcha|drawstring\s+petticoat)\b", cf_p, re.I):
-        val_retries[0] += 1
-        print(
-            f"     [Step 4 | Named Override Guard #{val_retries[0]}] art_id={rk} leaked unnamed-girl nighty/template onto named subject(s) {det_names or pre_flagged_names}; regenerating...",
-            flush=True,
-        )
-        return False
-      return w_cnt >= 90
+      return raw_rep
 
     res = call_gemini_structured(
         keys=rot_keys,
@@ -2613,8 +3216,30 @@ SEGMENT TO ILLUSTRATE:
             (r"\b(?:thick\s+|heavy\s+|knitted\s+|knit\s+|woollen\s+|wool\s+|beige\s+)?(?:crewneck\s+)?(?:sweater|pullover|cardigan|pashmina\s+shawl|thick\s+shawl|heavy\s+shawl)\b", "whisper-thin translucent pastel cotton drape slipping off bare shoulders"),
         ):
           s = re.sub(b_pat, b_rep, s, flags=re.I)
+        if not is_crowd_scene:
+          s = re.sub(
+              r"\b(?:all\s+)?(?:four\s+to\s+five|three\s+to\s+four|three\s+to\s+five|(?:four|five)(?=\s+(?:relatable|fair|young|cute|20|22|bengali|indian|women|girls|roommates|friends|sisters|people|persons)))\b",
+              "two to three",
+              s,
+              flags=re.I,
+          )
       s = re.sub(r"\s{2,}", " ", s).strip(" ,.")
-      return f"{s}. {tail}" if s else ""
+      if not s:
+        return ""
+      is_scenery_clean = bool(
+          re.search(r"\b(oil\s+tankers?|strait\s+of\s+hormuz|naval\s+mines?|maritime\s+crisis|flat[\s-]lay\s+featuring)\b", _hint_blob, re.I)
+          or (reg_r in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL") and re.search(r"\b(period|menstrual|urinary|burning|vaginal|nipple|pelvic|uti|discharge|gynaecologist)\b", _hint_blob, re.I))
+      )
+      use_female_prefix = (not is_scenery_clean) and (not is_male_only_lock) and (
+          (is_female_only_lock and not (is_pink_women_wins and is_named_scene))
+          or (not is_named_scene and not is_mortality_or_military)
+      )
+      front_guard = (
+          "Exclusively 20-to-22-year-old young women in frame: "
+          if (use_female_prefix and not s.lower().startswith("exclusively 20-to-22-year-old"))
+          else ""
+      )
+      return f"{front_guard}{s}. Natural five-finger hands, sharp focus. {tail}"
 
     prompt_ring: list[str] = []
     p_main = _clean_flux_prose(res.get("cloudflare_prompt") or "")
@@ -2634,17 +3259,36 @@ SEGMENT TO ILLUSTRATE:
         if fb_built and fb_built not in prompt_ring:
           prompt_ring.append(fb_built)
 
+    _append_step4_json_log(
+        STEP4_GEMINI_LOG_JSON,
+        {
+            "edition_id": edition_id,
+            "art_id": rk,
+            "region": reg_r,
+            "category": str(item.get("category", "NEWS")),
+            "is_female_only_lock": is_female_only_lock,
+            "is_crowd_scene": is_crowd_scene,
+            "iterations_to_converge": len(convergence_history),
+            "convergence_trace": convergence_history,
+            "prompt_char_len": len(seg_prompt),
+            "prompt_word_len": len(seg_prompt.split()),
+            "gemini_prompt": seg_prompt,
+            "gemini_response": res,
+            "final_flux_prompt_ring": prompt_ring[:4],
+        },
+    )
+
     design_cue = dict(res.get("screen_design")) if isinstance(res.get("screen_design"), dict) else {}
-    gem_names = [str(n).strip() for n in (res.get("detected_named_subjects") or []) if str(n).strip()]
+    gem_names = [] if is_female_only_lock else [str(n).strip() for n in (res.get("detected_named_subjects") or []) if str(n).strip()]
     det_blob = " ".join([
         story_title_var,
         segment_description_var,
         " ".join(str(d) for d in (item.get("details") or [])[:6]),
     ])
-    precheck_names = [m.group(0).strip() for m in _HAS_NAMED_SUBJECT_RE.finditer(det_blob)] if "_HAS_NAMED_SUBJECT_RE" in globals() else []
+    precheck_names = [] if is_female_only_lock else ([m.group(0).strip() for m in _HAS_NAMED_SUBJECT_RE.finditer(det_blob)] if "_HAS_NAMED_SUBJECT_RE" in globals() else [])
     merged_names = list(dict.fromkeys(precheck_names + gem_names))
     design_cue["_detected_names"] = merged_names
-    design_cue["_named_override_active"] = bool(merged_names or item.get("named_person_override"))
+    design_cue["_named_override_active"] = (not is_female_only_lock) and bool(merged_names or item.get("named_person_override"))
     design_cue["_story_visual_anchors"] = [str(a).strip() for a in (res.get("story_visual_anchors") or []) if str(a).strip()]
     design_cue["_attire_color_palette"] = str(res.get("attire_color_palette") or colorful_palette_hint).strip()
     design_cue["_multi_model_cast_plan"] = str(res.get("multi_model_cast_plan") or "").strip()
@@ -2955,7 +3599,8 @@ def fetch_cloudflare_bg(
     dead_accounts: list[tuple[str, str]] = []
     start_cursor = (cf_state.get("cursor", 0) + attempt_idx - 1) % len(accounts)
     prompt_flagged_by_cf = False
-    model_order = CF_MODEL_CANDIDATES if (pass_num % 2 == 0) else list(reversed(CF_MODEL_CANDIDATES))
+    # Always prioritize 8-step flux-1-schnell for crisp faces/hands; only fall back to 4-step SDXL-Lightning if Flux fails on all accounts
+    model_order = list(CF_MODEL_CANDIDATES)
 
     for model_id, steps_key in model_order:
       short_model = model_id.split("/")[-1]
@@ -2994,6 +3639,24 @@ def fetch_cloudflare_bg(
               img = img.resize((CANVAS_W, new_h), Image.Resampling.LANCZOS)
               img.save(out_jpg, "JPEG", quality=94)
               cf_state["cursor"] = (acc_idx + 1) % len(accounts)
+              _append_step4_json_log(
+                  STEP4_CF_LOG_JSON,
+                  {
+                      "art_id": art_id,
+                      "out_jpg": os.path.basename(out_jpg),
+                      "status": "OK",
+                      "http_code": 200,
+                      "pass_num": pass_num,
+                      "prompt_slot": p_slot + 1,
+                      "tier": tier,
+                      "model": short_model,
+                      "steps": step_val,
+                      "account": masked_acc,
+                      "word_count": len(active_prompt.split()),
+                      "char_len": len(active_prompt),
+                      "cloudflare_prompt": active_prompt,
+                  },
+              )
               print(
                   f"     [Cloudflare AI] OK -> {os.path.basename(out_jpg)} ({CANVAS_W}x{new_h}) "
                   f"via Prompt {p_slot + 1}/{n_prompts} (T{tier}) Acct {acc_idx + 1}",
@@ -3002,10 +3665,30 @@ def fetch_cloudflare_bg(
               return out_jpg
           else:
             err_snip = resp.text[:140]
+            is_nsfw_3030 = resp.status_code == 400 and ("3030" in resp.text or "nsfw" in resp.text.lower())
+            _append_step4_json_log(
+                STEP4_CF_LOG_JSON,
+                {
+                    "art_id": art_id,
+                    "out_jpg": os.path.basename(out_jpg),
+                    "status": "NSFW_3030" if is_nsfw_3030 else "HTTP_ERROR",
+                    "http_code": resp.status_code,
+                    "pass_num": pass_num,
+                    "prompt_slot": p_slot + 1,
+                    "tier": tier,
+                    "model": short_model,
+                    "steps": step_val,
+                    "account": masked_acc,
+                    "word_count": len(active_prompt.split()),
+                    "char_len": len(active_prompt),
+                    "error": err_snip,
+                    "cloudflare_prompt": active_prompt,
+                },
+            )
             print(f"     [Cloudflare AI] HTTP {resp.status_code} on Acct {acc_idx + 1}: {err_snip}", flush=True)
             if resp.status_code in (401, 403):
               dead_accounts.append((cf_acc, cf_tok))
-            elif resp.status_code == 400 and ("3030" in resp.text or "nsfw" in resp.text.lower()):
+            elif is_nsfw_3030:
               print(
                   f"     [Cloudflare AI] 3030 on Prompt {p_slot + 1}/{n_prompts} (T{tier}); "
                   f"rotating immediately to Prompt {(p_slot + 1) % n_prompts + 1}/{n_prompts}...",
@@ -3014,6 +3697,25 @@ def fetch_cloudflare_bg(
               prompt_flagged_by_cf = True
               break
         except Exception as exc:
+          _append_step4_json_log(
+              STEP4_CF_LOG_JSON,
+              {
+                  "art_id": art_id,
+                  "out_jpg": os.path.basename(out_jpg),
+                  "status": "EXCEPTION",
+                  "http_code": 0,
+                  "pass_num": pass_num,
+                  "prompt_slot": p_slot + 1,
+                  "tier": tier,
+                  "model": short_model,
+                  "steps": step_val,
+                  "account": masked_acc,
+                  "word_count": len(active_prompt.split()),
+                  "char_len": len(active_prompt),
+                  "error": str(exc)[:140],
+                  "cloudflare_prompt": active_prompt,
+              },
+          )
           print(f"     [Cloudflare AI] Error on Acct {acc_idx + 1}: {str(exc)[:110]}", flush=True)
       if prompt_flagged_by_cf:
         break
@@ -4719,10 +5421,14 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         "EATING_HABITS", "SELFIE", "WOMEN_WINS", "ASTROLOGY", "BULLION", "REMEDY",
         "WEATHER", "MARKETS", "CULINARY", "TRAVEL", "OWLS_BOX",
     )
-    if slot_raw == "PINK_BULLETIN":
+    if slot_raw in ("PINK_BULLETIN", "OWLS_BOX"):
       g_info["gender_lock"] = "FEMALE_ONLY"
+      g_info.pop("named_person_override", None)
       if not v_locks:
-        _assign_pool_scene("HOME_TRADITIONAL" if (aid % 2 == 0) else "SISTERLY", "in a bright sunlit Kolkata home room or balcony")
+        _assign_pool_scene(
+            "FRIENDS" if slot_raw == "OWLS_BOX" else ("HOME_TRADITIONAL" if (aid % 2 == 0) else "SISTERLY"),
+            "in a cozy fairy-lit shared Kolkata girls' hostel room" if slot_raw == "OWLS_BOX" else "in a bright sunlit Kolkata home room or balcony",
+        )
     elif is_true_sports:
       if is_women_sport or ((is_fans_mentioned or is_fans_rejoicing) and not has_named_athlete):
         g_info["gender_lock"] = "FEMALE_ONLY"
@@ -4758,12 +5464,11 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       g_info["gender_lock"] = "FEMALE_ONLY"
       _assign_pool_scene("FRIENDS" if slot_raw in ("OWLS_BOX", "EVENING") else "HOME_TRADITIONAL", "on a fairy-lit Kolkata apartment terrace or cozy bedroom balcony overlooking the dusk skyline")
     # Wire exact 3-tier standalone situational scene ring [Original, Fallback 1, Fallback 2] while preserving all special overrides
-    _keep_existing_override = (
+    _keep_existing_override = (slot_raw != "OWLS_BOX") and (
         bool(_HAS_NAMED_SUBJECT_RE.search(blob_l))
         or bool(is_color_swatch_beat and reg_g in ("BEAUTY_WEATHER", "FASHION", "BEAUTY_GLOBAL"))
         or bool(re.search(r"\b(coal\s+miners?|miners?|colliery|workers?\s+trapped)\b", blob_l))
-        or (is_true_sports and slot_raw != "OWLS_BOX" and (has_named_athlete or not (is_fans_mentioned or is_fans_rejoicing)))
-        or (is_true_sports and slot_raw == "OWLS_BOX" and has_named_athlete)
+        or (is_true_sports and (has_named_athlete or not (is_fans_mentioned or is_fans_rejoicing)))
     )
     rep_b_cur = rep_beat_by_art.get(aid) or {}
     orig_rk_cur = int(rep_b_cur.get("story_rank", 0))
@@ -4956,10 +5661,27 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       if fb_v_locks:
         fb_v_locks = [f"{clash_ctx}. {fl}" for fl in fb_v_locks]
 
+    _is_crowd_up = (slot_raw != "OWLS_BOX") and bool(re.search(
+        r"\b(crowd|crowded|mob\b|rally|protest|march|stampede|stadium\s+stands|packed\s+stands|ration\s+queue|stranded\s+(?:passengers|commuters|travelers|people))\b",
+        blob_l,
+    ))
+    def _norm_lock_str(txt_l: str) -> str:
+      out_l = str(txt_l)
+      if not named_active_cur:
+        out_l = re.sub(r"\b(?:21[\s–-]+24|21[\s–-]+23|22[\s–-]+24)[\s-]+year[\s-]+old\b", "20-to-22-year-old", out_l, flags=re.I)
+        if not _is_crowd_up:
+          out_l = re.sub(
+              r"\b(?:all\s+)?(?:four\s+to\s+five|three\s+to\s+four|three\s+to\s+five|(?:four|five)(?=\s+(?:relatable|fair|young|cute|20|22|bengali|indian|women|girls|roommates|friends|sisters|people|persons)))\b",
+              "two to three",
+              out_l,
+              flags=re.I,
+          )
+        return out_l
+
     if v_locks:
-      g_info["visual_locks"] = v_locks
+      g_info["visual_locks"] = [_norm_lock_str(vl) for vl in v_locks]
     if fb_v_locks:
-      g_info["fallback_visual_locks"] = fb_v_locks[:3]
+      g_info["fallback_visual_locks"] = [_norm_lock_str(fl) for fl in fb_v_locks[:3]]
     if (not named_active_cur) and (human_theme_k != "MORTALITY"):
       g_info["prefer_colorful_multi_model"] = True
 
@@ -5031,6 +5753,8 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     with open(SCENE_DESIGNS_JSON, "w", encoding="utf-8") as sdf:
       json.dump({"edition_id": timeline.get("edition_id", ""), "designs": {str(k): v for k, v in saved_designs.items()}}, sdf, indent=2, ensure_ascii=False)
 
+  if missing_stories and cf_state["accounts"]:
+    _reset_step4_json_log(STEP4_CF_LOG_JSON)
   story_bg_map: dict[int, str] = {}
   n_cf_workers = max(1, min(3, len(cf_state.get("accounts") or [1])))
   if n_cf_workers > 1 and missing_stories:
@@ -5538,18 +6262,61 @@ def render_scroll_text_strip(
       d_ctx = deck_layout_ctx or {}
       bg_for_deck = d_ctx.get("bg_rgb")
       v_layout_deck = d_ctx.get("vision_layout") or {}
-      faces_deck = list(d_ctx.get("face_boxes") or []) + list(d_ctx.get("focal_object_boxes") or [])
+      real_faces_deck = list(d_ctx.get("face_boxes") or [])
+      focal_objs_deck = list(d_ctx.get("focal_object_boxes") or [])
+      # Keep real human faces strictly protected; NEVER let a chessboard/laptop/popcorn bowl push slabs onto headlines or faces!
       forb_deck = list(d_ctx.get("forbidden_boxes") or [])
-      pref_band = str((d_ctx.get("screen_design") or {}).get("slab_zone_plan") or "ALTERNATE_ZONES")
+      pref_band = str((d_ctx.get("screen_design") or {}).get("slab_zone_plan") or "LOWER_SAFE")
       deck_seed = int(d_ctx.get("seed") or 42)
       stage_counter = [0]
+
+      def _rect_overlap_area(r0: tuple[int, int, int, int], r1: tuple[int, int, int, int], pad: int = 0) -> int:
+        ox = max(0, min(r0[2] + pad, r1[2]) - max(r0[0] - pad, r1[0]))
+        oy = max(0, min(r0[3] + pad, r1[3]) - max(r0[1] - pad, r1[1]))
+        return ox * oy
+
+      def _hits_any(x0: int, y0: int, w0: int, h0: int, boxes: list[tuple[int, int, int, int]], pad: int = 10) -> bool:
+        r0 = (x0, y0, x0 + w0, y0 + h0)
+        return any(_rect_overlap_area(r0, tb, pad=pad) > 0 for tb in boxes)
+
+      def _scan_zero_overlap_pos(w0: int, h0: int) -> Optional[tuple[int, int]]:
+        """Deterministic hard-constraint scan: guarantees ZERO overlap with headlines/pills AND human faces."""
+        y_min_s = 232
+        y_max_s = 1315 - h0
+        if y_max_s < y_min_s:
+          return None
+        x_right = max(44, CANVAS_W - 118 - w0)
+        x_mid = max(44, (44 + x_right) // 2)
+        x_cands = list(dict.fromkeys([44, x_mid, x_right]))
+        # Prefer lower band (below faces, above subtitles) first, then upper/mid open gaps
+        y_cands = list(range(y_max_s, y_min_s - 1, -18))
+        best_tier1 = None
+        best_tier2 = None
+        best_t2_score = 10**12
+        for cy in y_cands:
+          for cx in x_cands:
+            if _hits_any(cx, cy, w0, h0, forb_deck, pad=12):
+              continue
+            if _hits_any(cx, cy, w0, h0, real_faces_deck, pad=16):
+              continue
+            r0 = (cx, cy, cx + w0, cy + h0)
+            prop_pen = sum(_rect_overlap_area(r0, fo, pad=4) for fo in focal_objs_deck)
+            if prop_pen == 0 and best_tier1 is None:
+              best_tier1 = (cx, cy)
+              return best_tier1
+            # Prefer lower placement (smaller distance from y_max_s) + minimal prop overlap
+            sc_c = prop_pen * 4 + (y_max_s - cy) * 120
+            if sc_c < best_t2_score:
+              best_t2_score = sc_c
+              best_tier2 = (cx, cy)
+        return best_tier1 or best_tier2
 
       def _save_smart_placed_stage(crop_rgba: Image.Image, tag: str, is_widget: bool = False):
         alpha_bb = crop_rgba.getbbox()
         if not alpha_bb:
           return
         trimmed = crop_rgba.crop((alpha_bb[0], alpha_bb[1], alpha_bb[2], alpha_bb[3]))
-        max_h_ok = 390 if is_widget else (235 if is_astro_beat else 320)
+        max_h_ok = 365 if is_widget else (235 if is_astro_beat else 300)
         if trimmed.height > max_h_ok:
           sc = max_h_ok / float(trimmed.height)
           trimmed = trimmed.resize((max(10, int(trimmed.width * sc)), max_h_ok), Image.Resampling.LANCZOS)
@@ -5557,47 +6324,45 @@ def render_scroll_text_strip(
           sc = (CANVAS_W - 162) / float(trimmed.width)
           trimmed = trimmed.resize((CANVAS_W - 162, max(10, int(trimmed.height * sc))), Image.Resampling.LANCZOS)
 
-        def _hits_forb(x0: int, y0: int, w0: int, h0: int, pad: int = 8) -> bool:
-          r0 = (x0, y0, x0 + w0, y0 + h0)
-          return any(
-              not (r0[2] + pad <= fb[0] or r0[0] - pad >= fb[2] or r0[3] + pad <= fb[1] or r0[1] - pad >= fb[3])
-              for fb in forb_deck
-          )
-
         s_idx = stage_counter[0]
         stage_counter[0] += 1
-        band_use = "LOWER_SAFE" if (is_astro_beat or (is_widget and pref_band not in ("UPPER_SKY",))) else pref_band
+        band_use = "LOWER_SAFE" if (is_astro_beat or is_widget) else pref_band
+        px, py = 44, max(232, 1315 - trimmed.height)
         if bg_for_deck is not None:
           px, py = pick_best_slab_rect(
-              bg_for_deck, faces_deck, forb_deck,
+              bg_for_deck, real_faces_deck, forb_deck,
               slab_w=trimmed.width, slab_h=trimmed.height,
               preferred_band=band_use, stage_idx=s_idx, seed=deck_seed,
               vision_layout=v_layout_deck,
           )
-          # If full-size slab still clips any headline/pill box, auto-scale down cleanly until zero overlap is guaranteed
-          if _hits_forb(px, py, trimmed.width, trimmed.height, pad=6):
-            orig_trim = trimmed
-            for sc_try in (0.86, 0.76, 0.66):
-              cand_im = orig_trim.resize(
-                  (max(120, int(orig_trim.width * sc_try)), max(48, int(orig_trim.height * sc_try))),
-                  Image.Resampling.LANCZOS,
-              )
-              cpx, cpy = pick_best_slab_rect(
-                  bg_for_deck, faces_deck, forb_deck,
-                  slab_w=cand_im.width, slab_h=cand_im.height,
-                  preferred_band=band_use, stage_idx=s_idx, seed=deck_seed + int(sc_try * 100),
-                  vision_layout=v_layout_deck,
-              )
-              if not _hits_forb(cpx, cpy, cand_im.width, cand_im.height, pad=6):
-                trimmed, px, py = cand_im, cpx, cpy
-                break
-        else:
-          px, py = 44, max(320, 1345 - trimmed.height)
+          # Hard-reject ANY overlap with headlines/pills OR human faces!
+          if _hits_any(px, py, trimmed.width, trimmed.height, forb_deck, pad=12) or _hits_any(px, py, trimmed.width, trimmed.height, real_faces_deck, pad=16):
+            clean_pos = _scan_zero_overlap_pos(trimmed.width, trimmed.height)
+            if clean_pos is not None:
+              px, py = clean_pos
+            else:
+              orig_trim = trimmed
+              placed = False
+              for sc_try in (0.88, 0.80, 0.72, 0.64, 0.56):
+                cand_im = orig_trim.resize(
+                    (max(120, int(orig_trim.width * sc_try)), max(48, int(orig_trim.height * sc_try))),
+                    Image.Resampling.LANCZOS,
+                )
+                clean_sc = _scan_zero_overlap_pos(cand_im.width, cand_im.height)
+                if clean_sc is not None:
+                  trimmed, (px, py) = cand_im, clean_sc
+                  placed = True
+                  break
+              if not placed:
+                # Absolute fallback: park cleanly at bottom safe rail (y <= 1315), never on top of headlines!
+                px, py = 44, max(232, 1315 - trimmed.height)
 
         stage = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
         stage.alpha_composite(trimmed, (px, py))
         lp = f"{reveal_layers_prefix}_deck_{tag}.png"
-        stage.save(lp)
+        tmp_lp = f"{lp}.tmp.{os.getpid()}.{_th_4b.get_ident()}"
+        stage.save(tmp_lp, format="PNG", compress_level=1, optimize=False)
+        _safe_replace_file(tmp_lp, lp)
         out_layers.append(lp)
         if out_stage_boxes is not None:
           out_stage_boxes.append((px, py, px + trimmed.width, py + trimmed.height))
@@ -6204,6 +6969,16 @@ def animate_beat_clip_ffmpeg(
     else:
       arrow_geom = None
 
+    # Dynamic active-slab boxes so 3D icons & festival props steer around whichever 01/02/03 slab or Bento widget is currently on screen
+    base_forb_ov = list(meta_ui.get("forbidden_boxes") or [])
+    active_slab_windows: list[tuple[float, float, tuple[int, int, int, int]]] = []
+    if use_card_deck and deck_stage_boxes:
+      n_st_w = len(deck_stage_boxes)
+      for d_i, sb in enumerate(deck_stage_boxes):
+        st_s_w = prefix_dur + (deck_starts[d_i] if d_i < len(deck_starts) else d_i * (hold_dur / float(max(1, n_st_w))))
+        st_e_w = prefix_dur + (deck_starts[d_i + 1] if (d_i + 1) < len(deck_starts) else hold_dur)
+        active_slab_windows.append((st_s_w - 0.15, st_e_w + 0.15, sb))
+
     if active_windows:
       # Merge overlapping/adjacent windows (gap <= 1.5s) into disjoint intervals so ZERO blank middle frames get rendered!
       sorted_w = sorted(active_windows, key=lambda w: w[0])
@@ -6390,6 +7165,11 @@ def animate_beat_clip_ffmpeg(
                   alpha_01=max(0.0, a_sf), voice_energy=v_eng,
                   seed=seed_3d, apply_pixel_warp=False,
               )
+            cur_forb_ov = base_forb_ov + [sb for (sw_s, sw_e, sb) in active_slab_windows if sw_s <= cur_t <= sw_e]
+            if assets_3d:
+              assets_3d["forbidden_boxes"] = cur_forb_ov
+            if fest_scene:
+              fest_scene["forbidden_boxes"] = cur_forb_ov
             if fest_scene and fest_start_s <= cur_t <= fest_end_s:
               ft_n = (cur_t - fest_start_s) / max(0.1, fest_end_s - fest_start_s)
               a_fe = min(1.0, (cur_t - fest_start_s) / 0.28, (fest_end_s - cur_t) / 0.35)
@@ -6403,17 +7183,10 @@ def animate_beat_clip_ffmpeg(
                 draw_animated_micro_telemetry(
                     ov_fr, telem_kind,
                     it_n, telem_box, alpha_01=max(0.0, a_ic), voice_energy=v_eng,
-                    forbidden_boxes=all_forb, face_boxes=face_boxes_ov,
+                    forbidden_boxes=cur_forb_ov, face_boxes=face_boxes_ov,
                 )
               drew_icons = True
-            # Route icons cleanly behind headlines/pills/active deck slabs & gently duck over faces (zero text or eye occlusion!)
-            if drew_icons:
-              active_keep_L = base_keep_L
-              for sw_s, sw_e, sw_mask in stage_keep_windows:
-                if sw_s <= cur_t <= sw_e:
-                  active_keep_L = ImageChops.darker(active_keep_L, sw_mask)
-              combined_keep_L = ImageChops.darker(active_keep_L, face_duck_L) if face_boxes_ov else active_keep_L
-              ov_fr.putalpha(ImageChops.multiply(ov_fr.getchannel("A"), combined_keep_L))
+            # NEVER slice or hide icons behind headlines/slabs (placement & trajectory stay strictly in open safe air!)
             if arrow_geom and arrow_start_s <= cur_t <= arrow_end_s:
               at_n = (cur_t - arrow_start_s) / max(0.1, arrow_end_s - arrow_start_s)
               a_ar = min(1.0, (cur_t - arrow_start_s) / 0.18, (arrow_end_s - cur_t) / 0.26)

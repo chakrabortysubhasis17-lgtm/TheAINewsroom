@@ -1180,46 +1180,37 @@ def pick_best_slab_rect(
       (max(0, fb[0] - 14), max(0, fb[1] - 14), min(canvas_w, fb[2] + 14), min(canvas_h, fb[3] + 14))
       for fb in (forbidden_boxes or [])
   ]
-  scored_pts: list[tuple[float, float, int, int]] = []
-  for y in range(236, max(236, max_y) + 1, 16):
+  scored_pts: list[tuple[int, int, float, int, int]] = []
+  for y in range(232, max(232, max_y) + 1, 16):
     for x in x_cands:
       rect = (x, y, x + slab_w, y + slab_h)
-      forb_pen = 0.0
-      for fb in pad_forb:
-        ov_h = _overlap_area(rect, fb)
-        if ov_h > 0:
-          forb_pen += 95000.0 + ov_h * 0.45
-      face_pen = 0.0
-      for fbox in padded_faces:
-        ov_f = _overlap_area(rect, fbox)
-        if ov_f > 0:
-          f_area = max(1, (fbox[2] - fbox[0]) * (fbox[3] - fbox[1]))
-          face_pen += 80000.0 + 40000.0 * (ov_f / float(f_area))
+      forb_ov_tot = sum(_overlap_area(rect, fb) for fb in pad_forb)
+      face_ov_tot = sum(_overlap_area(rect, fbox) for fbox in padded_faces)
       torso_pen = 0.0
       for tbox in torso_blocks:
         ov_t = _overlap_area(rect, tbox)
         if ov_t > 0:
           t_area = max(1, (tbox[2] - tbox[0]) * (tbox[3] - tbox[1]))
-          torso_pen += 350.0 * (ov_t / float(t_area))
+          torso_pen += 280.0 * (ov_t / float(t_area))
       gx1, gy1 = max(0, int(x / sx)), max(0, int(y / sy))
       gx2, gy2 = min(sw, max(gx1 + 1, int((x + slab_w) / sx))), min(sh, max(gy1 + 1, int((y + slab_h) / sy)))
       edge_c = float(np.mean(edge_arr[gy1:gy2, gx1:gx2]))
-      # Favor lower hip/foreground band when portrait faces sit upper/mid so faces & busts stay open
-      band_adj = -32.0 if (padded_faces and y >= 940) else 0.0
-      total_c = edge_c + forb_pen + face_pen + torso_pen + band_adj
-      scored_pts.append((face_pen + forb_pen, total_c, x, y))
+      band_adj = -36.0 if (padded_faces and y >= 920) else 0.0
+      # Strict lexicographical priority: (1) ZERO headline/pill overlap, (2) ZERO face overlap, (3) lowest edge/torso cost
+      total_c = edge_c + torso_pen + band_adj + face_ov_tot * 0.8 + forb_ov_tot * 50.0
+      scored_pts.append((1 if forb_ov_tot > 0 else 0, 1 if face_ov_tot > 0 else 0, total_c, x, y))
 
   if not scored_pts:
     return (44, max_y)
-  clean_pts = [p for p in scored_pts if p[0] == 0.0]
+  clean_pts = [p for p in scored_pts if p[0] == 0 and p[1] == 0]
   if clean_pts:
-    clean_pts.sort(key=lambda p: p[1])
-    best_c = clean_pts[0][1]
-    near_best = [p for p in clean_pts if p[1] <= best_c + 45.0]
+    clean_pts.sort(key=lambda p: p[2])
+    best_c = clean_pts[0][2]
+    near_best = [p for p in clean_pts if p[2] <= best_c + 42.0]
     pick = rng.choice(near_best)
-    return (pick[2], pick[3])
-  scored_pts.sort(key=lambda p: p[1])
-  return (scored_pts[0][2], scored_pts[0][3])
+    return (pick[3], pick[4])
+  scored_pts.sort(key=lambda p: (p[0], p[1], p[2]))
+  return (scored_pts[0][3], scored_pts[0][4])
 
 
 def can_place_left_headline(img_rgb: Image.Image, vision_layout: Optional[dict] = None) -> bool:
@@ -3385,23 +3376,50 @@ def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, 
     return
   cw, ch = canvas.size
   ow, oh = sprite.size
-  # Holographic collision-safe soft ducking: when flying 3D icons cross text slabs, Rashifal grids, or faces,
-  # smoothly attenuate opacity so readability & faces stay 100% crisp without ever killing kinetic motion!
+  # Hard collision-safe deflection: steer 3D icon sprites AROUND headlines, active slabs & faces (never behind or over them!)
   avoid_ctx = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
-  if avoid_ctx and ow >= 52 and oh >= 52:
+  if avoid_ctx and 48 <= ow <= 275 and 48 <= oh <= 275:
     forb_bxs, face_bxs = avoid_ctx
-    sp_rect = (x, y, x + ow, y + oh)
-    sp_area = float(max(1, ow * oh))
-    duck = 1.0
-    if forb_bxs:
-      max_txt_ov = max((_overlap_area(sp_rect, fb) / sp_area for fb in forb_bxs), default=0.0)
-      if max_txt_ov > 0.28:
-        duck = min(duck, max(0.68, 1.0 - 0.35 * min(1.0, max_txt_ov)))
-    if face_bxs:
-      max_fc_ov = max((_overlap_area(sp_rect, fc) / sp_area for fc in face_bxs), default=0.0)
-      if max_fc_ov > 0.22:
-        duck = min(duck, max(0.58, 1.0 - 0.45 * min(1.0, max_fc_ov)))
-    alpha_scale *= duck
+    all_blocks = [
+        (max(0, int(b[0]) - 8), max(0, int(b[1]) - 8), min(cw, int(b[2]) + 8), min(ch, int(b[3]) + 8))
+        for b in (list(forb_bxs or []) + list(face_bxs or []))
+    ]
+    if all_blocks:
+      sp_rect = (x, y, x + ow, y + oh)
+      hit_blocks = [b for b in all_blocks if _overlap_area(sp_rect, b) > 0]
+      if hit_blocks:
+        # Generate nearby zero-collision detour candidates around the colliding box(es)
+        y_lo, y_hi = 224, max(224, 1300 - oh)
+        x_lo, x_hi = 18, max(18, cw - 96 - ow)
+        cands_xy: list[tuple[int, int]] = []
+        for hb in hit_blocks:
+          cands_xy.extend([
+              (x, hb[1] - oh - 8),
+              (x, hb[3] + 8),
+              (hb[0] - ow - 8, y),
+              (hb[2] + 8, y),
+              (hb[0] - ow - 8, hb[1] - oh - 8),
+              (hb[2] + 8, hb[1] - oh - 8),
+              (hb[0] - ow - 8, hb[3] + 8),
+              (hb[2] + 8, hb[3] + 8),
+          ])
+        best_detour = None
+        best_dist = 360.0  # Max deflection radius so sprites stay near their animation path
+        for nx_r, ny_r in cands_xy:
+          nx = max(x_lo, min(x_hi, int(nx_r)))
+          ny = max(y_lo, min(y_hi, int(ny_r)))
+          dist = math.hypot(nx - x, ny - y)
+          if dist >= best_dist:
+            continue
+          cand_r = (nx, ny, nx + ow, ny + oh)
+          if not any(_overlap_area(cand_r, b) > 0 for b in all_blocks):
+            best_dist = dist
+            best_detour = (nx, ny)
+        if best_detour is not None:
+          x, y = best_detour
+        else:
+          # No clean open pocket nearby: skip drawing on this blocked frame instead of slicing behind text or covering faces!
+          return
   if alpha_scale <= 0.02:
     return
   sx1, sy1 = max(0, -x), max(0, -y)
@@ -5997,22 +6015,18 @@ def render_2050_transition_frame(
     return comp_rgba.convert("RGB")
 
   if st == "WHIP_ZOOM_BLUR":
-    # Optical push-zoom out of previous clip -> snap zoom into incoming clip
-    if p <= 0.5:
-      k = p * 2.0
-      z = 1.0 + 0.16 * (k ** 2)
-      nw, nh = int(w * z), int(h * z)
-      crop = im_prev.resize((nw, nh), Image.Resampling.BILINEAR).crop(((nw - w) // 2, (nh - h) // 2, (nw + w) // 2, (nh + h) // 2))
-      blur_r = 14.0 * k
-      out = crop.filter(ImageFilter.GaussianBlur(blur_r)) if blur_r >= 1.0 else crop
-      return Image.blend(out, Image.new("RGB", (w, h), dip_rgb), 0.35 * k)
-    k = (p - 0.5) * 2.0
-    z = 1.14 - 0.14 * (1.0 - (1.0 - k) ** 3)
-    nw, nh = int(w * z), int(h * z)
-    crop = im_curr.resize((nw, nh), Image.Resampling.BILINEAR).crop(((nw - w) // 2, (nh - h) // 2, (nw + w) // 2, (nh + h) // 2))
-    blur_r = 14.0 * (1.0 - k)
-    out = crop.filter(ImageFilter.GaussianBlur(blur_r)) if blur_r >= 1.0 else crop
-    return Image.blend(Image.new("RGB", (w, h), dip_rgb), out, 0.65 + 0.35 * k)
+    # Optical push-zoom cross-blur with translucent edge tint (ZERO black dip!)
+    z_p = 1.0 + 0.16 * (ease ** 1.5)
+    nw_p, nh_p = int(w * z_p), int(h * z_p)
+    c_prev = im_prev.resize((nw_p, nh_p), Image.Resampling.BILINEAR).crop(((nw_p - w) // 2, (nh_p - h) // 2, (nw_p + w) // 2, (nh_p + h) // 2))
+    z_c = 1.14 - 0.14 * (1.0 - (1.0 - ease) ** 3)
+    nw_c, nh_c = int(w * z_c), int(h * z_c)
+    c_curr = im_curr.resize((nw_c, nh_c), Image.Resampling.BILINEAR).crop(((nw_c - w) // 2, (nh_c - h) // 2, (nw_c + w) // 2, (nh_c + h) // 2))
+    blur_r = 12.0 * math.sin(math.pi * p)
+    if blur_r >= 1.0:
+      c_prev = c_prev.filter(ImageFilter.GaussianBlur(blur_r))
+      c_curr = c_curr.filter(ImageFilter.GaussianBlur(blur_r))
+    return Image.blend(c_prev, c_curr, ease)
 
   if st == "DIAGONAL_GLASS_BLADE":
     # Sleek angled 16-degree frosted luminous blade sweeping cleanly across the frame
@@ -6288,7 +6302,9 @@ def classify_screen_fx(
     return "POLICE_SIREN_STROBE"
   if re.search(r"\b(banned|ban\b|suspended|shutdown|curfew|blocked)\b", blob):
     return "BAN_STAMP_FREEZE"
-  if re.search(r"\b(supreme\s+court|high\s+court|verdict|judge|court\s+order|bail|lawsuit|legal)\b", blob):
+  if reg not in ("OTT", "ANIME", "CULINARY", "EATING_HABITS", "FASHION", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "SELFIE", "REMEDY") and re.search(
+      r"\b(supreme\s+court|high\s+court|judge|court\s+order|bail|lawsuit|legal\s+verdict|court\s+verdict|guilty\s+verdict)\b", blob
+  ):
     return "COURT_GAVEL_SLAM"
   if re.search(r"\b(border|bsf|bgb|bunkers?|troops|army|military|radar|defence|defense)\b", blob):
     return "BORDER_RADAR_SCAN"
@@ -6312,7 +6328,9 @@ def classify_screen_fx(
   # 4. Markets, Bullion, Economy & Cyber Scams
   if re.search(r"\b(upi\s+scam|otp|fake\s+apk|phishing|cyber\s+fraud|bank\s+fraud|1930)\b", blob):
     return "UPI_FRAUD_ALERT_BEEP"
-  if re.search(r"\b(hack|hacked|malware|data\s+breach|cyber[\s-]attack|glitch|outage)\b", blob):
+  if reg not in ("CULINARY", "EATING_HABITS", "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE", "REMEDY") and re.search(
+      r"\b(hacked|hacker|cyber\s+hack|malware|data\s+breach|cyber[\s-]attack|server\s+outage|system\s+glitch)\b", blob
+  ):
     return "CYBER_SCAM_GLITCH"
   if re.search(r"\b(silver|platinum|diamond)\b", blob) and reg == "BULLION":
     return "SILVER_PLATINUM_GLEAM"
@@ -6660,9 +6678,11 @@ def apply_screen_fx_on_frame(
     _commit_fx_layer(frame_rgba, fx_l, blur_r=1.8)
     return
 
-  # --- 4. SHOCK_DETONATION (2050 Live Chromatic Glass Refraction Shockwave + Dual Ring Burst) ---
+  # --- 4. SHOCK_DETONATION (Transparent-Safe Translucent Gradient Shockwave + Dual Ring Burst — NEVER Blacks Out!) ---
   if engine == "SHOCK_DETONATION":
-    if CV2_AVAILABLE and cv2 is not None and 0.03 < t_c < 0.72:
+    alpha_mean = float(np.asarray(frame_rgba.getchannel("A").resize((36, 64), Image.Resampling.BILINEAR), dtype=np.float32).mean())
+    if alpha_mean > 245.0 and CV2_AVAILABLE and cv2 is not None and 0.03 < t_c < 0.72:
+      # Safe pixel refraction ONLY when frame_rgba is a full opaque photo (never on transparent overlay canvases!)
       hw, hh = w // 2, h // 2
       src_sm = np.asarray(frame_rgba.convert("RGB").resize((hw, hh), Image.Resampling.BILINEAR), dtype=np.float32)
       yy, xx = np.mgrid[0:hh, 0:hw].astype(np.float32)
@@ -6682,6 +6702,14 @@ def apply_screen_fx_on_frame(
           refr[:, :, ch_i] = cv2.remap(src_sm[:, :, ch_i], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
         refr_full = cv2.resize(np.clip(refr, 0, 255).astype(np.uint8), (w, h), interpolation=cv2.INTER_LINEAR)
         frame_rgba.paste(Image.fromarray(refr_full).convert("RGBA"))
+    elif 0.02 < t_c < 0.78:
+      # Transparent overlay canvas: soft translucent tinted radial gradient pulse (zero blacking out!)
+      fx_l, sd = _alpha_fx_canvas(frame_rgba)
+      pulse_r = int(160 + 520 * (t_c / 0.78))
+      ga = int(52 * math.sin(math.pi * (t_c / 0.78)) * a_eff)
+      if ga > 4:
+        sd.ellipse([w // 2 - pulse_r, h // 2 - 120 - pulse_r, w // 2 + pulse_r, h // 2 - 120 + pulse_r], fill=(*c1, ga))
+      _commit_fx_layer(frame_rgba, fx_l, blur_r=42.0)
     _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, t_c * 1.6, c1, 560, a_eff)
     _draw_ring_burst(frame_rgba, w // 2, h // 2 - 120, (t_c * 1.6 + 0.25) % 1.0, c2, 420, a_eff * 0.85)
     _draw_starburst_flash(frame_rgba, w // 2, h // 2 - 120, t_c * 1.8, c2, a_eff)
@@ -6941,15 +6969,19 @@ def apply_screen_fx_on_frame(
       _draw_steam_wisps(frame_rgba, int(w * (0.22 + si * 0.28)), 1180, t_c + si * 0.25, a_eff * 0.85)
     return
 
-  # --- 26. HORROR_SHADOW (Horror Eerie Flicker) ---
+  # --- 26. HORROR_SHADOW (Translucent Atmospheric Edge Gradient — ZERO Blackout Bars!) ---
   if engine == "HORROR_SHADOW":
     fx_l, d = _alpha_fx_canvas(frame_rgba)
-    flk = 0.55 + 0.45 * abs(math.sin(t_c * 29.0))
-    d.rectangle([0, 0, w, 170], fill=(8, 10, 22, int(110 * flk * a_eff)))
-    d.rectangle([0, h - 220, w, h], fill=(8, 10, 22, int(110 * flk * a_eff)))
-    d.rectangle([0, 0, 56, h], fill=(*c2, int(44 * flk * a_eff)))
-    d.rectangle([w - 56, 0, w, h], fill=(*c1, int(44 * flk * a_eff)))
-    _commit_fx_layer(frame_rgba, fx_l, blur_r=26.0)
+    flk = 0.55 + 0.45 * abs(math.sin(t_c * 18.0))
+    for step_i in range(8):
+      frac = 1.0 - (step_i / 8.0)
+      ga_v = int(58 * (frac ** 1.6) * flk * a_eff)
+      if ga_v > 3:
+        d.rectangle([0, step_i * 22, w, (step_i + 1) * 22], fill=(*c1, ga_v))
+        d.rectangle([0, h - (step_i + 1) * 26, w, h - step_i * 26], fill=(*c2, ga_v))
+    d.rectangle([0, 0, 44, h], fill=(*c2, int(38 * flk * a_eff)))
+    d.rectangle([w - 44, 0, w, h], fill=(*c1, int(38 * flk * a_eff)))
+    _commit_fx_layer(frame_rgba, fx_l, blur_r=24.0)
     return
 
   # --- 27. FAIRY_LIGHTS (Hostel Fairy Lights) ---
@@ -6972,13 +7004,14 @@ def apply_screen_fx_on_frame(
     return
 
   # --- 29. SPARKLE_GLOW (2050 Luminance-Locked Golden Micro-Glitter + Optical Shimmer Glints) ---
-  lum_sm = np.asarray(frame_rgba.convert("L").resize((90, 160), Image.Resampling.BILINEAR), dtype=np.float32)
+  is_opaque_gl = float(np.asarray(frame_rgba.getchannel("A").resize((36, 64), Image.Resampling.BILINEAR), dtype=np.float32).mean()) > 240.0
+  lum_sm = np.asarray(frame_rgba.convert("L").resize((90, 160), Image.Resampling.BILINEAR), dtype=np.float32) if is_opaque_gl else None
   rng_g = random.Random(seed + 409)
   fx_l, gd = _alpha_fx_canvas(frame_rgba)
   for gi in range(34):
     gx_n = rng_g.randint(4, 85)
     gy_n = rng_g.randint(16, 118)
-    local_luma = float(lum_sm[gy_n, gx_n]) / 255.0
+    local_luma = (float(lum_sm[gy_n, gx_n]) / 255.0) if lum_sm is not None else 0.82
     twinkle = max(0.0, math.sin(t_c * 14.0 + gi * 0.95 + ve * 2.5)) ** 2
     ga = int(235 * twinkle * (0.35 + 0.65 * local_luma) * a_eff)
     if ga <= 12:
