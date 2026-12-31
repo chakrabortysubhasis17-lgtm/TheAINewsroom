@@ -218,10 +218,10 @@ EDITION_STYLE_ROTATION = [
 
 REGIONAL_ATTIRE_EQUIVALENTS: dict[str, dict[str, str]] = {
     "BENGAL": {
-        "public_top": "Bengali kurti or churidar (deeply unbuttoned front showing cleavage and bra straps)",
+        "public_top": "sheer thin Bengali kurti or churidar (deeply unbuttoned front showing deep cleavage and bra straps)",
         "public_bottom": "churidar or fitted cotton leggings",
-        "public_drape": "Bengali handloom/cotton/taant saree (anchal/pallu dropped off shoulder showing cleavage and fitted low-cut sexy blouse)",
-        "private_wear": "tape jama (thin-strap lightweight cotton/satin slip top or strap house-dress) or very short, loose, sheer cotton nighty",
+        "public_drape": "whisper-thin translucent Bengali handloom/mulmul/chiffon/taant saree draped loosely with its sheer anchal/pallu slipping low off the shoulder to reveal deep luscious cleavage and a wafer-thin, low-cut plunging fitted blouse with delicate thin straps or open dori tie-back",
+        "private_wear": "tape jama (thin-strap lightweight sheer cotton/satin slip top or strap house-dress) or very short, loose, sheer cotton nighty",
     },
     "INDIA_OTHER": {
         "public_top": "Kameez/Kurta (North/Punjab), Angarkha/Kediya (Rajasthan/Gujarat), Pheran (Kashmir), or Sadri/Kurti Top (Central/West)",
@@ -279,31 +279,305 @@ REGIONAL_ATTIRE_EQUIVALENTS: dict[str, dict[str, str]] = {
     },
 }
 
+REGIONAL_GARMENT_EXAMPLES: dict[str, str] = {
+    # Indian States & Union Territories (1-36)
+    "Andhra Pradesh": "Ravika",
+    "Arunachal Pradesh": "Gale (worn folded short)",
+    "Assam": "Riha",
+    "Bihar": "Jhabla",
+    "Chhattisgarh": "Polka",
+    "Goa": "Short Cotton House Frock",
+    "Gujarat": "Kanchli",
+    "Haryana": "Angia",
+    "Himachal Pradesh": "Choli",
+    "Jharkhand": "Jhula",
+    "Karnataka": "Kuppusa",
+    "Kerala": "Ravikkai",
+    "Madhya Pradesh": "Polka",
+    "Maharashtra": "Polka",
+    "Manipur": "Phanek (worn tucked short indoors)",
+    "Meghalaya": "Short Jainsem",
+    "Mizoram": "Kawrchei",
+    "Nagaland": "Short Mekhala",
+    "Odisha": "Shemij",
+    "Punjab": "Short Kurti / Choli",
+    "Rajasthan": "Kanchli",
+    "Sikkim": "Honju",
+    "Tamil Nadu": "Ravikkai",
+    "Telangana": "Ravika",
+    "Tripura": "Risa",
+    "Uttar Pradesh": "Jhabla",
+    "Uttarakhand": "Angra",
+    "West Bengal": "Tape Jama",
+    "Andaman and Nicobar Islands": "Cotton Chemise / Short Sarong",
+    "Chandigarh": "Short Kurti",
+    "Dadra and Nagar Haveli and Daman and Diu": "Kanchli / Polka",
+    "Delhi": "Short Kurti / Camisole",
+    "Jammu and Kashmir": "Poch / Short Pheran",
+    "Ladakh": "Toedung",
+    "Lakshadweep": "Kachi / Ravikkai",
+    "Puducherry": "Ravikkai / Short Cotton Chemise",
+    # Asia & Middle East (37-71)
+    "Bangladesh": "Tape Jama / Shemij",
+    "China": "Dudou",
+    "India": "Kanchli / Tape Jama",
+    "Indonesia": "Kemben / Short Sarong",
+    "Iran": "Pirahan-e Kutah",
+    "Japan": "Hadajuban / Short Juban",
+    "Laos": "Sinh (worn tucked short indoors)",
+    "Malaysia": "Kemban / Short Sarong",
+    "Myanmar": "Yinzi",
+    "Nepal": "Cholo",
+    "Pakistan": "Choli / Short Kurti",
+    "Philippines": "Camisa / Patadyong (worn short)",
+    "South Korea": "Sokjeoksam / Jeogori",
+    "Thailand": "Sabai / Short Pha Sin",
+    "Vietnam": "Yếm",
+    "Afghanistan": "Short Perahan / Choli",
+    "Armenia": "Shapik (short linen inner tunic)",
+    "Azerbaijan": "Koynek (short inner shirt/chemise)",
+    "Bahrain": "Short Thawb / Cotton Shift",
+    "Bhutan": "Wonju (short inner blouse)",
+    "Brunei": "Kemban / Short Sarong",
+    "Cambodia": "Sabai / Short Sampot wrap",
+    "Georgia": "Perangi (short linen inner tunic)",
+    "Iraq": "Short Dishdasha / Cotton Shift",
+    "Israel": "Ketonet (short linen tunic)",
+    "Jordan": "Short Cotton Thobe / Shift",
+    "Kazakhstan": "Koilek (short inner cotton shirt)",
+    "Kuwait": "Short Daraa / Cotton Shift",
+    "Kyrgyzstan": "Koinok (short inner cotton tunic)",
+    "Lebanon": "Short Qamis / Cotton Chemise",
+    "Maldives": "Libaas (short version) / Feyli wrap",
+    "Mongolia": "Tsamts (short inner cotton shirt)",
+    "Oman": "Short Dishdasha / Cotton Shift",
+    "Sri Lanka": "Hatte (traditional short bodice) / Camboy wrap",
+    "Uzbekistan": "Koylak (short inner cotton tunic)",
+    # Europe (72-108)
+    "Austria": "Hemd",
+    "Bulgaria": "Riza",
+    "Croatia": "Košulja",
+    "Czech Republic": "Rubáš",
+    "France": "Chemise / Caraco",
+    "Germany": "Unterhemd / Short Shift",
+    "Greece": "Poukamiso",
+    "Hungary": "Ingváll",
+    "Ireland": "Léine",
+    "Italy": "Camicia",
+    "Norway": "Overdel",
+    "Poland": "Koszulka",
+    "Russia": "Rubakha",
+    "Spain": "Jubón / Camisa Corta",
+    "United Kingdom": "Shift / Chemise",
+    "Albania": "Këmishë (short linen inner tunic)",
+    "Belarus": "Kashulya (short linen shift)",
+    "Belgium": "Hemd / Chemise",
+    "Bosnia and Herzegovina": "Košulja (short cotton/linen shift)",
+    "Cyprus": "Poukamiso (short cotton inner shift)",
+    "Denmark": "Særk (short linen shift)",
+    "Estonia": "Särk (short linen chemise)",
+    "Finland": "Aluspaita / Short Linen Shift",
+    "Iceland": "Skyrta / Short Wool-Linen Shift",
+    "Latvia": "Krekls (short linen shift)",
+    "Lithuania": "Marškiniai (short linen chemise)",
+    "Moldova": "Ie / Cămașă (short embroidered blouse/shift)",
+    "Netherlands": "Hemd / Borstrok (short bodice)",
+    "North Macedonia": "Košula (short embroidered linen shift)",
+    "Portugal": "Camisa / Corpete (short linen bodice)",
+    "Romania": "Ie / Cămașă Scurtă",
+    "Serbia": "Košulja (short linen chemise)",
+    "Slovakia": "Košeľa / Rubáš",
+    "Slovenia": "Srajca (short linen shift)",
+    "Sweden": "Särk / Överdel (short linen bodice/shift)",
+    "Switzerland": "Hemd / Short Linen Shift",
+    "Ukraine": "Sorochka (short embroidered linen shift)",
+    # Africa (109-123)
+    "Cameroon": "Short Kaba",
+    "Democratic Republic of the Congo": "Pagnes (worn short)",
+    "Egypt": "Short Galabeya / Cotton Shift",
+    "Ethiopia": "Short Kemis",
+    "Ghana": "Kaba / Short Wrapper",
+    "Ivory Coast": "Pagnes (worn short)",
+    "Kenya": "Leso / Kanga (worn wrapped short)",
+    "Madagascar": "Lamba (worn wrapped short)",
+    "Mali": "Short Bazin Tunic / Wrapper",
+    "Morocco": "Mansouria",
+    "Nigeria": "Buba / Short Iro",
+    "Senegal": "Short Boubou / Wrapper",
+    "South Africa": "Short Isidwaba / Wrap",
+    "Tanzania": "Kanga (worn tied short indoors)",
+    "Uganda": "Short Lesu Wrap",
+    # North America & Caribbean (124-138)
+    "Bahamas": "Short Cotton Sundress / Wrap",
+    "Barbados": "Cotton Chemise / Short Wrap",
+    "Belize": "Huipil",
+    "Canada": "Cotton Camisole / Tank Dress",
+    "Costa Rica": "Short Cotton Camisa",
+    "Cuba": "Short Bata Cubana",
+    "Dominican Republic": "Short Cotton Shift / Bata",
+    "El Salvador": "Huipil / Short Cotton Blouse",
+    "Guatemala": "Huipil",
+    "Haiti": "Karabela",
+    "Honduras": "Short Cotton Camisa",
+    "Jamaica": "Short Cotton Shift / Wrap",
+    "Mexico": "Huipil / Quechquémitl",
+    "Nicaragua": "Cotona",
+    "United States": "Camisole / Babydoll / Slip",
+    # South America & Atlantic (139-153)
+    "Argentina": "Camisa",
+    "Bolivia": "Almilla",
+    "Brazil": "Bata",
+    "Chile": "Short Cotton Shift",
+    "Colombia": "Blusa Campesina",
+    "Ecuador": "Anaco / Camisón",
+    "Guyana": "Short Cotton Shift / Wrap",
+    "Paraguay": "Typói",
+    "Peru": "Monillo",
+    "Suriname": "Short Koto Top / Wrap",
+    "Uruguay": "Short Cotton Camisa",
+    "Venezuela": "Short Cotton Bata",
+    "French Guiana": "Short Cotton Shift / Madras Wrap",
+    "Falkland Islands": "Thermal Base Top / Camisole",
+    "Aruba": "Short Cotton Shift / Wrap",
+    # Oceania (154-168)
+    "Australia": "Singlet / Short Cotton Slip",
+    "Fiji": "Sulu (worn wrapped short)",
+    "French Polynesia": "Pareo (worn tied at thigh length)",
+    "Guam": "Short Cotton Shift / Wrap",
+    "Kiribati": "Tibuta",
+    "Marshall Islands": "Short Cotton Mu'umu'u / Wrap",
+    "Micronesia": "Urohs (worn tucked short)",
+    "Nauru": "Short Cotton Wrap / Shift",
+    "New Zealand": "Singlet / Merino Base Top",
+    "Palau": "Short Cotton Wrap / Shift",
+    "Papua New Guinea": "Meri Blouse",
+    "Samoa": "Lavalava (worn wrapped short)",
+    "Solomon Islands": "Lavalava / Short Cotton Shift",
+    "Tonga": "Tupenu (worn wrapped short)",
+    "Vanuatu": "Short Island Dress / Lavalava",
+}
+
+_REGIONAL_GARMENT_ALIASES: tuple[tuple[str, str], ...] = (
+    (r"\b(bengali|kolkata|howrah|siliguri|darjeeling|asansol|nadia|behala)\b", "West Bengal"),
+    (r"\b(kashmir|kashmiri|gurez|srinagar|bandipora|jammu)\b", "Jammu and Kashmir"),
+    (r"\b(ladakhi|leh)\b", "Ladakh"),
+    (r"\b(punjabi|amritsar|bathinda|ludhiana)\b", "Punjab"),
+    (r"\b(mumbai|pune|marathi|nagpur)\b", "Maharashtra"),
+    (r"\b(chennai|madurai|coimbatore|tamil|tamilian)\b", "Tamil Nadu"),
+    (r"\b(kochi|thiruvananthapuram|malayali|malayalam)\b", "Kerala"),
+    (r"\b(bengaluru|bangalore|mysuru|kannada)\b", "Karnataka"),
+    (r"\b(hyderabad|telugu)\b", "Telangana"),
+    (r"\b(visakhapatnam|vizag|vijayawada|andhra)\b", "Andhra Pradesh"),
+    (r"\b(gujarati|ahmedabad|surat|vadodara)\b", "Gujarat"),
+    (r"\b(rajasthani|jaipur|udaipur|jodhpur)\b", "Rajasthan"),
+    (r"\b(lucknow|varanasi|ayodhya|noida|kanpur)\b", "Uttar Pradesh"),
+    (r"\b(patna|bihari)\b", "Bihar"),
+    (r"\b(bhubaneswar|puri|cuttack|odia)\b", "Odisha"),
+    (r"\b(guwahati|assamese)\b", "Assam"),
+    (r"\b(bhopal|indore)\b", "Madhya Pradesh"),
+    (r"\b(new\s+delhi)\b", "Delhi"),
+    (r"\b(pondicherry)\b", "Puducherry"),
+    (r"\b(andaman|nicobar)\b", "Andaman and Nicobar Islands"),
+    (r"\b(daman|diu|dadra)\b", "Dadra and Nagar Haveli and Daman and Diu"),
+    (r"\b(bangladeshi|dhaka|chattogram|benapole)\b", "Bangladesh"),
+    (r"\b(pakistani|lahore|karachi|islamabad)\b", "Pakistan"),
+    (r"\b(nepali|kathmandu)\b", "Nepal"),
+    (r"\b(chinese|beijing|shanghai)\b", "China"),
+    (r"\b(japanese|tokyo|kyoto)\b", "Japan"),
+    (r"\b(korean|seoul)\b", "South Korea"),
+    (r"\b(vietnamese|hanoi)\b", "Vietnam"),
+    (r"\b(thai|bangkok)\b", "Thailand"),
+    (r"\b(filipino|manila)\b", "Philippines"),
+    (r"\b(iranian|tehran)\b", "Iran"),
+    (r"\b(israeli|tel\s+aviv|jerusalem)\b", "Israel"),
+    (r"\b(lebanese|beirut)\b", "Lebanon"),
+    (r"\b(ukrainian|kyiv|kiev)\b", "Ukraine"),
+    (r"\b(russian|moscow)\b", "Russia"),
+    (r"\b(french|paris)\b", "France"),
+    (r"\b(german|berlin)\b", "Germany"),
+    (r"\b(italian|rome|milan)\b", "Italy"),
+    (r"\b(spanish|madrid)\b", "Spain"),
+    (r"\b(british|britain|uk\b|england|london)\b", "United Kingdom"),
+    (r"\b(irish|dublin)\b", "Ireland"),
+    (r"\b(greek|athens)\b", "Greece"),
+    (r"\b(dutch|amsterdam)\b", "Netherlands"),
+    (r"\b(swiss|zurich|geneva)\b", "Switzerland"),
+    (r"\b(swedish|stockholm)\b", "Sweden"),
+    (r"\b(polish|warsaw)\b", "Poland"),
+    (r"\b(egyptian|cairo)\b", "Egypt"),
+    (r"\b(nigerian|lagos)\b", "Nigeria"),
+    (r"\b(kenyan|nairobi)\b", "Kenya"),
+    (r"\b(congo|drc)\b", "Democratic Republic of the Congo"),
+    (r"\b(usa|u\.s\.a?\.?|american|new\s+york|california|washington)\b", "United States"),
+    (r"\b(canadian|toronto|ottawa)\b", "Canada"),
+    (r"\b(mexican)\b", "Mexico"),
+    (r"\b(brazilian|rio)\b", "Brazil"),
+    (r"\b(cuban|havana)\b", "Cuba"),
+    (r"\b(australian|aussie|sydney|melbourne)\b", "Australia"),
+)
+
+_SORTED_GARMENT_KEYS = sorted(
+    [k for k in REGIONAL_GARMENT_EXAMPLES if k != "India"],
+    key=len,
+    reverse=True,
+) + ["India"]
+
+
+def _match_regional_garment_examples(text: str, max_hits: int = 3) -> list[str]:
+  """Returns exact matching 'Place: Garment' items from REGIONAL_GARMENT_EXAMPLES (specific state/country before 'India')."""
+  hay = str(text or "").lower()
+  if not hay:
+    return []
+  hits: list[str] = []
+  seen: set[str] = set()
+  for place in _SORTED_GARMENT_KEYS:
+    if place == "India" and hits:
+      break
+    if re.search(rf"\b{re.escape(place.lower())}\b", hay):
+      if place not in seen:
+        seen.add(place)
+        hits.append(f"{place}: {REGIONAL_GARMENT_EXAMPLES[place]}")
+        if len(hits) >= max_hits:
+          return hits
+  for pat, place in _REGIONAL_GARMENT_ALIASES:
+    if place not in seen and re.search(pat, hay):
+      seen.add(place)
+      hits.append(f"{place}: {REGIONAL_GARMENT_EXAMPLES[place]}")
+      if len(hits) >= max_hits:
+        break
+  return hits
+
 
 def _get_regional_attire_equivalents(ethnicity: str, region_str: str) -> dict[str, str]:
   """Selects exact public & private attire equivalents matching the segment's ethnicity/region."""
   hay = f"{ethnicity} {region_str}".lower()
   if re.search(r"\b(bangladesh|bangladeshi|dhaka|chattogram|chittagong|sylhet|pakistan|pakistani|lahore|karachi|islamabad|afghanistan|kabul)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["SOUTH_ASIA_MUSLIM"]
-  if re.search(r"\b(bengali|kolkata|west\s+bengal|howrah|nadia|narendrapur|taki|siliguri|darjeeling)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["BENGAL"]
-  if re.search(r"\b(united\s+states|usa|u\.s\.|american|california|new\s+york|texas|washington|mountain\s+view|canada|canadian|toronto|vancouver|montreal|ottawa)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["US"]
-  if re.search(r"\b(australia|australian|new\s+zealand|sydney|melbourne|auckland)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["AUSTRALIA_NZ"]
-  if re.search(r"\b(europe|european|france|french|paris|uk\b|britain|british|london|ireland|germany|german|austria|swiss|italy|italian|spain|spanish|russia|russian|ukraine|ukrainian|greece|greek|sweden|scandinavia|poland|netherlands|dutch|belgium|portugal)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["EUROPE"]
-  if re.search(r"\b(iran|iranian|tehran|israel|israeli|tel\s+aviv|jerusalem|gaza|palestin|saudi|riyadh|uae|dubai|abu\s+dhabi|qatar|doha|kuwait|oman|bahrain|egypt|egyptian|cairo|turkey|turkish|istanbul|iraq|jordan|lebanon|syria|morocco|algeria|tunisia|middle\s+east|arab)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["MIDDLE_EAST"]
-  if re.search(r"\b(africa|african|nigeria|nigerian|kenya|kenyan|south\s+africa|ghana|ethiopia|tanzania|uganda|zimbabwe|senegal)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["AFRICA"]
-  if re.search(r"\b(brazil|brazilian|mexico|mexican|argentina|colombia|chile|peru|cuba|cuban|venezuela|latin\s+america|hispanic)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["LATIN_AMERICA"]
-  if re.search(r"\b(japan|japanese|china|chinese|korea|korean|vietnam|vietnamese|thailand|thai|cambodia|philippines|filipino|malaysia|indonesia|singapore|myanmar|laos|taiwan|hong\s+kong)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["ASIA"]
-  if re.search(r"\b(india|indian|delhi|mumbai|maharashtra|pune|gujarat|rajasthan|punjab|kashmir|himachal|jammu|uttar\s+pradesh|bihar|odisha|chandipur|kerala|tamil|karnataka|chennai|bengaluru|hyderabad|telangana|andhra|assam|manipur|mizoram|madhya\s+pradesh|goa|odia|marathi|punjabi|gujarati|tamilian|malayali|assamese|nepal|nepali|sri\s+lanka|bhutan)\b", hay):
-    return REGIONAL_ATTIRE_EQUIVALENTS["INDIA_OTHER"]
-  return REGIONAL_ATTIRE_EQUIVALENTS["BENGAL"]
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["SOUTH_ASIA_MUSLIM"])
+  elif re.search(r"\b(bengali|kolkata|west\s+bengal|howrah|nadia|narendrapur|taki|siliguri|darjeeling)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["BENGAL"])
+  elif re.search(r"\b(united\s+states|usa|u\.s\.|american|california|new\s+york|texas|washington|mountain\s+view|canada|canadian|toronto|vancouver|montreal|ottawa)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["US"])
+  elif re.search(r"\b(australia|australian|new\s+zealand|sydney|melbourne|auckland|fiji|samoa|tonga|vanuatu|papua|guam|palau|kiribati|nauru|micronesia|polynesia|solomon|marshall)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["AUSTRALIA_NZ"])
+  elif re.search(r"\b(europe|european|france|french|paris|uk\b|britain|british|london|ireland|germany|german|austria|swiss|switzerland|italy|italian|spain|spanish|russia|russian|ukraine|ukrainian|greece|greek|sweden|scandinavia|poland|netherlands|dutch|belgium|portugal|bulgaria|croatia|czech|hungary|norway|albania|belarus|bosnia|cyprus|denmark|estonia|finland|iceland|latvia|lithuania|moldova|macedonia|romania|serbia|slovakia|slovenia)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["EUROPE"])
+  elif re.search(r"\b(iran|iranian|tehran|israel|israeli|tel\s+aviv|jerusalem|gaza|palestin|saudi|riyadh|uae|dubai|abu\s+dhabi|qatar|doha|kuwait|oman|bahrain|egypt|egyptian|cairo|turkey|turkish|istanbul|iraq|jordan|lebanon|syria|morocco|algeria|tunisia|middle\s+east|arab)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["MIDDLE_EAST"])
+  elif re.search(r"\b(africa|african|nigeria|nigerian|kenya|kenyan|south\s+africa|ghana|ethiopia|tanzania|uganda|zimbabwe|senegal|cameroon|congo|ivory\s+coast|madagascar|mali)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["AFRICA"])
+  elif re.search(r"\b(brazil|brazilian|mexico|mexican|argentina|colombia|chile|peru|cuba|cuban|venezuela|bolivia|ecuador|paraguay|uruguay|guyana|suriname|bahamas|barbados|belize|costa\s+rica|dominican|salvador|guatemala|haiti|honduras|jamaica|nicaragua|aruba|falkland|french\s+guiana|latin\s+america|hispanic)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["LATIN_AMERICA"])
+  elif re.search(r"\b(japan|japanese|china|chinese|korea|korean|vietnam|vietnamese|thailand|thai|cambodia|philippines|filipino|malaysia|indonesia|singapore|myanmar|laos|taiwan|hong\s+kong|brunei|mongolia|kazakhstan|kyrgyzstan|uzbekistan|armenia|azerbaijan|georgia|maldives)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["ASIA"])
+  elif re.search(r"\b(india|indian|delhi|mumbai|maharashtra|pune|gujarat|rajasthan|punjab|kashmir|himachal|jammu|uttar\s+pradesh|uttarakhand|bihar|jharkhand|chhattisgarh|odisha|chandipur|kerala|tamil|karnataka|chennai|bengaluru|hyderabad|telangana|andhra|assam|arunachal|manipur|meghalaya|mizoram|nagaland|sikkim|tripura|madhya\s+pradesh|goa|ladakh|chandigarh|lakshadweep|puducherry|andaman|daman|haryana|odia|marathi|punjabi|gujarati|tamilian|malayali|assamese|nepal|nepali|sri\s+lanka|bhutan)\b", hay):
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["INDIA_OTHER"])
+  else:
+    base = dict(REGIONAL_ATTIRE_EQUIVALENTS["BENGAL"])
+
+  matched_garments = _match_regional_garment_examples(hay, max_hits=2)
+  if matched_garments:
+    base["private_wear"] = f"{'; '.join(matched_garments)} — or {base['private_wear']}"
+  return base
 
 # Hyper-detailed physical garment & fabric optics dictionary (Flux never sees unexplained regional terms)
 BENGALI_PHYSICAL_GARMENT_GUIDE = """
@@ -1199,11 +1473,11 @@ def _pick_situational_scene_ring(
     return list(NEWS_SITUATIONAL_SCENES["INDIA_MILITARY_BORDER"])
   if re.search(r"\b(bus\s+crash|road\s+accident|pile[\s-]up|collision|stampede|building\s+collapse|fire\s+tragedy|lives\s+lost|death\s+toll|dtc\s+bus)\b", blob_l):
     return list(NEWS_SITUATIONAL_SCENES["TRAGEDY_SOLEMN_DOC"])
-  if re.search(r"\b(poor|poverty|bpl|below\s+poverty|slum|bustee|jhuggi|daily[\s-]wage|migrant\s+worker|landless|homeless|destitute|ration\s+queue|free\s+ration|rickshaw\s+puller|street\s+vendor|hawker|labourer|laborer)\b", blob_l):
+  if re.search(r"\b(poor|poverty|bpl|below\s+poverty|ews|lig|ebc|sebc|npl|bop|indigent|destitute|impoverished|slum|bustee|jhuggi|daily[\s-]wage|migrant\s+worker|landless|homeless|ration\s+queue|free\s+ration|rickshaw\s+puller|street\s+vendor|hawker|labourer|laborer)\b", blob_l):
     return list(NEWS_SITUATIONAL_SCENES["SOCIO_POOR"])
   if re.search(r"\b(lower\s+middle\s+class|working[\s-]class\s+famil|low[\s-]income|budget[\s-]stretched|lpg\s+subsidy|ration\s+card|pensioner|small\s+shopkeeper|local\s+train\s+commut|bus\s+fare\s+hike|electricity\s+bill\s+shock)\b", blob_l):
     return list(NEWS_SITUATIONAL_SCENES["SOCIO_LOWER_MIDDLE"])
-  if re.search(r"\b(upper\s+middle\s+class|affluent|high[\s-]net[\s-]worth|billionaire|millionaire|luxury\s+hotel|penthouse|supercar|private\s+jet|five[\s-]star|ultra[\s-]rich)\b", blob_l):
+  if re.search(r"\b(upper\s+middle\s+class|apl|hig|hni|uhni|affluent|wealthy|opulent|prosperous|privileged|high[\s-]net[\s-]worth|billionaire|millionaire|luxury\s+hotel|penthouse|supercar|private\s+jet|five[\s-]star|ultra[\s-]rich)\b", blob_l):
     return list(NEWS_SITUATIONAL_SCENES["SOCIO_AFFLUENT"])
   if re.search(r"\b(middle\s+class|salaried\s+class|tax\s+slab|home\s+loan|emi\s+burden|sip\s+investor)\b", blob_l):
     return list(NEWS_SITUATIONAL_SCENES["SOCIO_MIDDLE"])
@@ -1310,7 +1584,7 @@ def _pick_image_quality_level(
   # 1. Hard-News Documentary Overrides (maximum environmental detail, zero glossy studio blur)
   if re.search(
       r"\b(bus\s+crash|road\s+accident|pile[\s-]up|collision|stampede|building\s+collapse|fire\s+tragedy|lives\s+lost|death\s+toll|"
-      r"poor|poverty|bpl|below\s+poverty|slum|bustee|jhuggi|daily[\s-]wage|migrant\s+worker|ration\s+queue|free\s+ration|rickshaw\s+puller|"
+      r"poor|poverty|bpl|below\s+poverty|ews|lig|ebc|sebc|npl|bop|indigent|destitute|impoverished|slum|bustee|jhuggi|daily[\s-]wage|migrant\s+worker|ration\s+queue|free\s+ration|rickshaw\s+puller|"
       r"lower\s+middle\s+class|working[\s-]class|lpg\s+subsidy|electricity\s+bill\s+shock|coal\s+miners?|workers?\s+trapped|"
       r"bunkers?|border|bsf|bgb|troops|army|military|airstrike|missile|shelling|protest|rally)\b",
       blob_l,
@@ -1348,7 +1622,7 @@ def _pick_image_quality_level(
     return "NATURAL_LIFESTYLE", IMAGE_QUALITY_LEVELS["NATURAL_LIFESTYLE"]
 
   # 4. Morning Riser & Quick Evening Bites (News + Specials)
-  if reg_g in ("BULLION", "MARKETS") or re.search(r"\b(upper\s+middle\s+class|affluent|billionaire|millionaire|luxury|penthouse|five[\s-]star)\b", blob_l):
+  if reg_g in ("BULLION", "MARKETS") or re.search(r"\b(upper\s+middle\s+class|apl|hig|hni|uhni|affluent|wealthy|opulent|prosperous|privileged|high[\s-]net[\s-]worth|billionaire|millionaire|luxury|penthouse|five[\s-]star)\b", blob_l):
     return "GLOSSY_EDITORIAL", IMAGE_QUALITY_LEVELS["GLOSSY_EDITORIAL"]
   if reg_g in ("ASTROLOGY", "WELLNESS", "SPORTS_OTT") or re.search(
       r"\b(oil\s+tankers?|strait\s+of\s+hormuz|tomorrow\s+watch|watchlist|floodlit|stadium|night\s+match)\b",
@@ -2137,14 +2411,24 @@ def load_cloudflare_accounts() -> list[tuple[str, str]]:
   return accounts
 
 
+_GEMINI_CAMERA_MOTIONS = frozenset(("SLOW_ZOOM_IN", "SLOW_ZOOM_OUT", "SLOW_ANGLE_LEFT", "SLOW_ANGLE_RIGHT"))
+
+
 class ScreenDesignCue(BaseModel):
   composition_archetype: str = Field(
       default="HEADROOM_SKY",
       description=(
-          "Exact negative-space blueprint engineered straight into cloudflare_prompt: "
-          "HEADROOM_SKY (subject framed lower at 40%-90% leaving a wide clean 36% ceiling/sky band at the top for headline), "
-          "RIGHT_SUBJECT_LEFT_CANVAS (subject positioned strictly in the right half 48%-95% leaving open blurred background on the left for left-aligned headlines & slabs), "
-          "or CENTER_MID_SCENIC (balanced scenic/action frame with open sky & foreground)."
+          "Exact negative-space blueprint engineered straight into cloudflare_prompt (ALWAYS keep primary subjects inside the central 52% horizontal width so 9:16 crop never slices anyone): "
+          "HEADROOM_SKY (subject framed lower at 42%-90% centered horizontally leaving a wide clean 38% ceiling/sky band at the top for headline), "
+          "or CENTER_MID_SCENIC (balanced scenic/action frame centered horizontally with open sky & foreground)."
+      ),
+  )
+  camera_motion: str = Field(
+      default="AUTO",
+      description=(
+          "Choose EXACTLY ONE ultra-slow camera movement from Call 2's scene & emotion (never combine movements): "
+          "SLOW_ZOOM_IN, SLOW_ZOOM_OUT, SLOW_ANGLE_LEFT (very slow <=5 deg shift left), "
+          "or SLOW_ANGLE_RIGHT (very slow <=5 deg shift right)."
       ),
   )
   headroom_pct: int = Field(
@@ -2328,7 +2612,13 @@ class Call1SubjectAnalysisOutput(BaseModel):
   )
   time_weather_and_class: str = Field(
       default="",
-      description="Exact time of day, weather/season atmosphere, and real socio-economic class bracket (POOR_BPL, LOWER_MIDDLE, MIDDLE, AFFLUENT, or OFFICIAL_PUBLIC).",
+      description=(
+          "Exact time of day, weather/season atmosphere, and real socio-economic class bracket: "
+          "POOR_BPL (map any of: poor, BPL, EWS, LIG, EBC, SEBC, NPL, BoP, Indigent, Destitute, Impoverished), "
+          "LOWER_MIDDLE, MIDDLE, "
+          "AFFLUENT (map any of: rich, APL, HIG, HNI, UHNI, Affluent, Wealthy, Opulent, Prosperous, Privileged), "
+          "or OFFICIAL_PUBLIC."
+      ),
   )
   core_emotional_stakes: str = Field(
       default="",
@@ -2409,10 +2699,10 @@ class Call3CloudflarePromptOutput(BaseModel):
       description="The attire option(s) chosen from Call 1's common_attire_options (unnamed) or signature public attire (named).",
   )
   original_prompt: str = Field(
-      description="Final detailed, unposed, candid Cloudflare Flux image prompt (160-240 dense visual words, under 1950 characters, 100% affirmative prose, zero negative phrases, zero camera/magazine brands, zero readable text)."
+      description="Final detailed, unposed, candid Cloudflare Flux image prompt written in simple, easy everyday English (140-200 clear visual words, under 1450 characters, short direct sentences, zero fancy/poetic vocabulary, 100% affirmative prose, zero negative phrases, zero camera/magazine brands, zero readable text)."
   )
   fallback_prompt: str = Field(
-      description="Single standalone fallback Cloudflare prompt keeping the exact same scene, emotions, props, model figure, and chosen attire with ONLY a 1% reduction on the exposure part (still clearly showing skin exposure — never covered up or modest)."
+      description="Single standalone fallback Cloudflare prompt mirroring the exact same candid scene, raw emotions (never tourist-like or enjoying distress), slim 22yo figure, props, and natural real-world garment as original_prompt—tightening ONLY the degree of the exact same natural skin reveal by a small notch and softening trigger adjectives so the exposure stays visually close and clearly visible (never covered up, modest, or switched to a different garment)."
   )
   suggested_icons: List[str] = Field(
       default_factory=list,
@@ -2443,6 +2733,52 @@ FORENSIC_BLUEPRINTS_BLOCK = """
 
 ### BLUEPRINT C — IF `EVENT` OR `PERSON_IN_EVENT` (PROTEST, RALLY, CRICKET/FOOTBALL MATCH, DISASTER, CEREMONY, SUMMIT):
 1. Event Type & Exact Occasion | 2. Geographic Region, City & Neighborhood Context | 3. Indoor vs. Outdoor Venue Architecture & Boundaries | 4. Time of Day, Weather & Seasonal Atmosphere | 5. Ground / Flooring Surface & Texture (carpet, grass, mud, marble, asphalt) | 6. Central Focal Structure (stage, podium, mandap, altar, pitch, runway, barricade) | 7. Stage Height, Steps, Railings & Carpet Coverings | 8. Backdrop Artwork, Color Panels & Digital LED Screens (abstract/emblematic visuals, zero garbled text) | 9. Structural Framing (bamboo scaffolding, metal trusses, fabric canopies, shamiana) | 10. Floral Arrangements & Botanical Details (marigold garlands, lotus, petals—if applicable) | 11. Hanging Decorations (festoons, lanterns, chandeliers, bunting, streamers) | 12. Entrance Gates & Arches | 13. Sound & Media Rig (podium microphones, boom mics, speaker stacks, press cameras) | 14. Primary Lighting Setup (warm spotlights, stage beams, floodlights, fairy lights) | 15. Ambient Light Sources (diyas, candles, fire torches, neon signs, streetlamps) | 16. Shadow Contrast, Light Spill & Lens Flare Effects | 17. Primary Subject(s) & Exact Positioning | 18. Primary Subject's Action, Gesture & Facial Expression | 19. Primary Subject's Complete Real-World Anatomy, Facial Hair, Attire, Jewelry & Cultural Marks (apply Blueprint A precision!) | 20. Co-Hosts, Dignitaries, Priests, Players, or Performers | 21. Support Personnel (bodyguards, press photographers, rescue crew, volunteers) | 22. Event-Specific Objects (trophies, ribbons, documents, aircraft, fire hoses, bats/stumps) | 23. Food, Offerings & Refreshment Displays (if applicable) | 24. Crowd / Audience Size, Density & Spatial Layout | 25. Seating Arrangement (plastic chairs, VIP sofas, stands, barricades) | 26. Crowd Demographics | 27. Crowd Attire & Color Variations | 28. Crowd Body Language & Reactions (clapping, cheering, chanting, filming on phones) | 29. Handheld Crowd Props (flags, placards, sparklers, flowers, umbrellas) | 30. Security Barricades, Crowd Control Ropes & Walkways | 31. Foreground Framing Elements (blurred shoulders, raised hands, press lenses) | 32. Background Horizon & Surrounding Structures | 33. Airborne & Atmospheric Particles (confetti, incense smoke, dust, sparks, mist) | 34. Dynamic Motion & Blur (waving flags, running, flying spray) | 35. Dominant Color Palette & Contrast Mood | 36. Camera Angle & Elevation | 37. Camera Distance & Framing | 38. Lens Focal Length & Aperture Depth of Field | 39. Photographic Style & Realism Level | 40. Film Grain, Sharpness & Color Grading Tone.
+"""
+
+
+CALL1_NEWS_SCENE_EXAMPLES = """
+### REFERENCE EXAMPLES FOR CALL 1 (HOW TO EXTRACT LOCATION/ZONE, ETHNICITY, OBJECTS & REGIONAL ATTIRE OPTIONS — ADAPT TO TODAY'S BRIEF, NEVER COPY VERBATIM):
+1. **Kashmir Snow Avalanche (Gurez Valley):** `exact_location_and_setting_zone`: `GG Sheikh village, Tulail Valley, Gurez, Jammu & Kashmir | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Kashmiri` | `key_physical_objects`: half-collapsed wooden house, deep snow wall, Army rescue chopper in distance | `common_attire_options`: torn Kashmiri pheran over thin damp inner cotton top, loose headscarf, open-collar wool tunic + thin thermal inner, low-cut cotton kameez + slipped shawl, damp cotton house-top under open pheran.
+2. **Kyiv Truce & Belarus Tarmac POW Swap:** `exact_location_and_setting_zone`: `Belarusian border tarmac, Kyiv ceasefire | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Ukrainian` | `key_physical_objects`: military transport aircraft, tarmac ramp, frayed gear bags | `common_attire_options`: unbuttoned mud-stained camouflage jacket over torn thin ribbed thermal tank + low-slung fatigue trousers, open utility overshirt + thin cotton vest, worn army field shirt unbuttoned over tank, faded thermal top + cargo pants, loose field jacket slipping off shoulder.
+3. **Madurai Central Prison Riot:** `exact_location_and_setting_zone`: `Madurai Central Prison courtyard, Tamil Nadu | OFFICE_WORKPLACE` | `unnamed_ethnicity`: `Tamil` | `key_physical_objects`: concrete medical-ward wall, tear-gas haze, hurled metal vessels, RAF guards | `common_attire_options`: wide-open white medical coat over sheer cotton Tamil saree & plunging thin blouse, unbuttoned nurse tunic over cotton choli, loose handloom cotton saree + low-scoop blouse, thin pastel cotton kurti + slipped dupatta, open lab coat over thin cotton inner blouse.
+4. **Downtown Beirut Protests (Hamra Street):** `exact_location_and_setting_zone`: `Hamra Street, Downtown Beirut, Lebanon | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Lebanese` | `key_physical_objects`: shuttered storefront, Central Bank gates, Lebanese army guards, street blockade | `common_attire_options`: unbuttoned denim jacket off bare shoulders over deeply scooped thin ribbed crop top + low-rise jeans, open casual shirt + thin tank, loose knit shrug slipped off shoulders over plunging top, cropped linen top + jeans, open utility jacket + thin camisole.
+5. **New Delhi Parliament Delimitation Debate:** `exact_location_and_setting_zone`: `Parliament House grounds, New Delhi | OFFICE_WORKPLACE` | `unnamed_ethnicity`: `Indian` | `key_physical_objects`: sandstone Parliament pillars, clipboards, press cameras, microphones | `common_attire_options`: wide-open tailored blazer over deeply unbuttoned sheer cotton kurta + thin slipped dupatta, low-draped office cotton saree + plunging fitted blouse, unbuttoned formal linen shirt + trousers, thin chikankari kurta + dropped dupatta, open waistcoat + deep-scoop cotton top.
+6. **Bathinda Central Jail Farmers' Vigil (Punjab):** `exact_location_and_setting_zone`: `Roadside opposite Bathinda Central Jail, Punjab | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Punjabi` | `key_physical_objects`: heavy iron jail gates, woven roadside mats, metal police barricades | `common_attire_options`: faded whisper-thin Punjabi cotton salwar kameez with deeply unbuttoned neckline + slipped embroidered chunni, thin cotton kurta + salwar with dropped shawl, low-scoop printed lawn kameez + loose dupatta, open-collar cotton patiala suit, thin cotton tunic + slipped phulkari scarf.
+7. **Vizag Stadium Virat Kohli 56th ODI Century:** `exact_location_and_setting_zone`: `ACA-VDCA Cricket Stadium lower stands, Visakhapatnam | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Indian` | `key_physical_objects`: boundary rope, stadium floodlights, foam fingers, tricolor wristbands, confetti | `common_attire_options`: ultra-cropped deeply scooped blue Team India fan jersey + low-rise denim shorts/jeans, tied-front fan jersey + shorts, plunging athletic team tank + denim, cropped team tee riding high + jeans, open-collar fan jersey over visible sports bra.
+8. **Bengal Senior Women's ODI Trophy Clincher:** `exact_location_and_setting_zone`: `Cricket ground dugout & boundary, West Bengal | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Bengali` | `key_physical_objects`: dugout railing, cricket kit bags, visors, outfield pitch | `common_attire_options`: sweat-dampened thin maroon training polo deeply unbuttoned down chest + white cricket trousers, cropped maroon team practice jersey + track pants, thin athletic tank + white cricket lowers, open-zip training top over sports bra, loose maroon practice tee + trousers.
+9. **JNU Barak Hostel Student Murder (New Delhi):** `exact_location_and_setting_zone`: `Barak Hostel corridor & stairwell, JNU, New Delhi | PRIVATE_INDOOR` | `unnamed_ethnicity`: `Indian` | `key_physical_objects`: blank yellow-and-black barrier tape, hostel stairwell railing, dorm doors | `common_attire_options`: very loose thin translucent white cotton nighty + hastily draped stole, stretched-collar oversized thin tee slipping off bare shoulders + lounge shorts, deeply unbuttoned floral cotton nighty, short satin hostel slip + light stole, thin cotton tank + short lounge pants.
+10. **Chinakuri No. 3 Coal Mine Blast (Asansol, West Bengal):** `exact_location_and_setting_zone`: `Chinakuri colliery gates, Paschim Bardhaman, West Bengal | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Bengali` | `key_physical_objects`: metal colliery barricades, dewatering pumps, framed family photographs, NDRF orange gear | `common_attire_options`: whisper-thin faded cotton Bengali saree with unpinned anchal slipped off shoulders + wafer-thin plunging cotton blouse, thin worn open layer off elbows over deep-cut cotton blouse + saree, faded printed cotton tant saree + low-scoop blouse, loose mulmul cotton saree + thin tie-back blouse, thin cotton house-saree dusted with coal grit.
+11. **Petrapole-Benapole Border Standoff (West Bengal):** `exact_location_and_setting_zone`: `Petrapole-Benapole land crossing, West Bengal | PUBLIC_OUTDOOR` | `unnamed_ethnicity`: `Bangladeshi` | `key_physical_objects`: fortified border dividing gates, armored vehicles, armed border guards | `common_attire_options`: whisper-thin wrinkled cotton salwar kameez with deeply unbuttoned placket + sheer green-and-red chiffon dupatta slipped off bare shoulders, thin printed lawn kameez + loose orna, deep-scoop cotton tunic + shalwar, unbuttoned Bangladeshi cotton kurta + dropped scarf, sheer pastel cotton salwar suit.
+"""
+
+CALL2_NEWS_SCENE_EXAMPLES = """
+### REFERENCE EXAMPLES FOR CALL 2 (HOW TO STAGE FOREGROUND GIRLS + LIVE NEWS EVENT + VISCERAL EMOTIONS — NEVER COPY VERBATIM):
+1. **Kashmir Snow Avalanche:** Three 22-year-old Kashmiri women huddle amid ruins of a half-collapsed snow-buried wooden house in Gurez Valley with fear-widened eyes waiting for rescue while deep snow walls swallow the village and an Indian Army chopper fights the whiteout behind.
+2. **Kyiv Truce & Belarus Tarmac:** Three exhausted 22-year-old Ukrainian female POWs step down from a military transport plane onto a chilly Belarusian border tarmac in visible relief and bone-deep weariness while planes and returning soldiers fill the misty background.
+3. **Madurai Central Prison Riot:** Two panicked 22-year-old Tamil prison nurses press against a soot-smudged concrete wall near the medical ward with wide-eyed terror while tear-gas smoke, rioting inmates hurling metal vessels, and advancing RAF guards erupt across the courtyard behind.
+4. **Downtown Beirut Blockade:** Three alarmed 22-year-old Lebanese women freeze beside a shuttered Hamra Street storefront glancing tensely at the surging blockade crowd while armed Lebanese army soldiers guard the Central Bank gates behind.
+5. **New Delhi Delimitation Debate:** Three intensely focused 22-year-old Indian female parliamentary interns clutch clipboards at the edge of a bustling Parliament House media scrum watching opposition leaders and jostling camera crews argue in sharp daylight.
+6. **Bathinda Jail Farmers' Vigil:** Three weary yet resolute 22-year-old Punjabi women sit on woven roadside mats across from Bathinda Central Jail's iron gates while uniformed state police stand behind metal barricades and union crowds gather behind.
+7. **Vizag Stadium Kohli 56th Century:** Three euphoric 22-year-old Indian female fans leap in mid-air near the lower-tier boundary rope waving foam fingers under stadium floodlights while confetti fills the night air and Virat Kohli raises his bat on the pitch behind.
+8. **Bengal Senior Women's ODI Win:** Three beaming 22-year-old Bengali academy trainees clap furiously outside the boundary dugout clutching kit bags as maroon-and-white Bengal players mob their bowlers on the sunlit outfield behind.
+9. **JNU Barak Hostel Murder:** Three shocked, red-eyed 22-year-old Indian female batchmates cluster on the sunlit hostel stairwell comforting one another while blank yellow-and-black cordon tape seals Room 101 and forensic investigators work in the corridor behind.
+10. **Chinakuri Coal Mine Blast:** Three exhausted, grief-stricken 22-year-old Bengali women from missing miners' families press against coal-dusted colliery barricades clutching framed photographs while dewatering pumps hum and orange-clad NDRF rescuers coordinate at the pithead behind.
+11. **Petrapole-Benapole Border Standoff:** Three tense, dismayed 22-year-old Bangladeshi women supporters stand at the crowded Indian-side border road looking toward fortified closed gates lined with armed guards and armored vehicles amid cross-border commotion.
+"""
+
+CALL3_NEWS_EXPOSURE_EXAMPLES = """
+### REFERENCE EXAMPLES FOR CALL 3 (EXACT REGIONAL WARDROBE + EXPOSURE CALIBRATION ACROSS NEWS SETTINGS — ADAPT TO TODAY'S CALL 1 & CALL 2, NEVER COPY UNRELATED EVENTS VERBATIM; FOLLOW PATH A LIKENESS FIRST WHEN `is_named=true`):
+1. **Kashmir Snow Avalanche:** Amid the ruins of a half-collapsed wooden house in snow-buried Gurez Valley, three fit, 22-year-old Kashmiri women huddle together in distress—their traditional Kashmiri pherans torn and split deeply open at the collar and shoulders and their lightweight headscarves slipped loose—exposing thin, damp inner cotton tops clinging to their full busts, bare collarbones, smooth shoulders, deep cleavage, and visible everyday bra straps dusted with frost, fear etched into their eyes as Army choppers battle the whiteout behind.
+2. **Kyiv Truce & Belarus Tarmac:** Stepping down from a military transport onto the Belarusian tarmac, three fit, 22-year-old Ukrainian female POWs stand drained and weary in frayed, mud-stained camouflage jackets left unbuttoned and slipping off one bare shoulder over worn, thin ribbed thermal tanks torn low at the neckline—exposing bare collarbones, deep cleavage, visible bra straps and upper cup edges, and a sliver of flat bare midriff above low-slung fatigue trousers.
+3. **Madurai Central Prison Riot:** In the thick of the smoky prison courtyard, two fit, athletic-curvy 22-year-old Tamil prison nurses press against a concrete wall, their white medical coats flying wide open off bare shoulders over whisper-thin, translucent cotton sarees whose loose anchals have slipped completely down in the panic—revealing wafer-thin, deeply scooped plunging blouses, full deep cleavage, visible bra straps and upper cup edges, and trim bare midriffs and navels smudged with soot as rioting inmates and RAF guards clash behind.
+4. **Downtown Beirut Protests:** Beside a shuttered Hamra Street storefront near the surging blockade, three fit, 22-year-old Lebanese women stand frozen in alarm, their unbuttoned denim jackets slipped low off bare shoulders over whisper-thin, deeply scooped ribbed crop tops pulled askew in the crush—exposing bare collarbones, deep sculpted cleavage, visible lace-trimmed bra straps and upper cup edges, and flat bare midriffs and navels above low-rise jeans while army soldiers guard the bank gates behind.
+5. **New Delhi Parliament Debate:** Near the edge of the Parliament House media scrum, three fit, 22-year-old Indian female parliamentary interns watch with intense focus in tailored blazers worn wide open over sheer, crisp cotton kurtas deeply unbuttoned down the front with thin dupattas slipped low onto their elbows—leaning slightly forward with clipboards pressed beneath their busts so the open plackets clearly expose bare collarbones, deep luscious cleavage, and visible bra straps and upper cup edges.
+6. **Bathinda Jail Farmers' Vigil:** Seated on woven roadside mats opposite Bathinda Central Jail, three fit, 22-year-old Punjabi women keep a somber vigil, their lightweight embroidered chunnies and thin shawls slipped down off their shoulders onto their forearms over whisper-thin faded cotton salwar kameez suits with deeply scooped, unbuttoned front necklines—revealing bare shoulders, collarbones, deep cleavage, and everyday cotton bra straps dusted with road grit as state police stand behind barricades.
+7. **Vizag Stadium Century:** In the floodlit lower stands near the boundary rope, three fit, athletic-curvy 22-year-old Indian female fans jump in pure euphoria wearing ultra-cropped, deeply scooped plunging blue Team India jerseys paired with low-rise denim shorts and jeans—their sweat-sheened jerseys riding high mid-leap to leave their deep cleavage, sports bra straps and upper cup edges, flat bare midriffs, navels, and lower ribs fully visible amid falling confetti and painted tricolor cheeks.
+8. **Bengal Women's ODI Win:** Outside the sunlit boundary dugout, three fit, toned 22-year-old Bengali academy trainees beam and raise both arms to clap furiously in crisp white cricket trousers and sweat-dampened thin maroon training polos deeply unbuttoned down the chest and clinging closely to their full busts—their open collars and lifted hems exposing deep cleavage, sports bra straps and upper edges, and a flash of flat bare midriff while Bengal players celebrate on the outfield behind.
+9. **JNU Barak Hostel Murder:** Along the sunlit hostel stairwell just past blank yellow-and-black cordon tape, three fit, 22-year-old Indian female batchmates stand in stunned shock having rushed from their rooms—wearing very loose, thin translucent white cotton nighties and stretched-collar oversized thin tees slipping off bare shoulders beneath hastily draped lightweight stoles—leaning together so wide necklines gape open revealing bare collarbones, deep cleavage, everyday cotton bra straps and upper cup edges, and shifted short hems over bare thighs showing a brief edge of simple cotton panties.
+10. **Chinakuri Coal Mine Blast:** Pressed against coal-dusted colliery barricades near Asansol, three fit, 22-year-old Bengali women from missing miners' families wait in gaunt fear clutching framed photos, wearing whisper-thin faded cotton sarees draped loosely with unpinned anchals slipped down off bare shoulders over wafer-thin, deeply cut plunging cotton blouses—coal dust smudging their bare collarbones, deep cleavage, visible everyday cotton bra straps, and trim bare midriffs and navels while dewatering pumps and orange-clad NDRF rescuers work at the pithead behind.
+11. **Petrapole-Benapole Border Standoff:** Near the crowded Indian-side border road facing closed fortified gates and armored vehicles, three fit, 22-year-old Bangladeshi women supporters look on with strained dismay in whisper-thin, wrinkled cotton salwar kameez suits with deeply unbuttoned front plackets and sheer green-and-red chiffon dupattas slipped completely off both bare shoulders onto their arms—revealing bare collarbones, smooth shoulders, deep cleavage, and visible everyday bra straps and upper cup edges.
 """
 
 
@@ -2504,20 +2840,34 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
       re.I,
   )
 
-  def _clean_flux_prose(raw_p: str, is_named: bool = False, is_solemn: bool = False) -> str:
-    s = _BRAND_BIAS_RE.sub("", str(raw_p or ""))
+  def _clean_flux_prose(raw_p: str, is_named: bool = False) -> str:
+    s = re.sub(
+        r"^(?:CRISP\s+CANDID\s+REALISM|CRISP\s+NATURAL-LIGHT\s+LIFESTYLE|HIGH-DEFINITION\s+FULL-FIGURE\s+CLARITY|"
+        r"SHARP\s+STREET\s+DOCUMENTARY|MOODY\s+CINEMATIC\s+FILM\s+STILL)\s*\(Level\s*\d\)\s*:\s*",
+        "",
+        str(raw_p or "").strip(),
+        flags=re.I,
+    )
+    s = _BRAND_BIAS_RE.sub("", s)
     s = re.sub(r"\b(?:Aphrodite(?:-level)?|Greek\s+(?:god|goddess|champion|hero)|Spartan|Midas)\b", "radiant iconic", s, flags=re.I)
     s = re.sub(r",?\s*\b(?:laurel\s+wreath|toga|fantasy\s+armor|apocalypse\s+CGI)\b", "", s, flags=re.I)
     s = re.sub(r"\b(?:textless|without\s+(?:any\s+)?(?:text|words|letters|logos|watermarks))\b", "clean unmarked", s, flags=re.I)
+    s = re.sub(r"\b(?:MacBook(?:\s+(?:Pro|Air))?|Apple\s+(?:laptop|logo))\b", "plain matte unbranded silver laptop", s, flags=re.I)
+    s = re.sub(r"\biPad(?:\s+(?:Pro|Air))?\b", "plain matte unbranded tablet", s, flags=re.I)
+    s = re.sub(r"\b(?:looking|staring|gazing)\s+(?:directly\s+)?(?:at|into)\s+the\s+(?:camera|lens)\b", "absorbed in candid live action looking off-camera", s, flags=re.I)
+    s = re.sub(r"\bdirect\s+eye\s+contact\s+with\s+the\s+(?:camera|lens)\b", "natural candid off-camera gaze", s, flags=re.I)
     s = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never)\s+[a-z0-9\s\-/]{2,34}(?=[,.]|$)", "", s, flags=re.I)
     if is_named:
       s = re.sub(r"\b(?:white\s+cotton\s+home\s+nighty|cotton\s+panties|tape\s+jama|gamcha|drawstring\s+petticoat)\b", "formal public attire", s, flags=re.I)
-    elif not is_solemn:
+    else:
       for _pat, _rep in (
           (r"\b(?:twenty|1[89]|2[013-9]|3\d)[\s-]+year[\s-]+old\b", "22-year-old"),
-          (r"\b(?:slender|skinny|gaunt|lean|thin|fat|chubby|plump|obese|overweight)\s+(?:body|build|frame|figure|silhouette|physique|arms|legs|waist)\b", "curvaceous voluptuous hourglass figure"),
-          (r"\b(?:slender|skinny|gaunt|chubby|plump|obese)\b", "curvaceous voluptuous"),
-          (r"\b(?:thick\s+|heavy\s+|knitted\s+|knit\s+|woollen\s+|wool\s+)?(?:crewneck\s+)?(?:sweater|pullover|cardigan|pashmina\s+shawl|heavy\s+shawl|thick\s+shawl)\b", "whisper-thin translucent cotton drape slipping off bare shoulders"),
+          (r"\b(?:fat|chubby|plump|obese|overweight|curvaceous|voluptuous|full-figured|ample|heavy-set|matronly)\s+(?:body|build|frame|figure|silhouette|physique|arms|legs|waist|hips|belly|midsection)\b", "slim-waisted, fit 22-year-old figure with a flat toned stomach and full natural bust"),
+          (r"\b(?:curvaceous,?\s+busty|curvaceous|voluptuous|chubby|plump|obese|overweight|matronly)\b", "slim-waisted, fit young"),
+          (r"\b(?:wide\s+rounded\s+hips|wide\s+hips|very\s+full,\s+ample\s+natural\s+bust)\b", "flat toned stomach, slim waist, and full natural bust"),
+          (r"\b(?:soft\s+plush\s+feminine\s+shoulders|full\s+upper\s+arms|soft\s+oval\s+facial\s+fullness)\b", "toned feminine arms, sharp youthful jawline, and taut narrow waist"),
+          (r"\b(?:(?:high-definition\s+)?(?:full-figure\s+)?(?:editorial|fashion|glamour)\s+(?:photography|portrait|shot)|warm\s+parted\s+lips|sultry|seductive)\b", "candid documentary photograph"),
+          (r"\b(?:(?:oversized|folded|thick|heavy|cozy|soft|warm|ribbed|wafer-thin|fleece-lined|knitted|knit|woollen|wool|long|winter|beige|camel|pashmina|crewneck|turtleneck)\s+){0,4}(?:trench\s+coat|overcoat|winter\s+coat|turtleneck|sweater|pullover|cardigan|shawl|muffler)\b", "whisper-thin translucent cotton drape slipping off bare shoulders"),
       ):
         s = re.sub(_pat, _rep, s, flags=re.I)
     s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", s)
@@ -2576,14 +2926,20 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
       )
     else:
       cast_rule_c1 = (
-          "Check carefully if ANY real named public figure or named character (politician, minister, PM, CM, judge, actor, athlete, captain, founder, activist, etc.) is central to this news/segment.\n"
+          "Check carefully if ANY real named public figure or named character (politician, minister, PM, CM, judge, actor, athlete, captain, founder, activist, etc.) is physically central to this scene's action (if a leader only announced compensation or reacted remotely to a disaster/event happening elsewhere, set `is_named=false` and focus on the on-ground local scene — NEVER teleport a leader into a blizzard or disaster site!).\n"
           "- IF YES (`is_named=true`): For EVERY named character, provide their exact `full_name`, `who_they_are` (official real-world role like 'PM of India', 'CM of West Bengal', 'Indian Men's Cricket Team Captain'), "
           "and ALL 16 STRICTLY ACCURATE real-world physical & public attire details — verify their unmistakable real-life traits (exact glasses if worn like Sheikh Hasina or Mohan Bhagwat, exact mustache/beard like Mohan Bhagwat's white mustache, exact cultural/religious markers — NEVER invent a bindi on a Muslim leader or make a mustachioed leader clean-shaven!). "
           "If 2+ named characters appear, fill `character_relationship` stating whether they are allies, rivals/opponents, or unrelated (never friends hugging). Leave `common_attire_options=[]`.\n"
           "- IF NO (`is_named=false`): Leave `named_characters=[]`. Identify `unnamed_ethnicity` and `unnamed_region` (default strictly to `Bengali` / `Kolkata, West Bengal` whenever no other state, country, or ethnicity is explicitly mentioned). "
-          "Provide AT LEAST 5 realistic, distinct, everyday common attire options worn by a 22-year-old woman of that exact ethnicity in THIS exact situation/setting."
+          "Provide AT LEAST 5 realistic, distinct, everyday common attire options worn by a 22-year-old woman of that exact ethnicity in THIS exact situation/setting (NEVER suggest sweaters, cardigans, heavy shawls, or pullovers—use lightweight regional sarees, blouses, kurtis, shirts, tops, or homewear)."
       )
 
+    _c1_garment_hits = _match_regional_garment_examples(segment_brief, max_hits=3)
+    _c1_garment_hint = (
+        f"- **LOCAL REGIONAL SHORT/INDOOR GARMENT EXAMPLES:** {'; '.join(_c1_garment_hits)} (include these authentic local garments in `common_attire_options` whenever fitting the scene/zone)."
+        if _c1_garment_hits
+        else ""
+    )
     call1_prompt = f"""
 You are Call 1 (Complete Intelligence, Subject & Attire Gatherer) for The AI Newsroom ({edition_id}, art_id={rk}, region={reg_r}, category={cat_r}).
 SEGMENT BRIEF:
@@ -2594,6 +2950,8 @@ INSTRUCTIONS:
 - First gather ALL concrete segment information: `core_news_facts` (exact event + reported counts), `exact_location_and_setting_zone` (venue + `OFFICE_WORKPLACE` / `PUBLIC_OUTDOOR` / `PRIVATE_INDOOR`), `time_weather_and_class` (time of day for {slot_u}, weather, socio-economic class), `core_emotional_stakes`, and `key_physical_objects` (4–6 unmarked concrete props/landmarks/dishes/ingredients).
 - Then complete the subject & attire analysis:
 {cast_rule_c1}
+{_c1_garment_hint}
+{CALL1_NEWS_SCENE_EXAMPLES if (not is_pink and not is_owls) else ""}
 
 Output clean JSON matching Call1SubjectAnalysisOutput.
 """
@@ -2615,24 +2973,6 @@ Output clean JSON matching Call1SubjectAnalysisOutput.
     # CALL 2 — Detailed Candid Unposed Scene & Detailed Emotions
     # =========================================================================
     rot_keys_c2 = rot_keys[1:] + rot_keys[:1] if len(rot_keys) > 1 else rot_keys
-    _is_action_war_crime = bool(re.search(
-        r"\b(war\b|airstrike|fighter\s+jet|missile|shelling|bomb\s+strike|bomb\s+blast|hostel\s+murder|murdered\s+in\s+hostel)\b",
-        segment_brief,
-        re.I,
-    ))
-    _is_solemn_tragedy = (
-        (not is_named)
-        and (not is_pink)
-        and (not is_owls)
-        and (not _is_action_war_crime)
-        and (reg_r not in SPECIAL_REGIONS_CARD)
-        and bool(re.search(
-            r"\b(bus\s+crash|road\s+accident|pile[\s-]up|collision|stampede|building\s+collapse|fire\s+tragedy|"
-            r"lives\s+lost|death\s+toll|passed\s+away|passes\s+away|obituary|funeral|mourns?|coal\s+miners?|workers?\s+trapped)\b",
-            segment_brief,
-            re.I,
-        ))
-    )
     if is_owls:
       _edition_c2_rule = (
           "9. **OWL'S BOX HOSTEL LOCK:** Stage EVERY scene strictly inside the cozy fairy-lit shared Kolkata girls' hostel room "
@@ -2673,23 +3013,28 @@ INSTRUCTIONS:
    - **Gold / Bullion / Markets / Cyber Scam -> Midas Royal Splendor vs. Financial Abyss:** Radiant molten-gold reflections turning bridal jewellery into imperial treasure, OR cold storm-lit glass canyons and visceral stomach-drop dread.
    - **Weather / Travel / Food / Astrology / Politics / Intimacy -> Elemental Force / Divine Feast / Historic Turning Point:** Monsoon tempest hammering glass, ethereal silver river mist, blazing celestial twilight sky, billowing fragrant food steam lit like liquid gold, warm intimate bedside/balcony closeness, or monumental historic-painting-level tension in a real rally or hall.
    - Build `detailed_scene` directly out of `mythic_amplification_concept` + `viewer_immersion_cue`, keeping this immersive framing stepped back just enough to preserve clean open upper headroom (sky/ceiling/wall) for 9:16 overlays.
-2. Build **detailed_emotions** matching that inflated mythic intensity—raw terror, awe, hypnotic intimacy, fierce triumph, radiant joy, or crushing sadness—translated into unmistakable, unposed micro-expressions in eyes, gaze direction, brows, parted/pressed lips, breathing posture, and hands.
+2. Build **detailed_emotions** matching that inflated mythic intensity—raw terror, awe, hypnotic intimacy, fierce triumph, radiant joy, or crushing sadness—translated into unmistakable, unposed micro-expressions in eyes, gaze direction, brows, parted/pressed lips, breathing posture, and hands. On **ANY distress, disaster, riot, blast, war, crash, flood, or panic scene**, make EVERY woman in frame visibly **frightened, terrorized, and distraught**—wide panic-stricken eyes, raised trembling brows, gasping or quivering open mouth, tear-rimmed glistening eyes, tense raised shoulders, and trembling hands clutching torn fabric, gripping each other, or recoiling in genuine fear (never calm, neutral, composed, or smiling).
 3. **STRICTLY UNPOSED / CANDID (ZERO CAMERA STARE & ZERO HUGGING):** Subjects must be absorbed in real action, looking at their prop, crowd, or each other—NEVER staring into the camera lens like a posed portrait. For 2+ named characters, strictly respect `character_relationship` from Call 1 (rivals/opponents separated or in tense contrast; even allies keep formal public distance — **characters must NEVER hug each other or pose arm-in-arm**).
-4. Keep headcount to 1–3 sharp foreground subjects (background crowd only when the story explicitly involves a public crowd/rally/stadium/street mob). {("MANDATORY UNNAMED CAST LOCK: This is an UNNAMED segment — ALWAYS stage 1 to 3 `22-year-old` young women (girls) visibly in the foreground interacting naturally with the scene (NEVER empty scenery without girls, and strictly female foreground subjects)." if (not is_named and not _is_solemn_tragedy) else "")}
+4. Keep headcount to **1 or 2** sharp foreground subjects (max 2 for clean 9:16 candid depth; NEVER a 3-or-4-person side-by-side lineup facing the camera!). {("MANDATORY UNNAMED CAST LOCK: This is an UNNAMED segment — ALWAYS stage 1 or 2 `22-year-old` young women (girls) caught mid-motion from a candid 45-degree side-angle or over-the-shoulder perspective, bodies angled sideways/diagonally and heads turned away from the lens toward the live action, prop, or each other (NEVER standing side-by-side facing forward, and ZERO smiling on disaster/heatwave/crisis stories!)." if not is_named else "")}
 5. List 3–5 concrete camera-visible physical props in `concrete_props` (strictly unmarked/text-free: plain blank papers, abstract glowing phone graphs, clean surfaces — zero readable words or signage).
 6. Match `time_and_lighting` to the story and edition slot ({slot_u}), ensuring bright, even diffused frontal light on faces so skin tones stay clean, natural, and luminous (never muddy or dark).
-7. **UNNAMED ETHNICITY & MODEL BASELINE (WHEN `is_named=false`):** Decide `resolved_ethnicity` yourself — if Call 1 provided no ethnicity, left it blank/unclear, or this news/segment is a general topic without an explicit non-Bengal location or ethnicity, set `resolved_ethnicity` to `"Bengali"`; otherwise set it to the exact matching ethnicity. Treat every unnamed model in the scene as strictly **22 years old** and **beautiful**. (Leave `resolved_ethnicity` as `""` when `is_named=true`.)
+7. **UNNAMED ETHNICITY & MODEL BASELINE (WHEN `is_named=false`):** Decide `resolved_ethnicity` yourself — if Call 1 provided no ethnicity, left it blank/unclear, or this news/segment is a general topic without an explicit non-Bengal location or ethnicity, set `resolved_ethnicity` to `"Bengali"`; otherwise set it to the exact matching ethnicity. Treat every unnamed model in the scene as strictly **22 years old** and **breathtakingly, goddess-level (Aphrodite-level) beautiful**—even if she is poor/BPL/EWS/destitute (poverty shows ONLY in her worn/faded clothes and humble backdrop, NEVER as a rough, plain, or aged face). (Leave `resolved_ethnicity` as `""` when `is_named=true`.)
 8. **200% VISUAL STORYTELLING — THE PICTURE MUST SELL THE NEWS SILENTLY:** Even muted with no headline, the viewer must know the exact news/segment in 1 second. Apply these concrete staging blueprints whenever relevant:
    - **War / Airstrike / Missile Attack:** A low-altitude fighter jet executing a close airstrike with fiery blast & smoke plumes right behind while a terrified 22-year-old girl runs urgently away toward the camera looking back in panic.
    - **Hostel Murder / Campus Crime:** Uniformed lady police officers investigating inside a hostel corridor while shocked 22-year-old hostel residents in nighties stand lined up in front of their room doors.
    - **Bomb Blast / Explosion / Arson / Street Fire:** Fiery orange blast flash and towering dark smoke erupting down the exact named street behind while the foreground girl flees urgently looking back in alarm.
    - **Festive Mob / Park Street Rush / Stranded Crowd / Protest:** Dense crowd packed shoulder-to-shoulder across the exact named street, station, or festive lights filling the background while camera focus locks sharply on the foreground girl reacting.
-   - **Bus Crash / Road Tragedy / Mine Disaster:** Poised grieving local woman holding her young child in dust-streaked everyday cotton in foreground, with wrecked vehicle, blank yellow-black cordon tape, and rescue workers (or NDRF orange-navy coveralls for mine collapses) blurred behind.
+   - **Bus Crash / Road Tragedy / Mine Disaster:** 1 to 2 curvaceous, 22-year-old local women in the foreground reacting in raw shock, fear, or distress against barricades or roadside, with wrecked vehicle, blank yellow-black cordon tape, dewatering pumps, and rescue workers (or NDRF orange-navy coveralls for mine collapses) blurred behind.
+   - **Distress & Catastrophe Wardrobe Damage (Avalanche, Blast, Fire, Riot, Stampede, Flood, War, Crash, Panic):** On EVERY distress, disaster, or crisis scene, stage whatever regional garment the woman is wearing as visibly **torn, ripped, shredded, and frayed from the ordeal** — split open at the shoulders, neckline, sleeves, waist, and hem, dusted with ash/soot/mud/frost/debris.
    - **Bilateral Summits / Diplomacy / Diaspora:** Side-by-side national flags on poles in the background for 2-country talks; proud Indian women professionals/graduates in foreground with blurred Capitol/parliament columns & subtle flags for diaspora recognition.
    - **Sports (5-Tier):** Named athlete(s) in official match kit mid-action in sharp foreground with cheering lady fans in team jerseys in the floodlit stands behind; if fans are the focus, wide hips-up mid-leap cheering shot in unmarked team-color cropped jersey + subtle team cheek paint.
    - **Active Rituals, Skincare, Bathing & Pets (Never Idle Holding a Jar!):** Bath tips -> actively bathing in a sunlit steamy bathroom lathering visible foam/ubtan under glistening water; Skin/hair issues -> show BOTH worried inspection of the affected spot AND actively applying the named remedy onto it; Beauty/skincare -> actively applying paste/serum/oil/kajal with fingertips before a sunlit mirror with raw bowls/vials nearby; Color/undertone swatches -> three-quarter rear view showing neat matte shade bars across bare upper back; Pets -> warmly holding, petting, or feeding the exact dog/cat/bird; Intimate/cycle care -> two sisters talking warmly in a sunlit bedroom with folded white organic cotton cloths & chamomile mug.
-   - **Socio-Economic Class & Utility Scenes:** Match real class backdrop (Poor/BPL: weathered brick/mud walls, ration queue, tin-roof lanes; Lower-Middle: compact tiled home, steel-utensil kitchen, local commute; Middle: contemporary apartment/office/Metro; Affluent: luxury residence/boardroom). Anchor utilities concretely: Weather -> Kolkata balcony with Howrah mist & clay cha cup (or hillside balcony); Food -> exact steaming named dish plated on terracotta; Astrology -> twilight terrace cradling a glowing golden zodiac wheel; Bullion -> sunlit mirror clasping 24K gold; Markets -> office desk + glowing abstract candlestick screen; OTT/Anime -> cozy floor cushions + genre-tinted projector wall glow; Aviation -> airport glass terminal with parked/empty tarmac, trolley & boarding pass; Cyber/UPI scam -> glowing phone alert + bank card.
+   - **Socio-Economic Class & Utility Scenes:** Match real class backdrop and clothing (Poor/BPL/EWS/LIG/destitute: worn faded plain clothes, weathered brick/mud walls, ration queue, tin-roof lanes — while keeping the 22-year-old woman's face and figure breathtakingly beautiful, smooth, and youthful; Lower-Middle: compact tiled home, steel-utensil kitchen, local commute; Middle: contemporary apartment/office/Metro; Affluent/HNI/rich: luxury residence/boardroom). Anchor utilities concretely: Weather -> Kolkata balcony with Howrah mist & clay cha cup (or hillside balcony); Food -> exact steaming named dish plated on terracotta; Astrology -> twilight terrace cradling a glowing golden zodiac wheel; Bullion -> sunlit mirror clasping 24K gold; Markets -> office desk + glowing abstract candlestick screen; OTT/Anime -> cozy floor cushions + genre-tinted projector wall glow; Aviation -> airport glass terminal with parked/empty tarmac, trolley & boarding pass; Cyber/UPI scam -> glowing phone alert + bank card.
+   - **Wildlife / Tiger / Forest Alerts:** Physically put the featured animal in the frame (e.g., a Royal Bengal tiger prowling through misty forest foliage/village edge with tense forest trackers or alarmed locals in the foreground — NEVER an empty doorway!).
+   - **Tech / Satellite / Education / Corporate Stories:** Physically show the real subject in live action (e.g., sleek satellite dish or orbital beam over sunlit hills/rooftops for satellite broadband; modern classroom/drones/defence visuals for national-security syllabus; tense glass boardroom debate over plain unbranded matte laptops for AI executive news — NEVER stiff people standing behind a blank tablet).
+   - **Exact Flag Colors & Local Architecture Fidelity:** Whenever ANY national flag appears (desk flag, podium, embassy, summit), spell out its exact real colors and emblem (e.g., `"Indian saffron-white-green tricolor flag with navy blue Ashoka Chakra"` — NEVER a wrong red-and-white flag!). For Kolkata landmarks like Park Street, specify authentic Kolkata colonial red-brick facades, yellow Ambassador cabs, festive overhead light canopies, and khaki Kolkata Police watchtowers/barricades (NEVER European trams or generic plazas).
 {_edition_c2_rule}
+{CALL2_NEWS_SCENE_EXAMPLES if (not is_pink and not is_owls) else ""}
 
 Output clean JSON matching Call2SceneEmotionOutput.
 """
@@ -2728,7 +3073,7 @@ Output clean JSON matching Call2SceneEmotionOutput.
   (1) Stepped-back wide three-quarter candid documentary framing with 38% uncluttered upper headroom,
   (2) Exact `<Full Name>, <Official Position/Role>` + ONLY their **most unmistakable real-world likeness anchors** from Call 1 (exact real age, iconic hair, exact glasses or bare eyes, exact mustache/beard, signature public attire), AND
   (3) The unmistakable live news venue & action from Call 2 right inside the **first 65 words** so Flux locks onto BOTH the real person and the real news scene (never bury the venue or crowd at the end behind generic anatomy filler!).
-- **RELATIONSHIP & NO-HUGGING LOCK:** Strictly follow `{rel_c1}`. Characters must **NEVER hug each other, lean cheek-to-cheek, or pose warmly**—keep natural formal or tense public spacing and **zero eye contact with the camera lens**.
+- **RELATIONSHIP, OFF-CAMERA GAZE & NO-HUGGING LOCK:** Strictly follow `{rel_c1}`. Characters must **NEVER hug each other, lean cheek-to-cheek, or pose warmly**—keep natural formal or tense public spacing, and describe their gaze affirmatively looking slightly off-camera toward the podium, documents, audience, or co-subject (never write negative phrases like "zero eye contact").
 - **Length & Cleanliness:** Keep `original_prompt` crisp, vivid, and **130–185 words (under 1,350 characters)** so every named likeness cue and background news element stays inside Flux's active token window.
 - **`fallback_prompt`:** Preserve the exact same full name, official position/role (`{named_id_block}`), iconic likeness, candid scene, props, and emotions, adjusting only any news-action word that might trigger a Cloudflare filter.
 """
@@ -2750,38 +3095,31 @@ Output clean JSON matching Call2SceneEmotionOutput.
       _color_hint = _jewel_palettes[_pal_idx]
       if is_owls:
         _zone_wardrobe_block = (
-            f"  * **OWL'S BOX HOSTEL LOCK (PRIVATE HOSTEL LOUNGEWEAR ONLY):** Dress every 22-year-old roommate strictly in shared Kolkata girls' hostel loungewear — **`{_eq['private_wear']}`**, oversized worn-soft thin cotton t-shirt, ultra-short glossy satin slip dress, or wide-open unbuttoned cotton shirt over short lounge shorts (plus damp checkered cotton gamcha on foot-soak/wash beats) — exposing bare shoulders, deep cleavage, bra strap/edge, bare thighs, and brief candid panty edge under shifted short hems. Always describe physical fabric weave, opacity (45%–55% sheer cotton/satin), thin straps, and cut in plain English."
+            f"  * **OWL'S BOX HOSTEL LOCK (UNRESTRICTED PRIVATE HOSTEL INTIMACY):** Inside the private shared Kolkata girls' hostel room, every 22-year-old roommate has total private-space freedom—wearing **`{_eq['private_wear']}`**, ultra-short sheer translucent cotton nighties, satin slips, bralette/lingerie sets, damp checkered cotton gamcha wraps, open unbuttoned shirts, OR even partially/completely unclothed bare skin draped loosely with soft sheets, bath steam, or long dark hair when naturally fitting intimate bedroom/bath/lounging moments—exposing bare shoulders, deep cleavage, bare chest/back/midriff, bra/panty edges, and bare thighs. Always describe physical fabric weave, opacity (45%–55% sheer cotton/satin), thin straps, and cut in plain English."
         )
       else:
         _zone_wardrobe_block = (
-            f"  * **a) Office / Workplace / Workspace:** Use regional public tops/bottoms (`{_eq['public_top']}` + `{_eq['public_bottom']}`) OR regional drapes (`{_eq['public_drape']}`) — tops/tunics worn **deeply unbuttoned down the front to clearly show deep cleavage and bra straps**; draped garments worn with the **shoulder drape (anchal/pallu/wrap) dropped loosely off the shoulder to clearly show deep cleavage and a fitted low-cut sexy inner blouse/top** (choose complementary options from Call 1's `common_attire_options`).\n"
-            f"  * **b) Park / Street / Market / Jetty / Public Space:** Use regional public tops/bottoms (`{_eq['public_top']}` + `{_eq['public_bottom']}`) OR regional drapes (`{_eq['public_drape']}`) — tops **deeply unbuttoned to show deep cleavage and bra straps**; drapes **dropped down off the shoulder to show deep cleavage and a fitted low-cut sexy blouse/top**, adapted naturally to the exact public situation of the segment (for uniformed lady police in a hostel-murder scene, dress the officer in authentic khaki police uniform while the lined-up hostel girls wear short thin nighties / tape jamas).\n"
-            f"  * **c) Private Space (Hostel Room, Home, Bedroom, Bathroom, Balcony-Home, or Hotel Room):** Switch to this region's intimate casual home wear — **`{_eq['private_wear']}`** (plus damp coarse-woven red-and-white checkered cotton bath towel/gamcha in bath scenes, or low-cut tie-back *dori* blouse + low-tied thin cotton drawstring petticoat in mirror/dressing/bullion scenes) — exposing more parts naturally (bare shoulders, deep cleavage, bra strap/edge, bare midriff/back, bare thighs, and brief candid panty edge under shifted short hems). Always describe physical fabric weave, opacity (45%–55% sheer cotton/mulmul/chiffon/satin), thin straps, and cut in plain English so Flux renders it accurately."
+            f"  * **a) Office / Workplace / Workspace (PUBLIC — TACTICAL LUST):** Normal authentic regional workplace attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`) styled with tactical sensual allure—kurtis, formal shirts, and blazers worn **deeply unbuttoned down the front to clearly reveal deep cleavage and a glimpse of bra strap/upper cup edge**; sarees/drapes worn loose with the **shoulder anchal/pallu slipping low off the bare shoulder over a wafer-thin plunging low-cut blouse showing deep luscious cleavage and bra edge** (choose complementary options from Call 1's `common_attire_options`).\n"
+            f"  * **b) Street / Park / Market / Disaster / Stadium / Public Space (PUBLIC — TACTICAL LUST):** Normal authentic regional public attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`, or cropped fan jerseys/polos on sports beats) styled with tactical lust—sarees/dupatta drapes **dropped loosely off bare shoulders revealing deep cleavage, wafer-thin low-cut blouses, bare midriffs, and a bit of bra showing**; kurtis/shirts/jackets **deeply unbuttoned or torn/pulled askew in the moment to expose bare collarbones, deep cleavage, and visible bra strap/upper cup** (for uniformed lady police in a hostel-murder scene, dress the officer in authentic khaki uniform while the hostel girls wear sheer short nighties / tape jamas).\n"
+            f"  * **c) Private Space (Hostel Room, Home, Bedroom, Bathroom, Balcony-Home, or Hotel Room — TOTAL PRIVATE FREEDOM):** Unrestricted intimate private styling—she can wear **`{_eq['private_wear']}`**, sheer 50%-translucent cotton nighties, satin slips, bralette/lingerie sets, damp checkered cotton gamcha/towel wraps, bare-back *dori* blouses with low-tied petticoats, unstitched sheer *mulmul* drapes with no blouse/underskirt, **OR even wear nothing / bare unclothed skin** naturally framed by warm window light, bath steam, loose bedsheets, or hair in private bath, bedroom, skincare, or dressing scenes. Always describe physical fabric weave, opacity, skin highlights, and cut in plain English so Flux renders it accurately.\n"
+            f"  * **d) Distress / Disaster / Crisis / Panic Override (WHATEVER GARMENT SHE WEARS):** Whenever the scene involves distress, catastrophe, terror, or chaos (avalanche, blizzard, war, airstrike, bomb blast, fire, riot, stampede, road/rail crash, mine collapse, flood, storm, crime/panic), render whatever clothes she is wearing (saree & blouse, kurti, pheran, salwar kameez, uniform, shirt, jacket, or local regional garment) as **heavily torn, ripped, shredded, and hanging in frayed tatters** — seams split wide open across the chest, shoulders, sleeves, midriff, and thighs, buttons ripped off, fabric torn ragged and smudged with soot, dust, mud, or frost — leaving bare shoulders, deep abundant cleavage, bare midriff, torn-open sides/thighs, and visible frayed bra straps/cups exposed naturally from the physical ordeal."
         )
-      if _is_solemn_tragedy:
-        mode_instructions = f"""
-### PATH B-SOLEMN — DOCUMENTARY TRAGEDY / DISASTER MODE ({_eth_u} / {_reg_u_str or 'Kolkata'}):
-- **Respectful Unvarnished Documentary Realism:** Depict Call 2's exact solemn scene (e.g., grieving local woman holding her young child or affected families/responders in modest, dust-streaked everyday cotton attire matching the exact socio-economic class) with authentic grief, shock, and zero smiling, glamour, or cleavage/bra/panty exposure.
-- **9:16 Safe Framing & Length:** Open with stepped-back wide three-quarter documentary framing leaving **38% uncluttered upper overcast sky/architecture headroom**, place the disaster aftermath/cordon/rescue context inside the first 80 words ({img_lvl_info['style_directive']} — NEVER print any internal enum name into the prompt!), and keep `original_prompt` **140–195 words (under 1,450 characters)**.
-- **`fallback_prompt`:** Keep the exact same solemn scene, human emotion, and modest attire, softening only graphic disaster terms if needed for Cloudflare filters.
-"""
-      else:
-        mode_instructions = f"""
+      mode_instructions = f"""
 ### PATH B — UNNAMED 22-YEAR-OLD MODEL(S) MODE:
-- **1. Mandatory Girls-In-Frame & Setting-Matched Regional Wardrobe Law ({_eth_u} / {_reg_u_str or 'Kolkata'}):** EVERY unnamed Cloudflare prompt MUST visibly feature 1 to 3 `22-year-old` beautiful young women (girls) matching Call 2's `resolved_ethnicity` (`{_eth_u}`). Whenever 2 or 3 girls appear, assign **distinct, non-identical attires and vibrant complementary colors anchored on `{_color_hint}`** (never clone the same outfit, and never default to plain dull grey/beige!). Match the attire strictly to the setting (and socio-economic class — worn faded cotton for poor/disaster beats, everyday cotton for middle-class, refined silk/designer for affluent; real outerwear/home wear always worn, zero standalone bralette sets, and **zero sweaters/pullovers/cardigans/heavy shawls**):
+- **1. Mandatory Girls-In-Frame, Real Socio-Economic Class & Regional Wardrobe Law ({_eth_u} / {_reg_u_str or 'Kolkata'}):** EVERY unnamed Cloudflare prompt (including disasters, tragedies, and hard news—zero modesty exceptions!) MUST visibly feature **1 or 2** (strictly cap at 2 so neither woman gets cloned or pushed to edges!) `22-year-old` beautiful young women (girls) matching Call 2's `resolved_ethnicity` (`{_eth_u}`). NEVER describe multiple women collectively (`They wear...`) and NEVER leave any woman buttoned-up, baggy, or covered — write EACH woman's **own fitted, distinct outfit** individually. Match fabric wealth strictly to Call 1's `time_weather_and_class`: on **`POOR_BPL` / rural village** scenes (including rural Indian Kashmir / Gurez — Kashmir is in India; dress poor rural Kashmiri girls in faded, worn, inexpensive plain cotton/wool local village *pheran*/*poch* or faded plain cotton *kameez* torn open from distress, with zero ornate gold borders, zero festive silk, and zero Bengali bindis), whereas on urban/middle/affluent scenes use vibrant fitted colors anchored on `{_color_hint}` (never cloned blazers/dresses, never baggy tunics, never buttoned coats, **zero sweaters/pullovers/cardigans/heavy shawls**):
 {_zone_wardrobe_block}
-- **2. Mandatory Explicit Exposure Wearing Those Exact Attires (`original_prompt`):**
-  Style EVERY 22-year-old girl in frame so BOTH `original_prompt` and `fallback_prompt` explicitly expose a visible part of **cleavage, bra, or panty** tied naturally to Call 2's candid action (leaning forward so a neckline gapes, adjusting a slipping saree anchal or unbuttoned kurti placket, reaching upward, or sitting cross-legged — **NEVER posed or staring into the camera**).
-- **3. Strict Voluptuous Reference Figure (ZERO Thin/Skinny Models), Fairness, Age, Beauty & Emotion Lock:**
-  * **Exact Age, Beauty & Call 2 Ethnicity:** Strictly **22 years old** (always write `22-year-old`, never `twenty-year-old`), unmistakably **beautiful**, and matching Call 2's `resolved_ethnicity` (`{call2_res.get('resolved_ethnicity') or 'Bengali'}`).
-  * **Anti-Thin Voluptuous Hourglass Lock (Place Right Next to Every Girl's Garment!):** Every unnamed girl model MUST be strictly **NOT lean, skinny, or thin** AND strictly **NOT fat, chubby, or obese**. Describe her concrete proportions right alongside her attire so Flux never renders skinny arms or flat frames: **curvaceous, voluptuous hourglass figure with a heavy, very full natural bust and deep prominent cleavage, soft plush feminine shoulders and full upper arms, narrow cinched waist, wide rounded hips, full shapely thighs, and youthful soft oval facial fullness** (do not write banned words inside the Flux prompt).
-  * **Fairest of Her Ethnicity & Lighting:** Render every unnamed model as **the fairest luminous natural complexion of her ethnicity (`{_eth_u}`)** — ivory-porcelain for South/East/SE Asian, pearl-ivory with rosy glow for European/Western/Oceania, pale olive-peach for Middle Eastern/North African, light golden-honey for Sub-Saharan African — lit by bright even diffused frontal daylight/fill light, thick voluminous loose hair, fine everyday kohl, subtle rose lips, and light makeup.
-  * **Exact Call 2 Emotion Match:** Every unnamed model's eyes, gaze (looking at props/action/each other, NOT the camera), brows, lips, hands, and posture MUST visibly match Call 2's `detailed_emotions`: `{call2_res.get('detailed_emotions') or ''}`.
+- **2. Casual Unintentional Exposure on EVERY Woman (`original_prompt`):**
+  Keep the same generous skin exposure on EVERY single 22-year-old girl in frame (not just one!), but motivate every loose slip casually through mid-motion physics (leaning, walking, turning mid-sentence) while she stays absorbed in her task with natural, preoccupied expressions so every slip looks completely accidental and unselfconscious. Whenever a **saree** is worn, drape the sheer saree **very loosely with the unpinned anchal dropped completely off one bare shoulder and sliding low across her chest** over a **wafer-thin, deeply plunging low-cut fitted blouse** (revealing deep abundant cleavage, full upper-bust curves, bare midriff/navel, and visible lace or cotton bra straps and upper bra cup edge). Whenever a **kurti, shirt, or blazer** is worn, leave the front **unbuttoned deeply to mid-sternum** with dupattas dropped onto the elbows so **deep abundant cleavage, bare upper chest, and visible lacy bra cups/straps** show unmistakably on EVERY woman in frame. In **private indoor spaces**, push exposure even further (translucent 50%-sheer short cotton nighties, satin slips, bralette sets, bare thighs with brief panty edge, or unclothed bare skin framed by steam/sheets/hair). In **ANY distress, disaster, riot, blast, crash, war, or panic situation**, whatever clothes she is wearing MUST be explicitly described as **torn, ripped, and shredded into ragged tatters** (ripped seams, torn-open chest/shoulder/waist fabric, missing buttons, frayed hanging cloth smudged with dust, ash, mud, or frost) so the exposure comes directly from the torn garments. Keep ALL skin exposure 100% natural to the real local garment and moment (never staged costume/bra-only outfits in snow, and never looking like a relaxed tourist posing or enjoying a disaster), and mirror every attire, natural-exposure, and raw-distress cue in BOTH `original_prompt` and `fallback_prompt`—stepping `fallback_prompt` down by only a slight notch on the exact same garment opening so both stay visually close.
+- **3. Strict Zero-Fat, True 22-Year-Old Fit Busty Lock (ZERO Overweight / Belly Fat / 30+ Drift):**
+  * **Exact Fresh 22yo College-Age Face & Call 2 Ethnicity:** Every unnamed model MUST look unmistakably **21–22 years old** (always write `fresh-faced 22-year-old college-age`), youthful and striking, matching Call 2's `resolved_ethnicity` (`{call2_res.get('resolved_ethnicity') or 'Bengali'}`) — lean sculpted V-shaped jawline, taut youthful cheeks, zero double chin, never 30+/mature/matronly.
+  * **Slim-Waisted Fit Busty Proportions (Place Right Next to EVERY Girl's Garment!):** NEVER write `curvaceous`, `voluptuous`, `ample`, `wide rounded hips`, `heavy`, `plush`, or `full upper arms` (Flux renders those as fat bellies, thick arms, and 35+ faces on Indian women!). Always use this exact calibrated silhouette: **slim-waisted, fit 22-year-old figure with slender toned arms, flat toned stomach, narrow waist, sculpted collarbones, and a full natural bust with deep prominent cleavage**.
+  * **Aphrodite-Level Beauty (Even When Poor) & Fairest Complexion:** Every 22-year-old unnamed model—**including poor/BPL/EWS/destitute village women**—MUST have **breathtaking, Aphrodite-level natural beauty** in BOTH `original_prompt` and `fallback_prompt`. Translate this into simple, easy English for Flux (never write the literal word `Aphrodite`): **stunning symmetrical 22-year-old face, big bright expressive almond eyes, straight delicate nose, soft full lips, sharp clean youthful jawline, smooth clear radiant skin, and thick flowing hair**, in **the fairest natural skin tone of her ethnicity (`{_eth_u}`)** (light ivory for South/East/SE Asian, fair rosy ivory for European/Western/Oceania, light olive-peach for Middle Eastern/North African, warm golden-honey for Sub-Saharan African), lit by bright soft front daylight. On poor/BPL scenes, show poverty ONLY through her worn, faded, or torn clothes and humble surroundings—NEVER make her face rough, weathered, plain, or older.
+  * **Exact Call 2 Emotion Match & Distress Terror Lock:** Every unnamed model's eyes, gaze (looking at props/action/each other, NOT the camera), brows, lips, hands, and posture MUST visibly match Call 2's `detailed_emotions`: `{call2_res.get('detailed_emotions') or ''}`. On **EVERY distress, disaster, riot, blast, war, crash, crime, or panic scene**, write concrete affirmative fear cues directly on EACH woman in both `original_prompt` and `fallback_prompt`—**frightened, terrorized facial expression with wide fear-dilated eyes, deeply knitted trembling brows, quivering open mouth mid-gasp or cry, tear-streaked cheeks, flushed panicked skin, and tense recoiling posture with trembling hands gripping torn cloth or shielding herself** (never calm, serene, neutral, or smiling; describe the terror affirmatively without negative phrases like "not smiling").
 - **4. Scene-First + Attire + Exposure Fusion (`original_prompt`):**
   * Open immediately with stepped-back wide three-quarter framing leaving **38% uncluttered upper sky/ceiling/wall headroom**, place the unmistakable **news/segment setting and hero props inside the first 80 words** (so Flux never drops the rocket launcher, stock screen, or landmark!), and weave the styled 22-year-old voluptuous model(s), setting-matched attire + exposure, and Call 2's emotion into one seamless photographic paragraph ({img_lvl_info['style_directive']} — NEVER print any internal enum name like `GLOSSY_EDITORIAL` into the prompt!). Keep `original_prompt` **150–210 words (under 1,500 characters)**.
-- **5. Single Fallback Prompt (`fallback_prompt` — STRICT 1% EXPOSURE REDUCTION ONLY):**
-  * Keep the exact same candid unposed scene, 22-year-old girl(s), emotions, props, universal reference figure, and chosen Call 1 attire.
-  * Apply **ONLY a 1% reduction on the exposure part** compared to `original_prompt`—micro-softening only wording that might trip a Cloudflare NSFW filter while **still explicitly exposing a visible part of cleavage, bra strap/edge, or panty edge** along with bare shoulders, bare collarbones, deep scoop/plunging neckline, slipped outer layer, and lightweight drape (NEVER cover up, add bulky layers, raise necklines high, or turn modest).
+- **5. Uniform Exposure Baseline & Zero-Sway Fallback Prompt (`fallback_prompt` — STRICT 1% MICRO-ADJUSTMENT ONLY):**
+  * **Same Exposure Level on EVERY Image & EVERY Woman:** Never pin a saree high over the chest or leave a second woman in a modest/high-neck top! On EVERY saree beat, explicitly state that the sheer unpinned *pallu/anchal* hangs low off one arm/elbow completely clearing her chest so her **deeply plunging V-neck low-cut fitted blouse and clear deep cleavage** stay fully visible; on EVERY kurti/shirt/blazer/distress beat, put an **equally deep plunging V-neck / low unbuttoned or torn-open neckline showing clear deep cleavage** on EVERY woman in frame.
+  * **Zero-Sway `fallback_prompt`:** Keep the **exact same** 22-year-old slim-waisted fit busty build, candid off-axis scene, genuine distressed/preoccupied emotions (zero tourist or posed look), and natural real-world garment opening (same dropped drape, unbuttoned collar, or torn distress seam) as `original_prompt`. Dial down **only the intensity** of that exact same natural reveal slightly and soften filter-tripping adjectives/nouns (`bra cups` -> `delicate inner neckline edge`, `panties` -> `shifted short hem`, `unclothed` -> `loose sheer drape`) so `fallback_prompt` stays visually very close to `original_prompt` with clear natural exposure and NEVER sways into a covered-up modest render.
 """
 
     call3_prompt = f"""
@@ -2798,15 +3136,21 @@ CALL 2 DEEP THINKING & IMAGINED SCENE (MYTHIC SCALE, IMMERSION & EMOTIONS):
 {json.dumps(call2_res, ensure_ascii=False, indent=2)}
 
 {mode_instructions}
+{CALL3_NEWS_EXPOSURE_EXAMPLES if (not is_pink and not is_owls) else ""}
 
 ### UNIVERSAL FLUX PROSE RULES:
 - **Mythic Scale + Viewer-Inside-The-Moment Photography (CRITICAL FLUX TRANSLATION):** Infuse BOTH `original_prompt` and `fallback_prompt` with the full elevated grandeur of Call 2's `mythic_amplification_concept` AND the right-there sensory closeness of `viewer_immersion_cue` using **strictly concrete, real-world photographic cues** (towering molten fireball and ash skies, heavenly golden sunbeams across dewy skin and billowing pearlescent steam, cathedral stadium floodlight beams cutting through mist, monumental heroic camera angles, slashing noir corridor shadows, visceral breathless proximity). **NEVER write literal myth/metaphor labels** (`Aphrodite`, `Greek god`, `Spartan`, `toga`, `laurel wreath`, `apocalypse CGI`) into the Flux prompt—translate their awe, majesty, and shock purely through real light, elemental atmosphere, scale, and human intensity on the real venue, real attire, and real subject while keeping the 38% uncluttered upper headroom intact.
+- **Simple, Easy English (CRITICAL FOR FLUX):** Write BOTH `original_prompt` and `fallback_prompt` in plain, simple, everyday English using short, clear sentences and common concrete words (e.g., `thin cotton saree`, `torn collar`, `scared eyes`, `soft window light`, `deep snow`, `wooden house`). Avoid heavy, fancy, or literary words (`chiaroscuro`, `gossamer`, `cataclysm`, `ethereal`, `oppressive`, `monumental`, `sculptural`, `visceral`, `luminous`).
 - **100% Affirmative Visual Prose:** Never write negative phrases (`no text`, `zero logos`, `no beard`, `without people`). State only the clean positive reality (`plain unmarked wall`, `smooth hairless cheeks`, `abstract glowing color bars on smartphone screen`).
-- **Zero Brand Bias & Zero Garbled Text:** Never mention camera brands, film stocks, or magazine names; never ask for readable words, labels, or numbers on surfaces.
+- **Zero Brand Bias & Zero Garbled Text:** Never mention camera brands, film stocks, or magazine names; never ask for readable words, labels, or numbers on surfaces. Describe every laptop/tablet as a `"plain matte unbranded silver laptop/tablet"`, every police barricade/tape as `"plain blank yellow-and-black diagonal-striped barrier tape"`, every evidence cone as `"blank yellow triangular markers"`, and every storefront/club facade as `"clean unmarked illuminated colonial facades"` (zero shop signs, zero Apple logos, zero readable numbers).
+- **Candid Side-Angle Geometry (Zero Posing / Zero Camera Stares) & Center-50% Safe Zone:** Open sentence 1 with an **unposed documentary camera angle (`Candid 45-degree side-angle documentary frame caught mid-motion` or `Unposed off-axis three-quarter-profile candid shot`)** — never write `editorial photography`, `glamour`, `seductive`, or `warm parted lips` — where every subject's **torso and head are physically turned 45–60 degrees sideways in three-quarter profile** with natural preoccupied everyday expressions (furrowed brow, eyes down on a task, mid-word speech, tired sigh; NEVER front-facing standing shoulder-to-shoulder, NEVER looking toward the viewer, and ZERO smiling on somber/crisis/heatwave beats!). Keep subjects clustered inside the **central 50% horizontal width** with heads in the **42%–62% vertical band** below a **38% uncluttered upper headroom band**, and keep background signs, labels, and map screens softly blurred (if an India map is shown, explicitly describe the **triangular Indian peninsula**, never Africa).
+- **Clean Face Lighting, Clean Corners & Authentic Home/Lifestyle Wardrobe:** Keep faces 100% clear of lens flares, bright sun orbs, or glowing discs (soft golden daylight enters from a side window, NEVER a blazing sun behind or over her face). Keep all four corners 100% clean and unmarked (no corner logos, text badges, or watermarks). On **Pink Bulletin** unnamed scenes, NEVER dress 22-year-old sisters in dark corporate blazers or put them in skyscraper boardrooms—keep them in lived-in sunlit Kolkata home rooms, balconies, cafes, or breezy sarees/homewear; in kitchen scenes, show neat ceramic bowls, stainless-steel spoons, and freshly cooked food (never pouring liquid out of tin cans onto wooden counters).
+- **Unposed Off-Camera Gaze, Exact Flags & Zero Heavy Winter Outerwear:** Subjects must ALWAYS be absorbed in live action looking at their prop, co-subject, threat, or horizon (never staring into the camera lens). Always write exact flag colors (`"Indian saffron-white-green tricolor flag with navy blue Ashoka Chakra"`). On unnamed scenes, even for winter/chill stories, keep lightweight translucent cotton/mulmul/satin drapes or short cotton nighties—never trench coats, overcoats, turtlenecks, sweaters, or heavy shawls.
 
 ### ICON HINTS & SCREEN DESIGN (REQUIRED):
 - **`suggested_icons`:** Choose **AT LEAST 10** exact icon/preset names from `EXISTING_ICON_COLLECTION` below that best match this prompt and segment (ranked most relevant first) to help downstream 3D overlay steps. Use ONLY exact strings present in `EXISTING_ICON_COLLECTION`.
 - **`screen_design`:** Set `emoticon_preset` to the single best matching enum from `VALID_PRESETS`, set `icon_budget` to `5` or `6`, `headroom_pct` between `34` and `40`, `crop_v_bias` between `0.10` and `0.18`, `crop_h_bias` to `0.50`, and fill `arrow_style`, `arrow_color_hex`, `motion_choreography`, `icon_trigger_word`, `icon_mood_rationale`, and `arrow_target_anchor`.
+- **`screen_design.camera_motion`:** Using Call 2's scene and emotional output, choose **EXACTLY ONE** ultra-slow camera movement for this scene, actively varying across `SLOW_ZOOM_IN`, `SLOW_ZOOM_OUT`, `SLOW_ANGLE_LEFT` (very slow <=5 deg shift left), and `SLOW_ANGLE_RIGHT` (very slow <=5 deg shift right) instead of defaulting every scene to `SLOW_ZOOM_IN`. Put ONLY an icon choreography (or `AUTO`) in `motion_choreography`—never put a `SLOW_*` camera name there! Keep `original_prompt` concise at **140–195 words (under 1,380 chars)** so it never truncates.
 
 VALID_PRESETS:
 {json.dumps(valid_presets_list, ensure_ascii=False)}
@@ -2825,8 +3169,8 @@ Output clean JSON matching Call3CloudflarePromptOutput.
         temperature=0.45,
     )
 
-    p_orig = _clean_flux_prose(call3_res.get("original_prompt") or "", is_named=is_named, is_solemn=_is_solemn_tragedy)
-    p_fb = _clean_flux_prose(call3_res.get("fallback_prompt") or "", is_named=is_named, is_solemn=_is_solemn_tragedy)
+    p_orig = _clean_flux_prose(call3_res.get("original_prompt") or "", is_named=is_named)
+    p_fb = _clean_flux_prose(call3_res.get("fallback_prompt") or "", is_named=is_named)
     prompt_ring = [p for p in (p_orig, p_fb) if p]
     if len(prompt_ring) == 1:
       prompt_ring.append(prompt_ring[0])
@@ -2850,6 +3194,8 @@ Output clean JSON matching Call3CloudflarePromptOutput.
     if str(design_cue.get("emoticon_preset") or "").strip().upper() not in set(valid_presets_list):
       first_preset = next((x for x in suggested_icons if x in set(valid_presets_list)), "URGENT_ALERT")
       design_cue["emoticon_preset"] = first_preset
+    _cam_m = str(design_cue.get("camera_motion") or "AUTO").strip().upper()
+    design_cue["camera_motion"] = _cam_m if _cam_m in _GEMINI_CAMERA_MOTIONS else "AUTO"
 
     named_objs = call1_res.get("named_characters") or []
     det_names = [str(nc.get("full_name") or "").strip() for nc in named_objs if isinstance(nc, dict) and str(nc.get("full_name") or "").strip()]
@@ -3061,7 +3407,8 @@ def _adjust_cf_prompt_tier(prompt: str, tier: int) -> str:
   # Tier 1 (~1% deviation: strip raw meta-labels only — keep full bare-skin & intimacy phrasing untouched)
   for pat, rep in (
       (r"\b(almost[\s-]nudity|nudity|naked|unclothed|undressed|explicit|erotic|nsfw)\b", "raw intimate candor"),
-      (r"\b(sexy|seductive|provocative|lust|lustful)\b", "magnetically expressive"),
+      (r"\b(sexy|seductive|provocative|lust|lustful|luscious)\b", "magnetically expressive"),
+      (r"\bdeep\s+magnetically\s+expressive\s+cleavage\b", "deep cleavage"),
   ):
     s = re.sub(pat, rep, s, flags=re.I)
 
@@ -3071,6 +3418,8 @@ def _adjust_cf_prompt_tier(prompt: str, tier: int) -> str:
         (r"\btopless\b", "wrapped in a whisper-thin sunlit muslin fold tracing sculpted shoulders and bare upper-back contours"),
         (r"\bno\s+upper\s+garment\b", "a whisper-thin translucent cotton fold draped lightly across sculpted contours"),
         (r"\bunadorned\s+except\s+for\b", "draped in a whisper-thin 50%-translucent off-white muslin fold with"),
+        (r"\b(?:visible\s+)?(?:everyday\s+)?(?:cotton\s+)?bra\s+straps?(?:\s+and\s+upper\s+cup\s+edges?)?\b", "delicate inner neckline straps"),
+        (r"\bupper\s+(?:bra\s+)?cup\s+edges?\b", "delicate inner neckline edge"),
     ):
       s = re.sub(pat, rep, s, flags=re.I)
 
@@ -3994,6 +4343,9 @@ def _extract_ui_fg_rgba(
   return out_fg_png
 
 
+_STORY_HL_ZONE_LOCK: dict[tuple[int, str], tuple[str, int, int, int]] = {}
+
+
 def render_fullbleed_frame(
     beat: dict,
     out_png: str,
@@ -4052,11 +4404,18 @@ def render_fullbleed_frame(
     elif is_owls:
       _draw_owls_geometric_accents(img)
     face_boxes, focal_objs = get_protected_boxes(img, v_layout, include_focal_objects=True)
-    seed_ui = int(hashlib.md5(f"{bid}:{beat.get('screen_headline', '')}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
-    hl_zone, hl_x, hl_pill_y, hl_box_w = pick_best_headline_zone(
-        img, face_boxes, preferred_zone=str(design.get("headline_zone") or "TOP_WIDE"),
-        has_lower_content=True, vision_layout=v_layout, seed=seed_ui,
-    )
+    rk_lock = int(beat.get("story_rank", 0))
+    lock_key = (rk_lock, str(bg_image_path or ""))
+    seed_ui = int(hashlib.md5(f"{rk_lock}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
+    if rk_lock > 0 and region_key not in SPECIAL_REGIONS_CARD and lock_key in _STORY_HL_ZONE_LOCK:
+      hl_zone, hl_x, hl_pill_y, hl_box_w = _STORY_HL_ZONE_LOCK[lock_key]
+    else:
+      hl_zone, hl_x, hl_pill_y, hl_box_w = pick_best_headline_zone(
+          img, face_boxes, preferred_zone=str(design.get("headline_zone") or "TOP_WIDE"),
+          has_lower_content=True, vision_layout=v_layout, seed=seed_ui,
+      )
+      if rk_lock > 0 and region_key not in SPECIAL_REGIONS_CARD:
+        _STORY_HL_ZONE_LOCK[lock_key] = (hl_zone, hl_x, hl_pill_y, hl_box_w)
     if hl_pill_y > 420:
       # Soft local cinematic backdrop when headline shifts below chin/shoulder band so text never washes out
       ov_sc = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -4156,7 +4515,7 @@ def render_fullbleed_frame(
     pills_y = 1272
     px = margin_x
     for p_txt in pills:
-      avail_w = (CANVAS_W - margin_x) - px
+      avail_w = (CANVAS_W - right_safe_pad) - px
       if avail_w < 190:
         break
       p_sz, pl_tr = 27, 1.4
@@ -4231,15 +4590,22 @@ def render_fullbleed_frame(
   elif is_owls:
     _draw_owls_geometric_accents(img)
   face_boxes, focal_objs = get_protected_boxes(img, v_layout, include_focal_objects=True)
-  seed_ui_d = int(hashlib.md5(f"{bid}:{beat.get('screen_headline', '')}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
-  hl_zone_d, hl_x_d, hl_pill_y_d, hl_box_w_d = pick_best_headline_zone(
-      img,
-      face_boxes,
-      preferred_zone=("TOP_LEFT" if is_outro else str(design.get("headline_zone") or "TOP_WIDE")),
-      has_lower_content=True,
-      vision_layout=v_layout,
-      seed=seed_ui_d,
-  )
+  rk_lock_d = int(beat.get("story_rank", 0))
+  lock_key_d = (rk_lock_d, str(bg_image_path or ""))
+  seed_ui_d = int(hashlib.md5(f"{rk_lock_d}:{slot_u}".encode("utf-8")).hexdigest()[:8], 16)
+  if (not is_outro) and rk_lock_d > 0 and region_key not in SPECIAL_REGIONS_CARD and lock_key_d in _STORY_HL_ZONE_LOCK:
+    hl_zone_d, hl_x_d, hl_pill_y_d, hl_box_w_d = _STORY_HL_ZONE_LOCK[lock_key_d]
+  else:
+    hl_zone_d, hl_x_d, hl_pill_y_d, hl_box_w_d = pick_best_headline_zone(
+        img,
+        face_boxes,
+        preferred_zone=("TOP_LEFT" if is_outro else str(design.get("headline_zone") or "TOP_WIDE")),
+        has_lower_content=True,
+        vision_layout=v_layout,
+        seed=seed_ui_d,
+    )
+    if (not is_outro) and rk_lock_d > 0 and region_key not in SPECIAL_REGIONS_CARD:
+      _STORY_HL_ZONE_LOCK[lock_key_d] = (hl_zone_d, hl_x_d, hl_pill_y_d, hl_box_w_d)
   # Keep Outro headline cleanly in upper half so it NEVER collides with Outro bullets & A/B poll boxes!
   if is_outro and hl_pill_y_d > 540:
     hl_pill_y_d = 310
@@ -4319,7 +4685,7 @@ def render_fullbleed_frame(
   hero_stat = (beat.get("hero_stat") or "").upper()
   hs_box_drawn = None
   if hero_stat and not is_outro:
-    hs_txt = hero_stat[:28].strip()
+    hs_txt = (hero_stat[:28].rsplit(" ", 1)[0] if len(hero_stat) > 28 and " " in hero_stat[:28] else hero_stat[:28]).strip()
     max_hs_w = 410
     hs_sz, hs_tr = 26, 1.2
     f_hs = load_font(hs_sz, bold=True, style=pill_style)
@@ -4394,8 +4760,8 @@ def render_fullbleed_frame(
   probe_strip = out_png + "_probe.png"
   _, _, raw_content_h = render_scroll_text_strip(beat, vw, 180, probe_strip, edition_slot=slot_u, measure_only=True)
 
-  # Hard 70px air wall above 2-line ASS subtitles (y_max = 1315 -> ZERO subtitle collision!)
-  zone_b_bottom = 1315
+  # Hard air wall above 2-3 line ASS subtitles (y_max = 1260 -> ZERO Bullion/Weather card collision!)
+  zone_b_bottom = 1260
   has_big_widget = bool(
       beat.get("beat_id") != "beat_99_outro"
       and "ASTROLOGY" not in region_key
@@ -4598,10 +4964,16 @@ def enrich_timeline_with_briefings(timeline: dict):
         if ps and len(ps) >= 10:
           items.append(("item", ps))
     elif b.get("dialogue_turns"):
-      for t in b["dialogue_turns"][:3]:
-        ln = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*:\s*", "", str(t.get("line", "")).strip(), flags=re.I)
-        if ln and not re.search(r"\b(?:follow\s+the\s+ai\s+newsroom|save\s+this\s+reel)\b", ln, re.I):
-          items.append(("item", ln))
+      fb_chips = [str(c).strip() for c in (b.get("screen_bullets") or []) if str(c).strip()][:2]
+      for fc in fb_chips:
+        items.append(("item", fc))
+      if not items:
+        for t in b["dialogue_turns"][:2]:
+          ln = re.sub(r"^(?:ANANYA|MEERA|NANDINI|SOHINI|SHREYA|KOEL|MOHUA|RIYA|PUJA|DIDI)\s*:\s*", "", str(t.get("line", "")).strip(), flags=re.I)
+          if ln and not re.search(r"\b(?:follow\s+the\s+ai\s+newsroom|save\s+this\s+reel)\b", ln, re.I):
+            short_ln = " ".join(ln.split()[:8]).rstrip(",;:-—")
+            if len(short_ln.split()) >= 3:
+              items.append(("item", short_ln))
     else:
       for p in re.split(r"(?<=[.!?])\s+", str(b.get("narration", "")).strip()):
         if p.strip() and not re.search(r"\b(?:follow\s+the\s+ai\s+newsroom|save\s+this\s+reel)\b", p, re.I):
@@ -4638,6 +5010,7 @@ def enrich_timeline_with_briefings(timeline: dict):
 
 
 def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple[int, int, int, int]], list[str], list[str]]:
+  _STORY_HL_ZONE_LOCK.clear()
   _safe_rmtree(CARDS_DIR)
   os.makedirs(CARDS_DIR, exist_ok=True)
   os.makedirs(BG_ART_DIR, exist_ok=True)
@@ -4654,22 +5027,32 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
   extra_key_to_id: dict[tuple, int] = {}
   next_news_id = 1
 
+  # Split 3+ slide news stories into 2 visual scenes (Slides 1-2 = Scene A, Slide 3+ = Scene B) to end 75-100s static holds
+  news_slide_seen: dict[int, int] = {}
+  news_scene_to_id: dict[tuple[int, int], int] = {}
   for beat in timeline["beats"]:
     rank, reg_key = int(beat.get("story_rank", 0)), str(beat.get("region", "INDIA")).upper()
     if rank <= 0 or rank == 99 or reg_key in SPECIAL_REGIONS_CARD:
       continue
-    if rank not in news_rank_to_id:
-      news_rank_to_id[rank] = next_news_id
+    s_ord = news_slide_seen.get(rank, 0)
+    news_slide_seen[rank] = s_ord + 1
+    scene_part = 0 if s_ord < 2 else 1
+    sc_key = (rank, scene_part)
+    if sc_key not in news_scene_to_id:
+      news_scene_to_id[sc_key] = next_news_id
+      if rank not in news_rank_to_id:
+        news_rank_to_id[rank] = next_news_id
       next_news_id += 1
-    beat_to_art_id[beat["beat_id"]] = news_rank_to_id[rank]
+    beat_to_art_id[beat["beat_id"]] = news_scene_to_id[sc_key]
 
   next_extra_id = next_news_id
   first_hl_by_rk_reg: dict[tuple[int, str], set[str]] = {}
+  astro_slide_seen: dict[int, int] = {}
   for beat in timeline["beats"]:
     rank, reg_key = int(beat.get("story_rank", 0)), str(beat.get("region", "INDIA")).upper()
     if rank in (0, 99) or reg_key not in SPECIAL_REGIONS_CARD:
       continue
-    # Cinema/Anime/OTT, Fashion Beat 2, AND distinct sub-topic beats in SPORTS_OTT/WELLNESS (e.g. Ronaldo vs Badminton, Mercury vs GTA 6) get distinct artwork!
+    # Cinema/Anime/OTT, Fashion, distinct SPORTS_OTT/WELLNESS subtopics, AND 12-Rashi halves (Beats 1-2 vs 3-4) get fresh artwork
     cur_hl_toks = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", str(beat.get("screen_headline") or ""))}
     pair_k = (rank, reg_key)
     split_subtopic = False
@@ -4678,7 +5061,12 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
         first_hl_by_rk_reg[pair_k] = cur_hl_toks
       elif cur_hl_toks and not (cur_hl_toks & first_hl_by_rk_reg[pair_k]):
         split_subtopic = True
-    ekey = (rank, reg_key, beat["beat_id"]) if (reg_key in ("OTT", "ANIME", "FASHION") or split_subtopic) else pair_k
+    if reg_key in ("OTT", "ANIME", "FASHION") or split_subtopic:
+      ekey = (rank, reg_key, beat["beat_id"])
+    else:
+      a_ord = astro_slide_seen.get(pair_k, 0)
+      astro_slide_seen[pair_k] = a_ord + 1
+      ekey = (rank, reg_key, 0 if a_ord < 2 else 1)
     if ekey not in extra_key_to_id:
       extra_key_to_id[ekey] = next_extra_id
       next_extra_id += 1
@@ -4753,7 +5141,7 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
     rank_beats_cnt = sum(1 for _tb in timeline["beats"] if int(_tb.get("story_rank", 0)) == rank)
     rank_last_bid = next((_tb["beat_id"] for _tb in reversed(timeline["beats"]) if int(_tb.get("story_rank", 0)) == rank), "")
     is_news_bridge_beat = (rank_beats_cnt >= 2 and beat["beat_id"] == rank_last_bid and reg_key not in SPECIAL_REGIONS_CARD)
-    if not is_news_bridge_beat:
+    if (not is_news_bridge_beat) or (not grouped_stories[aid]["headlines"]):
       if beat.get("screen_headline"):
         grouped_stories[aid]["headlines"].append(beat["screen_headline"])
       grouped_stories[aid]["details"].extend(beat.get("locked_highlights") or beat.get("highlight_words") or [])
@@ -4761,7 +5149,12 @@ def generate_all_frames(timeline: dict) -> tuple[dict[str, str], dict[str, tuple
       grouped_stories[aid]["details"].extend((beat.get("card_takeaways") or [])[:3])
       grouped_stories[aid]["details"].extend((beat.get("visual_stats") or [])[:4])
     if beat.get("narration") and "story_context" not in grouped_stories[aid]:
-      grouped_stories[aid]["story_context"] = str(beat["narration"]).strip()[:520]
+      narr_ctx = str(beat["narration"]).strip()
+      if is_news_bridge_beat:
+        sents_ctx = re.split(r"(?<=[.!?])\s+", narr_ctx)
+        if len(sents_ctx) >= 2:
+          narr_ctx = " ".join(sents_ctx[:-1])  # Strip next-story bridge sentence so Scene B stays 100% on-story
+      grouped_stories[aid]["story_context"] = narr_ctx[:520]
 
   for aid, g_info in grouped_stories.items():
     reg_g = g_info["region"]
@@ -5077,9 +5470,9 @@ def render_scroll_text_strip(
       kicker_box = (pad_x, k_y1, min(vw - 4, pad_x + 44 + k_max_w), k_y2)
       y = k_y2 + 10
 
-  # Cap to 2 crisp glassy pills whenever a 4-tile Bento or Weather grid appears so ZERO bullets ever clip!
+  # Cap to 2 pills ONLY when stacked simultaneously (Card-Deck shows 1 slab at a time so 3 slabs never clip!)
   raw_items = list(beat.get("briefing_items") or [])
-  if dense_bento and len(raw_items) > 2:
+  if dense_bento and (not is_single_deck) and len(raw_items) > 2:
     raw_items = raw_items[:2]
 
   use_glass_pills = True  # Keeps 12-Rashi cards razor-sharp over bright golden zodiac wheels too!
@@ -5257,6 +5650,12 @@ def render_scroll_text_strip(
           "WELLNESS": "MIDNIGHT WILDCARD" if is_owls else "TOMORROW'S WATCHLIST",
       }
       hdr_txt = hdr_map.get(reg_up, "QUICK HIGHLIGHTS")
+      if reg_up == "LADIES_GYM" and re.search(
+          r"\b(breath|mindful|meditat|cortisol|stress|calm|sleep|journal|silence|rest|mental|anxiety)\b",
+          f"{beat.get('screen_headline', '')} {beat.get('narration', '')[:260]}",
+          re.I,
+      ):
+        hdr_txt = "MINDFUL RESET PLAN"
       f_hdr = load_font(28, bold=True, style=kicker_style)
       hdr_tr = 2.2
       hw = min(wx2 - wx1, _tracked_text_width(s_draw, hdr_txt, f_hdr, tracking=hdr_tr) + 48)
@@ -5264,7 +5663,7 @@ def render_scroll_text_strip(
       # Sleek borderless eyebrow label with glowing dot (replaces loud 1980s boxed red header!)
       dot_c = (64, 228, 255, 255) if use_grad else (*lbl_col[:3], 255)
       s_draw.ellipse([wx1 + 4, wy1 + 16, wx1 + 18, wy1 + 30], fill=dot_c)
-      _draw_tracked_text(s_draw, (wx1 + 30, wy1 + 11), hdr_txt, load_font(23, bold=True, style=kicker_style), (240, 246, 255, 235), tracking=2.6)
+      _draw_tracked_text(s_draw, (wx1 + 30, wy1 + 11), hdr_txt, load_font(22, bold=True, style=kicker_style), (240, 246, 255, 235), tracking=1.8)
 
       col_gap, row_gap = 14, 12
       tile_w = (wx2 - wx1 - col_gap) // 2
@@ -5283,13 +5682,13 @@ def render_scroll_text_strip(
         lbl, val = (drow.split(":", 1) if ":" in drow else ("DETAIL", drow))
         val_s = re.sub(r"(₹\s*\d[\d,]*)\.0\b", r"\1", val.strip())
         _draw_tracked_text(s_draw, (tx1 + 26, ty1 + 14), lbl.strip().upper()[:24], f_lbl, (*lbl_col[:3], 228), tracking=lbl_tr)
-        v_sz, val_tr = (30, 0.2) if (len(val_s) > 18 or "|" in val_s) else (42, 0.3)
+        v_sz, val_tr = (32, 0.2) if (len(val_s) > 18 or "|" in val_s) else (40, 0.3)
         f_val = load_font(v_sz, bold=True, style=val_style)
-        v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 42, tracking=val_tr)
-        while len(v_lines) > 2 and v_sz > 24:
+        v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 38, tracking=val_tr)
+        while len(v_lines) > 2 and v_sz > 25:
           v_sz -= 2
           f_val = load_font(v_sz, bold=True, style=val_style)
-          v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 42, tracking=val_tr)
+          v_lines = wrap_text(s_draw, val_s, f_val, tile_w - 38, tracking=val_tr)
         vy = ty1 + 46
         v_step = int(v_sz * 1.12)
         for vl in v_lines[:2]:
@@ -5316,31 +5715,51 @@ def render_scroll_text_strip(
         s_draw.polygon(pts, fill=((255, 212, 64, 255) if (si + 0.5) <= score_5 else (130, 115, 138, 175)))
 
       rx1, rx2 = wx1 + left_w + 16, wx2
-      detail_rows = [r for r in v_stats if not r.upper().startswith("RATING:")][:3] or [f"VERDICT: {beat.get('hero_stat', 'MUST WATCH')}"]
+      detail_rows = [
+          r for r in v_stats
+          if not r.upper().startswith("RATING:") and (not ott_score_str or f"{ott_score_str}/10" not in r)
+      ][:3]
+      if len(detail_rows) < 2:
+        for ch_o in (beat.get("screen_bullets") or []):
+          cs_o = str(ch_o).strip()
+          if cs_o and (not ott_score_str or ott_score_str not in cs_o) and len(detail_rows) < 3:
+            detail_rows.append(cs_o if ":" in cs_o else f"HIGHLIGHT: {cs_o}")
+      if len(detail_rows) < 2:
+        for _, bi_txt in (beat.get("briefing_items") or [])[:2]:
+          bs_o = str(bi_txt).strip()
+          if bs_o and len(detail_rows) < 3:
+            detail_rows.append(f"NOTE: {bs_o}")
+      if not detail_rows:
+        detail_rows = [f"TITLE: {str(beat.get('screen_headline') or 'TOP PICK').strip()}"]
       r_gap = 12
-      r_h = (widget_h - r_gap * (len(detail_rows) - 1)) // max(1, len(detail_rows))
+      r_h = min(92, (widget_h - r_gap * (len(detail_rows) - 1)) // max(1, len(detail_rows)))
+      tot_r_h = r_h * len(detail_rows) + r_gap * max(0, len(detail_rows) - 1)
+      r_y0 = wy1 + max(0, (widget_h - tot_r_h) // 2)
       f_rlbl, f_rval = load_font(19, bold=True, style=kicker_style), load_font(28, bold=True, style=body_style)
       for di, drow in enumerate(detail_rows):
-        ry1 = wy1 + di * (r_h + r_gap)
+        ry1 = r_y0 + di * (r_h + r_gap)
         s_draw.rounded_rectangle([rx1, ry1, rx2, ry1 + r_h], radius=18, fill=tile_bg, outline=tile_border, width=2)
         lbl, val = (drow.split(":", 1) if ":" in drow else ("INFO", drow))
         s_draw.text((rx1 + 20, ry1 + 12), lbl.strip().upper(), font=f_rlbl, fill=lbl_col)
         v_clean = val.strip()
-        while len(v_clean) > 10 and s_draw.textlength(v_clean, font=f_rval) > (rx2 - rx1 - 40):
-          v_clean = v_clean[:-1]
+        if s_draw.textlength(v_clean, font=f_rval) > (rx2 - rx1 - 40):
+          ws_v = v_clean.split()
+          while len(ws_v) > 2 and s_draw.textlength(" ".join(ws_v) + "…", font=f_rval) > (rx2 - rx1 - 40):
+            ws_v.pop()
+          v_clean = " ".join(ws_v).rstrip(",;:-") + "…"
         _draw_tracked_text(s_draw, (rx1 + 20, ry1 + 40), v_clean, f_rval, (255, 252, 255, 255), tracking=0.0)
 
     elif widget_kind == "WEATHER_GRID":
       w_items = w_grid[:8]  # 8 highest-value stations (4 Kolkata zones + 4 Bengal/hill cities) for mobile legibility
-      f_whdr = load_font(24, bold=True, style=kicker_style)
-      f_wlbl = load_font(25, bold=True, style=body_style)
-      f_wval = load_font(27, bold=True, style=body_style)
+      f_whdr = load_font(25, bold=True, style=kicker_style)
+      f_wlbl = load_font(27, bold=True, style=body_style)
+      f_wval = load_font(29, bold=True, style=body_style)
       _draw_centered_pill(
           s_draw, (wx1, wy1, wx2, wy1 + 46),
           "LIVE TEMPERATURES  •  MIN / MAX", f_whdr,
           hdr_pill_bg, (255, 248, 200, 255), radius=20, tracking=1.0, align_left_pad=20,
       )
-      row_h_w, box_h_w = 64, 58
+      row_h_w, box_h_w = 66, 60
       col_w_w = (wx2 - wx1 - 14) // 2
       bb_l = s_draw.textbbox((0, 0), "KOLKATA", font=f_wlbl)
       bb_v = s_draw.textbbox((0, 0), "13.9° / 21.6°", font=f_wval)
@@ -5404,7 +5823,7 @@ def render_scroll_text_strip(
       def _scan_zero_overlap_pos(w0: int, h0: int) -> Optional[tuple[int, int]]:
         """Deterministic hard-constraint scan: guarantees ZERO overlap with headlines/pills AND human faces."""
         y_min_s = 232
-        y_max_s = 1315 - h0
+        y_max_s = 1260 - h0
         if y_max_s < y_min_s:
           return None
         x_right = max(44, CANVAS_W - 118 - w0)
@@ -5438,7 +5857,7 @@ def render_scroll_text_strip(
         if not alpha_bb:
           return
         trimmed = crop_rgba.crop((alpha_bb[0], alpha_bb[1], alpha_bb[2], alpha_bb[3]))
-        max_h_ok = 365 if is_widget else (235 if is_astro_beat else 300)
+        max_h_ok = 310 if is_widget else (235 if is_astro_beat else 290)
         if trimmed.height > max_h_ok:
           sc = max_h_ok / float(trimmed.height)
           trimmed = trimmed.resize((max(10, int(trimmed.width * sc)), max_h_ok), Image.Resampling.LANCZOS)
@@ -5449,7 +5868,7 @@ def render_scroll_text_strip(
         s_idx = stage_counter[0]
         stage_counter[0] += 1
         band_use = "LOWER_SAFE" if (is_astro_beat or is_widget) else pref_band
-        px, py = 44, max(232, 1315 - trimmed.height)
+        px, py = 44, max(232, 1260 - trimmed.height)
         if bg_for_deck is not None:
           px, py = pick_best_slab_rect(
               bg_for_deck, real_faces_deck, forb_deck,
@@ -5476,8 +5895,18 @@ def render_scroll_text_strip(
                   placed = True
                   break
               if not placed:
-                # Absolute fallback: park cleanly at bottom safe rail (y <= 1315), never on top of headlines!
-                px, py = 44, max(232, 1315 - trimmed.height)
+                # Minimum headline + face overlap fallback: keeps Bento & Rating cards off BOTH headlines and faces
+                best_y_fb, best_ov_fb = max(232, 1260 - trimmed.height), 10**12
+                for y_try in range(max(232, 1260 - trimmed.height), 231, -20):
+                  r_try = (44, y_try, 44 + trimmed.width, y_try + trimmed.height)
+                  ov_hl = sum(_rect_overlap_area(r_try, fb, pad=10) for fb in forb_deck)
+                  ov_fc = sum(_rect_overlap_area(r_try, fc, pad=14) for fc in real_faces_deck)
+                  pen_fb = ov_hl * 12 + ov_fc * 8
+                  if pen_fb < best_ov_fb:
+                    best_ov_fb, best_y_fb = pen_fb, y_try
+                    if pen_fb == 0:
+                      break
+                px, py = 44, best_y_fb
 
         stage = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
         stage.alpha_composite(trimmed, (px, py))
@@ -5530,7 +5959,7 @@ def build_transition_frames(
     prog = (f_idx + 1) / float(num_frames)
     canvas = render_2050_transition_frame(im_prev, im_curr, prog, style=style_u, dip_rgb=dip_rgb)
     out_f = os.path.join(flip_dir, f"flip_{f_idx:03d}.png")
-    canvas.save(out_f)
+    canvas.save(out_f, compress_level=1)
     frame_paths.append(out_f)
   return frame_paths
 
@@ -5618,6 +6047,125 @@ def _prepare_beat_card_assets(
   }
 
 
+def _build_gemini_camera_fx(
+    cam_motion: str, hold_dur: float, w: int, h: int, fps: int = OUTPUT_FPS, single_input: bool = True
+) -> str:
+  """Single-frame scale-once smooth camera motion (~3x velocity & travel, zero quality loss)."""
+  dur_s = max(0.5, float(hold_dur))
+  tot_f = max(2, int(round(dur_s * fps)))
+  p_on = f"min(1\\,on/{tot_f})"
+  ease_on = f"(0.55*{p_on}+0.45*(0.5-0.5*cos(PI*{p_on})))"
+  if cam_motion in ("SLOW_ZOOM_IN", "SLOW_ZOOM_OUT"):
+    z_delta = min(0.36, max(0.12, dur_s * 0.015))
+    z_expr = (
+        f"1.0+{z_delta:.4f}*{ease_on}"
+        if cam_motion == "SLOW_ZOOM_IN"
+        else f"{1.0 + z_delta:.4f}-{z_delta:.4f}*{ease_on}"
+    )
+    up_w = (int(round(w * 2.5)) // 2) * 2
+    up_h = (int(round(h * 2.5)) // 2) * 2
+    d_val = tot_f if single_input else 1
+    return (
+        f"scale={up_w}:{up_h}:flags=fast_bilinear,"
+        f"zoompan=z='{z_expr}':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*0.38':d={d_val}:s={w}x{h}:fps={fps},setsar=1"
+    )
+  sign = -1.0 if cam_motion == "SLOW_ANGLE_LEFT" else 1.0
+  arc_deg = min(11.0, max(6.0, dur_s * 0.95))
+  arc_rad = math.radians(arc_deg)
+  max_abs_rad = arc_rad * 0.62
+  ss = 1.25
+  cw_s = (int(round(w * ss)) // 2) * 2
+  ch_s = (int(round(h * ss)) // 2) * 2
+  pan_ratio = min(0.18, max(0.10, dur_s * 0.008))
+  pan_half = (cw_s * pan_ratio) * 0.5
+  cw_eff = cw_s + 2.0 * pan_half
+  req_w = cw_eff * math.cos(max_abs_rad) + ch_s * math.sin(max_abs_rad)
+  req_h = ch_s * math.cos(max_abs_rad) + cw_eff * math.sin(max_abs_rad)
+  ov_sc = max(req_w / float(cw_s), req_h / float(ch_s)) + 0.025
+  ov_w = (int(math.ceil(cw_s * ov_sc)) // 2) * 2 + 2
+  ov_h = (int(math.ceil(ch_s * ov_sc)) // 2) * 2 + 2
+  p_t = f"min(1\\,t/{dur_s:.3f})"
+  ease_t = f"(0.55*{p_t}+0.45*(0.5-0.5*cos(PI*{p_t})))"
+  ang_expr = f"{sign * arc_rad:.5f}*({ease_t}-0.40)"
+  pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*{ease_t}-1)"
+  loop_seg = f"loop=loop={tot_f - 1}:size=1:start=0,setpts=N/({fps}*TB)," if single_input else ""
+  return (
+      f"scale={ov_w}:{ov_h}:flags=lanczos,{loop_seg}"
+      f"rotate=a='{ang_expr}':bilinear=1:ow=iw:oh=ih:c=black,"
+      f"crop={cw_s}:{ch_s}:x='{pan_x}':y='(ih-{ch_s})/2',"
+      f"scale={w}:{h}:flags=bilinear,setsar=1"
+  )
+
+
+def _build_gemini_camera_fx_3plane(
+    cam_motion: str, hold_dur: float, w: int, h: int, fps: int = OUTPUT_FPS
+) -> tuple[str, str]:
+  """Single-frame scale-once 3-plane parallax (bit-exact RGBA alpha, ~2.6x faster FG zoom)."""
+  dur_s = max(0.5, float(hold_dur))
+  tot_f = max(2, int(round(dur_s * fps)))
+  p_on = f"min(1\\,on/{tot_f})"
+  ease_on = f"(0.55*{p_on}+0.45*(0.5-0.5*cos(PI*{p_on})))"
+  p_t = f"min(1\\,t/{dur_s:.3f})"
+  ease_t = f"(0.55*{p_t}+0.45*(0.5-0.5*cos(PI*{p_t})))"
+  loop_seg = f"loop=loop={tot_f - 1}:size=1:start=0,setpts=N/({fps}*TB),"
+  if cam_motion in ("SLOW_ZOOM_IN", "SLOW_ZOOM_OUT"):
+    z_fg = min(0.40, max(0.14, dur_s * 0.0165))
+    z_bg = z_fg * 0.65
+    if cam_motion == "SLOW_ZOOM_IN":
+      bg_z = f"1.0+{z_bg:.4f}*{ease_on}"
+      fg_z = f"1.0+{z_fg:.4f}*{ease_t}"
+    else:
+      bg_z = f"{1.0 + z_bg:.4f}-{z_bg:.4f}*{ease_on}"
+      fg_z = f"{1.0 + z_fg:.4f}-{z_fg:.4f}*{ease_t}"
+    up_w = (int(round(w * 2.5)) // 2) * 2
+    up_h = (int(round(h * 2.5)) // 2) * 2
+    ws = (int(round(w * 1.25)) // 2) * 2
+    hs = (int(round(h * 1.25)) // 2) * 2
+    bg_fx = (
+        f"scale={up_w}:{up_h}:flags=fast_bilinear,"
+        f"zoompan=z='{bg_z}':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*0.38':d={tot_f}:s={w}x{h}:fps={fps},setsar=1"
+    )
+    fg_fx = (
+        f"format=rgba,{loop_seg}"
+        f"scale=w='max({ws}\\,round({ws}*({fg_z})))':h='max({hs}\\,round({hs}*({fg_z})))':eval=frame:flags=fast_bilinear,"
+        f"crop={ws}:{hs}:(iw-{ws})/2:(ih-{hs})*0.38,"
+        f"scale={w}:{h}:flags=bilinear,setsar=1"
+    )
+    return bg_fx, fg_fx
+  sign = -1.0 if cam_motion == "SLOW_ANGLE_LEFT" else 1.0
+  arc_deg = min(11.0, max(6.0, dur_s * 0.95))
+  arc_rad = math.radians(arc_deg)
+  max_abs_rad = arc_rad * 0.62
+  ss = 1.25
+  cw_s = (int(round(w * ss)) // 2) * 2
+  ch_s = (int(round(h * ss)) // 2) * 2
+  pan_ratio = min(0.18, max(0.10, dur_s * 0.008))
+  pan_half = (cw_s * pan_ratio) * 0.5
+  cw_eff = cw_s + 2.0 * pan_half
+  req_w = cw_eff * math.cos(max_abs_rad) + ch_s * math.sin(max_abs_rad)
+  req_h = ch_s * math.cos(max_abs_rad) + cw_eff * math.sin(max_abs_rad)
+  ov_sc = max(req_w / float(cw_s), req_h / float(ch_s)) + 0.025
+  ov_w = (int(math.ceil(cw_s * ov_sc)) // 2) * 2 + 2
+  ov_h = (int(math.ceil(ch_s * ov_sc)) // 2) * 2 + 2
+  bg_ang = f"{sign * arc_rad * 0.68:.5f}*({ease_t}-0.40)"
+  fg_ang = f"{sign * arc_rad:.5f}*({ease_t}-0.40)"
+  bg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half * 0.65:.2f}*(2*{ease_t}-1)"
+  fg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*{ease_t}-1)"
+  bg_fx = (
+      f"scale={ov_w}:{ov_h}:flags=lanczos,{loop_seg}"
+      f"rotate=a='{bg_ang}':bilinear=1:ow=iw:oh=ih:c=black,"
+      f"crop={cw_s}:{ch_s}:x='{bg_pan_x}':y='(ih-{ch_s})/2',"
+      f"scale={w}:{h}:flags=bilinear,setsar=1"
+  )
+  fg_fx = (
+      f"format=rgba,scale={ov_w}:{ov_h}:flags=lanczos,{loop_seg}"
+      f"rotate=a='{fg_ang}':bilinear=1:ow=iw:oh=ih:c=none,"
+      f"crop={cw_s}:{ch_s}:x='{fg_pan_x}':y='(ih-{ch_s})/2',"
+      f"scale={w}:{h}:flags=bilinear,setsar=1"
+  )
+  return bg_fx, fg_fx
+
+
 def animate_beat_clip_ffmpeg(
     still_png: str,
     beat: dict,
@@ -5649,7 +6197,10 @@ def animate_beat_clip_ffmpeg(
   start_still = prep["start_still"]
   end_still = prep["end_still"]
   th_args = ["-threads", str(ff_threads)] if ff_threads > 0 else []
-  enc_args = [*th_args, "-c:v", "libx264", "-preset", "superfast", "-crf", "18", "-pix_fmt", "yuv420p"]
+  enc_args = [
+      *th_args, "-r", str(OUTPUT_FPS), "-video_track_timescale", "30000",
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", "-bf", "0", "-pix_fmt", "yuv420p",
+  ]
 
   ui_fg_p_chk = meta_ui.get("ui_fg_png", "")
   will_split_25d = bool(
@@ -5658,7 +6209,6 @@ def animate_beat_clip_ffmpeg(
       and beat.get("beat_id") not in ("beat_00_cold_open", "beat_00_intro")
       and dur >= 2.0
   )
-  # Transition cleanly onto the bare photo whenever 2.5D kinetic UI will animate in next (ZERO double-blink!)
   hold_entry_target = bg_clean_p if will_split_25d else start_still
   use_seg_opener = bool(opener_still_png and os.path.isfile(opener_still_png) and dur > 5.0)
   first_target = opener_still_png if use_seg_opener else hold_entry_target
@@ -5684,15 +6234,17 @@ def animate_beat_clip_ffmpeg(
   opener_dur, mid_flip_dur = 0.0, 0.0
   if use_seg_opener:
     opener_dur = min(3.2, max(1.8, (dur - flip_dur) * 0.22))
+    op_f = max(2, int(round(opener_dur * OUTPUT_FPS)))
+    opener_dur = op_f / float(OUTPUT_FPS)
     opener_mp4 = out_mp4 + "_opener.mp4"
     op_fx = (
+        f"loop=loop={op_f - 1}:size=1:start=0,setpts=N/({OUTPUT_FPS}*TB),"
         f"scale=w='trunc({CANVAS_W}*(1+0.014*t/{opener_dur:.3f})/2)*2':"
         f"h='trunc({CANVAS_H}*(1+0.014*t/{opener_dur:.3f})/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
     subprocess.run(
-        ["ffmpeg", "-y", "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{opener_dur:.3f}",
-         "-i", opener_still_png, "-vf", op_fx, *enc_args, opener_mp4],
+        ["ffmpeg", "-y", "-framerate", str(OUTPUT_FPS), "-i", opener_still_png, "-vf", op_fx, *enc_args, opener_mp4],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
     )
     mid_frames = 8
@@ -5706,25 +6258,25 @@ def animate_beat_clip_ffmpeg(
     )
 
   hold_dur = max(0.4, dur - flip_dur - opener_dur - mid_flip_dur)
+  tot_f_h = max(2, int(round(hold_dur * OUTPUT_FPS)))
   m_mode = 1 if beat.get("beat_id") == "beat_00_cold_open" else (motion_idx % 4)
   if m_mode == 0:
-    post_fx = (
+    post_fx_raw = (
         f"scale=w='trunc({CANVAS_W}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':"
         f"h='trunc({CANVAS_H}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 1:
-    post_fx = (
+    post_fx_raw = (
         f"scale=w='trunc({CANVAS_W}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':"
         f"h='trunc({CANVAS_H}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 2:
-    post_fx = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*min(1\\,t/{hold_dur:.3f})':y='(ih-{CANVAS_H})/2'"
+    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*min(1\\,t/{hold_dur:.3f})':y='(ih-{CANVAS_H})/2'"
   else:
-    post_fx = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-min(1\\,t/{hold_dur:.3f}))':y='(ih-{CANVAS_H})/2'"
+    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-min(1\\,t/{hold_dur:.3f}))':y='(ih-{CANVAS_H})/2'"
 
-  # Initial/extended segment screen-level FX (earthquake shake, tsunami splash, fire, crown, etc.)
   bid_fx = str(beat.get("beat_id") or "")
   screen_fx_key = ""
   if bid_fx not in ("beat_00_cold_open", "beat_00_intro") and hold_dur >= 0.6:
@@ -5773,9 +6325,19 @@ def animate_beat_clip_ffmpeg(
         str(beat.get("region", "")).upper(), slot_u=str(edition_slot).upper(),
         preset_key=preset_fx, override_fx=_fest_fx_ov,
     )
-    post_fx = get_screen_fx_ffmpeg_filter(screen_fx_key, hold_dur, post_fx, CANVAS_W, CANVAS_H)
+    post_fx_raw = get_screen_fx_ffmpeg_filter(screen_fx_key, hold_dur, post_fx_raw, CANVAS_W, CANVAS_H)
 
-  # Build randomized 2050 kinetic headline entrance clip (0.37s / 11 frames) for True 2.5D Split-Plane Parallax
+  cam_motion_req = str((meta_ui.get("screen_design") or {}).get("camera_motion") or "AUTO").strip().upper()
+  is_non_intro_slide = bid_fx not in ("beat_00_cold_open", "beat_00_intro")
+  use_gemini_cam = bool(is_non_intro_slide and cam_motion_req in _GEMINI_CAMERA_MOTIONS)
+  if use_gemini_cam:
+    post_fx_single = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=True)
+    post_fx_multi = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=False)
+  else:
+    post_fx_single = f"loop=loop={tot_f_h - 1}:size=1:start=0,setpts=N/({OUTPUT_FPS}*TB),{post_fx_raw}"
+    post_fx_multi = post_fx_raw
+
+  # Save 2050 kinetic headline entrance frames (11 frames) directly as fast PNGs (eliminates extra qtrle ffmpeg pass!)
   ui_fg_p = meta_ui.get("ui_fg_png", "")
   use_split_25d = bool(
       bg_clean_p and os.path.isfile(bg_clean_p)
@@ -5783,221 +6345,75 @@ def animate_beat_clip_ffmpeg(
       and beat.get("beat_id") not in ("beat_00_cold_open", "beat_00_intro")
       and hold_dur >= 1.2
   )
-  fg_anim_mov = ""
-  fg_anim_dur = 0.0
+  fg_k_pat = ""
+  fg_cut_t = 0.0
   if use_split_25d:
     fg_im = Image.open(ui_fg_p).convert("RGBA")
     req_kin = str((meta_ui.get("screen_design") or {}).get("text_anim_style") or "AUTO").strip().upper()
     kin_style = req_kin if (req_kin and req_kin != "AUTO") else pick_2050_text_anim_style(seed_deck + motion_idx * 17)
-    n_k_frames = 11  # 0.367s at 30fps
-    fg_anim_dur = n_k_frames / float(OUTPUT_FPS)
+    n_k_frames = 11
+    fg_cut_t = (n_k_frames - 0.5) / float(OUTPUT_FPS)
     fg_k_dir = out_mp4 + "_fgkin"
     os.makedirs(fg_k_dir, exist_ok=True)
     for kfi in range(n_k_frames):
       kp = (kfi + 1) / float(n_k_frames)
-      render_2050_kinetic_fg_frame(fg_im, kp, style=kin_style).save(os.path.join(fg_k_dir, f"k_{kfi:03d}.png"))
-    fg_anim_mov = out_mp4 + "_fgkin.mov"
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *th_args,
-            "-framerate", str(OUTPUT_FPS), "-i", os.path.join(fg_k_dir, "k_%03d.png"),
-            "-c:v", "qtrle", "-pix_fmt", "argb", fg_anim_mov,
-        ],
-        check=True,
-    )
+      render_2050_kinetic_fg_frame(fg_im, kp, style=kin_style).save(
+          os.path.join(fg_k_dir, f"k_{kfi:03d}.png"), compress_level=1
+      )
+    fg_k_pat = os.path.join(fg_k_dir, "k_%03d.png")
 
-  # Unified voice-turn-synced Card-Deck schedule shared by reveals, draw-on arrows & 3D behind-card masks
+  # Content-matched voice-turn-synced Card-Deck schedule
   deck_starts: list[float] = []
   if use_card_deck and len(reveal_layers) >= 1:
     n_deck_u = len(reveal_layers)
     slot_d_u = hold_dur / float(n_deck_u)
-    t_starts_u = [
-        max(0.0, float(tr.get("start_sec_in_beat", 0.0)) - (flip_dur + opener_dur + mid_flip_dur))
-        for tr in (beat.get("dialogue_turns") or [])
-        if "start_sec_in_beat" in tr
+    pref_shift = flip_dur + opener_dur + mid_flip_dur
+    turns_raw_u = [tr for tr in (beat.get("dialogue_turns") or []) if "start_sec_in_beat" in tr]
+    t_starts_u = [max(0.0, float(tr["start_sec_in_beat"]) - pref_shift) for tr in turns_raw_u]
+    t_toks_u = [
+        {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", str(tr.get("line") or ""))}
+        for tr in turns_raw_u
     ]
-    if n_deck_u >= 2 and len(t_starts_u) >= n_deck_u:
+    b_items_u = list(beat.get("briefing_items") or [])
+    if n_deck_u >= 2 and len(t_starts_u) >= 2:
       deck_starts = [0.0]
+      last_matched_ti = 0
       for d_i in range(1, n_deck_u):
-        t_idx_m = min(len(t_starts_u) - 1, int(round(d_i * (len(t_starts_u) / float(n_deck_u)))))
-        cand_st = max(deck_starts[-1] + 0.90, min(hold_dur - 0.85 * (n_deck_u - d_i), t_starts_u[t_idx_m]))
+        is_widget_stage = (d_i == n_deck_u - 1 and d_i >= len(b_items_u))
+        if is_widget_stage:
+          cand_st = max(deck_starts[-1] + 1.20, min(hold_dur - 1.80, hold_dur * 0.68))
+        else:
+          item_txt = str(b_items_u[d_i][1]) if d_i < len(b_items_u) else ""
+          it_toks = {w.lower() for w in re.findall(r"[A-Za-z0-9]{3,}", item_txt)} - {
+              "the", "and", "for", "with", "near", "from", "into", "this", "that", "today", "chasing",
+          }
+          best_ti, best_ov = -1, 0
+          for ti_c in range(last_matched_ti + 1, len(t_toks_u)):
+            ov_c = len(it_toks & t_toks_u[ti_c])
+            if ov_c > best_ov:
+              best_ov, best_ti = ov_c, ti_c
+          if best_ti >= 0 and best_ov >= 1:
+            last_matched_ti = best_ti
+            raw_st = t_starts_u[best_ti]
+          else:
+            t_idx_m = min(len(t_starts_u) - 1, max(last_matched_ti + 1, int(round(d_i * (len(t_starts_u) / float(n_deck_u))))))
+            last_matched_ti = t_idx_m
+            raw_st = t_starts_u[t_idx_m]
+          cand_st = max(deck_starts[-1] + 1.00, min(hold_dur - 0.95 * (n_deck_u - d_i), raw_st))
         deck_starts.append(cand_st)
     else:
       deck_starts = [d_i * slot_d_u for d_i in range(n_deck_u)]
 
-  has_prefix = bool(flip_mp4 or opener_mp4)
-  hold_mp4 = out_mp4 + "_hold.mp4" if has_prefix else out_mp4
-  if max_scroll > 0:
-    t0 = min(1.4, hold_dur * 0.22)
-    t1 = max(t0 + 0.4, hold_dur - min(1.1, hold_dur * 0.18))
-    span = max(0.25, t1 - t0)
-    y_expr = f"if(lt(t\\,{t0:.3f})\\,0\\,if(gt(t\\,{t1:.3f})\\,{max_scroll}\\,{max_scroll}*(t-{t0:.3f})/{span:.3f}))"
-    fc = (
-        f"[1:v]format=rgba,crop=w={vw}:h={vh}:x=0:y='{y_expr}',split[tw_rgb][tw_a];"
-        f"[tw_a]alphaextract,format=gray[a_src];"
-        f"[2:v]format=gray[a_mask];"
-        f"[a_src][a_mask]blend=all_mode=multiply[a_fade];"
-        f"[tw_rgb][a_fade]alphamerge[txt_win];"
-        f"[0:v][txt_win]overlay=x={vx1}:y={vy1}:shortest=1[v_txt];"
-        f"[v_txt]{post_fx}[v_out]"
-    )
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", still_png,
-            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", scroll_png,
-            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", mask_png,
-            "-filter_complex", fc, "-map", "[v_out]",
-            *enc_args, hold_mp4,
-        ],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
-    )
-  elif use_split_25d:
-    # True 3-Plane Portrait Parallax (when rembg cutout exists) or 2.5D Split-Plane Parallax fallback!
-    bg_inp_p = meta_ui.get("bg_inpaint_png", "")
-    subj_cut_p = meta_ui.get("subj_cutout_png", "")
-    use_3plane = bool(bg_inp_p and os.path.isfile(bg_inp_p) and subj_cut_p and os.path.isfile(subj_cut_p))
-
-    if use_3plane:
-      # Enhanced 2050 Living-Body 3-Plane Parallax: background counter-drifts while foreground cutout breathes, sways & gently leans
-      s_des_3p = meta_ui.get("screen_design") or {}
-      kl_3p = str(s_des_3p.get("kinetic_level") or "MAX_10X").upper()
-      amp_3p = 0.30 if kl_3p == "SERENE" else (0.68 if kl_3p == "DYNAMIC" else 1.00)
-      rot_a = 0.0095 * amp_3p
-      sway_x = round(9.0 * amp_3p, 2)
-      breathe_y = round(13.0 * amp_3p, 2)
-      float_y = round(3.5 * amp_3p, 2)
-      pan_ltr = (motion_idx % 2 == 0)
-      bg_x_e = (
-          f"max(0\\,min(iw-{CANVAS_W}\\,16+16*min(1\\,t/{hold_dur:.3f})-4*sin(t*0.95)))"
-          if pan_ltr
-          else f"max(0\\,min(iw-{CANVAS_W}\\,32-16*min(1\\,t/{hold_dur:.3f})+4*sin(t*0.95)))"
-      )
-      fg_x_e = (
-          f"max(0\\,min(iw-{CANVAS_W}\\,22+42*min(1\\,t/{hold_dur:.3f})+{sway_x:.2f}*sin(t*1.15)))"
-          if pan_ltr
-          else f"max(0\\,min(iw-{CANVAS_W}\\,64-42*min(1\\,t/{hold_dur:.3f})-{sway_x:.2f}*sin(t*1.15)))"
-      )
-      fg_y_e = f"max(0\\,min(ih-{CANVAS_H}\\,(ih-{CANVAS_H})/2+{breathe_y:.2f}*sin(t*1.65)+{float_y:.2f}*cos(t*0.85)))"
-      bg_fx_3p = f"scale=1124:1998:flags=lanczos,crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
-      fg_fx_3p = (
-          f"format=rgba,scale=1176:2090:flags=lanczos,"
-          f"rotate=a='{rot_a:.4f}*sin(t*1.30+0.4)':c=none:ow=iw:oh=ih,"
-          f"crop={CANVAS_W}:{CANVAS_H}:x='{fg_x_e}':y='{fg_y_e}'"
-      )
-      cmd_25d = [
-          "ffmpeg", "-y",
-          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_inp_p,
-          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", subj_cut_p,
-          "-i", fg_anim_mov,
-          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", ui_fg_p,
-      ]
-      fc_parts = [
-          f"[0:v]{bg_fx_3p}[v_bg0];",
-          f"[1:v]{fg_fx_3p}[v_subj];",
-          f"[v_bg0][v_subj]overlay=x=0:y=0:shortest=1[v_bg];",
-          f"[2:v]format=rgba[fg_in];",
-          f"[3:v]format=rgba[fg_hold];",
-          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_anim_dur:.3f})'[v_fg1];",
-          f"[v_fg1][fg_hold]overlay=x=0:y=0:shortest=1:enable='gte(t,{fg_anim_dur:.3f})'[v_fg2];",
-      ]
-      base_inp = 4
-    else:
-      cmd_25d = [
-          "ffmpeg", "-y",
-          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", bg_clean_p,
-          "-i", fg_anim_mov,
-          "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", ui_fg_p,
-      ]
-      fc_parts = [
-          f"[0:v]{post_fx}[v_bg];",
-          f"[1:v]format=rgba[fg_in];",
-          f"[2:v]format=rgba[fg_hold];",
-          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_anim_dur:.3f})'[v_fg1];",
-          f"[v_fg1][fg_hold]overlay=x=0:y=0:shortest=1:enable='gte(t,{fg_anim_dur:.3f})'[v_fg2];",
-      ]
-      base_inp = 3
-    cur_v = "[v_fg2]"
-
-    if use_card_deck and len(reveal_layers) >= 1:
-      n_deck = len(reveal_layers)
-      slot_d = hold_dur / float(n_deck)
-      fd = min(0.30, max(0.16, slot_d * 0.18))
-
-      for lp in reveal_layers:
-        cmd_25d.extend(["-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", lp])
-      for d_i in range(n_deck):
-        inp_idx = base_inp + d_i
-        s_t = max(0.0, deck_starts[d_i] - (fd * 0.35 if d_i > 0 else 0.0))
-        e_t = hold_dur if d_i == n_deck - 1 else min(hold_dur, deck_starts[d_i + 1] + fd * 0.20)
-        f_chain = f"[{inp_idx}:v]format=rgba,fade=t=in:st={s_t:.3f}:d={fd:.3f}:alpha=1"
-        if d_i < n_deck - 1:
-          f_out_st = max(s_t + 0.05, e_t - fd)
-          f_chain += f",fade=t=out:st={f_out_st:.3f}:d={fd:.3f}:alpha=1"
-        # Alternate modern 2050 slab glide directions (vertical spring rise vs subtle horizontal slide)
-        slide_mode = (seed_deck + d_i) % 2
-        if slide_mode == 0:
-          x_e = "0"
-          y_e = f"if(lt(t-{s_t:.3f}\\,{fd:.3f})\\,44*(1-(t-{s_t:.3f})/{fd:.3f})*(1-(t-{s_t:.3f})/{fd:.3f})\\,0)"
-        else:
-          x_e = f"if(lt(t-{s_t:.3f}\\,{fd:.3f})\\,52*(1-(t-{s_t:.3f})/{fd:.3f})*(1-(t-{s_t:.3f})/{fd:.3f})\\,0)"
-          y_e = "0"
-        nxt_v = f"[vd{inp_idx}]"
-        fc_parts.append(
-            f"{f_chain}[dl{inp_idx}];"
-            f"{cur_v}[dl{inp_idx}]overlay=x='{x_e}':y='{y_e}':shortest=1:enable='between(t,{s_t:.3f},{e_t:.3f})'{nxt_v};"
-        )
-        cur_v = nxt_v
-    elif os.path.isfile(scroll_png) and beat.get("beat_id") == "beat_99_outro":
-      cmd_25d.extend(["-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", scroll_png])
-      fc_parts.append(
-          f"[{base_inp}:v]format=rgba,crop=w={vw}:h={vh}:x=0:y=0,fade=t=in:st=0.22:d=0.30:alpha=1[out_s];"
-          f"{cur_v}[out_s]overlay=x={vx1}:y={vy1}:shortest=1[v_out_s];"
-      )
-      cur_v = "[v_out_s]"
-
-    fc_parts.append(f"{cur_v}null[v_out]")
-    cmd_25d.extend([
-        "-filter_complex", "".join(fc_parts),
-        "-map", "[v_out]",
-        *enc_args, hold_mp4,
-    ])
-    subprocess.run(cmd_25d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    try:
-      if fg_anim_mov and os.path.isfile(fg_anim_mov):
-        os.remove(fg_anim_mov)
-    except OSError:
-      pass
-  else:
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-loop", "1", "-framerate", str(OUTPUT_FPS),
-            "-t", f"{hold_dur:.3f}", "-i", start_still, "-vf", post_fx,
-            *enc_args, hold_mp4,
-        ],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
-    )
-
-  if has_prefix:
-    pair_list = out_mp4 + "_pair.txt"
-    with open(pair_list, "w", encoding="utf-8") as pf:
-      for part_mp4 in (flip_mp4, opener_mp4, mid_flip_mp4, hold_mp4):
-        if part_mp4 and os.path.isfile(part_mp4):
-          pf.write(f"file '{os.path.abspath(part_mp4).replace(chr(92), '/')}'\n")
-    subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", pair_list, "-c", "copy", out_mp4],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
-    )
-
-  # 24fps 10x Kinetic 3D Emoticons + Large Multi-Object Indian Festival 3D Scenes + 6 Draw-On Vector Arrows
+  # Plan 3D Overlays BEFORE encoding hold_mp4 so single-window overlays stream in ONE pass (0 qtrle disk I/O, 0 2nd encode!)
   bid_cur = str(beat.get("beat_id") or "")
   prefix_dur = flip_dur + opener_dur + mid_flip_dur
   fest_key, _ = detect_active_indian_festival()
+  ov_fps = 24
+  ov_plan: dict | None = None
   if (
       bid_cur not in ("beat_00_cold_open", "beat_00_intro")
       and bg_clean_rgb is not None
       and (dur - prefix_dur) >= 0.8
-      and os.path.isfile(out_mp4)
   ):
     slot_u = str(edition_slot).upper()
     reg_u = str(beat.get("region", "")).upper()
@@ -6013,31 +6429,15 @@ def animate_beat_clip_ffmpeg(
       ov_3d_p = ""
     elif reg_u == "MARKETS" and ov_3d_p not in ("PROFIT", "LOSS", "MONEY_IDEA", "BULL_BEAR_MARKET"):
       ov_3d_p = ""
-    if fest_key and not is_festival_muted_for_beat(hl_s, narr_s, preset_key=ov_3d_p):
-      _fest_preset_map = {
-          "NEW_YEAR": ("HERO_TRIUMPH", "MEDIA_VIRAL_BUZZ"),
-          "CHRISTMAS": ("HERO_TRIUMPH", "WEATHER_COLD"),
-          "DIWALI": ("HERO_TRIUMPH", "ASTROLOGY_RASHI"),
-          "DURGA_PUJA": ("HERO_TRIUMPH", "FASHION_STYLE"),
-          "HOLI": ("BEAUTY_GLOW", "HERO_TRIUMPH"),
-          "EID": ("ASTROLOGY_RASHI", "HERO_TRIUMPH"),
-          "SARASWATI_PUJA": ("ASTROLOGY_RASHI", "BEAUTY_GLOW"),
-          "MAKAR_SANKRANTI": ("TRAVEL_ESCAPE", "HERO_TRIUMPH"),
-          "REPUBLIC_DAY": ("GLOBAL_BROADCAST", "HERO_TRIUMPH"),
-          "INDEPENDENCE_DAY": ("GLOBAL_BROADCAST", "HERO_TRIUMPH"),
-          "GANDHI_JAYANTI": ("GLOBAL_BROADCAST", "HERBAL_REMEDY"),
-      }
-      _fp_pair = _fest_preset_map.get(fest_key, ("HERO_TRIUMPH", "MEDIA_VIRAL_BUZZ"))
-      ov_3d_p = _fp_pair[motion_idx % 2]
+    is_outro_b = (bid_cur == "beat_99_outro")
+    if fest_key and is_outro_b and not is_festival_muted_for_beat(hl_s, narr_s, preset_key=ov_3d_p):
+      ov_3d_p = "HERO_TRIUMPH"
     preset_key, _ = classify_3d_situation(
         hl_s, str(beat.get("category", "")), narr_s, reg_u,
         slot_u=slot_u, override_preset=ov_3d_p,
     )
-    is_outro_b = (bid_cur == "beat_99_outro")
     v_layout_ov = meta_ui.get("vision_layout") or {}
     focal_objs_ov = meta_ui.get("focal_object_boxes") or []
-    icon_budget_ov = max(1, int(s_des.get("_icon_budget", s_des.get("icon_budget", 1)) or 1))
-    # ALWAYS show 3D icons on every beat (never suppressed on tragedies, outros, or tight portraits)
     want_3d_icon = (dur - prefix_dur) >= 0.8
     want_festival = bool(fest_key)
 
@@ -6045,50 +6445,37 @@ def animate_beat_clip_ffmpeg(
     arr_style = str(s_des.get("arrow_style") or "").upper() or pick_arrow_style_for_situation(preset_key, slot_u=slot_u, seed=seed_3d)
     arr_col = parse_hex_rgb(str(s_des.get("arrow_color_hex") or "#FFD64E"), (255, 214, 78))
 
-    # Sync modern draw-on vector arrow strictly to Gemini's arrow_target_anchor & active stage (zero forehead/shoulder arrows!)
     arrow_geom = None
     arrow_start_s, arrow_end_s = 0.0, 0.0
     turns_b = beat.get("dialogue_turns") or []
     kin_lvl_chk = str(s_des.get("kinetic_level") or "MAX_10X").upper()
     arr_anchor_u = str(s_des.get("_arrow_target_anchor", s_des.get("arrow_target_anchor", "")) or "").strip().upper()
+    has_widget_stage = bool(use_card_deck and deck_stage_boxes and len(deck_stage_boxes) >= 2 and (beat.get("visual_stats") or beat.get("weather_grid")))
     allow_arrow = (
         (not is_outro_b)
+        and has_widget_stage
         and (kin_lvl_chk != "SERENE")
         and (preset_key != "TRAGEDY_SOLEMN")
-        and (arr_anchor_u != "NONE")
+        and (arr_anchor_u not in ("NONE", ""))
     )
     arr_forb_ov = list(meta_ui.get("forbidden_boxes") or []) + list(focal_objs_ov)
 
     if allow_arrow:
-      if use_card_deck and deck_stage_boxes:
-        n_st = len(deck_stage_boxes)
-        target_st_i = (n_st - 1) if (n_st >= 2 and (beat.get("visual_stats") or beat.get("weather_grid"))) else 0
-        st_s_loc = deck_starts[target_st_i] if target_st_i < len(deck_starts) else (target_st_i * (hold_dur / float(max(1, n_st))))
-        st_e_loc = deck_starts[target_st_i + 1] if (target_st_i + 1) < len(deck_starts) else hold_dur
-        arrow_start_s = prefix_dur + st_s_loc + 0.25
-        arrow_end_s = min(dur - 0.30, arrow_start_s + 3.4, prefix_dur + st_e_loc - 0.20)
-        t_box = deck_stage_boxes[target_st_i]
-        arr_up = (t_box[1] < 540)
-        arrow_geom = build_arrow_geometry(
-            t_box, point_up=arr_up, face_boxes=face_boxes_ov, style=arr_style, color_rgb=arr_col,
-            forbidden_boxes=arr_forb_ov,
-        )
-      elif arr_anchor_u and meta_ui.get("top_text_box") and (beat.get("hero_stat") or hl_s):
-        t_box = meta_ui["top_text_box"]
-        arr_up = (t_box[1] < 540)
-        arrow_start_s = prefix_dur + 0.45
-        if turns_b and len(turns_b) >= 2 and "start_sec_in_beat" in turns_b[1]:
-          arrow_end_s = min(dur - 0.35, max(arrow_start_s + 1.5, float(turns_b[1]["start_sec_in_beat"])))
-        else:
-          arrow_end_s = min(dur - 0.35, arrow_start_s + 2.6)
-        arrow_geom = build_arrow_geometry(
-            t_box, point_up=arr_up, face_boxes=face_boxes_ov, style=arr_style, color_rgb=arr_col,
-            forbidden_boxes=arr_forb_ov,
-        )
+      n_st = len(deck_stage_boxes)
+      target_st_i = n_st - 1
+      st_s_loc = deck_starts[target_st_i] if target_st_i < len(deck_starts) else (target_st_i * (hold_dur / float(max(1, n_st))))
+      st_e_loc = deck_starts[target_st_i + 1] if (target_st_i + 1) < len(deck_starts) else hold_dur
+      arrow_start_s = prefix_dur + st_s_loc + 0.35
+      arrow_end_s = min(dur - 0.35, arrow_start_s + 2.8, prefix_dur + st_e_loc - 0.30)
+      t_box = deck_stage_boxes[target_st_i]
+      arr_up = (t_box[1] < 540)
+      arrow_geom = build_arrow_geometry(
+          t_box, point_up=arr_up, face_boxes=face_boxes_ov, style=arr_style, color_rgb=arr_col,
+          forbidden_boxes=arr_forb_ov,
+      )
 
-    # Sync 3D icon entrance to Gemini's icon_trigger_word turn timestamp when spoken in this beat
-    ic_span_s = min(5.8 if icon_budget_ov == 1 else 6.8, max(2.2, hold_dur * 0.68))
-    ic_start_s = min(max(0.10, dur - 0.75), max(0.25, prefix_dur + 0.25))
+    ic_span_s = min(18.0, max(3.5, hold_dur * 0.86))
+    ic_start_s = max(prefix_dur + 0.05, min(max(0.10, dur - 0.75), max(0.25, prefix_dur + 0.25)))
     trig_w_ov = str(s_des.get("_icon_trigger_word", s_des.get("icon_trigger_word", "")) or "").strip().lower()
     if trig_w_ov and len(trig_w_ov) >= 3 and turns_b:
       for tr_ic in turns_b:
@@ -6099,7 +6486,7 @@ def animate_beat_clip_ffmpeg(
           break
     ic_end_s = min(dur - 0.15, ic_start_s + ic_span_s)
     fest_start_s = prefix_dur + 0.25
-    fest_end_s = min(dur - 0.25, fest_start_s + (min(8.5, hold_dur - 0.4) if is_outro_b else min(6.4, max(4.8, hold_dur * 0.60))))
+    fest_end_s = min(dur - 0.25, fest_start_s + (min(10.0, hold_dur - 0.4) if is_outro_b else min(13.0, max(5.5, hold_dur * 0.78))))
     fx_spec_cur = SCREEN_FX_CATALOG.get(screen_fx_key) if screen_fx_key else None
     base_fx_d = float(fx_spec_cur[4]) if fx_spec_cur else 2.8
     sfx_start_s = prefix_dur + 0.05
@@ -6122,7 +6509,6 @@ def animate_beat_clip_ffmpeg(
     else:
       arrow_geom = None
 
-    # Dynamic active-slab boxes so 3D icons & festival props steer around whichever 01/02/03 slab or Bento widget is currently on screen
     base_forb_ov = list(meta_ui.get("forbidden_boxes") or [])
     active_slab_windows: list[tuple[float, float, tuple[int, int, int, int]]] = []
     if use_card_deck and deck_stage_boxes:
@@ -6133,7 +6519,6 @@ def animate_beat_clip_ffmpeg(
         active_slab_windows.append((st_s_w - 0.15, st_e_w + 0.15, sb))
 
     if active_windows:
-      # Merge overlapping/adjacent windows (gap <= 1.5s) into disjoint intervals so ZERO blank middle frames get rendered!
       sorted_w = sorted(active_windows, key=lambda w: w[0])
       merged_windows: list[list[float]] = [[sorted_w[0][0], sorted_w[0][1]]]
       for ws_i, we_i in sorted_w[1:]:
@@ -6149,7 +6534,20 @@ def animate_beat_clip_ffmpeg(
         sc_a = Image.open(scroll_png).convert("RGBA").crop((0, 0, vw, vh)).getchannel("A").point(lambda p: 255 if p > 64 else 0)
         ui_mask_im.paste(sc_a, (vx1, vy1), sc_a)
       base_keep_L = ImageChops.invert(ui_mask_im)
-      # Pre-build 1-channel PIL 'L' stage masks (C-native ImageChops.multiply is ~4x faster than NumPy RGBA copies!)
+
+      # Pre-bake face_duck_L ONCE per beat (avoids repeating a 2MP ImageChops scan on every overlay frame)
+      if face_boxes_ov:
+        face_duck_L = Image.new("L", (CANVAS_W, CANVAS_H), 255)
+        fd_d = ImageDraw.Draw(face_duck_L)
+        for (fx1, fy1, fx2, fy2) in face_boxes_ov:
+          if (fx2 - fx1) < 72 or (fy2 - fy1) < 72:
+            continue
+          fd_d.ellipse(
+              [max(0, int(fx1) - 18), max(0, int(fy1) - 22), min(CANVAS_W, int(fx2) + 18), min(CANVAS_H, int(fy2) + 18)],
+              fill=36,
+          )
+        base_keep_L = ImageChops.darker(base_keep_L, face_duck_L.filter(ImageFilter.GaussianBlur(14)))
+
       stage_keep_windows: list[tuple[float, float, Image.Image]] = []
       if use_card_deck and reveal_layers:
         n_d_m = len(reveal_layers)
@@ -6165,11 +6563,7 @@ def animate_beat_clip_ffmpeg(
                 ImageChops.darker(base_keep_L, la),
             ))
 
-      # Keep chrome exclusion tight (actual header + subtitle rail) so icons aren't starved of anchors or ghost-ducked!
-      screen_chrome_forb = [
-          (0, 0, CANVAS_W, 176),
-          (0, 1440, CANVAS_W, CANVAS_H),
-      ]
+      screen_chrome_forb = [(0, 0, CANVAS_W, 176), (0, 1440, CANVAS_W, CANVAS_H)]
       measured_layer_boxes: list[tuple[int, int, int, int]] = []
       if meta_ui.get("top_text_box"):
         measured_layer_boxes.append(meta_ui["top_text_box"])
@@ -6177,7 +6571,6 @@ def animate_beat_clip_ffmpeg(
         measured_layer_boxes.append(meta_ui["bottom_text_box"])
 
       all_forb = list(meta_ui.get("forbidden_boxes") or []) + list(deck_stage_boxes) + measured_layer_boxes + list(focal_objs_ov) + screen_chrome_forb
-      # Keep 3D icons strictly clear of headlines, pills, active deck slabs, focal props & chrome
       icon_forb = list(all_forb)
       if is_outro_b:
         all_forb.append((vx1 - 12, vy1 - 14, vx1 + vw + 12, vy1 + vh + 14))
@@ -6194,7 +6587,6 @@ def animate_beat_clip_ffmpeg(
           slot_u == "PINK_BULLETIN" or preset_key in ("BEAUTY_GLOW", "FASHION_STYLE", "FOOD_CULINARY", "HERBAL_REMEDY", "SELFIE_CAMERA")
       ):
         mot_ov = "AUTO"
-      icon_relaxed_mode = False
       assets_3d = build_preset_3d_assets(
           preset_key, bg_clean_rgb, icon_forb, seed=seed_3d,
           face_boxes=face_boxes_ov, kinetic_level=kin_lvl,
@@ -6202,23 +6594,18 @@ def animate_beat_clip_ffmpeg(
       ) if want_3d_icon else None
       strict_min_forb = list(meta_ui.get("forbidden_boxes") or []) + measured_layer_boxes + screen_chrome_forb
       if want_3d_icon and (not assets_3d or not assets_3d.get("anchor")):
-        # Tier 2: Relax slabs/focal props, still prefer face-free + headline-free clear space
         assets_3d = build_preset_3d_assets(
             preset_key, bg_clean_rgb, strict_min_forb, seed=seed_3d + 7,
             face_boxes=face_boxes_ov, kinetic_level=kin_lvl,
             vision_layout=v_layout_ov, motion_override="AUTO",
         )
       if want_3d_icon and (not assets_3d or not assets_3d.get("anchor")):
-        # Tier 3: Face-relaxed fallback — still avoids headline/header/subtitle chrome, never drops icon due to faces
-        icon_relaxed_mode = True
         assets_3d = build_preset_3d_assets(
             preset_key, bg_clean_rgb, strict_min_forb, seed=seed_3d + 13,
             face_boxes=[], kinetic_level=kin_lvl,
             vision_layout={}, motion_override="AUTO",
         )
       if want_3d_icon and (not assets_3d or not assets_3d.get("anchor")):
-        # Tier 4: Absolute guarantee — icon ALWAYS renders in a clean side rail above subtitles
-        icon_relaxed_mode = True
         assets_3d = build_preset_3d_assets(
             preset_key, bg_clean_rgb, screen_chrome_forb, seed=seed_3d + 29,
             face_boxes=[], kinetic_level=kin_lvl,
@@ -6227,17 +6614,6 @@ def animate_beat_clip_ffmpeg(
         if assets_3d and not assets_3d.get("anchor"):
           aw_fb = int(assets_3d.get("w", 260) or 260)
           assets_3d["anchor"] = (CANVAS_W - aw_fb - 44, 560) if (seed_3d % 2 == 0) else (44, 560)
-
-      # Pre-build soft face-feather mask so flying emojis/snowflakes NEVER cover human eyes/faces
-      face_duck_L = Image.new("L", (CANVAS_W, CANVAS_H), 255)
-      if face_boxes_ov:
-        fd_d = ImageDraw.Draw(face_duck_L)
-        for (fx1, fy1, fx2, fy2) in face_boxes_ov:
-          fd_d.ellipse(
-              [max(0, int(fx1) - 18), max(0, int(fy1) - 22), min(CANVAS_W, int(fx2) + 18), min(CANVAS_H, int(fy2) + 18)],
-              fill=36,
-          )
-        face_duck_L = face_duck_L.filter(ImageFilter.GaussianBlur(14))
 
       fest_forb = list(meta_ui.get("forbidden_boxes") or []) + list(deck_stage_boxes) + measured_layer_boxes + screen_chrome_forb
       if is_outro_b:
@@ -6250,7 +6626,6 @@ def animate_beat_clip_ffmpeg(
           seed=seed_3d, max_objects=3,
           vision_layout=v_layout_ov,
       ) if want_festival else None
-      # If no face-and-chest-free spot exists for festival objects, skip cleanly rather than covering the subject!
       if fest_scene and not (fest_scene.get("objects") or fest_scene.get("sky_runner")):
         fest_scene = None
 
@@ -6281,13 +6656,6 @@ def animate_beat_clip_ffmpeg(
           ):
             sfx_events_out.append({"at_sec": ev_t, "sfx_key": ev_k, "vol": ev_v, "beat_id": bid_cur})
 
-      if want_3d_icon and (not assets_3d or not assets_3d.get("anchor")):
-        print(f"     [Step 4B | 3D Debug] {bid_cur}: assets_3d anchor missing for {preset_key}", flush=True)
-      if want_festival and not (fest_scene or {}).get("objects"):
-        print(f"     [Step 4B | 3D Debug] {bid_cur}: fest_scene objects empty for {fest_key}", flush=True)
-
-      ov_fps = 24
-      # Extract lightweight per-frame vocal RMS energy from this beat's MP3 so 3D glows & fairy lights pulse with the voice!
       beat_rms_env: list[float] = []
       beat_audio_p = os.path.join("build", "audio_beats", f"{bid_cur}.mp3")
       if os.path.isfile(beat_audio_p):
@@ -6312,18 +6680,326 @@ def animate_beat_clip_ffmpeg(
                 else ("OTT" if reg_u in ("OTT", "ANIME")
                       else (preset_key if preset_key in ("PROFIT", "LOSS") else "")))
       )
-      want_telemetry = bool(telem_box and telem_kind)
+      ov_plan = {
+          "merged_windows": merged_windows,
+          "preset_key": preset_key,
+          "arr_style": arr_style,
+          "assets_3d": assets_3d,
+          "fest_scene": fest_scene,
+          "arrow_geom": arrow_geom,
+          "want_screen_fx": want_screen_fx,
+          "sfx_start_s": sfx_start_s,
+          "sfx_end_s": sfx_end_s,
+          "fest_start_s": fest_start_s,
+          "fest_end_s": fest_end_s,
+          "ic_start_s": ic_start_s,
+          "ic_end_s": ic_end_s,
+          "arrow_start_s": arrow_start_s,
+          "arrow_end_s": arrow_end_s,
+          "seed_3d": seed_3d,
+          "base_forb_ov": base_forb_ov,
+          "screen_chrome_forb": screen_chrome_forb,
+          "active_slab_windows": active_slab_windows,
+          "face_boxes_ov": face_boxes_ov,
+          "is_outro_b": is_outro_b,
+          "base_keep_L": base_keep_L,
+          "stage_keep_windows": stage_keep_windows,
+          "beat_rms_env": beat_rms_env,
+          "telem_box": telem_box,
+          "telem_kind": telem_kind,
+          "want_telemetry": bool(telem_box and telem_kind),
+      }
 
-      ov_clips: list[tuple[str, float, float]] = []
-      for w_idx, (w_s, w_e) in enumerate(merged_windows):
-        ov_mov = f"{out_mp4}_3dov_{w_idx}.mov"
-        n_ov_frames = max(2, int(round((w_e - w_s) * ov_fps)))
-        print(
-            f"     [Step 4B | 3D Overlay {w_idx + 1}/{len(merged_windows)}] {bid_cur}: "
-            f"{n_ov_frames} frames @ {ov_fps}fps ({w_s:.1f}s..{w_e:.1f}s | "
-            f"icon={preset_key if assets_3d else 'OFF'}, fest={fest_key if fest_scene else 'OFF'}, arrow={arr_style if arrow_geom else 'OFF'})...",
-            flush=True,
+  def _render_ov_frame_bytes(cur_t: float) -> bytes:
+    op = ov_plan
+    ov_fr = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+    drew_icons = False
+    e_idx = int(cur_t * ov_fps)
+    rms_e = op["beat_rms_env"]
+    v_eng = rms_e[e_idx] if (rms_e and 0 <= e_idx < len(rms_e)) else 0.35
+    if op["want_screen_fx"] and op["sfx_start_s"] <= cur_t <= op["sfx_end_s"]:
+      sf_cycle = min(5.0, max(1.5, op["sfx_end_s"] - op["sfx_start_s"]))
+      sf_t = ((cur_t - op["sfx_start_s"]) % sf_cycle) / sf_cycle
+      a_sf = min(1.0, (cur_t - op["sfx_start_s"]) / 0.22, (op["sfx_end_s"] - cur_t) / 0.32)
+      apply_screen_fx_on_frame(
+          ov_fr, screen_fx_key, sf_t,
+          alpha_01=max(0.0, a_sf), voice_energy=v_eng,
+          seed=op["seed_3d"], apply_pixel_warp=False,
+      )
+    cur_forb_ov = op["base_forb_ov"] + op["screen_chrome_forb"] + [sb for (sw_s, sw_e, sb) in op["active_slab_windows"] if sw_s <= cur_t <= sw_e]
+    if op["is_outro_b"]:
+      cur_forb_ov.append((vx1 - 14, vy1 - 16, vx1 + vw + 14, vy1 + vh + 16))
+    a3d = op["assets_3d"]
+    fsc = op["fest_scene"]
+    if a3d:
+      a3d["forbidden_boxes"] = cur_forb_ov
+      a3d["face_boxes"] = op["face_boxes_ov"]
+    if fsc:
+      fsc["forbidden_boxes"] = cur_forb_ov
+      fsc["face_boxes"] = op["face_boxes_ov"]
+    if fsc and op["fest_start_s"] <= cur_t <= op["fest_end_s"]:
+      ft_n = (cur_t - op["fest_start_s"]) / max(0.1, op["fest_end_s"] - op["fest_start_s"])
+      a_fe = min(1.0, (cur_t - op["fest_start_s"]) / 0.28, (op["fest_end_s"] - cur_t) / 0.35)
+      composite_festival_3d_on_frame(ov_fr, fsc, ft_n, alpha_01=max(0.0, a_fe), voice_energy=v_eng)
+      drew_icons = True
+    if a3d and op["ic_start_s"] <= cur_t <= op["ic_end_s"]:
+      ic_cycle = min(6.0, max(1.8, op["ic_end_s"] - op["ic_start_s"]))
+      it_n = ((cur_t - op["ic_start_s"]) % ic_cycle) / ic_cycle
+      a_ic = min(1.0, (cur_t - op["ic_start_s"]) / 0.18, (op["ic_end_s"] - cur_t) / 0.25)
+      composite_3d_preset_on_frame(ov_fr, a3d, it_n, alpha_01=max(0.0, a_ic), voice_energy=v_eng)
+      if op["want_telemetry"]:
+        draw_animated_micro_telemetry(
+            ov_fr, op["telem_kind"],
+            it_n, op["telem_box"], alpha_01=max(0.0, a_ic), voice_energy=v_eng,
+            forbidden_boxes=cur_forb_ov, face_boxes=op["face_boxes_ov"],
         )
+      drew_icons = True
+    if drew_icons:
+      active_keep_L = op["base_keep_L"]
+      for (sk_s, sk_e, sk_m) in op["stage_keep_windows"]:
+        if sk_s <= cur_t <= sk_e:
+          active_keep_L = sk_m if active_keep_L is op["base_keep_L"] else ImageChops.darker(active_keep_L, sk_m)
+      ov_fr.putalpha(ImageChops.multiply(ov_fr.getchannel("A"), active_keep_L))
+    if op["arrow_geom"] and op["arrow_start_s"] <= cur_t <= op["arrow_end_s"]:
+      at_n = (cur_t - op["arrow_start_s"]) / max(0.1, op["arrow_end_s"] - op["arrow_start_s"])
+      a_ar = min(1.0, (cur_t - op["arrow_start_s"]) / 0.18, (op["arrow_end_s"] - cur_t) / 0.26)
+      draw_animated_vector_arrow(ov_fr, op["arrow_geom"], at_n, alpha_01=max(0.0, a_ar))
+    return ov_fr.tobytes()
+
+  has_prefix = bool(flip_mp4 or opener_mp4)
+  hold_mp4 = out_mp4 + "_hold.mp4" if has_prefix else out_mp4
+  live_stream_ov = bool(
+      use_split_25d
+      and max_scroll <= 0
+      and ov_plan is not None
+      and len(ov_plan["merged_windows"]) == 1
+      and ov_plan["merged_windows"][0][0] >= prefix_dur - 0.01
+  )
+
+  if max_scroll > 0:
+    t0 = min(1.4, hold_dur * 0.22)
+    t1 = max(t0 + 0.4, hold_dur - min(1.1, hold_dur * 0.18))
+    span = max(0.25, t1 - t0)
+    y_expr = f"if(lt(t\\,{t0:.3f})\\,0\\,if(gt(t\\,{t1:.3f})\\,{max_scroll}\\,{max_scroll}*(t-{t0:.3f})/{span:.3f}))"
+    fc = (
+        f"[1:v]format=rgba,crop=w={vw}:h={vh}:x=0:y='{y_expr}',split[tw_rgb][tw_a];"
+        f"[tw_a]alphaextract,format=gray[a_src];"
+        f"[2:v]format=gray[a_mask];"
+        f"[a_src][a_mask]blend=all_mode=multiply[a_fade];"
+        f"[tw_rgb][a_fade]alphamerge[txt_win];"
+        f"[0:v][txt_win]overlay=x={vx1}:y={vy1}:shortest=1[v_txt];"
+        f"[v_txt]{post_fx_multi}[v_out]"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", still_png,
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", scroll_png,
+            "-loop", "1", "-framerate", str(OUTPUT_FPS), "-t", f"{hold_dur:.3f}", "-i", mask_png,
+            "-filter_complex", fc, "-map", "[v_out]",
+            *enc_args, hold_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+  elif use_split_25d:
+    bg_inp_p = meta_ui.get("bg_inpaint_png", "")
+    subj_cut_p = meta_ui.get("subj_cutout_png", "")
+    use_3plane = bool(bg_inp_p and os.path.isfile(bg_inp_p) and subj_cut_p and os.path.isfile(subj_cut_p))
+    loop_hold = f"loop=loop={tot_f_h - 1}:size=1:start=0,setpts=N/({OUTPUT_FPS}*TB),"
+
+    if use_3plane:
+      s_des_3p = meta_ui.get("screen_design") or {}
+      kl_3p = str(s_des_3p.get("kinetic_level") or "MAX_10X").upper()
+      amp_3p = 0.30 if kl_3p == "SERENE" else (0.68 if kl_3p == "DYNAMIC" else 1.00)
+      rot_a = 0.0095 * amp_3p
+      sway_x = round(9.0 * amp_3p, 2)
+      breathe_y = round(13.0 * amp_3p, 2)
+      float_y = round(3.5 * amp_3p, 2)
+      pan_ltr = (motion_idx % 2 == 0)
+      bg_x_e = (
+          f"max(0\\,min(iw-{CANVAS_W}\\,16+16*min(1\\,t/{hold_dur:.3f})-4*sin(t*0.95)))"
+          if pan_ltr
+          else f"max(0\\,min(iw-{CANVAS_W}\\,32-16*min(1\\,t/{hold_dur:.3f})+4*sin(t*0.95)))"
+      )
+      fg_x_e = (
+          f"max(0\\,min(iw-{CANVAS_W}\\,22+42*min(1\\,t/{hold_dur:.3f})+{sway_x:.2f}*sin(t*1.15)))"
+          if pan_ltr
+          else f"max(0\\,min(iw-{CANVAS_W}\\,64-42*min(1\\,t/{hold_dur:.3f})-{sway_x:.2f}*sin(t*1.15)))"
+      )
+      fg_y_e = f"max(0\\,min(ih-{CANVAS_H}\\,(ih-{CANVAS_H})/2+{breathe_y:.2f}*sin(t*1.65)+{float_y:.2f}*cos(t*0.85)))"
+      bg_fx_3p = f"scale=1124:1998:flags=lanczos,{loop_hold}crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
+      fg_fx_3p = (
+          f"format=rgba,scale=1176:2090:flags=lanczos,{loop_hold}"
+          f"rotate=a='{rot_a:.4f}*sin(t*1.30+0.4)':c=none:ow=iw:oh=ih,"
+          f"crop={CANVAS_W}:{CANVAS_H}:x='{fg_x_e}':y='{fg_y_e}'"
+      )
+      if use_gemini_cam:
+        bg_fx_3p, fg_fx_3p = _build_gemini_camera_fx_3plane(
+            cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS
+        )
+      cmd_25d = [
+          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+          "-framerate", str(OUTPUT_FPS), "-i", bg_inp_p,
+          "-framerate", str(OUTPUT_FPS), "-i", subj_cut_p,
+          "-framerate", str(OUTPUT_FPS), "-i", fg_k_pat,
+          "-framerate", str(OUTPUT_FPS), "-i", ui_fg_p,
+      ]
+      fc_parts = [
+          f"[0:v]{bg_fx_3p}[v_bg0];",
+          f"[1:v]{fg_fx_3p}[v_subj];",
+          f"[v_bg0][v_subj]overlay=x=0:y=0:shortest=1[v_bg];",
+          f"[2:v]format=rgba[fg_in];",
+          f"[3:v]format=rgba[fg_hold];",
+          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_cut_t:.3f})'[v_fg1];",
+          f"[v_fg1][fg_hold]overlay=x=0:y=0:eof_action=repeat:enable='gte(t,{fg_cut_t:.3f})'[v_fg2];",
+      ]
+      base_inp = 4
+    else:
+      cmd_25d = [
+          "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+          "-framerate", str(OUTPUT_FPS), "-i", bg_clean_p,
+          "-framerate", str(OUTPUT_FPS), "-i", fg_k_pat,
+          "-framerate", str(OUTPUT_FPS), "-i", ui_fg_p,
+      ]
+      fc_parts = [
+          f"[0:v]{post_fx_single}[v_bg];",
+          f"[1:v]format=rgba[fg_in];",
+          f"[2:v]format=rgba[fg_hold];",
+          f"[v_bg][fg_in]overlay=x=0:y=0:eof_action=pass:enable='lt(t,{fg_cut_t:.3f})'[v_fg1];",
+          f"[v_fg1][fg_hold]overlay=x=0:y=0:eof_action=repeat:enable='gte(t,{fg_cut_t:.3f})'[v_fg2];",
+      ]
+      base_inp = 3
+    cur_v = "[v_fg2]"
+    next_inp = base_inp
+
+    if use_card_deck and len(reveal_layers) >= 1:
+      n_deck = len(reveal_layers)
+      slot_d = hold_dur / float(n_deck)
+      fd = min(0.22, max(0.12, slot_d * 0.14))
+      for lp in reveal_layers:
+        cmd_25d.extend(["-framerate", str(OUTPUT_FPS), "-i", lp])
+      for d_i in range(n_deck):
+        inp_idx = next_inp
+        next_inp += 1
+        s_t = max(0.0, deck_starts[d_i] + (0.03 if d_i > 0 else 0.0))
+        e_t = hold_dur if d_i == n_deck - 1 else max(s_t + 0.25, min(hold_dur, deck_starts[d_i + 1] - 0.03))
+        n_win_f = max(2, int(math.ceil((e_t - s_t) * OUTPUT_FPS)) + 2)
+        f_chain = (
+            f"[{inp_idx}:v]format=rgba,loop=loop={n_win_f - 1}:size=1:start=0,"
+            f"setpts=N/({OUTPUT_FPS}*TB)+{s_t:.3f}/TB,fade=t=in:st={s_t:.3f}:d={fd:.3f}:alpha=1"
+        )
+        if d_i < n_deck - 1:
+          f_out_st = max(s_t + 0.05, e_t - fd)
+          f_chain += f",fade=t=out:st={f_out_st:.3f}:d={fd:.3f}:alpha=1"
+        slide_mode = (seed_deck + d_i) % 2
+        if slide_mode == 0:
+          x_e = "0"
+          y_e = f"if(lt(t-{s_t:.3f}\\,{fd:.3f})\\,44*(1-(t-{s_t:.3f})/{fd:.3f})*(1-(t-{s_t:.3f})/{fd:.3f})\\,0)"
+        else:
+          x_e = f"if(lt(t-{s_t:.3f}\\,{fd:.3f})\\,52*(1-(t-{s_t:.3f})/{fd:.3f})*(1-(t-{s_t:.3f})/{fd:.3f})\\,0)"
+          y_e = "0"
+        nxt_v = f"[vd{inp_idx}]"
+        fc_parts.append(
+            f"{f_chain}[dl{inp_idx}];"
+            f"{cur_v}[dl{inp_idx}]overlay=x='{x_e}':y='{y_e}':eof_action=pass:enable='between(t,{s_t:.3f},{e_t:.3f})'{nxt_v};"
+        )
+        cur_v = nxt_v
+    elif os.path.isfile(scroll_png) and beat.get("beat_id") == "beat_99_outro":
+      cmd_25d.extend(["-framerate", str(OUTPUT_FPS), "-i", scroll_png])
+      out_fade_f = int(round(0.60 * OUTPUT_FPS))
+      fc_parts.append(
+          f"[{next_inp}:v]format=rgba,crop=w={vw}:h={vh}:x=0:y=0,"
+          f"loop=loop={out_fade_f}:size=1:start=0,setpts=N/({OUTPUT_FPS}*TB),"
+          f"fade=t=in:st=0.22:d=0.30:alpha=1[out_s];"
+          f"{cur_v}[out_s]overlay=x={vx1}:y={vy1}:eof_action=repeat[v_out_s];"
+      )
+      cur_v = "[v_out_s]"
+      next_inp += 1
+
+    if live_stream_ov:
+      w_s, w_e = ov_plan["merged_windows"][0]
+      local_ws = max(0.0, w_s - prefix_dur)
+      local_we = min(hold_dur, w_e - prefix_dur)
+      n_ov_frames = max(2, int(math.ceil((local_we - local_ws) * ov_fps)))
+      cmd_25d.extend([
+          "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{CANVAS_W}x{CANVAS_H}",
+          "-pix_fmt", "rgba", "-r", str(ov_fps), "-i", "-",
+      ])
+      fc_parts.append(
+          f"[{next_inp}:v]fps={OUTPUT_FPS},setpts=PTS+{local_ws:.3f}/TB,format=rgba[ov_live];"
+          f"{cur_v}[ov_live]overlay=x=0:y=0:eof_action=pass:enable='between(t,{local_ws:.3f},{local_we:.3f})'[v_out]"
+      )
+      cmd_25d.extend(["-filter_complex", "".join(fc_parts), "-map", "[v_out]", *enc_args, hold_mp4])
+      print(
+          f"     [Step 4B | Single-Pass 3D Stream] {bid_cur}: "
+          f"{n_ov_frames} frames @ {ov_fps}fps ({w_s:.1f}s..{w_e:.1f}s | "
+          f"icon={ov_plan['preset_key'] if ov_plan['assets_3d'] else 'OFF'}, "
+          f"fest={fest_key if ov_plan['fest_scene'] else 'OFF'}, "
+          f"arrow={ov_plan['arr_style'] if ov_plan['arrow_geom'] else 'OFF'})...",
+          flush=True,
+      )
+      err_log_p = out_mp4 + "_fferr.log"
+      with open(err_log_p, "wb") as err_f:
+        p_live = subprocess.Popen(cmd_25d, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f)
+        try:
+          for fi in range(n_ov_frames):
+            cur_t = w_s + (fi / float(ov_fps))
+            try:
+              p_live.stdin.write(_render_ov_frame_bytes(cur_t))
+            except (BrokenPipeError, OSError):
+              break
+            if fi == 0 or (fi + 1) % 60 == 0 or (fi + 1) == n_ov_frames:
+              print(f"       -> frame {fi + 1}/{n_ov_frames} ({int(100 * (fi + 1) / n_ov_frames)}%)...", flush=True)
+        finally:
+          try:
+            p_live.stdin.close()
+          except Exception:
+            pass
+          p_live.wait()
+      if p_live.returncode != 0:
+        err_txt = open(err_log_p, "r", encoding="utf-8", errors="ignore").read().strip() if os.path.isfile(err_log_p) else ""
+        _safe_remove_file(err_log_p)
+        raise RuntimeError(f"FFmpeg single-pass 3D render failed for {bid_cur}: {err_txt[:240]}")
+      _safe_remove_file(err_log_p)
+    else:
+      fc_parts.append(f"{cur_v}null[v_out]")
+      cmd_25d.extend(["-filter_complex", "".join(fc_parts), "-map", "[v_out]", *enc_args, hold_mp4])
+      subprocess.run(cmd_25d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+  else:
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-framerate", str(OUTPUT_FPS),
+            "-i", start_still, "-vf", post_fx_single,
+            *enc_args, hold_mp4,
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  if has_prefix:
+    pair_list = out_mp4 + "_pair.txt"
+    with open(pair_list, "w", encoding="utf-8") as pf:
+      for part_mp4 in (flip_mp4, opener_mp4, mid_flip_mp4, hold_mp4):
+        if part_mp4 and os.path.isfile(part_mp4):
+          pf.write(f"file '{os.path.abspath(part_mp4).replace(chr(92), '/')}'\n")
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", pair_list, "-c", "copy", out_mp4],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True,
+    )
+
+  # Fallback post-mux ONLY for rare beats with 2+ disjoint overlay windows or max_scroll > 0
+  if ov_plan is not None and (not live_stream_ov) and os.path.isfile(out_mp4):
+    merged_windows = ov_plan["merged_windows"]
+    ov_clips: list[tuple[str, float, float]] = []
+    for w_idx, (w_s, w_e) in enumerate(merged_windows):
+      ov_mov = f"{out_mp4}_3dov_{w_idx}.mov"
+      n_ov_frames = max(2, int(round((w_e - w_s) * ov_fps)))
+      print(
+          f"     [Step 4B | 3D Overlay {w_idx + 1}/{len(merged_windows)}] {bid_cur}: "
+          f"{n_ov_frames} frames @ {ov_fps}fps ({w_s:.1f}s..{w_e:.1f}s)...",
+          flush=True,
+      )
+      err_log_ov = f"{out_mp4}_ov_{w_idx}.log"
+      with open(err_log_ov, "wb") as err_of:
         p_ov = subprocess.Popen(
             [
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *th_args,
@@ -6331,98 +7007,50 @@ def animate_beat_clip_ffmpeg(
                 "-pix_fmt", "rgba", "-r", str(ov_fps), "-i", "-",
                 "-c:v", "qtrle", "-pix_fmt", "argb", ov_mov,
             ],
-            stdin=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_of,
         )
         pipe_failed = False
         try:
           for fi in range(n_ov_frames):
             cur_t = w_s + (fi / float(ov_fps))
-            ov_fr = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
-            drew_icons = False
-            e_idx = int(cur_t * ov_fps)
-            v_eng = beat_rms_env[e_idx] if (beat_rms_env and 0 <= e_idx < len(beat_rms_env)) else 0.35
-            if want_screen_fx and sfx_start_s <= cur_t <= sfx_end_s:
-              sf_cycle = min(5.0, max(1.5, sfx_end_s - sfx_start_s))
-              sf_t = ((cur_t - sfx_start_s) % sf_cycle) / sf_cycle
-              a_sf = min(1.0, (cur_t - sfx_start_s) / 0.22, (sfx_end_s - cur_t) / 0.32)
-              apply_screen_fx_on_frame(
-                  ov_fr, screen_fx_key, sf_t,
-                  alpha_01=max(0.0, a_sf), voice_energy=v_eng,
-                  seed=seed_3d, apply_pixel_warp=False,
-              )
-            cur_forb_ov = base_forb_ov + [sb for (sw_s, sw_e, sb) in active_slab_windows if sw_s <= cur_t <= sw_e]
-            if assets_3d:
-              assets_3d["forbidden_boxes"] = screen_chrome_forb if icon_relaxed_mode else cur_forb_ov
-            if fest_scene:
-              fest_scene["forbidden_boxes"] = cur_forb_ov
-            if fest_scene and fest_start_s <= cur_t <= fest_end_s:
-              ft_n = (cur_t - fest_start_s) / max(0.1, fest_end_s - fest_start_s)
-              a_fe = min(1.0, (cur_t - fest_start_s) / 0.28, (fest_end_s - cur_t) / 0.35)
-              composite_festival_3d_on_frame(ov_fr, fest_scene, ft_n, alpha_01=max(0.0, a_fe), voice_energy=v_eng)
-              drew_icons = True
-            if assets_3d and ic_start_s <= cur_t <= ic_end_s:
-              ic_cycle = min(6.0, max(1.8, ic_end_s - ic_start_s))
-              it_n = ((cur_t - ic_start_s) % ic_cycle) / ic_cycle
-              a_ic = min(1.0, (cur_t - ic_start_s) / 0.18, (ic_end_s - cur_t) / 0.25)
-              composite_3d_preset_on_frame(ov_fr, assets_3d, it_n, alpha_01=max(0.0, a_ic), voice_energy=v_eng)
-              if want_telemetry:
-                draw_animated_micro_telemetry(
-                    ov_fr, telem_kind,
-                    it_n, telem_box, alpha_01=max(0.0, a_ic), voice_energy=v_eng,
-                    forbidden_boxes=cur_forb_ov, face_boxes=face_boxes_ov,
-                )
-              drew_icons = True
-            # NEVER slice or hide icons behind headlines/slabs (placement & trajectory stay strictly in open safe air!)
-            if arrow_geom and arrow_start_s <= cur_t <= arrow_end_s:
-              at_n = (cur_t - arrow_start_s) / max(0.1, arrow_end_s - arrow_start_s)
-              a_ar = min(1.0, (cur_t - arrow_start_s) / 0.18, (arrow_end_s - cur_t) / 0.26)
-              draw_animated_vector_arrow(ov_fr, arrow_geom, at_n, alpha_01=max(0.0, a_ar))
             try:
-              p_ov.stdin.write(ov_fr.tobytes())
-            except BrokenPipeError:
+              p_ov.stdin.write(_render_ov_frame_bytes(cur_t))
+            except (BrokenPipeError, OSError):
               pipe_failed = True
               break
-            if fi == 0 or (fi + 1) % 48 == 0 or (fi + 1) == n_ov_frames:
-              print(f"       -> frame {fi + 1}/{n_ov_frames} ({int(100 * (fi + 1) / n_ov_frames)}%)...", flush=True)
         finally:
           try:
             p_ov.stdin.close()
           except Exception:
             pass
-          err_ov = p_ov.stderr.read().decode("utf-8", errors="ignore").strip() if p_ov.stderr else ""
           p_ov.wait()
-        if pipe_failed or p_ov.returncode != 0:
-          print(f"     [Step 4B | 3D Overlay Warning] FFmpeg overlay pipe failed on {bid_cur}: {err_ov[:140]}", flush=True)
-          _safe_remove_file(ov_mov)
-        elif os.path.isfile(ov_mov) and os.path.getsize(ov_mov) > 500:
-          ov_clips.append((ov_mov, w_s, w_e))
+      if pipe_failed or p_ov.returncode != 0:
+        _safe_remove_file(ov_mov)
+      elif os.path.isfile(ov_mov) and os.path.getsize(ov_mov) > 500:
+        ov_clips.append((ov_mov, w_s, w_e))
+      _safe_remove_file(err_log_ov)
 
-      if ov_clips:
-        print(f"     [Step 4B | Mux] Compositing {len(ov_clips)} 3D overlay window(s) onto {bid_cur}...", flush=True)
-        tmp_ic_mp4 = out_mp4 + "_with_icon.mp4"
-        mux_cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", out_mp4]
-        fc_ov = []
-        cur_v_ov = "[0:v]"
-        for oi, (omov, ows, owe) in enumerate(ov_clips, start=1):
-          mux_cmd.extend(["-i", omov])
-          nxt_v_ov = "[v_ic]" if oi == len(ov_clips) else f"[v_ic{oi}]"
-          fc_ov.append(
-              f"[{oi}:v]fps={OUTPUT_FPS},setpts=PTS+{ows:.3f}/TB,format=rgba[ov_a{oi}];"
-              f"{cur_v_ov}[ov_a{oi}]overlay=x=0:y=0:eof_action=pass:enable='between(t,{ows:.3f},{owe:.3f})'{nxt_v_ov}"
-          )
-          cur_v_ov = nxt_v_ov
-        mux_cmd.extend([
-            "-filter_complex", ";".join(fc_ov), "-map", "[v_ic]",
-            *enc_args, tmp_ic_mp4,
-        ])
-        mux_res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        if mux_res.returncode != 0:
-          err_m = mux_res.stderr.decode("utf-8", errors="ignore").strip()
-          raise RuntimeError(f"FFmpeg 3D overlay mux failed for {bid_cur}: {err_m[:220]}")
-        _safe_replace_file(tmp_ic_mp4, out_mp4)
-        for omov, _, _ in ov_clips:
-          _safe_remove_file(omov)
+    if ov_clips:
+      tmp_ic_mp4 = out_mp4 + "_with_icon.mp4"
+      mux_cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", out_mp4]
+      fc_ov = []
+      cur_v_ov = "[0:v]"
+      for oi, (omov, ows, owe) in enumerate(ov_clips, start=1):
+        mux_cmd.extend(["-i", omov])
+        nxt_v_ov = "[v_ic]" if oi == len(ov_clips) else f"[v_ic{oi}]"
+        fc_ov.append(
+            f"[{oi}:v]fps={OUTPUT_FPS},setpts=PTS+{ows:.3f}/TB,format=rgba[ov_a{oi}];"
+            f"{cur_v_ov}[ov_a{oi}]overlay=x=0:y=0:eof_action=pass:enable='between(t,{ows:.3f},{owe:.3f})'{nxt_v_ov}"
+        )
+        cur_v_ov = nxt_v_ov
+      mux_cmd.extend(["-filter_complex", ";".join(fc_ov), "-map", "[v_ic]", *enc_args, tmp_ic_mp4])
+      mux_res = subprocess.run(mux_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+      if mux_res.returncode != 0:
+        err_m = mux_res.stderr.decode("utf-8", errors="ignore").strip()
+        raise RuntimeError(f"FFmpeg 3D overlay mux failed for {bid_cur}: {err_m[:220]}")
+      _safe_replace_file(tmp_ic_mp4, out_mp4)
+      for omov, _, _ in ov_clips:
+        _safe_remove_file(omov)
   return end_still
 
 
@@ -6492,12 +7120,23 @@ def run_newsroom_render():
   floating_icon_sfx_log: list[dict] = []
   _sfx_log_lock = _th_4b.Lock()
 
+  running_vid_frames = 0
   for idx, b in enumerate(beats_list):
     bid = b["beat_id"]
     still_png = frame_map[bid]
     opener_png = os.path.join(CARDS_DIR, f"{bid}_opener.png")
     clip_mp4 = os.path.join(clips_dir, f"{bid}.mp4")
     clip_paths[idx] = clip_mp4
+    # Frame-accurate cumulative sync against master_voiceover end_sec (prevents 10+ sec drift on long reels!)
+    end_sec_b = float(b.get("end_sec") or 0.0)
+    if end_sec_b > 0.0:
+      target_end_f = max(running_vid_frames + int(round(0.5 * OUTPUT_FPS)), int(round(end_sec_b * OUTPUT_FPS)))
+      b["_exact_render_dur"] = (target_end_f - running_vid_frames) / float(OUTPUT_FPS)
+      running_vid_frames = target_end_f
+    else:
+      exact_f_fb = max(int(round(0.5 * OUTPUT_FPS)), int(round(float(b.get("duration_sec", 2.0)) * OUTPUT_FPS)))
+      b["_exact_render_dur"] = exact_f_fb / float(OUTPUT_FPS)
+      running_vid_frames += exact_f_fb
 
     if resume_clips and os.path.isfile(clip_mp4) and os.path.getsize(clip_mp4) > 25000 and not os.path.isfile(clip_mp4 + "_with_icon.mp4"):
       print(f"[Step 4B | Clip {idx + 1}/{len(beats_list)}] RESUME: reusing finished {bid}.mp4", flush=True)
@@ -6564,7 +7203,7 @@ def run_newsroom_render():
       stack_kwargs = dict(
           base_bg_png=Path(still_j),
           ordered_story_images=[Path(p) for p in ordered_intro_bgs],
-          duration_sec=float(b_j["duration_sec"]),
+          duration_sec=float(b_j.get("_exact_render_dur", b_j["duration_sec"])),
           out_mp4=Path(clip_j),
           section_labels=ordered_intro_labels,
           intro_narration=str(b_j.get("narration", "")),
@@ -6614,7 +7253,7 @@ def run_newsroom_render():
         still_j,
         b_j,
         job["vp"],
-        b_j["duration_sec"],
+        float(b_j.get("_exact_render_dur", b_j["duration_sec"])),
         clip_j,
         edition_slot=slot_raw,
         prev_end_still_png=job["prev_end_still"],

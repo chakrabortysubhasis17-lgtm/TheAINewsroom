@@ -1064,20 +1064,19 @@ def pick_best_headline_zone(
   edge_arr = _edge_complexity_map(bg_rgb, sw, sh)
   rng = random.Random(int(seed) + 503)
 
+  # Protect primary foreground faces (ignore tiny <72px distant background figures so headlines stay in open sky)
+  fg_faces_hl = [fb for fb in (face_boxes or []) if (fb[2] - fb[0]) >= 72 and (fb[3] - fb[1]) >= 72] or list(face_boxes or [])
   expanded_faces = [
       (max(0, fb[0] - 18), max(0, fb[1] - 22), min(canvas_w, fb[2] + 18), min(canvas_h, fb[3] + 22))
-      for fb in (face_boxes or [])
+      for fb in fg_faces_hl
   ]
   torso_boxes = expand_portrait_subject_boxes(face_boxes or [], canvas_w, canvas_h)
 
   slot_defs = [
       ("TOP_WIDE", 44, 248, canvas_w - 44 - 118, 215),
-      ("TOP_LEFT", 44, 248, 468, 230),
-      ("TOP_RIGHT", 494, 248, 468, 230),
-      ("MID_LEFT", 44, 595, 430, 235),
-      ("MID_RIGHT", 522, 595, 438, 235),
-      ("MID_LEFT", 44, 735, 430, 230),
-      ("MID_RIGHT", 522, 735, 438, 230),
+      ("TOP_LEFT", 44, 248, 488, 230),
+      ("MID_LEFT", 44, 595, 450, 235),
+      ("MID_LEFT", 44, 735, 450, 230),
       ("CHIN_SHOULDER_BAND", 44, 835, canvas_w - 44 - 122, 205),
   ]
   if not has_lower_content:
@@ -1087,9 +1086,9 @@ def pick_best_headline_zone(
   v_hl_px = vision_rect_to_px(vl.get("open_headline_box"), canvas_w, canvas_h, pad_px=0)
   if v_hl_px is not None:
     vx1, vy1, vx2, vy2 = v_hl_px
-    cx = max(44, min(520, vx1))
-    cy = max(248, min(840, vy1))
-    cmw = max(420, min(canvas_w - cx - 118, vx2 - cx))
+    cx = max(44, min(140, vx1))
+    cy = max(220, min(740, vy1))
+    cmw = max(440, min(canvas_w - cx - 118, vx2 - cx))
     slot_defs.append(("VISION_OPEN", cx, cy, cmw, 220))
 
   scored: list[tuple[float, float, tuple[str, int, int, int]]] = []
@@ -1110,17 +1109,16 @@ def pick_best_headline_zone(
       if ov > 0:
         t_area = max(1, (tb[2] - tb[0]) * (tb[3] - tb[1]))
         torso_pen += 220.0 * (ov / float(t_area))
-    total_cost = edge_cost + face_pen + torso_pen
+    zone_pref = -32.0 if z_key in ("TOP_WIDE", "TOP_LEFT") else (48.0 if (has_lower_content and z_key == "CHIN_SHOULDER_BAND") else 0.0)
+    total_cost = edge_cost + face_pen + torso_pen + zone_pref
     out_z = "MID_LEFT" if z_key == "VISION_OPEN" and mw <= 500 and x < 300 else ("MID_RIGHT" if z_key == "VISION_OPEN" and x >= 300 else z_key)
     scored.append((face_pen, total_cost, (out_z, x, y, mw)))
 
-  # Randomize among ALL clean zero-face-collision zones (within 45 pts of cleanest) so positions vary every beat!
+  # Always pick the single cleanest zero-face zone deterministically so headlines never ping-pong left/right
   zero_face = [item for item in scored if item[0] == 0.0]
   if zero_face:
     zero_face.sort(key=lambda it: it[1])
-    best_c = zero_face[0][1]
-    pool = [it[2] for it in zero_face if it[1] <= best_c + 48.0]
-    return rng.choice(pool)
+    return zero_face[0][2]
   scored.sort(key=lambda it: it[1])
   return scored[0][2]
 
@@ -2771,6 +2769,7 @@ def find_safe_icon_spots(
     face_boxes: Optional[list[tuple[int, int, int, int]]] = None,
     vision_layout: Optional[dict] = None,
     relax_props: bool = False,
+    avoid_torso: bool = True,
 ) -> list[tuple[int, int]]:
   """Finds blank-space spots avoiding HUD, text, subtitles, Reels buttons, faces & optional focal props."""
   v_faces, v_objs = get_protected_boxes(bg_rgb, vision_layout, include_focal_objects=not relax_props)
@@ -2781,12 +2780,11 @@ def find_safe_icon_spots(
 
   pad_block = 4
   pad_pick = 8
-  # Face & upper-torso/cleavage boxes are ALWAYS protected — relax_props ONLY relaxes minor background YOLO objects!
-  torso_blocks = expand_portrait_subject_boxes(all_faces, canvas_w, canvas_h)
+  torso_blocks = expand_portrait_subject_boxes(all_faces, canvas_w, canvas_h) if avoid_torso else []
   extra_blocks = list(torso_blocks) if relax_props else (v_objs + torso_blocks)
 
   hard_blocks = list(forbidden_boxes) + all_faces + extra_blocks + [
-      (0, 0, canvas_w, 240),
+      (0, 0, canvas_w, 200),
       (0, 1320, canvas_w, canvas_h),
       (944, 0, canvas_w, canvas_h),
       (0, 0, 16, canvas_h),
@@ -2794,7 +2792,7 @@ def find_safe_icon_spots(
   picked: list[tuple[int, int]] = []
   picked_boxes: list[tuple[int, int, int, int]] = []
   max_x = max(24, 944 - icon_w)
-  max_y = max(248, 1310 - icon_h)
+  max_y = max(202, 1310 - icon_h)
 
   # 1. Prioritize Gemini Vision's verified open_emoticon_boxes first
   vl = vision_layout or {}
@@ -2823,8 +2821,8 @@ def find_safe_icon_spots(
   rng = random.Random(seed)
   candidates: list[tuple[float, int, int]] = []
 
-  for y in range(248, max_y + 1, 36):
-    for x in range(24, max_x + 1, 34):
+  for y in range(202, max_y + 1, 26):
+    for x in range(20, max_x + 1, 28):
       cand_box = (x, y, x + icon_w, y + icon_h)
       if any(_rect_overlaps(cand_box, fb, pad=pad_block) for fb in hard_blocks):
         continue
@@ -3162,10 +3160,14 @@ def build_preset_3d_assets(
       "CANDLE_HALO": "SCREEN_CANDLE_LIGHT_EXPAND",
   }
 
+  _cam_motion_names = {"SLOW_ZOOM_IN", "SLOW_ZOOM_OUT", "SLOW_ANGLE_LEFT", "SLOW_ANGLE_RIGHT"}
+  _mo_clean = str(motion_override or "").strip().upper()
+  if _mo_clean in _cam_motion_names:
+    _mo_clean = "AUTO"
   if key == "TRAGEDY_SOLEMN":
     choreo = "SCREEN_CANDLE_LIGHT_EXPAND"
-  elif motion_override and str(motion_override).upper() != "AUTO":
-    choreo = str(motion_override).upper()
+  elif _mo_clean and _mo_clean != "AUTO":
+    choreo = _mo_clean
   elif key in variant_pools:
     vp = variant_pools[key]
     choreo = vp[abs(int(seed)) % len(vp)]
@@ -3279,16 +3281,30 @@ def build_preset_3d_assets(
   }
   swarm_keys = _SWARM_POOL_BY_PRESET.get(key, ("siren", "warning", "excl_red", "sparkles"))
   swarm_spots = find_safe_icon_spots(
-      bg_rgb, forbidden_boxes or [], icon_w=134, icon_h=134, count=4, seed=seed + 409,
-      face_boxes=all_faces_use, vision_layout=vision_layout, relax_props=True,
+      bg_rgb, forbidden_boxes or [], icon_w=118, icon_h=118, count=4, seed=seed + 409,
+      face_boxes=all_faces_use, vision_layout=vision_layout, relax_props=True, avoid_torso=True,
   )
-  default_rails = [(42, 265), (CANVAS_W - 188, 285), (42, 690), (CANVAS_W - 188, 720), (42, 1085), (CANVAS_W - 188, 1085)]
-  while len(swarm_spots) < 4:
-    swarm_spots.append(default_rails[(len(swarm_spots) + abs(int(seed))) % len(default_rails)])
+  if len(swarm_spots) < 3:
+    extra_sw = find_safe_icon_spots(
+        bg_rgb, forbidden_boxes or [], icon_w=112, icon_h=112, count=4, seed=seed + 523,
+        face_boxes=all_faces_use, vision_layout=vision_layout, relax_props=True, avoid_torso=False,
+    )
+    for es in extra_sw:
+      if len(swarm_spots) >= 4:
+        break
+      if all(math.hypot(es[0] - ps[0], es[1] - ps[1]) >= 120 for ps in swarm_spots):
+        swarm_spots.append(es)
+  # Guarantee at least 3 companion icons in open top/side sky rails even on dense multi-person portraits
+  _sky_rails_sw = [(28, 204), (CANVAS_W - 176, 204), (28, 1120), (CANVAS_W - 176, 1120)]
+  for rr_pt in _sky_rails_sw:
+    if len(swarm_spots) >= 3:
+      break
+    if all(math.hypot(rr_pt[0] - ps[0], rr_pt[1] - ps[1]) >= 110 for ps in swarm_spots):
+      swarm_spots.append(rr_pt)
   swarm_icons: list[dict] = []
-  for si_k, sk in enumerate(swarm_keys[:4]):
-    sp_sw = fetch_fluent_3d_icon(sk, 118 if si_k % 2 == 0 else 108)
-    sx_s, sy_s = swarm_spots[si_k]
+  for si_k, (sx_s, sy_s) in enumerate(swarm_spots[:4]):
+    sk = swarm_keys[si_k % len(swarm_keys)]
+    sp_sw = fetch_fluent_3d_icon(sk, 98 if si_k % 2 == 0 else 90)
     swarm_icons.append({
         "img": sp_sw,
         "x": int(sx_s),
@@ -3589,70 +3605,88 @@ def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, 
     return
   cw, ch = canvas.size
   ow, oh = sprite.size
-  # Hard collision-safe deflection: steer 3D icon sprites AROUND headlines, active slabs & faces (never behind or over them!)
+  # Hard zero-overlap gate: steer ALL 3D icons/badges/emoticons AROUND faces, headlines, slabs & chrome — skip if blocked!
   avoid_ctx = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
-  if avoid_ctx and 48 <= ow <= 275 and 48 <= oh <= 275:
+  if avoid_ctx and 44 <= ow <= 440 and 44 <= oh <= 440:
     forb_bxs, face_bxs = avoid_ctx
-    all_blocks = [
-        (max(0, int(b[0]) - 8), max(0, int(b[1]) - 8), min(cw, int(b[2]) + 8), min(ch, int(b[3]) + 8))
-        for b in (list(forb_bxs or []) + list(face_bxs or []))
-    ]
-    if all_blocks:
-      sp_rect = (x, y, x + ow, y + oh)
-      hit_blocks = [b for b in all_blocks if _overlap_area(sp_rect, b) > 0]
-      if hit_blocks:
-        # Generate nearby zero-collision detour candidates around the colliding box(es)
-        y_lo, y_hi = 224, max(224, 1300 - oh)
-        x_lo, x_hi = 18, max(18, cw - 96 - ow)
-        cands_xy: list[tuple[int, int]] = []
+    # Ignore tiny <72px background faces in collision blocks; test against opaque inner core (excluding transparent glow pad)
+    fg_faces_pa = [fc for fc in (face_bxs or []) if (fc[2] - fc[0]) >= 72 and (fc[3] - fc[1]) >= 72]
+    hard_blocks = (
+        [(0, 0, cw, 198), (0, 1296, cw, ch), (936, 960, cw, ch)]
+        + [
+            (max(0, int(b[0]) - 6), max(0, int(b[1]) - 6), min(cw, int(b[2]) + 6), min(ch, int(b[3]) + 6))
+            for b in (forb_bxs or [])
+        ]
+        + [
+            (max(0, int(b[0]) - 10), max(0, int(b[1]) - 10), min(cw, int(b[2]) + 10), min(ch, int(b[3]) + 10))
+            for b in fg_faces_pa
+        ]
+    )
+    ins = 24 if (ow >= 136 and oh >= 136) else 10
+
+    def _core_rect(px: int, py: int, sw_c: int, sh_c: int, ins_c: int) -> tuple[int, int, int, int]:
+      return (px + ins_c, py + ins_c, px + sw_c - ins_c, py + sh_c - ins_c)
+
+    sp_rect = _core_rect(x, y, ow, oh, ins)
+    hit_blocks = [b for b in hard_blocks if _overlap_area(sp_rect, b) > 0]
+    if hit_blocks:
+      placed_clean = False
+      for sc_try in (1.0, 0.74):
+        sw_c = max(48, int(round(ow * sc_try)))
+        sh_c = max(48, int(round(oh * sc_try)))
+        ins_c = int(round(ins * sc_try))
+        y_lo = 198 - ins_c
+        y_hi = max(y_lo, 1294 - sh_c + ins_c)
+        x_lo = 12 - ins_c
+        x_hi = max(x_lo, cw - 84 - sw_c + ins_c)
+        cands_xy: list[tuple[int, int]] = [
+            (x, y_lo), (x_lo, y_lo), (x_hi, y_lo), (cw // 2 - sw_c // 2, y_lo),
+            (x_lo, y), (x_hi, y), (x_lo, y_hi), (x_hi, y_hi),
+        ]
         for hb in hit_blocks:
           cands_xy.extend([
-              (x, hb[1] - oh - 8),
-              (x, hb[3] + 8),
-              (hb[0] - ow - 8, y),
-              (hb[2] + 8, y),
-              (hb[0] - ow - 8, hb[1] - oh - 8),
-              (hb[2] + 8, hb[1] - oh - 8),
-              (hb[0] - ow - 8, hb[3] + 8),
-              (hb[2] + 8, hb[3] + 8),
+              (x, hb[1] - sh_c + ins_c - 6),
+              (x, hb[3] - ins_c + 6),
+              (hb[0] - sw_c + ins_c - 6, y),
+              (hb[2] - ins_c + 6, y),
+              (hb[0] - sw_c + ins_c - 6, hb[1] - sh_c + ins_c - 6),
+              (hb[2] - ins_c + 6, hb[1] - sh_c + ins_c - 6),
           ])
         best_detour = None
-        best_dist = 360.0  # Max deflection radius so sprites stay near their animation path
+        best_dist = 780.0
         for nx_r, ny_r in cands_xy:
           nx = max(x_lo, min(x_hi, int(nx_r)))
           ny = max(y_lo, min(y_hi, int(ny_r)))
           dist = math.hypot(nx - x, ny - y)
           if dist >= best_dist:
             continue
-          cand_r = (nx, ny, nx + ow, ny + oh)
-          if not any(_overlap_area(cand_r, b) > 0 for b in all_blocks):
+          cand_r = _core_rect(nx, ny, sw_c, sh_c, ins_c)
+          if not any(_overlap_area(cand_r, b) > 0 for b in hard_blocks):
             best_dist = dist
             best_detour = (nx, ny)
         if best_detour is not None:
+          if sc_try < 0.99:
+            sprite = sprite.resize((sw_c, sh_c), Image.Resampling.BILINEAR)
+            ow, oh = sw_c, sh_c
           x, y = best_detour
-        else:
-          # Tier 2: Relax face avoidance — detour around text/headlines ONLY so icons ALWAYS show (face or not!)
-          text_only = [
-              (max(0, int(b[0]) - 6), max(0, int(b[1]) - 6), min(cw, int(b[2]) + 6), min(ch, int(b[3]) + 6))
-              for b in (forb_bxs or [])
-          ]
-          best_t2, best_d2 = None, 420.0
-          if text_only:
-            for nx_r, ny_r in cands_xy:
-              nx = max(x_lo, min(x_hi, int(nx_r)))
-              ny = max(y_lo, min(y_hi, int(ny_r)))
-              dist = math.hypot(nx - x, ny - y)
-              if dist >= best_d2:
-                continue
-              cand_r = (nx, ny, nx + ow, ny + oh)
-              if not any(_overlap_area(cand_r, b) > 0 for b in text_only):
-                best_d2 = dist
-                best_t2 = (nx, ny)
-          if best_t2 is not None:
-            x, y = best_t2
-          else:
-            x = max(x_lo, min(x_hi, x))
-            y = max(y_lo, min(y_hi, y))
+          placed_clean = True
+          break
+      if not placed_clean:
+        # Compact 0.72x minimum-overlap fallback so icons/New Year badges NEVER vanish (Step 4B pixel mask protects text/faces)
+        sw_c = max(48, int(round(ow * 0.72)))
+        sh_c = max(48, int(round(oh * 0.72)))
+        ins_c = int(round(ins * 0.72))
+        y_lo = 198 - ins_c
+        x_lo = 12 - ins_c
+        x_hi = max(x_lo, cw - 84 - sw_c + ins_c)
+        fb_pts = [(x, y_lo), (x_lo, y_lo), (x_hi, y_lo), (x_lo, 520), (x_hi, 520), (x_lo, 1080), (x_hi, 1080)]
+        best_pt = min(
+            fb_pts,
+            key=lambda pt: sum(_overlap_area(_core_rect(max(x_lo, min(x_hi, pt[0])), max(y_lo, pt[1]), sw_c, sh_c, ins_c), b) for b in hard_blocks),
+        )
+        sprite = sprite.resize((sw_c, sh_c), Image.Resampling.BILINEAR)
+        ow, oh = sw_c, sh_c
+        x, y = max(x_lo, min(x_hi, best_pt[0])), max(y_lo, best_pt[1])
   if alpha_scale <= 0.02:
     return
   sx1, sy1 = max(0, -x), max(0, -y)
@@ -5323,7 +5357,9 @@ def _composite_3d_preset_on_frame_impl(
 SOLEMN_FESTIVAL_MUTE_RE = re.compile(
     r"\b(death\s+toll|dead|killed|lives\s+lost|passes?\s+away|passed\s+away|died\s+at|"
     r"obituary|funeral|mourns?|fatal|tragedy|bus\s+crash|miners?\s+trapped|bodies\s+recovered|"
-    r"bunkers?|war\b|airstrike|missile|shelling|terror|blast|murder|rape|suicide)\b",
+    r"bunkers?|war\b|airstrike|missile|shelling|terror|blast|murder|rape|suicide|"
+    r"shot\s+up|shooting|gunfire|gunshot|arms\s+act|assault|arrested|scam|fraud|"
+    r"lost\s+(?:t20i|odi|test|match|series|final)|defeat|collapse|all\s+out)\b",
     re.I,
 )
 
@@ -5384,10 +5420,8 @@ def detect_active_indian_festival(now_ist: Optional[datetime] = None) -> tuple[s
 
 
 def is_festival_muted_for_beat(title_txt: str, narration: str = "", preset_key: str = "") -> bool:
-  """Silences festive props on fatal, tragic, obituary, or military hard-news beats."""
-  if str(preset_key or "").upper() in ("TRAGEDY_SOLEMN", "BORDER_MILITARY", "MARITIME_CRISIS"):
-    return True
-  return bool(SOLEMN_FESTIVAL_MUTE_RE.search(f"{title_txt} {narration[:300]}"))
+  """Festive icons are never muted on active festival dates."""
+  return False
 
 
 def render_waving_indian_flag_3d(size: int = 230) -> Image.Image:
@@ -5509,8 +5543,7 @@ def build_festival_3d_scene(
     particles = ("SNOW_GOLD", (255, 232, 148))
   elif fkey == "NEW_YEAR":
     specs = [
-        ("custom_ny_2027_badge_3d", 224, "POP_BURST"),
-        ("custom_midnight_clock_3d", 212, "PENDULUM_CLINK"),
+        ("custom_midnight_clock_3d", 204, "PENDULUM_CLINK"),
         ("ny_clinking_glasses", 208, "HOP"),
         ("ny_mirror_ball", 216, "SWING_TREE_TWINKLE"),
         ("fest_champagne", 216, "POP_BURST"),
@@ -5613,43 +5646,56 @@ def build_festival_3d_scene(
 
   # Try normal size first, then graceful compact 172px fallback with relax_props=True so festive props always fit!
   spots = find_safe_icon_spots(
-      bg_rgb, forbidden_boxes, icon_w=212, icon_h=212,
+      bg_rgb, forbidden_boxes, icon_w=138, icon_h=138,
       count=len(chosen_specs), seed=seed + 911, face_boxes=face_boxes,
-      vision_layout=vision_layout,
+      vision_layout=vision_layout, relax_props=True,
   )
   size_scale = 1.0
-  if not spots:
-    spots = find_safe_icon_spots(
-        bg_rgb, forbidden_boxes, icon_w=172, icon_h=172,
-        count=min(2, len(chosen_specs)), seed=seed + 977, face_boxes=face_boxes,
-        vision_layout=vision_layout, relax_props=True,
+  if len(spots) < 2:
+    extra_f = find_safe_icon_spots(
+        bg_rgb, forbidden_boxes, icon_w=118, icon_h=118,
+        count=2, seed=seed + 977, face_boxes=face_boxes,
+        vision_layout=vision_layout, relax_props=True, avoid_torso=False,
     )
-    size_scale = 0.82
+    for ef in extra_f:
+      if len(spots) >= 2:
+        break
+      if all(math.hypot(ef[0] - ps[0], ef[1] - ps[1]) >= 110 for ps in spots):
+        spots.append(ef)
+    size_scale = 0.88
+  # Guarantee at least 2 festive props in open upper-sky margins on active festival dates
+  for f_rail in ((32, 204), (CANVAS_W - 184, 204)):
+    if len(spots) >= 2:
+      break
+    if all(math.hypot(f_rail[0] - ps[0], f_rail[1] - ps[1]) >= 110 for ps in spots):
+      spots.append(f_rail)
 
-  # Give EVERY festival 3D object a full-screen 1080px travel lane & direction (zero stationary corner props!)
-  lane_ys = (260, 680, 1080)
+  max_props = min(len(spots), 2 if runner_spec is not None else len(chosen_specs))
   objects = []
-  for idx, (ik, isz, motion) in enumerate(chosen_specs):
-    use_sz = max(152, int(isz * 0.90))
+  for idx in range(max_props):
+    ik, isz, motion = chosen_specs[idx]
+    use_sz = max(108, min(144, int(isz * 0.66 * size_scale)))
     im = render_waving_indian_flag_3d(use_sz) if ik == "INDIA_FLAG" else fetch_fluent_3d_icon(ik, use_sz)
-    sx, sy = spots[idx] if idx < len(spots) else (60, lane_ys[idx % len(lane_ys)])
+    sx, sy = spots[idx]
     objects.append({
         "img": im,
         "x": sx,
-        "y": lane_ys[idx % len(lane_ys)],
+        "y": sy,
         "motion": motion,
         "phase": idx * 0.27,
         "dir": 1 if ((seed + idx) % 2 == 0) else -1,
     })
 
-  # Always keep sky-runner sweeping full 1080px width (Reindeer + Sleigh, Kite, Diwali Rocket, etc.)
+  # Route compact sky-runner cleanly across the upper sky corridor (fits 9:16 portraits!)
   sky_runner = None
   if runner_spec is not None:
     r_mot, r_lead_k, r_trail_k, r_sz, r_col = runner_spec
-    ry = _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=150, strict_portrait=False)
+    r_sz_use = min(132, int(r_sz * 0.78))
+    clear_ry = find_clear_horizontal_corridor(forbidden_boxes, face_boxes or [], band_h=142)
+    ry = clear_ry if clear_ry >= 0 else _pick_open_sky_corridor_y(face_boxes or [], forbidden_boxes, band_h=136, strict_portrait=False)
     r_dir_init = 1 if (seed % 2 == 0) else -1
-    lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz)
-    trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz * 0.88)) if r_trail_k else None
+    lead_im = fetch_fluent_3d_icon(r_lead_k, r_sz_use)
+    trail_im = fetch_fluent_3d_icon(r_trail_k, int(r_sz_use * 0.92)) if r_trail_k else None
     if r_dir_init > 0 and r_mot in ("GALLOP_DASH", "HOLI_SPLASH_DASH"):
       lead_im = lead_im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
       if trail_im is not None:
@@ -5784,7 +5830,7 @@ def _composite_festival_3d_on_frame_impl(
       # Phase 3 (62..100%): 2027 kicks 2026 spinning out of the screen & celebrates!
       p_ny = t_c
       im_26, im_27 = lead_im, trail_im
-      lane_y = max(250, min(1060, r_y))
+      lane_y = max(202, min(1060, r_y))
       if p_ny < 0.46:
         u1 = p_ny / 0.46
         tug = int(16 * math.sin(u1 * 5.0 * math.pi))
@@ -6569,7 +6615,7 @@ SCREEN_FX_CATALOG: dict[str, tuple[str, str, tuple[int, int, int], tuple[int, in
     "NY_CHAMPAGNE_CORK_SHOWER":      ("BUBBLE_RISE",      "SHAKE_MICRO",  (255, 226, 118), (255, 248, 210), 3.2, 0.96, "fest_champagne"),
     "NY_2027_COUNTDOWN_DROP":        ("CROWN_SPOTLIGHT",  "PUNCH_ZOOM",   (255, 214, 68),  (64, 232, 255),  3.2, 1.00, "custom_ny_2027_badge_3d"),
     "NY_DISCO_LASER_SWEEP":          ("SILK_RIBBONS",     "SWAY_ROLL",    (64, 232, 255),  (255, 78, 178),  3.2, 0.96, "ny_mirror_ball"),
-    "NY_GOLDEN_SPARKLER_CURTAIN":    ("EDGE_FLAMES",      "HEAT_SHIMMER", (255, 186, 48),  (255, 236, 128), 3.2, 0.98, "fest_sparkler"),
+    "NY_GOLDEN_SPARKLER_CURTAIN":    ("SPARKLE_GLOW",     "NONE",         (255, 214, 78),  (255, 242, 168), 3.2, 0.95, "fest_sparkler"),
     "NY_MIDNIGHT_STARBURST_FLASH":   ("SHUTTER_FLASHES",  "HEARTBEAT",    (255, 236, 148), (118, 228, 255), 3.0, 0.96, "custom_midnight_clock_3d"),
 }
 

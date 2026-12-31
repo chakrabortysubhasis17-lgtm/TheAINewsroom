@@ -634,7 +634,7 @@ def render_stacked_intro_clip(
   rng = random.Random(seed)
   bg_base = Image.open(base_bg_png).convert("RGB").resize((canvas_w, canvas_h), Image.Resampling.LANCZOS)
 
-  bumper_sec = 1.80 if duration_sec >= 8.0 else 0.0
+  bumper_sec = 0.85 if duration_sec >= 8.0 else 0.0
   headlines_end_sec = max(1.0, duration_sec - bumper_sec)
   latest_drop = max(0.60, headlines_end_sec - 0.80)
   if explicit_drop_times and len(explicit_drop_times) >= 2:
@@ -759,7 +759,11 @@ def render_stacked_intro_clip(
     screen_fx_key = classify_screen_fx(
         hl_ttl, sec_lbl, "", sec_reg, slot_u=slot_u, preset_key=preset_key, override_fx=_fest_ov_fx,
     )
-    intro_forb = list(forbidden_boxes) + list(focal_objs_intro)
+    intro_forb = list(forbidden_boxes) + list(focal_objs_intro) + [
+        (0, 0, canvas_w, 224),
+        (0, 1296, canvas_w, canvas_h),
+        (924, 960, canvas_w, canvas_h),
+    ]
     icon_3d_assets = build_preset_3d_assets(
         preset_key, bg_fit_for_spots, intro_forb,
         seed=(seed or 42) + idx * 131,
@@ -840,7 +844,8 @@ def render_stacked_intro_clip(
       "-f", "rawvideo", "-vcodec", "rawvideo",
       "-s", f"{canvas_w}x{canvas_h}", "-pix_fmt", "rgb24", "-r", str(fps),
       "-i", "-",
-      "-c:v", "libx264", "-preset", "superfast", "-crf", "18", "-pix_fmt", "yuv420p",
+      "-r", str(fps), "-video_track_timescale", "30000",
+      "-c:v", "libx264", "-preset", "superfast", "-crf", "18", "-bf", "0", "-pix_fmt", "yuv420p",
       str(out_mp4),
   ]
   proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -949,16 +954,8 @@ def render_stacked_intro_clip(
           gx = int(-320 + (canvas_w + 460) * gl_p)
           _safe_alpha_paste(frame, glare_img, gx, -120)
 
-        # 2. Randomized 2050 kinetic entrance on headline + lowered 01/XX badge FIRST (ZERO scrim flash!)
+        # 2. Audio-Reactive Festival & 3D Emoticons FIRST (collision-gated around faces/text AND strictly behind headline!)
         post_drop_f = int(rel_f) - eff_drop_f
-        if top_active_idx > 0 and 0 <= post_drop_f < 9:
-          k_stamp = render_2050_kinetic_fg_frame(meta["stamp"], (post_drop_f + 1) / 9.0, style=meta.get("stamp_anim", "MASK_WIPE_UP"))
-          frame = Image.alpha_composite(frame, k_stamp)
-        elif meta.get("stamp_crop"):
-          st_im, st_x, st_y = meta["stamp_crop"]
-          frame.alpha_composite(st_im, (st_x, st_y))
-
-        # 3. Audio-Reactive Festival & 3D Emoticons (collision-steered cleanly AROUND headlines, badges & faces!)
         amp_cur = eq_env[f] if f < len(eq_env) else 0.35
         if meta.get("fest_3d") and 0.04 <= hold_p <= 0.96:
           ft_i = (hold_p - 0.04) / 0.92
@@ -969,6 +966,14 @@ def render_stacked_intro_clip(
           fade_in_ic = min(1.0, ic_t / 0.10)
           fade_out_ic = min(1.0, (1.0 - ic_t) / 0.14)
           composite_3d_preset_on_frame(frame, meta["icon_3d"], ic_t, alpha_01=min(fade_in_ic, fade_out_ic), voice_energy=amp_cur)
+
+        # 3. Crisp 2050 kinetic entrance on headline + lowered 01/XX badge ON TOP so text is never obscured
+        if top_active_idx > 0 and 0 <= post_drop_f < 9:
+          k_stamp = render_2050_kinetic_fg_frame(meta["stamp"], (post_drop_f + 1) / 9.0, style=meta.get("stamp_anim", "MASK_WIPE_UP"))
+          frame = Image.alpha_composite(frame, k_stamp)
+        elif meta.get("stamp_crop"):
+          st_im, st_x, st_y = meta["stamp_crop"]
+          frame.alpha_composite(st_im, (st_x, st_y))
         if post_drop_f == 0 or (post_drop_f > 0 and post_drop_f % 45 == 0):
           print(
               f"     [Intro Stack | Render] Slab {top_active_idx + 1}/{len(cards_meta)} "

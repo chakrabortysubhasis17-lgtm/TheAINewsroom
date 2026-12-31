@@ -2342,5 +2342,249 @@
     "subjects": [
       "What's so good about morning... when the alarm wins again?"
     ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Busy taking care of everyone else? Your turn starts right now."
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Almirah full, still nothing to wear? We've got you covered."
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Because real tips should work in Kolkata weather... not just ads."
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "2026: WOMEN CARRYING WEIGHT?",
+      "TIRED? YOU AREN'T ALONE",
+      "Raw Turmeric",
+      "YOU ARE ENOUGH, SHONA"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "GLOW WITH YOUR UNDERTONE",
+      "DRAPE LIKE A PRO",
+      "READY TO TURN HEADS"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "Rice-Water Toner",
+      "Australian SPF Layering",
+      "Kakadu Plum Vitamin C",
+      "Daily Sun Protection",
+      "Ready"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "Prableen Kaur Gill",
+      "FinalRep Asia 2026",
+      "Calisthenics Discipline",
+      "Mindful Stretching",
+      "Body Positivity",
+      "Fitness Longevity"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "FESTIVE BLOAT? TRY THIS",
+      "SIMPLE FESTIVE SWAP",
+      "PERFECT VELVETY TEXTURE",
+      "PARTY ENERGY SECURED"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "STORAGE FULL? DO THIS",
+      "DIGITAL HYGIENE WIN"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Varanasi",
+      "Spirit",
+      "Dragon",
+      "2027 CINEMA AND SOLO ESCAPES",
+      "STAYCATION SAFETY CHECK",
+      "YOUR SOLO RESET AWAITS"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Namita Thapar",
+      "Women's Health Fund",
+      "NAMITA THAPAR'S BIG PLEDGE",
+      "WORKPLACE HEALTH TABOOS",
+      "FOUNDERS VS EMPLOYEES",
+      "PRIORITIZE YOUR GROWTH"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Long-Distance Relationships",
+      "Color Pairing & Undertones",
+      "Australian Sun-Smart Glow & SPF Layering",
+      "Mindful Living Habits",
+      "Festive & Street Food Swaps",
+      "Phone Storage & Battery Care",
+      "Budget Solo Staycations & Homestay Picks",
+      "Workplace Growth & Dynamics"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_SITUATION",
+    "subjects": [
+      "Cousin's Boubhat Evening Prep"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What a day... let's check your wallet, your city, and tonight's dinner."
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Dim Kosha",
+      "Winter Spices",
+      "Warm Broth"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Best conversations always happen when you should be asleep."
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "OTT",
+    "subjects": [
+      "Irandu Vaanam",
+      "IRANDU VAANAM DREAM RUN",
+      "BOX OFFICE JUMPS OVER 60 PERCENT",
+      "PURE HOSTEL LUXURY",
+      "Shared Hostel",
+      "HOSTEL METER VERDICT"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "CULINARY",
+    "subjects": [
+      "Baingan Masala Curry",
+      "BAINGAN MASALA",
+      "ROASTED CHANA BAINGAN MASALA",
+      "Chana Sesame Stuffing",
+      "SLOW COOKED SPICE GRAVY",
+      "Hostel Digestion Comfort",
+      "SAVINGS OVER TAKEAWAY SURGE"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "WELLNESS",
+    "subjects": [
+      "Background App Refresh",
+      "Digital Hygiene Win"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "ANIME",
+    "subjects": [
+      "Infinite Realm",
+      "Cultivation Online",
+      "WEB TALES ARE WINNING",
+      "RANK UP YOUR MIDNIGHT READS"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "REMEDY",
+    "subjects": [
+      "Asa Tribe Sinus Surgery",
+      "Winter Steam Care"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Marathi, Kannada & Other Regional Indian Cinema",
+      "Rewatch & Comfort Binge Picks",
+      "Anime Ratings, Pacing & Studio Craft",
+      "Indian Cricket (Men's & Women's)",
+      "Spice, Tadka & Flavour Pairings",
+      "Safe Home Comfort vs. When to See a Doctor",
+      "Phone Battery, Storage & Performance",
+      "Free Skill-Building Websites & Hidden Courses"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "OWLS_BOX",
+    "region": "BONE_SITUATION",
+    "subjects": [
+      "Month-End Broke Hostel Home-Theater Night"
+    ]
   }
 ]

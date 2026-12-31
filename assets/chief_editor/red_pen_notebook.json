@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T04:24:14.183600+00:00",
+  "updated_at": "2026-12-31T17:02:37.899443+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Follow checkpoint strictly verbatim ('Follow The AI Newsroom, we have more.') spoken once as a standalone final turn at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -201,9 +201,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
       "correction_rule": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-30_EVENING",
-      "last_seen": "2026-12-30_EVENING",
+      "last_seen": "2026-12-31_PINK_BULLETIN",
       "status": "ACTIVE"
     },
     {
@@ -226,6 +226,94 @@
       "hit_count": 1,
       "first_seen": "2026-12-31_MORNING",
       "last_seen": "2026-12-31_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L021",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain rich sisterly warmth and natural colloquial pacing across all lifestyle segments.",
+      "correction_rule": "Maintain rich sisterly warmth and natural colloquial pacing across all lifestyle segments.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_PINK_BULLETIN",
+      "last_seen": "2026-12-31_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L022",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain the 2 PM afternoon identity by strictly avoiding 'morning' references.",
+      "correction_rule": "Maintain the 2 PM afternoon identity by strictly avoiding 'morning' references.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_PINK_BULLETIN",
+      "last_seen": "2026-12-31_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L023",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all numeric stats are spoken aloud when they are the primary focus of the beat.",
+      "correction_rule": "Ensure all numeric stats are spoken aloud when they are the primary focus of the beat.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_PINK_BULLETIN",
+      "last_seen": "2026-12-31_PINK_BULLETIN",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L024",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure card statistics and dialogue metrics are cleanly decoupled to avoid redundant triple-rendering.",
+      "correction_rule": "Always ensure card statistics and dialogue metrics are cleanly decoupled to avoid redundant triple-rendering.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_EVENING",
+      "last_seen": "2026-12-31_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L025",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Replace raw symbols such as degrees Celsius with spelled-out words in TTS scripts to ensure flawless speech synthesis.",
+      "correction_rule": "Replace raw symbols such as degrees Celsius with spelled-out words in TTS scripts to ensure flawless speech synthesis.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_EVENING",
+      "last_seen": "2026-12-31_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L026",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Verify numeric alignment between visual bento cards and spoken dialogue across financial and weather segments.",
+      "correction_rule": "Verify numeric alignment between visual bento cards and spoken dialogue across financial and weather segments.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_EVENING",
+      "last_seen": "2026-12-31_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L027",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure proper noun phonetic respellings are maintained across all Edge-TTS synthesis passes.",
+      "correction_rule": "Ensure proper noun phonetic respellings are maintained across all Edge-TTS synthesis passes.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_EVENING",
+      "last_seen": "2026-12-31_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L028",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Distributing numerical stats cleanly across hero stat, visual bento grid, and card takeaways completely prevents redundant frame clutter.",
+      "correction_rule": "Distributing numerical stats cleanly across hero stat, visual bento grid, and card takeaways completely prevents redundant frame clutter.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_OWLS_BOX",
+      "last_seen": "2026-12-31_OWLS_BOX",
       "status": "ACTIVE"
     }
   ]

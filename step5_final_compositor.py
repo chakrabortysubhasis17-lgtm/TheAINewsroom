@@ -344,7 +344,14 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
   def is_metaphorical_or_unsafe(key: str, text_low: str, reg_up: str, is_restraint: bool) -> bool:
     if is_restraint and key not in SOLEMN_ALLOWED_KEYS:
       return True
-    if not is_news_show and key in ("gunshot", "explosion", "wardrum"):
+    if not is_news_show and key in ("gunshot", "explosion", "wardrum", "screech", "alarm"):
+      return True
+    if slot_u == "PINK_BULLETIN" and key in ("cheer", "slam", "impact", "thud", "glass_break"):
+      return True
+    if key in ("cheer", "levelup", "achievement", "impact", "slam") and re.search(
+        r"\b(meditat|breath|silence|calm|cortisol|mindful|sleep|insomnia|remedy|quiet|relax)\b",
+        text_low,
+    ):
       return True
     if key == "steam_engine" and not re.search(r"\b(train|rail|railway|metro|locomotive|station|howrah|sealdah|vande\s+bharat|express)\b", text_low):
       return True
@@ -416,7 +423,9 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
     if reg_up == "TRAVEL":
       return ("ocean" if any(w in text_low for w in ("river", "sea", "beach", "hooghly")) else "forest"), 0.44
     if reg_up == "LADIES_GYM":
-      return "levelup", 0.46
+      if re.search(r"\b(meditat|breath|silence|calm|cortisol|mindful|sleep|rest|journal)\b", text_low):
+        return "heartwarm", 0.30
+      return "levelup", 0.36
     if reg_up in ("BEAUTY_WEATHER", "BEAUTY_GLOBAL", "FASHION", "SELFIE"):
       return "sparkle", 0.46
     if reg_up in ("OTT", "ANIME"):
@@ -508,14 +517,15 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
           req_k = str(t.get("sfx_cue") or "").strip()
           inf_k, inf_v = infer_literal_sfx(t_line_low, reg_up, is_intro_turn=True)
           use_k = req_k if req_k else inf_k
-          use_v = 0.68 if req_k else max(0.58, inf_v)
-          if not place_cue(use_k, t_sec, use_v, 1.5, t_line_low, reg_up, False):
-            if not (inf_k and inf_k != use_k and place_cue(inf_k, t_sec, max(0.54, inf_v), 1.5, t_line_low, reg_up, False)):
-              place_cue("whoosh", t_sec, 0.48, 1.5, t_line_low, reg_up, False, allow_repeat=True)
+          intro_gap_s = 2.8 if not is_news_show else 1.5
+          use_v = (0.34 if not is_news_show else 0.68) if req_k else (min(0.34, inf_v) if not is_news_show else max(0.58, inf_v))
+          if not place_cue(use_k, t_sec, use_v, intro_gap_s, t_line_low, reg_up, False):
+            if not (inf_k and inf_k != use_k and place_cue(inf_k, t_sec, (min(0.32, inf_v) if not is_news_show else max(0.54, inf_v)), intro_gap_s, t_line_low, reg_up, False)):
+              place_cue("whoosh" if is_news_show else "chime", t_sec, (0.28 if not is_news_show else 0.48), intro_gap_s, t_line_low, reg_up, False, allow_repeat=True)
         cum_w += max(1, len(str(t.get("line", "")).split()))
-      # Crisp studio sting on the 1.80s post-headlines branded bumper breather
+      # Crisp studio sting on the 0.85s post-headlines branded bumper breather
       if b_dur >= 8.0:
-        bumper_at = b_start + max(0.5, b_dur - 1.80)
+        bumper_at = b_start + max(0.5, b_dur - 0.85)
         place_cue("whoosh" if is_news_show else "chime", bumper_at, 0.52, 0.0, beat_txt_low, reg_up, False, allow_repeat=True)
       continue
 
@@ -593,10 +603,14 @@ def build_synced_sfx_track(timeline: dict, edition_slot: str, out_wav: str) -> b
           ev_sec = float(ev.get("at_sec", 0.0))
           if (ev_sec - last_ic_sec) < 0.22:
             continue
-          _, ic_fn = resolve_key_to_file(str(ev.get("sfx_key") or ""))
+          raw_ic_k = str(ev.get("sfx_key") or "").strip().lower()
+          if slot_u == "PINK_BULLETIN" and raw_ic_k in ("cheer", "explosion", "slam", "thud", "impact", "screech", "rumble", "wardrum", "gunshot"):
+            raw_ic_k = "sparkle" if raw_ic_k in ("cheer", "explosion") else "chime"
+          _, ic_fn = resolve_key_to_file(raw_ic_k)
           arr = load_sfx(ic_fn) if ic_fn else None
           if arr is not None and len(arr) > 0:
-            ev_vol = min(0.40, max(0.18, float(ev.get("vol", 0.30))))
+            max_ic_v = 0.18 if slot_u == "PINK_BULLETIN" else (0.24 if slot_u == "OWLS_BOX" else 0.40)
+            ev_vol = min(max_ic_v, max(0.12, float(ev.get("vol", 0.30))))
             pos = max(0, int(ev_sec * sr))
             end = min(total_samples, pos + len(arr))
             if end > pos:
@@ -659,8 +673,11 @@ def _smart_toast_case(raw_hl: str) -> str:
   keep_caps = {
       "PM", "CM", "MP", "MLA", "US", "UK", "UN", "EU", "UP", "WB", "AI", "ED", "CBI", "RBI",
       "SEBI", "NSE", "BSE", "IMD", "ISRO", "IRCTC", "OTT", "BJP", "TMC", "DMK", "AAP", "KMC",
-      "CESC", "UPI", "GST", "FIR", "IPL", "ISL", "BCCI", "ICC", "IIT", "IIM", "AIIMS", "NDRF",
-      "NIA", "DGCA", "LPG", "GDP", "SIP", "IPO", "SPF", "PCOS",
+      "CESC", "UPI", "GST", "FIR", "FIRS", "IPL", "ISL", "WPL", "BCCI", "ICC", "IIT", "IIM",
+      "AIIMS", "NDRF", "NIA", "DGCA", "LPG", "GDP", "SIP", "IPO", "SPF", "PCOS",
+      "BSF", "BGB", "CISF", "CRPF", "IAF", "DRDO", "DA", "MEMU", "EMU", "SC", "HC", "LOC",
+      "LAC", "EV", "SUV", "CCTV", "OTP", "KYC", "EMI", "FD", "IMF", "WHO", "WTO", "NASA",
+      "T20I", "ODI", "NCERT", "CBSE", "ICSE", "UGC", "NEET", "JEE", "IT", "F1",
   }
   small_words = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "over", "the", "to", "with"}
   special_case = {"SPACEX": "SpaceX", "YOUTUBE": "YouTube", "IPHONE": "iPhone", "LITRPG": "LitRPG"}
@@ -693,16 +710,17 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
   cleaned = []
   for h in (headlines or []):
     safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h or ""))
+    safe_h = re.sub(r"\bBardwan\s+Memo\b", "Bardhaman MEMU", safe_h, flags=re.I)
     safe_h = re.sub(r"\s+", " ", safe_h).strip()
     if len(safe_h) >= 12:
       cleaned.append(_smart_toast_case(safe_h))
   if not cleaned:
     return False
 
-  stack_w = 504
-  slot_h = 37
-  slot_gap = 4
-  stack_h = slot_h * 3 + slot_gap * 2  # 119px total (y=148..267, cleanly clear of main headline band)
+  stack_w = 532
+  slot_h = 54
+  slot_gap = 6
+  stack_h = slot_h * 2 + slot_gap  # 114px total (bigger 20px wrapped text, zero '...' truncation!)
   work_dir = os.path.join("build", "notif_toasts")
   os.makedirs(work_dir, exist_ok=True)
 
@@ -712,31 +730,47 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
   else:
     bg_rgb, rim_rgb, rail_rgb, dot_rgb = (8, 16, 32), (164, 208, 255), (232, 38, 66), (255, 212, 72)
 
-  f_txt = load_font(17, bold=True)
+  f_txt = load_font(20, bold=True)
 
   def _render_single_row(txt: str) -> Image.Image:
     row = Image.new("RGBA", (stack_w, slot_h), (0, 0, 0, 0))
     d = ImageDraw.Draw(row)
-    d.rounded_rectangle([1, 1, stack_w - 2, slot_h - 2], radius=14, fill=(*bg_rgb, 198), outline=(*rim_rgb, 138), width=1)
+    d.rounded_rectangle([1, 1, stack_w - 2, slot_h - 2], radius=14, fill=(*bg_rgb, 208), outline=(*rim_rgb, 145), width=1)
     d.line([(16, 2), (stack_w - 16, 2)], fill=(255, 255, 255, 92), width=1)
-    d.rounded_rectangle([7, 7, 12, slot_h - 7], radius=3, fill=(*rail_rgb, 255))
-    d.ellipse([18, (slot_h - 7) // 2, 25, (slot_h + 7) // 2], fill=(*dot_rgb, 255))
+    d.rounded_rectangle([7, 9, 12, slot_h - 9], radius=3, fill=(*rail_rgb, 255))
+    d.ellipse([18, (slot_h - 8) // 2, 26, (slot_h + 8) // 2], fill=(*dot_rgb, 255))
     max_tw = stack_w - 48
-    disp = txt
-    if d.textlength(disp, font=f_txt) > max_tw:
-      ws = disp.split()
-      while len(ws) > 2 and d.textlength(" ".join(ws) + "…", font=f_txt) > max_tw:
-        ws.pop()
-      disp = " ".join(ws).rstrip(",;:-") + "…"
-    bb = d.textbbox((0, 0), disp, font=f_txt)
-    ty = (slot_h - (bb[3] - bb[1])) // 2 - bb[1]
-    d.text((34, ty + 1), disp, font=f_txt, fill=(4, 8, 16, 220))
-    d.text((33, ty), disp, font=f_txt, fill=(246, 250, 255, 250))
+    lines_w, cur_w = [], []
+    for w_tk in txt.split():
+      test_l = " ".join(cur_w + [w_tk])
+      if d.textlength(test_l, font=f_txt) <= max_tw or not cur_w:
+        cur_w.append(w_tk)
+      else:
+        lines_w.append(" ".join(cur_w))
+        cur_w = [w_tk]
+    if cur_w:
+      lines_w.append(" ".join(cur_w))
+    if len(lines_w) > 2:
+      rem = " ".join(lines_w[1:]).split()
+      while len(rem) > 2 and d.textlength(" ".join(rem) + "…", font=f_txt) > max_tw:
+        rem.pop()
+      lines_w = [lines_w[0], " ".join(rem).rstrip(",;:-") + "…"]
+    if len(lines_w) == 1:
+      bb = d.textbbox((0, 0), lines_w[0], font=f_txt)
+      ty = (slot_h - (bb[3] - bb[1])) // 2 - bb[1]
+      d.text((35, ty + 1), lines_w[0], font=f_txt, fill=(4, 8, 16, 220))
+      d.text((34, ty), lines_w[0], font=f_txt, fill=(246, 250, 255, 252))
+    else:
+      ty = 5
+      for ln_r in lines_w[:2]:
+        d.text((35, ty + 1), ln_r, font=f_txt, fill=(4, 8, 16, 220))
+        d.text((34, ty), ln_r, font=f_txt, fill=(246, 250, 255, 252))
+        ty += 22
     return row
 
   def _compose_stack(slot_imgs: list[Image.Image | None], alphas: list[float]) -> Image.Image:
     canvas = Image.new("RGBA", (stack_w, stack_h), (0, 0, 0, 0))
-    for si in range(3):
+    for si in range(2):
       im_s = slot_imgs[si]
       a_s = alphas[si]
       if im_s is None or a_s <= 0.02:
@@ -770,39 +804,116 @@ def build_notification_ticker_mov(headlines: list[str], edition_slot: str, out_m
     for fi in range(n_frames):
       t = (fi + 1) / float(n_frames)
       ease = t * t * (3.0 - 2.0 * t)
-      cur_a = [a_from[k] + (a_to[k] - a_from[k]) * ease for k in range(3)]
+      cur_a = [a_from[k] + (a_to[k] - a_from[k]) * ease for k in range(2)]
       proc.stdin.write(_compose_stack(slot_imgs, cur_a).tobytes())
 
   items_use = cleaned[:12]
   try:
-    _pipe_hold(blank_bytes, 3.2)
-    for w_idx in range(0, len(items_use), 3):
-      grp = items_use[w_idx : w_idx + 3]
-      rows: list[Image.Image | None] = [_render_single_row(t) for t in grp] + [None] * (3 - len(grp))
-      _pipe_fade(rows, [0.0, 0.0, 0.0], [0.95, 0.0, 0.0], 21)
-      _pipe_hold(_compose_stack(rows, [0.95, 0.0, 0.0]).tobytes(), 3.0)
+    _pipe_hold(blank_bytes, 3.0)
+    for w_idx in range(0, len(items_use), 2):
+      grp = items_use[w_idx : w_idx + 2]
+      rows: list[Image.Image | None] = [_render_single_row(t) for t in grp] + [None] * (2 - len(grp))
+      _pipe_fade(rows, [0.0, 0.0], [0.96, 0.0], 18)
+      _pipe_hold(_compose_stack(rows, [0.96, 0.0]).tobytes(), 3.2)
       if rows[1] is not None:
-        _pipe_fade(rows, [0.95, 0.0, 0.0], [0.80, 0.95, 0.0], 21)
-        _pipe_hold(_compose_stack(rows, [0.80, 0.95, 0.0]).tobytes(), 3.0)
-      if rows[2] is not None:
-        _pipe_fade(rows, [0.80, 0.95, 0.0], [0.68, 0.82, 0.95], 21)
-        _pipe_hold(_compose_stack(rows, [0.68, 0.82, 0.95]).tobytes(), 4.2)
-        _pipe_fade(rows, [0.68, 0.82, 0.95], [0.0, 0.82, 0.95], 27)
-        _pipe_hold(_compose_stack(rows, [0.0, 0.82, 0.95]).tobytes(), 1.6)
-        _pipe_fade(rows, [0.0, 0.82, 0.95], [0.0, 0.0, 0.95], 27)
-        _pipe_hold(_compose_stack(rows, [0.0, 0.0, 0.95]).tobytes(), 1.6)
-        _pipe_fade(rows, [0.0, 0.0, 0.95], [0.0, 0.0, 0.0], 27)
-      elif rows[1] is not None:
-        _pipe_fade(rows, [0.80, 0.95, 0.0], [0.0, 0.95, 0.0], 27)
-        _pipe_fade(rows, [0.0, 0.95, 0.0], [0.0, 0.0, 0.0], 27)
+        _pipe_fade(rows, [0.96, 0.0], [0.82, 0.96], 18)
+        _pipe_hold(_compose_stack(rows, [0.82, 0.96]).tobytes(), 4.2)
+        _pipe_fade(rows, [0.82, 0.96], [0.0, 0.96], 24)
+        _pipe_hold(_compose_stack(rows, [0.0, 0.96]).tobytes(), 1.8)
+        _pipe_fade(rows, [0.0, 0.96], [0.0, 0.0], 24)
       else:
-        _pipe_fade(rows, [0.95, 0.0, 0.0], [0.0, 0.0, 0.0], 27)
-      _pipe_hold(blank_bytes, 3.2)
+        _pipe_fade(rows, [0.96, 0.0], [0.0, 0.0], 24)
+      _pipe_hold(blank_bytes, 3.0)
   finally:
     proc.stdin.close()
     proc.wait()
   print(f"[Step 5A | Subtle 3-Stack Notifications] Built {len(items_use)} low-contrast fade items -> {out_mov}", flush=True)
   return os.path.isfile(out_mov) and os.path.getsize(out_mov) > 1000
+
+
+def build_half_red_ticker_assets(
+    headlines: list[str],
+    edition_slot: str,
+    shell_png: str,
+    strip_png: str,
+    cap_png: str,
+) -> tuple[bool, int, int, int, int]:
+  """
+  Modern thin half-width crimson-red rolling ticker (504x44) for MORNING & EVENING News.
+  Sits level beside the left brand pill (x=532, y=154) with smooth infinite FFmpeg scroll & feathered caps.
+  Returns (ok, single_w, cap_w, view_w, bar_h).
+  """
+  slot_u = (edition_slot or "").upper()
+  if slot_u in ("PINK_BULLETIN", "OWLS_BOX"):
+    return False, 0, 0, 0, 0
+
+  cleaned: list[str] = []
+  for h in (headlines or []):
+    safe_h = re.sub(r"[^\x20-\x7E₹°%–—’‘“”]", "", str(h or ""))
+    safe_h = re.sub(r"\bBardwan\s+Memo\b", "Bardhaman MEMU", safe_h, flags=re.I)
+    safe_h = re.sub(r"\s+", " ", safe_h).strip()
+    if len(safe_h) >= 12:
+      cleaned.append(_smart_toast_case(safe_h))
+  if not cleaned:
+    return False, 0, 0, 0, 0
+
+  bar_w, bar_h = 504, 44
+  cap_w = 88
+  right_pad = 16
+  view_w = bar_w - cap_w - right_pad  # 400px crisp rolling viewport
+
+  red_bg = (204, 34, 44, 232) if slot_u == "EVENING" else (196, 18, 42, 234)
+  cap_bg = (146, 10, 28, 248) if slot_u == "MORNING" else (156, 24, 28, 248)
+  rim_col = (255, 166, 178, 172)
+
+  # 1. Rounded modern red capsule shell (504x44)
+  shell = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+  sd = ImageDraw.Draw(shell)
+  sd.rounded_rectangle([1, 1, bar_w - 2, bar_h - 2], radius=21, fill=red_bg, outline=rim_col, width=1)
+  sd.line([(22, 2), (bar_w - 22, 2)], fill=(255, 224, 228, 125), width=1)
+  shell.save(shell_png)
+
+  # 2. Seamless double-tiled white rolling text strip
+  f_tk = load_font(19, bold=True)
+  sep = "   •   "
+  ticker_txt = sep.join(cleaned[:14]) + sep
+  dummy = Image.new("RGBA", (10, 10))
+  single_w = max(view_w + 40, int(ImageDraw.Draw(dummy).textlength(ticker_txt, font=f_tk)))
+
+  strip = Image.new("RGBA", (single_w + view_w, bar_h), (0, 0, 0, 0))
+  td = ImageDraw.Draw(strip)
+  bb = td.textbbox((0, 0), "Breaking News 09", font=f_tk)
+  ty_mid = (bar_h - (bb[3] - bb[1])) // 2 - bb[1]
+  for x_off in (0, single_w):
+    td.text((x_off + 1, ty_mid + 1), ticker_txt, font=f_tk, fill=(64, 4, 12, 185))
+    td.text((x_off, ty_mid), ticker_txt, font=f_tk, fill=(255, 252, 248, 255))
+  strip.save(strip_png)
+
+  # 3. Left 'NEWS' cap + soft left/right inner fades clipped strictly to the capsule silhouette
+  cap = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+  cd = ImageDraw.Draw(cap)
+  cd.rounded_rectangle([1, 1, cap_w, bar_h - 2], radius=21, fill=cap_bg)
+  cd.rectangle([cap_w - 20, 1, cap_w, bar_h - 2], fill=cap_bg)
+  # Smooth 16px fade after left cap + 20px fade at right tip so letters enter/exit cleanly
+  for dx in range(16):
+    a_f = int(234 * (1.0 - dx / 15.0))
+    cd.line([(cap_w + dx, 2), (cap_w + dx, bar_h - 3)], fill=(red_bg[0], red_bg[1], red_bg[2], a_f))
+  for dx in range(22):
+    a_f = int(238 * (dx / 21.0))
+    rx = bar_w - 23 + dx
+    cd.line([(rx, 2), (rx, bar_h - 3)], fill=(red_bg[0], red_bg[1], red_bg[2], a_f))
+  # Crisp gold dot + 'LIVE' micro-tag inside left cap
+  cd.ellipse([14, (bar_h - 8) // 2, 22, (bar_h + 8) // 2], fill=(255, 214, 72, 255))
+  f_lbl = load_font(15, bold=True)
+  _draw_centered_in_box(cd, (24, 2, cap_w - 4, bar_h - 2), "NEWS", f_lbl, (255, 255, 255, 255))
+  cd.rounded_rectangle([1, 1, bar_w - 2, bar_h - 2], radius=21, outline=rim_col, width=1)
+  cap_mask = Image.new("L", (bar_w, bar_h), 0)
+  ImageDraw.Draw(cap_mask).rounded_rectangle([1, 1, bar_w - 2, bar_h - 2], radius=21, fill=255)
+  cap.putalpha(ImageChops.multiply(cap.getchannel("A"), cap_mask))
+  cap.save(cap_png)
+
+  print(f"[Step 5A | Modern Half-Width Red Ticker] Built {len(cleaned[:14])} rolling wire headlines ({single_w}px).", flush=True)
+  return True, single_w, cap_w, view_w, bar_h
 
 
 def build_situational_bgm_track(timeline: dict, out_wav: str) -> bool:
@@ -977,10 +1088,15 @@ def render_final_broadcast():
   intro_end_str = f"{intro_end_sec:.3f}"
   after_intro = f"gte(t\\,{intro_end_str})"
 
-  print(f"Step 5A: 2050s Spatial Full-Bleed HUD + Top-Right Notifications for {edition_slot}...", flush=True)
+  print(f"Step 5A: 2050s Spatial Full-Bleed HUD + Modern Half-Width Red Ticker for {edition_slot}...", flush=True)
   dot_x = build_top_header_png(bulletin_title, edition_slot, TOP_HEADER_PNG)
   build_twinkle_dot_mov(TWINKLE_DOT_MOV)
-  has_notif = build_notification_ticker_mov(ticker_headlines, edition_slot, NOTIF_TOASTS_MOV)
+  tk_shell_png = os.path.join("build", "half_ticker_shell.png")
+  tk_strip_png = os.path.join("build", "half_ticker_strip.png")
+  tk_cap_png = os.path.join("build", "half_ticker_cap.png")
+  has_red_ticker, tk_single_w, tk_cap_w, tk_view_w, tk_bar_h = build_half_red_ticker_assets(
+      ticker_headlines, edition_slot, tk_shell_png, tk_strip_png, tk_cap_png
+  )
   hud_y = 152
   bar_y = 138
 
@@ -996,17 +1112,43 @@ def render_final_broadcast():
   ]
   voice_idx = 1
   next_idx = 6
-  notif_idx = None
-  if has_notif:
-    notif_idx = next_idx
-    cmd.extend(["-stream_loop", "-1", "-t", dur_str, "-i", os.path.abspath(NOTIF_TOASTS_MOV)])
-    next_idx += 1
+  tk_shell_idx = tk_strip_idx = tk_cap_idx = None
+  if has_red_ticker:
+    tk_shell_idx = next_idx
+    tk_strip_idx = next_idx + 1
+    tk_cap_idx = next_idx + 2
+    cmd.extend([
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(tk_shell_png),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(tk_strip_png),
+        "-loop", "1", "-framerate", "30", "-t", dur_str, "-i", os.path.abspath(tk_cap_png),
+    ])
+    next_idx += 3
 
-  last_v_tag = "[v_bar_done]" if notif_idx is not None else "[v_out]"
+  # Show breaking red rolling ticker ONLY during hard-news stories (clean over Rashifal, Weather, Bullion, Markets & Outro)
+  _special_regs_s5 = {"ASTROLOGY", "WEATHER", "MARKETS", "BULLION", "CULINARY", "WELLNESS", "REMEDY", "JOIN THE DEBATE"}
+  news_only_end_sec = intro_end_sec
+  for _bs5 in timeline.get("beats", []):
+    _bid5 = str(_bs5.get("beat_id", ""))
+    _reg5 = str(_bs5.get("region", "")).upper()
+    if _bid5 in ("beat_00_cold_open", "beat_00_intro"):
+      continue
+    if _bid5 == "beat_99_outro" or _reg5 in _special_regs_s5:
+      break
+    news_only_end_sec = max(news_only_end_sec, float(_bs5.get("end_sec", news_only_end_sec)))
+  notif_enable = (
+      f"between(t\\,{intro_end_str}\\,{news_only_end_sec:.3f})"
+      if news_only_end_sec > intro_end_sec + 1.0
+      else "0"
+  )
+  last_v_tag = "[v_bar_done]" if has_red_ticker else "[v_out]"
   notif_chain = (
-      f"[{notif_idx}:v]format=rgba[nt_rgba];"
-      f"[v_bar_done][nt_rgba]overlay=x=540:y=148:shortest=1:enable='{after_intro}'[v_out];"
-      if notif_idx is not None
+      f"[{tk_shell_idx}:v]format=rgba[tk_shell];"
+      f"[{tk_strip_idx}:v]format=rgba,crop=w={tk_view_w}:h={tk_bar_h}:x='mod(t*105\\,{tk_single_w})':y=0[tk_roll];"
+      f"[{tk_cap_idx}:v]format=rgba[tk_cap];"
+      f"[tk_shell][tk_roll]overlay=x={tk_cap_w}:y=0:shortest=1[tk_mid];"
+      f"[tk_mid][tk_cap]overlay=x=0:y=0:shortest=1[tk_bar];"
+      f"[v_bar_done][tk_bar]overlay=x=532:y={hud_y + 2}:shortest=1:enable='{notif_enable}'[v_out];"
+      if has_red_ticker
       else ""
   )
   video_chain = (
@@ -1025,7 +1167,7 @@ def render_final_broadcast():
 
   bgm_idx = None
   sfx_idx = None
-  bgm_vol_f = 0.21 if slot_u == "OWLS_BOX" else (0.22 if slot_u == "PINK_BULLETIN" else 0.24)
+  bgm_vol_f = 0.15 if slot_u == "OWLS_BOX" else (0.13 if slot_u == "PINK_BULLETIN" else 0.24)
   spectral_bgm_wav = os.path.join("build", "master_bgm_spectral.wav")
   used_spectral_duck = bool(
       has_bgm and apply_spectral_vocal_ducking(MASTER_BGM_WAV, MASTER_AUDIO_MP3, spectral_bgm_wav, bgm_vol=bgm_vol_f)

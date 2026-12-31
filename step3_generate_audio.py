@@ -105,7 +105,7 @@ def resolve_beat_pacing_from_plan(beat: dict, show_plan: dict, seg_actual_beat_c
     # Account for Step 3's intentional SFX/turn pockets & compare against this beat's own Master-Planned WPM
     b_wps = max(1.5, float(beat_wpm) / 60.0)
     if bid == "beat_00_intro":
-      overhead = 0.45 + 0.44 * max(0, n_turns - 1) + 1.80
+      overhead = 0.35 + 0.26 * max(0, n_turns - 1) + 0.85
     else:
       overhead = 0.14 * max(0, n_turns - 1)
     speech_target_s = max(5.0, float(tsec) - overhead)
@@ -465,6 +465,7 @@ SPEAKER_STEREO_PAN: dict[str, float] = {
     "KOEL": -0.06,
     "MOHUA": +0.06,
     "RIYA": +0.18,
+    "PUJA": +0.12,
     "DIDI": 0.0,
     "ANCHOR": 0.0,
 }
@@ -1407,6 +1408,14 @@ def apply_critical_tts_guard(text: str) -> str:
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*-\s*(hour|hr|minute|min|day|year|part|car|coach|month|week)s?\b", r"\1 \2", spoken, flags=re.I)
   spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*g\b", r"\1 grams", spoken)
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*/\s*10\b", r"\1 out of 10", spoken)
+  # Cricket bowling figures like 4/20 -> '4 for 20' (denominator >=13 avoids DD/MM dates)
+  spoken = re.sub(r"\b([0-9])\s*/\s*(1[3-9]|[2-9]\d|\d{3})\b", r"\1 for \2", spoken)
+  spoken = re.sub(
+      r"\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*['’](2[4-9]|3[0-9])\b",
+      r"\1 20\2",
+      spoken,
+      flags=re.I,
+  )
   spoken = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*C\b", r"\1 degrees Celsius", spoken)
   # Strip trailing '.0' on numbers, expand 24K/22K gold karats, and smooth noisy decimals on prices & index points
   spoken = re.sub(r"\b(24|22|18|14)\s*K\b", r"\1 karat", spoken)
@@ -1451,6 +1460,11 @@ def apply_critical_tts_guard(text: str) -> str:
       parts.append(str(rem))
     return "rupees " + " ".join(parts)
 
+  # Prevent Edge-TTS reading '₹2.6L' as '2.6 liters'
+  spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d+(?:\.\d+)?)\s*L\b", r"rupees \1 lakh", spoken)
+  spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d+(?:\.\d+)?)\s*Cr\b", r"rupees \1 crore", spoken, flags=re.I)
+  spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d+(?:\.\d+)?)\s*K\b", r"rupees \1 thousand", spoken, flags=re.I)
+  spoken = re.sub(r"\b(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)\s*L\b", r"\1 to \2 lakh", spoken)
   spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d{1,2}),(\d{2}),(\d{2}),(\d{3})(?!\d)", _inr_crore_to_words, spoken, flags=re.I)
   spoken = re.sub(r"(?:₹|Rs\.?)\s*(\d{1,2}),(\d{2}),(\d{3})(?!\d)", _inr_lakh_to_words, spoken, flags=re.I)
   spoken = re.sub(r"\b(\d{1,2}),(\d{2}),(\d{3})(?!\d)", lambda m: _inr_lakh_to_words(m).replace("rupees ", "", 1), spoken)
@@ -1488,7 +1502,8 @@ def apply_critical_tts_guard(text: str) -> str:
       "ICICI": "I-C-I-C-I", "TCS": "T-C-S", "ITC": "I-T-C", "NTPC": "N-T-P-C", "ONGC": "O-N-G-C",
       "PMAY": "P-M-A-Y", "MHRC": "M-H-R-C", "ISL": "I-S-L", "ODI": "O-D-I",
       "IIT": "I-I-T", "IIM": "I-I-M", "AIIMS": "Aims", "GST": "G-S-T", "VIP": "V-I-P",
-      "CID": "C-I-D", "HUID": "H-U-I-D",
+      "CID": "C-I-D", "HUID": "H U I D", "NCERT": "N C E R T",
+      "PCOS": "P-C-O-S", "UTI": "U-T-I", "DIY": "D-I-Y",
   }
   spoken = re.sub(
       r"\b(" + "|".join(_tight_acronyms.keys()) + r")\b",
@@ -1604,7 +1619,14 @@ def apply_critical_tts_guard(text: str) -> str:
   # Additive pronunciation polish layer (resolves Edge-TTS slips verified in reel audits without deleting base entries)
   _additive_phonetic_polish = (
       (r"\bOw-uls\s+Box\b", "Owls Box"),
-      (r"\bBeh-haa-laa\b", "Bay-haa-laa"),
+      (r"\bBeh-haa-laa\b", "Bay-ha-la"),
+      (r"\bPotchefstroom\b", "Pot-chef-stroom"),
+      (r"\bStarlink\b", "Star-link"),
+      (r"\bRahu\s+Kaal\b", "Raa-hoo Kaal"),
+      (r"\bJangalmahal\b", "Jun-gol Mo-hol"),
+      (r"\bPurulia\b", "Poo-roo-lee-aa"),
+      (r"\bT20Is\b", "T twenty eyes"),
+      (r"\bT20I\b", "T twenty eye"),
       (r"\bah-lee-pore\b", "Aa-lee-pore"),
       (r"\bAiden\s+Markram\b", "Ay-den Mar-kram"),
       (r"\bMarkram\b", "Mar-kram"),
@@ -1623,6 +1645,43 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bdhaba\b", "dhaa-baa"),
       (r"\bAdivasi\b", "Aa-dee-vaa-see"),
       (r"\bVanvasi\b", "Vun-vaa-see"),
+      (r"\bLitRPG\b", "Lit R-P-G"),
+      (r"\bisekai\b", "ee-seh-kye"),
+      (r"\bseinen\b", "say-nen"),
+      (r"\bHoichoi\b", "Hoy-choy"),
+      (r"\bBiye\s+Bari\b", "Bee-yay Baa-ree"),
+      (r"\bMohua\b", "Mo-hoo-aa"),
+      (r"\bJamdani\b", "Jaam-daa-nee"),
+      (r"\bKantha\b", "Kaan-thaa"),
+      (r"\bBoubhat\b", "Boh-bhaat"),
+      (r"\bgo-ri-aa-haat\b", "Guh-ree-aa-haat"),
+      (r"\bGariahat\b", "Guh-ree-aa-haat"),
+      (r"\bTyrodin\b", "Tie-ro-din"),
+      (r"\btok\s+doy\b", "tock doy"),
+      (r"\bSo-hee-nee\b", "Soh-hi-nee"),
+      (r"\bPrableen\b", "Prab-leen"),
+      (r"\bFinalRep\b", "Final Rep"),
+      (r"\bNamita\b", "Na-mee-taa"),
+      (r"\bThapar\b", "Thaa-pur"),
+      (r"\bSantiniketan\b", "Shaan-tee-nee-kay-tun"),
+      (r"\b(?:ICICI|I-C-I-C-I)\b", "Eye-See-Eye-See-Eye"),
+      (r"\bGund\s+Gul\s+Sheikh\b", "Goond Gool Shaykh"),
+      (r"\bex[\s-]gratia\b", "ex-gray-shuh"),
+      (r"\b(?:DDoS|D-Do-S)\b", "Dee-Doss"),
+      (r"\bUK-([A-Za-z]+)\b", r"U-K \1"),
+      (r"\baren['’]t\b", "are not"),
+      (r"\bpivot\b", "piv-ut"),
+      (r"\b(?:Behala|Be-ha-la)\b", "Bay-haa-laa"),
+      (r"\bBowbazar\b", "Bow-ba-zaar"),
+      (r"\bcumin\b", "kyoo-min"),
+      (r"\bDim\s+Kosha\b", "Deem Kaw-shaa"),
+      (r"\bISRO\b", "Iss-roh"),
+      (r"\bAl-Ettifaq\b", "Al Et-tee-faak"),
+      (r"\bAl-Fayha\b", "Al Fay-haa"),
+      (r"\bCatch\s+Owl['’]s\s+Box\b", "Catch, Owl's Box"),
+      (r"\bMamitha\b", "Maa-mee-thaa"),
+      (r"\bKudumba\b", "Koo-doom-baa"),
+      (r"\bOh\s+no\b", "Oh, no"),
   )
   for pat_ap, rep_ap in _additive_phonetic_polish:
     spoken = re.sub(pat_ap, rep_ap, spoken, flags=re.I)
@@ -1657,6 +1716,8 @@ def apply_critical_tts_guard(text: str) -> str:
   )
 
   # Strip raw laugh/stage-direction strings that cause Edge-TTS robotic voice artifacts (pronunciation is 100% Gemini-directed)
+  # Deduplicate repeated consecutive words / Rashi names ('Bree-sho, Bree-sho', 'Mithun, Mithun') while keeping 'Dum Dum'
+  spoken = re.sub(r"\b(?!dum\b)([A-Za-z][A-Za-z-]{2,})\s*[,(\-–—]?\s*\1\)?(?=\s|[,.:;!?]|$)", r"\1", spoken, flags=re.I)
   spoken = re.sub(r"\*[^*]{1,24}\*", "", spoken)
   spoken = re.sub(r"\b(?:ha){2,}\b|\b(?:he){2,}\b|\blol\b", "", spoken, flags=re.I)
   return re.sub(r"\s{2,}", " ", spoken).strip()
@@ -1711,7 +1772,7 @@ def guard_tts_rewrite(orig_text: str, rewritten_text: str, label: str = "") -> s
   orig_toks = orig.split()
   cand_toks = cand.split()
   sm = SequenceMatcher(None, [w.lower() for w in orig_toks], [w.lower() for w in cand_toks])
-  _protected_en = {"selfie", "selfies", "asansol", "amit", "haryana", "vinesh", "vladimir", "bengal", "kolkata", "india", "howrah", "sealdah"}
+  _protected_en = {"selfie", "selfies", "asansol", "amit", "haryana", "vinesh", "vladimir", "bengal", "kolkata", "india", "howrah", "sealdah", "daylight", "pillows", "pillow", "boubhat", "gariahat", "icon", "soreness", "hours", "sohini", "prableen", "smartest", "avalanche", "uncrewed"}
   fixed_toks: list[str] = []
   for tag, i1, i2, j1, j2 in sm.get_opcodes():
     if tag == "delete":
@@ -2167,7 +2228,7 @@ async def synthesize_dialogue_beat(
   is_cozy = slot_u in ("PINK_BULLETIN", "OWLS_BOX")
   is_intro_mini_reel = (beat_id == "beat_00_intro")
   # 0.45s open sonic pocket at 0:00.0 on intro, or Gemini's dynamic lead-in silence on emotional flips
-  lead_sec = 0.45 if is_intro_mini_reel else max(0.0, min(0.65, float(lead_in_silence_ms or 0) / 1000.0))
+  lead_sec = 0.35 if is_intro_mini_reel else max(0.0, min(0.65, float(lead_in_silence_ms or 0) / 1000.0))
   beat_pcm = np.zeros((int(PCM_SR * lead_sec), 2), dtype=np.float32) if lead_sec > 0.005 else np.zeros((0, 2), dtype=np.float32)
   word_events: list[dict] = []
 
@@ -2356,8 +2417,8 @@ async def synthesize_dialogue_beat(
         t_start_sec = 0.0
         beat_pcm = turn_st
     elif is_intro_mini_reel:
-      # Honor Gemini's dynamic intro SFX pocket if explicitly set, else default 440ms open-air pocket
-      pocket_ms = float(dir_sfx_ms) if dir_sfx_ms >= 120 else max(440.0, pending_gap_ms)
+      # Crisp 260ms open-air SFX pocket keeps the Headlines Mini-Reel tight (~36s total)
+      pocket_ms = min(320.0, float(dir_sfx_ms)) if dir_sfx_ms >= 120 else max(260.0, min(320.0, pending_gap_ms))
       turn["sfx_pocket_sec_in_beat"] = round(len(beat_pcm) / PCM_SR, 3)
       t_start_sec = (len(beat_pcm) / PCM_SR) + (pocket_ms / 1000.0)
       beat_pcm = _crossfade_join_pcm(beat_pcm, turn_st, pause_ms=pocket_ms, xfade_ms=20.0, match_boundary_rms=False)
@@ -2392,9 +2453,9 @@ async def synthesize_dialogue_beat(
     generate_silence_mp3(0.5, out_mp3)
     return []
 
-  # Append 1.80s post-headlines breather for the branded THE AI NEWSROOM / show bumper before Story #1
+  # Append 0.85s post-headlines breather synced to intro_stack_animator.py bumper_sec=0.85
   if is_intro_mini_reel:
-    beat_pcm = np.concatenate([beat_pcm, np.zeros((int(PCM_SR * 1.80), 2), dtype=np.float32)], axis=0)
+    beat_pcm = np.concatenate([beat_pcm, np.zeros((int(PCM_SR * 0.85), 2), dtype=np.float32)], axis=0)
 
   # Unbroken subtle studio room-tone bed glues every voice & turn into one real physical room
   seed_i = int(hashlib.md5((beat_id or out_mp3).encode("utf-8")).hexdigest()[:8], 16)
@@ -2621,7 +2682,7 @@ def build_ordered_beats(package: dict) -> List[dict]:
   else:
     outro["region"] = "JOIN THE DEBATE"
     outro["category"] = "YOUR VIEW"
-  outro["pause_after"] = 0.15
+  outro["pause_after"] = 0.70
   ordered.append(outro)
   return ordered
 
@@ -2869,6 +2930,8 @@ async def run_audio_pipeline():
     clip_dur = get_audio_duration(beat_mp3)
     dir_tail_ms = int(beat.get("tts_tail_silence_ms", -1))
     base_pause = (dir_tail_ms / 1000.0) if dir_tail_ms >= 60 else float(beat.get("pause_after", 0.20))
+    if beat.get("beat_id") == "beat_99_outro":
+      base_pause = max(0.65, base_pause)
     pause_dur = max(0.06, round(base_pause + get_sub_perceptual_jitter(beat["beat_id"], "pause", -0.02, 0.03), 3))
     plan_sec_b = (beat.get("plan_pacing") or {}).get("planned_target_seconds")
     plan_tag = f" [plan {plan_sec_b:.1f}s]" if isinstance(plan_sec_b, (int, float)) else ""

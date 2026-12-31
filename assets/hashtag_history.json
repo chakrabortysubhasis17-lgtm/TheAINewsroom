@@ -2,23 +2,6 @@
   "NEWS": [
     {
       "date": "2026-12-21",
-      "slot": "MORNING",
-      "tags": [
-        "#BreakingNews",
-        "#IndiaNews",
-        "#kolkatanews",
-        "#sharemarket",
-        "#goldrate",
-        "#nifty50prediction",
-        "#kolkataweatherupdate",
-        "#YungDSA",
-        "#Chinakuri",
-        "#SaltLakeStadium",
-        "#Darjeeling"
-      ]
-    },
-    {
-      "date": "2026-12-21",
       "slot": "EVENING",
       "tags": [
         "#BreakingNews",
@@ -339,6 +322,23 @@
         "#Purulia",
         "#Starlink"
       ]
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "EVENING",
+      "tags": [
+        "#BreakingNews",
+        "#IndiaNews",
+        "#kolkatanews",
+        "#sharemarket",
+        "#goldrate",
+        "#nifty50prediction",
+        "#kolkataweatherupdate",
+        "#GurezValley",
+        "#ICICIBank",
+        "#DelimitationCommission",
+        "#ScotchWhisky"
+      ]
     }
   ],
   "OWLS": [
@@ -570,6 +570,23 @@
         "#SmritiMandhana",
         "#WillowmoorePark"
       ]
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "OWLS_BOX",
+      "tags": [
+        "#NetflixIndia",
+        "#webseries",
+        "#ott",
+        "#moviereview",
+        "#BengaliCinema",
+        "#cricket",
+        "#kolkatafoodie",
+        "#IranduVaanam",
+        "#EdenGardens",
+        "#SikandarRaza",
+        "#Alipore"
+      ]
     }
   ],
   "PINK": [
@@ -735,6 +752,40 @@
         "#Dakshinapan",
         "#Gariahat",
         "#Hatibagan"
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#indianfashion",
+        "#womenshealth",
+        "#bengaliwomen",
+        "#Sohini",
+        "#Gariahat",
+        "#DisneyPlusHotstar",
+        "#MamithaBaiju"
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "slot": "PINK_BULLETIN",
+      "tags": [
+        "#IndianWomen",
+        "#beautytips",
+        "#skincare",
+        "#saree",
+        "#indianfashion",
+        "#womenshealth",
+        "#fitness",
+        "#NamitaThapar",
+        "#PrableenKaurGill",
+        "#Varanasi",
+        "#Santiniketan"
       ]
     }
   ]

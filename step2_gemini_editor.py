@@ -6026,8 +6026,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
     b["screen_bullets"] = clean_chips
     def _clean_screen_text(txt: str, all_caps_field: bool = True) -> str:
       s = re.sub(r"\s+", " ", str(txt or "")).strip()
-      # Remove accidental consecutive duplicate words (e.g. 'THE THE', 'BEAUTY BEAUTY')
-      s = re.sub(r"\b([A-Za-z]{2,})\s+\1\b", r"\1", s, flags=re.I)
+      # Remove accidental consecutive duplicate words (e.g. 'THE THE', 'BEAUTY BEAUTY') while preserving 'Dum Dum'
+      s = re.sub(r"\b(?!dum\b)([A-Za-z]{2,})\s+\1\b", r"\1", s, flags=re.I)
       # Fix missing space after comma/colon/semicolon when followed by letters (e.g. 'A:BAN' -> 'A: BAN')
       s = re.sub(r"([,:;])([A-Za-z])", r"\1 \2", s)
       # Common proper-noun / LLM slip corrections caught in audits
@@ -6041,6 +6041,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           (r"\bLCKED\b", "LOCKED"),
           (r"\b(AI(?:\s+POLICE)?)\s+FIRES\b", r"\1 FIRS"),
           (r"\bDum\s+(?:and|&)\s+Salt\s+Lake\b", "Dum Dum & Salt Lake"),
+          (r"\bDum\s+Salt\s+Lake\b", "Dum Dum & Salt Lake"),
+          (r"\bBardwan\s+Memo\b", "Bardhaman MEMU"),
           (r"\b(\d+(?:\.\d+)?°C?)\s+DUM\b(?!\s+DUM)", r"\1 DUM DUM"),
           (r"^\s*DUM\s*:", "DUM DUM:"),
           (r"\balipore\b", "Alipore"),
@@ -6100,8 +6102,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       b["card_takeaways"] = filtered_tks or cleaned_tks[:2]
     if b.get("visual_stats"):
       _dead_bento_re = re.compile(
-          r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STAY\s+TUNED\s*:|UP\s+NEXT\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE|SITUATION\s+FLUID|FLUID|DEVELOPING)\b|"
-          r"ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN|"
+          r"^\s*(?:NEXT(?:\s+\w+)?\s*:|STAY\s+TUNED\s*:|UP\s+NEXT\s*:|STATUS\s*:\s*(?:ONGOING|BODY\s+WITH|PENDING|ACTIVE|SITUATION\s+FLUID|FLUID|DEVELOPING|READY)\b|"
+          r"FOCUS\s*:\s*GROWTH\b|ACTION\s*:\s*COMPARE\s+AIRFARES|MILESTONE\s*:\s*UNCERTAIN|"
           r"HITS\s*:\s*MULTIPLE\b|LEGACY\s*:\s*(?:ETERNAL|TIMELESS)\b|IMPACT\s*:\s*(?:HUGE|MASSIVE)\b)",
           re.I,
       )
@@ -6162,8 +6164,8 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       # Natural spoken contractions so Edge-TTS sounds conversational instead of robotic
       s = re.sub(r"\bLet us\b", "Let's", s)
       s = re.sub(r"\blet us\b", "let's", s)
-      s = re.sub(r"\bThat is\b", "That's", s)
-      s = re.sub(r"\bIt is\b", "It's", s)
+      s = re.sub(r"\bThat is\b(?!\s*[,.;:!?—–-])", "That's", s)
+      s = re.sub(r"\bIt is\b(?!\s*[,.;:!?—–-])", "It's", s)
       s = re.sub(r"\bcannot\b", "can't", s)
       s = re.sub(r"\bpure\s+jasmine\b", "fresh jasmine", s, flags=re.I)
       s = re.sub(r"\bnariyal\s+(?:tel|tael)\b", "narkel tael", s, flags=re.I)
@@ -6174,6 +6176,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
         s = re.sub(r"\bDidi\b", "Sohini", s)
       s = banned_speech_re.sub("", s).strip()
       s = re.sub(r"\bBefore\s+we\s+go[,:\s\-–—]+", "", s, flags=re.I).strip()
+      s = re.sub(r"\b(?!dum\b)([A-Za-z]{3,})\s*[,(]\s*\1\s*\)?", r"\1", s, flags=re.I)
       s = re.sub(r"((?:₹|Rs\.?)\s*\d[\d,]*)\.0\b", r"\1", s)
       for z_pat, z_rep in ((r"\balipore\b", "Alipore"), (r"\bbehala\b", "Behala"), (r"\bdum\s+dum\b", "Dum Dum"), (r"\bsalt\s+lake\b", "Salt Lake")):
         s = re.sub(z_pat, z_rep, s, flags=re.I)
@@ -6227,31 +6230,36 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             "ONGC": "ONGC", "TITAN": "Titan", "WIPRO": "Wipro",
         }
         def _fmt_px_clean(v: float) -> str:
-          return f"{v:,.0f}" if abs(v - round(v)) < 0.05 else f"{v:,.1f}"
+          return f"{v:,.0f}" if (v >= 100 or abs(v - round(v)) < 0.05) else f"{v:,.1f}"
 
         if buys:
           b0 = buys[0]
           b_disp = ticker_names.get(b0["symbol"], b0["symbol"])
           synced_rows.append(
-              f"BUY ON DIPS: {b_disp} ₹{_fmt_px_clean(float(b0['buy_zone_inr']))} (Tgt ₹{_fmt_px_clean(float(b0['near_term_target_inr']))})"
+              f"BUY DIP: {b_disp} ₹{_fmt_px_clean(float(b0['buy_zone_inr']))} (Tgt ₹{_fmt_px_clean(float(b0['near_term_target_inr']))})"
           )
         if avoids:
           a0 = avoids[0]
           a_disp = ticker_names.get(a0["symbol"], a0["symbol"])
-          synced_rows.append(f"AVOID: {a_disp} (₹{_fmt_px_clean(float(a0['current_price_inr']))})")
+          synced_rows.append(f"AVOID: {a_disp} ₹{_fmt_px_clean(float(a0['current_price_inr']))}")
         if synced_rows:
           b["visual_stats"] = synced_rows[:4] if len(synced_rows) >= 4 else synced_rows[:2]
         nifty_p = (idx_map.get("NIFTY_50") or {}).get("price")
+        sensex_p = (idx_map.get("SENSEX") or {}).get("price")
         if nifty_p:
-          nifty_str = f"{nifty_p:,.1f}"
-          b["hero_stat"] = f"NIFTY {nifty_str}"  # Consistent exact rounding (zero 25,729 vs 25,728.5 mismatch!)
-          tks_sync = []
+          nifty_str = f"{nifty_p:,.0f}"
+          b["hero_stat"] = f"NIFTY {nifty_str}"
+          # Order slabs chronologically: 01 Index opening levels -> 02 Buy setup (with CMP & dip zone) -> 03 Avoid setup
+          tks_sync = [
+              f"Nifty 50 at {nifty_str} | Sensex {sensex_p:,.0f}" if sensex_p else f"Nifty 50 near {nifty_str} points"
+          ]
           chips_sync = []
           if buys:
             b0 = buys[0]
             b_name = ticker_names.get(b0["symbol"], b0["symbol"])
+            b_cmp_fmt = _fmt_px_clean(float(b0["current_price_inr"]))
             b_zone_fmt = _fmt_px_clean(float(b0["buy_zone_inr"]))
-            tks_sync.append(f"Buy {b_name} on dips near ₹{b_zone_fmt}")
+            tks_sync.append(f"Buy {b_name} on dips near ₹{b_zone_fmt} (CMP ₹{b_cmp_fmt})")
             chips_sync.append(f"BUY: {b_name} ₹{b_zone_fmt}")
           if avoids:
             a0 = avoids[0]
@@ -6259,7 +6267,7 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
             a_px_fmt = _fmt_px_clean(float(a0["current_price_inr"]))
             tks_sync.append(f"Avoid chasing {a_name} at ₹{a_px_fmt}")
             chips_sync.append(f"AVOID: {a_name} ₹{a_px_fmt}")
-          b["card_takeaways"] = tks_sync[:2]  # No triple Nifty printing on the same slide!
+          b["card_takeaways"] = tks_sync[:3]
           if chips_sync:
             b["screen_bullets"] = chips_sync[:2]
           # Preserve Gemini's rich multi-turn MARKETS dialogue! Only normalize raw ticker symbols & clean fallback if empty.
@@ -6316,9 +6324,9 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
         if sil:
           b_rows.append(f"SILVER (1 KG): ₹{_fmt_inr_b(sil)}")
         if pt10:
-          b_rows.append(f"PLATINUM (10G): ₹{_fmt_inr_b(pt10)} (₹{_fmt_inr_b(pt1)}/g)")
+          b_rows.append(f"PLATINUM (10G): ₹{_fmt_inr_b(pt10)}")
         if dm_base:
-          b_rows.append(f"DIAMOND (1 CT): ₹{round(dm_base / 1000):,}K Base | Lab ₹35-55K")
+          b_rows.append("DIAMOND (1 CT): Nat ₹2.6-3.8L | Lab ₹35-55K")
         if b_rows:
           b["visual_stats"] = b_rows[:4]
         if not str(b.get("screen_headline") or "").strip() or re.match(r"^KOLKATA\s+GOLD\s*&\s*SILVER$", str(b.get("screen_headline") or "").strip(), re.I):
@@ -6678,7 +6686,17 @@ Weave Segments #6 and #7 as rich standalone mini-reels between **ANANYA** and **
         _bg_lane,
         re.I,
     ))
-    active_pink_guest = None if _is_indian_ritual_lane else pink_guest_info["global_beauty_guest"]
+    _lane_guest_map = (
+        (r"\b(australia|australian|spf)\b", {"name": "CHLOE", "voice_accent": "AUSTRALIA", "origin": "Melbourne, Australia", "backstory": "Australian remote-worker living in Kolkata who swears by non-chalky SPF layering", "ritual_hint": "Australian non-chalky SPF layering & kakadu-plum Vitamin C glow"}),
+        (r"\b(japan|japanese|kyoto|tokyo|rice[\s-]water|camellia)\b", {"name": "YUKI", "voice_accent": "JAPAN", "origin": "Kyoto, Japan", "backstory": "Japanese textile designer working with Bengal weavers who shares her grandmother's Kyoto ritual", "ritual_hint": "Kyoto diluted fermented rice-water & camellia oil glow"}),
+        (r"\b(korea|korean|seoul|k[\s-]beauty|glass[\s-]skin)\b", {"name": "MINJI", "voice_accent": "KOREA", "origin": "Seoul, South Korea", "backstory": "Korean UX designer living in Kolkata who adapted her Seoul glow routine for Bengal weather", "ritual_hint": "Korean fermented rice & green-tea barrier layering"}),
+        (r"\b(france|french|paris|lyon|europe|european|thermal)\b", {"name": "CAMILLE", "voice_accent": "FRANCE", "origin": "Lyon, France", "backstory": "French art student staying in Kolkata who swears by minimalist pharmacy skincare", "ritual_hint": "French 2-step thermal mist & cold-cream barrier ritual"}),
+        (r"\b(africa|african|middle\s+east|shea|baobab|morocc)\b", {"name": "AMARA", "voice_accent": "NIGERIA", "origin": "Lagos, Nigeria", "backstory": "Nigerian tech consultant visiting Kolkata who loves raw botanical skincare", "ritual_hint": "West African unrefined shea-butter & botanical winter glow"}),
+        (r"\b(uk\b|london|british|ireland|irish)\b", {"name": "SOPHIE", "voice_accent": "UK", "origin": "London, UK", "backstory": "British designer visiting family in Kolkata who brings cold-weather barrier rescue habits", "ritual_hint": "London oat-milk cleanse & rosehip winter skin rescue"}),
+        (r"\b(singapore|philippines|southeast\s+asia|asian)\b", {"name": "MEI", "voice_accent": "SINGAPORE", "origin": "Singapore", "backstory": "Singaporean food writer living in India who knows humidity-proof Asian glow tricks", "ritual_hint": "Singapore pearl-barley & aloe cooling skin-plumping routine"}),
+    )
+    matched_lane_guest = next((g_d for pat_g, g_d in _lane_guest_map if re.search(pat_g, _bg_lane, re.I)), None)
+    active_pink_guest = None if _is_indian_ritual_lane else (matched_lane_guest or pink_guest_info["global_beauty_guest"])
     live_data = {
         "day_and_holiday_context": day_ctx,
         "todays_story_situation": pink_story,
@@ -6737,13 +6755,15 @@ Weave Segments #6 and #7 as rich standalone mini-reels between **ANANYA** and **
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.LADIES_GYM`:** Pair practical gym/routine guidance with a **zero-equipment home option** (`SOHINI` & `NANDINI` debating and problem-solving together). Populate `visual_stats` (`["FOCUS: ...", "HOME OPTION: ...", "ROUTINE: ...", "WHY IT HELPS: ..."]`).
 
 5. **Segment #5 — Food, Cycle & Smart Nutrition (`region: "EATING_HABITS"`, `category: "SMART NUTRITION"`, `source_article_id: "SPECIAL_EATING_HABITS"` | Elastic 2–3 slides per `MASTER_SHOW_PLAN`):**
-   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.EATING_HABITS`:** First empathize with the exact body fatigue/craving/bloat problem, then give **ALL the easy homemade cooking/prep steps end-to-end** (exact Bengali/Indian kitchen ingredients -> soaking/chopping -> pan heat & spice order -> timing -> serving, avoiding synthetic/ultra-processed swaps), explain exact nutrients & why they support a woman's body, plus who should modify/consult a doctor. Populate `visual_stats` (`["HOME PICK: ...", "WHAT IT HAS: ...", "WHY FOR WOMEN: ...", "BEST TIMING: ..."]`).
+   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.EATING_HABITS`:** First empathize with the exact body fatigue/craving/bloat problem, then give **ALL the easy homemade cooking/prep steps end-to-end** using **fresh everyday Bengali/Indian kitchen staples** (so if a scraped seed recipe uses canned chickpeas, canned tomatoes, paprika, or olive oil, adapt it into fresh tomatoes, soaked chhola/dal, mustard oil/ghee, jeera, turmeric, and tok doi—NEVER recommend canned food as "Bengali home eating", and keep prep-time math consistent!). Explain exact nutrients & why they support a woman's body, plus who should modify/consult a doctor. Populate `visual_stats` (`["HOME PICK: ...", "WHAT IT HAS: ...", "WHY FOR WOMEN: ...", "BEST TIMING: ..."]`).
 
 6. **Segment #6 — Filming, Portraits & Digital Presence (`region: "SELFIE"`, `category: "FILMING & PORTRAITS"`, `source_article_id: "SPECIAL_SELFIE"` | Elastic 2–3 slides per `MASTER_SHOW_PLAN`):**
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.SELFIE`:** Start with the exact frustrating photo/video problem (harsh shadows, washed-out skin, awkward arms), walk through exact angle, lighting, framing, portrait look created, and privacy habits tied to `todays_story_situation`, bridging into Segment #7.
 
-7. **Segment #7 — Multi-Title Film, OTT & Anime Critics' Corner (`region: "OTT"`, `category: "FILMS, OTT & ANIME"`, `source_article_id: "SPECIAL_PINK_OTT"` | Elastic 3–4 slides per `MASTER_SHOW_PLAN`):**
-   - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.OTT`:** Cover **multiple real named titles (2–3 Films/OTT series + 1 Anime/secondary pick)** across 3–4 slides with a lively **sisterly critics' mini-debate** (Nandini vs. Sohini disagreeing warmly on screenplay craft, performances, critic ratings vs. audience mood, Bengali/Indian storytelling strengths, Theatre ticket vs. OTT wait, and family watch check — with honest debated `/10` ratings!). Put each exact title in `screen_headline`, speak title + platform aloud, fill `visual_stats`, and dedicate a separate slide (`beat_region: "ANIME"`, `beat_category: "ANIME & PICK"`) to the anime/secondary pick.
+7. **Segment #7 — Culture, OTT, Anime, Books or Budget Getaways (`region: "OTT"`, `category: "CULTURE & PICKS"`, `source_article_id: "SPECIAL_PINK_OTT"` | Elastic 3–4 slides per `MASTER_SHOW_PLAN`):**
+   - **BUILD STRICTLY AROUND `todays_bone_blueprint.bone_categories.OTT`:**
+     * If today's drawn lane is **Travel / Staycations / Homestays / Outings / Books / Podcasts**, stay 100% on that exact lane (name 2–3 real destinations/homestays/books/podcasts with realistic Kolkata budget/route math, safety tips & honest `/10` sisterly verdicts — NEVER hijack it with movies or anime!).
+     * If today's drawn lane is **Films / OTT / Anime / K-Drama**, cover 2–3 real named films/series + 1 anime/secondary pick (`beat_region: "ANIME"`) with warm debated `/10` ratings, exact titles in `screen_headline`, and platform/genre/verdict rows in `visual_stats`.
 
 8. **Segment #8 — BONUS SEGMENT: Career, Money, Gold Smarts, Rights or Named Woman Achiever (`region: "WOMEN_WINS"`, `category: "WOMEN'S GROWTH"`, `source_article_id: "SPECIAL_WOMEN_WINS"` | Elastic 2–4 slides per `MASTER_SHOW_PLAN`):**
    - **BUILD DIRECTLY AROUND `todays_bone_blueprint.bone_categories.WOMEN_WINS`:** Feel the real barrier/struggle first, unpack the complete cross-domain breakdown & actionable steps (speaking any real woman achiever's FULL REAL NAME, location, and numbers aloud; if the drawn lane is Gold & Jewellery Buying Smarts, include a concrete **10g bangle / 20g necklace bill comparison between branded showrooms like P.C. Chandra Jewellers vs. trusted local Kolkata gold shops** with making charges + 3% GST + HUID check!), and tease tomorrow's bonus story cleanly in `held_for_tomorrow_achievement`.
@@ -7020,20 +7040,20 @@ SEGMENTS_INVENTORY ({n_plan} segments):
         min_tw_slot = max(min_tw_slot, 220)
       plan_map[idx]["target_words"] = max(plan_map[idx]["target_words"], min_tw_slot)
 
-  # 1. Wholesome Intro Plan driven strictly by Master Planner's intro_planned_wpm + Step 3 SFX pocket overhead
+  # 1. Crisp ~36-second Headlines Mini-Reel (punchy 2.8-3.4s per falling card, never dragging 66s before Story #1!)
   total_card_segs = (n_plan + 2) if show_mode == "NEWS" else expected_segments
-  intro_wpm = float(max(95, min(165, int(plan_res.get("intro_planned_wpm") or round(show_wpm)))))
-  intro_overhead_sec = 0.45 + 0.44 * total_card_segs + 1.80
-  intro_speech_sec = max(42.0, 60.0 - intro_overhead_sec)
+  intro_wpm = float(max(115, min(165, int(plan_res.get("intro_planned_wpm") or round(show_wpm)))))
+  intro_overhead_sec = 0.35 + 0.26 * total_card_segs + 0.85
+  intro_speech_sec = max(24.0, 36.0 - intro_overhead_sec)
   intro_ideal_w = int(round(intro_speech_sec * (intro_wpm / 60.0)))
   raw_intro_w = int(plan_res.get("intro_target_words") or intro_ideal_w)
   intro_tw = max(int(round(intro_ideal_w * 0.85)), min(int(round(intro_ideal_w * 1.12)), raw_intro_w))
-  intro_min_w = max(88, intro_tw - 12)
-  intro_max_w = intro_tw + 10
-  intro_gate_max_w = intro_max_w + 10
-  avail_min = max(total_card_segs * 9, intro_min_w - 10)
-  avail_max = max(avail_min + total_card_segs * 3, intro_max_w - 10)
-  per_card_min_w = max(9, avail_min // max(1, total_card_segs))
+  intro_min_w = max(56, intro_tw - 10)
+  intro_max_w = intro_tw + 8
+  intro_gate_max_w = intro_max_w + 8
+  avail_min = max(total_card_segs * 5, intro_min_w - 8)
+  avail_max = max(avail_min + total_card_segs * 2, intro_max_w - 8)
+  per_card_min_w = max(5, avail_min // max(1, total_card_segs))
   per_card_max_w = max(per_card_min_w + 3, (avail_max + max(1, total_card_segs) - 1) // max(1, total_card_segs))
   intro_plan = {
       "planned_wpm": int(round(intro_wpm)),
@@ -7245,6 +7265,8 @@ SEGMENTS_INVENTORY ({n_plan} segments):
       c_style = "HOOK_CARD" if s_i == 1 else ("IMPACT_CARD" if s_i == sl_c else "STAT_CALLOUT")
       if show_mode == "NEWS":
         t_lo, t_hi = (2, 3) if s_i == 1 else (3, 4)
+      elif edition_slot == "OWLS_BOX":
+        t_lo, t_hi = (6, 8)
       else:
         t_lo, t_hi = (5, 6)
       slide_budgets.append({
@@ -8030,6 +8052,14 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
           seed=f"{edition_id}:story{rk}",
           state=ex_state,
       )
+      _kol_alipore_live = (live_grounding_data.get("kolkata_and_regional_weather") or {}).get("Kolkata - Alipore") or {}
+      _kol_temp_guard = (
+          f"- **LIVE KOLKATA WEATHER CROSS-CHECK:** Today's live Alipore Open-Meteo reading is "
+          f"`min {_kol_alipore_live.get('last_night_or_tonight_chill_min_c')}°C / max {_kol_alipore_live.get('today_afternoon_warm_max_c')}°C`. "
+          f"If this story mentions a colder/warmer temperature (e.g. a seasonal/district low), label it explicitly as a seasonal or district reading so it NEVER contradicts today's Weather segment!\n"
+          if _kol_alipore_live.get("last_night_or_tonight_chill_min_c") is not None
+          else ""
+      )
       per_story_prompt = f"""
 You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Deep-dive into **Story #{rk} of {target_news_cnt} ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
@@ -8110,7 +8140,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - `dialogue_turns` = **SHARP KOLKATA NEWSROOM STORYTELLING**—two editors dissecting hypocrisy, anger, pride, or dark irony like an Anandabazar front-page debate. Anchors MUST NEVER parrot or read `card_takeaways` word-for-word!
   - **INSTANT-REJECT AI SLOP (BANNED IN BOTH CARDS & SPEECH):** `"official claim cites"`, `"standard safety protocol"`, `"mirrored.*standards"`, `"global attention shifts"`, `"lesson for all of us"`, `"raises serious questions"`, `"only time will tell"`, `"let's track how this unfolds"`.
 - **CARDS, SPOKEN-EQUALS-PRINTED, ZERO SPOILERS & BENTO SYMMETRY:** Set `story_rank: {rk}`, `source_article_id: "{brief.get('source_article_id', '')}"`, `region: "{brief.get('region', 'INDIA')}"`; exact `highlight_words` (1–2 sharpest words or `:P`), `visual_stats` with **STRICTLY 0, 2, or 4** crisp `LABEL: VALUE` rows (NEVER 3 rows, ZERO dead filler like `STATUS: ONGOING` or `ACTION: Compare...`), and a bold literal `sfx_cue`. NEVER print any stat, age, count, or acronym (`MRO`) on `hero_stat`/`screen_bullets`/`visual_stats` unless it is explained and spoken aloud in THAT SAME slide (zero Slide-3 spoilers on Slide 1–2!).
-- **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
+{_kol_temp_guard}- **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 {global_ex_rules}
 {news_ex_block}
 STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
@@ -9123,7 +9153,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
     intimate_skeleton_law = (
         f"""
 ### SKELETON FIRST -> MEAT SECOND — COMFORTING, INTIMATE 2-SISTER SAFE SPACE FOR GIRLS (NON-NEGOTIABLE FOR PINK BULLETIN!):
-- **LIVING SISTERLY STORYLINE (`todays_story_situation`):** Strictly 2 sisters—Nandini (`Didi`, ~35) and Sohini (20s)—creating a **comforting, intimate, warm refuge for girls** sitting close on their Kolkata bed or balcony, reassuring each other tenderly, pulling sarees from Ma's almirah, sharing private kitchen/body/grooming secrets (*"Come sit here, Sohini..."*, *"Honestly Didi, I needed to hear that..."*, *"Don't stress—Ma taught me this exact fix..."*).
+- **LIVING SISTERLY STORYLINE (`todays_story_situation`):** Strictly 2 sisters—Nandini (`Didi`, ~35) and Sohini (20s)—creating a **deeply intimate, girlish, whispered-pillow-talk refuge for girls** sitting close on their Kolkata bed or mirror dresser, fixing each other's hair, trying on jhumkas and sarees from Ma's almirah, giggling over mirror checks, bloating, bad hair days, crushes, compliments, and private kitchen/body/grooming secrets (*"Come close, shona, let me fix your aanchal..."*, *"Promise you won't tell Ma?"*, *"Honestly Didi, touch my cheek—it feels so soft!"*, *"Don't overthink it, you're going to turn heads tonight..."*). Keep every beat warmly girlish, tender, playful, and emotionally close—NEVER dry or instructional!
 - **ZERO NEWS-BULLETIN LANGUAGE (INSTANT REJECT!):** You are NOT news anchors! NEVER speak or write on cards: `"statutory rights"`, `"judicial review"`, `"bureaucratic"`, `"divorce decree"`, `"portfolio career"`, `"systemic barriers"`, `"acquisition deal"`, `"d-limonene"`, `"active agent"`, or `"official observations"`. Speak with genuine comforting sisterly intimacy in everyday home English!
 - **STRICT 1-TO-1 SKELETON LOCK (ZERO DUPLICATE TOPICS!):** Each segment `#1..#8` MUST stick strictly to its locked `bone_categories` slot and its own assigned brief—NEVER repeat the same dish, person, or story across two segments, NEVER put court/crime/corporate M&A in any segment, and ALWAYS name real film/series/anime titles in Segment #7 (NEVER `"Streaming Hits"` / `"Various"`)!
 - **OUTRO POLL MATCH:** `your_voice_debate_cta` and `outro_beat.screen_bullets` (`A:` / `B:`) MUST reference an actual segment spoken in TODAY'S show!
@@ -9131,7 +9161,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
         if edition_slot == "PINK_BULLETIN"
         else """
 ### SKELETON FIRST -> MEAT SECOND — COMFORTING, RELAXING SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS!):
-- **LIVING HOSTEL-ROOM STORYLINE (`todays_story_situation`):** Shreya, Koel, Mohua, Riya, and Puja are **4 to 5 childhood best friends since kindergarten days living together in the same shared hostel room**—comforting, relaxing, soft lamp-lit camaraderie from pushed-together hostel beds, gentle childhood teasing, effortless warmth, kettle snacks, and soothing bedtime wind-down.
+- **LIVING HOSTEL-ROOM STORYLINE (`todays_story_situation`):** Shreya, Koel, Mohua, Riya, and Puja are **4 to 5 childhood best friends since kindergarten days living together in the same shared hostel room**—lively, chattery, friendly Bengali hostel *adda* from pushed-together beds! Keep rapid, playful cross-talk flowing across 4–5 voices every slide—jumping in mid-thought, finishing each other's sentences, teasing old school habits, fighting over the kettle snack, and piling onto hot takes (*"Oh please, you cried at that ending too!"*, *"Pass the muri before Koel finishes the bowl!"*, *"Let Riya speak—no actually she's totally wrong!"*) with zero stiff polite turn-taking or monologues, easing gently into cozy sleepy chatter only on Segment #6 & Outro.
 - **ZERO NEWS-BULLETIN OR STRESSFUL LANGUAGE:** Keep the room calm, comforting, and relaxing—NEVER sound like studio anchors or aggressive debaters; ban corporate/legal/court/political vocabulary completely.
 - **STRICT 1-TO-1 SKELETON LOCK:** Each segment `#1..#6` MUST stick strictly to its locked `bone_categories` slot and its own assigned brief with ZERO repeated topics across segments and EXACT named real titles on Cinema/Anime/OTT!
 """
@@ -9296,7 +9326,9 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       if repeats:
         counters["repeat"] += 1
         for rep_item in repeats:
+          rep_reg = str(rep_item[0]).strip().upper() if isinstance(rep_item, (list, tuple)) and len(rep_item) >= 1 else ""
           rep_phrase = str(rep_item[2] if isinstance(rep_item, (list, tuple)) and len(rep_item) >= 3 else rep_item)
+          rep_toks = sorted(normalize_tokens(rep_phrase))
           hit_path = "segments[]"
           hit_rk = None
           for s_i, seg in enumerate(segs_out):
@@ -9305,12 +9337,35 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
               hit_path = f"segments[{s_i}] (story_rank={rk_s})"
               hit_rk = rk_s
               break
+          if hit_rk is None:
+            for s_i, seg in enumerate(segs_out):
+              rk_s = int(seg.get("story_rank") or (exp_rks[s_i] if s_i < len(exp_rks) else s_i + 1))
+              seg_reps = find_evergreen_repeats({"segments": [seg]}, edition_slot=edition_slot)
+              if any(
+                  str(sr[2] if isinstance(sr, (list, tuple)) and len(sr) >= 3 else sr).lower() == rep_phrase.lower()
+                  for sr in seg_reps
+              ):
+                hit_path = f"segments[{s_i}] (story_rank={rk_s})"
+                hit_rk = rk_s
+                break
+          if hit_rk is None and rep_reg:
+            for s_i, seg in enumerate(segs_out):
+              rk_s = int(seg.get("story_rank") or (exp_rks[s_i] if s_i < len(exp_rks) else s_i + 1))
+              if _slot_by_rank.get(rk_s) == rep_reg or str(seg.get("region") or "").strip().upper() == rep_reg:
+                hit_path = f"segments[{s_i}] (story_rank={rk_s})"
+                hit_rk = rk_s
+                break
+          if hit_rk is None:
+            # Never leave segment_defect_ranks empty on ANTI_REPEAT or Protected-Segment Merge will freeze the offending draft
+            for s_i_u, seg_u in enumerate(segs_out):
+              rep.segment_defect_ranks.add(int(seg_u.get("story_rank") or (exp_rks[s_i_u] if s_i_u < len(exp_rks) else s_i_u + 1)))
+          tok_hint = f" AND replace its individual words {rep_toks} with fresh synonyms" if rep_toks else ""
           rep.add_defect(
               gate="ANTI_REPEAT", exact_path=hit_path, offending_value=str(rep_item),
               why_it_failed=f"Blocked recently aired/banned evergreen item `{rep_phrase}` inside `{hit_path}`.",
               how_to_fix=(
-                  f"Remove `{rep_phrase}` completely from `primary_subject`, `screen_headline`, `screen_bullets`, "
-                  f"`card_takeaways`, `visual_stats`, `dialogue_turns`, and `narration` in `{hit_path}`, replacing it with a fresh unbanned wording/item."
+                  f"Remove `{rep_phrase}`{tok_hint} completely from `primary_subject`, `screen_headline`, `screen_bullets`, "
+                  f"`card_takeaways`, `visual_stats`, `dialogue_turns`, and `narration` in `{hit_path}`."
               ),
               severity=16, category="CREATIVE", story_rank=hit_rk,
           )
@@ -9430,6 +9485,39 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
                 how_to_fix=f"Remove `{m_tr.group(0)}` from `{b_path}` and transition naturally.",
                 severity=14, category="CREATIVE", story_rank=rk_s,
             )
+          m_outro_leak = re.search(
+              r"\b(follow\s+pink\s+bulletin|meet\s+us\s+tomorrow\s+at\s+2\s*pm|catch\s+quick\s+evening\s+bites|"
+              r"catch\s+owl'?s\s+box\s+tonight|same\s+time\s+tomorrow\s+on\s+owl'?s\s+box|good\s+night,\s+sleep\s+tight)\b",
+              sp_str,
+              re.I,
+          )
+          if m_outro_leak:
+            rep.add_defect(
+                gate="EARLY_SIGNOFF", exact_path=f"{b_path}.dialogue_turns", offending_value=m_outro_leak.group(0),
+                why_it_failed=f"Full show closing Outro promo (`{m_outro_leak.group(0)}`) leaked mid-show inside Segment #{rk_s}!",
+                how_to_fix=f"Delete the closing Outro promo from `{b_path}` and bridge smoothly into Segment #{rk_s + 1} instead.",
+                severity=28, category="STRUCTURAL", story_rank=rk_s,
+            )
+          tks_sh = [str(x).strip() for x in (b_item.get("card_takeaways") or []) if str(x).strip()]
+          if len(tks_sh) < 2:
+            rep.add_defect(
+                gate="CARD_TAKEAWAYS", exact_path=f"{b_path}.card_takeaways", offending_value=f"{len(tks_sh)} item(s)",
+                why_it_failed=f"Segment #{rk_s} Slide {b_i + 1} has fewer than 2 concise `card_takeaways`.",
+                how_to_fix=f"Provide 2-3 crisp 3-7 word summary chips in `{b_path}.card_takeaways` (never leave empty or copy dialogue).",
+                severity=14, category="STRUCTURAL", story_rank=rk_s,
+            )
+          else:
+            sp_sh_low = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", sp_str.lower())).strip()
+            for tk_si, tk_sv in enumerate(tks_sh):
+              tk_sw = tk_sv.split()
+              tk_sc_low = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", tk_sv.lower())).strip()
+              if len(tk_sw) > 10 or (len(tk_sw) >= 6 and tk_sc_low in sp_sh_low):
+                rep.add_defect(
+                    gate="CARD_PARROT", exact_path=f"{b_path}.card_takeaways[{tk_si}]", offending_value=tk_sv[:75],
+                    why_it_failed=f"Card slab `{tk_sv[:55]}` is too long (>10w) or copies spoken dialogue verbatim.",
+                    how_to_fix=f"Rewrite `{b_path}.card_takeaways[{tk_si}]` as a punchy 3-7 word takeaway chip (never a spoken sentence).",
+                    severity=12, category="CREATIVE", story_rank=rk_s,
+                )
           if b_reg in ("OTT", "ANIME") and (generic_ott_hl_re.search(hl_str) or vague_speech_re.search(sp_str)):
             counters["title"] += 1
             rep.add_defect(
@@ -9663,6 +9751,9 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
                 "rank": s.get("story_rank"),
                 "region": s.get("region"),
                 "headline": (s.get("beats") or [{}])[0].get("screen_headline", ""),
+                "already_decided_items": [
+                    str(ch) for b_r in (s.get("beats") or []) for ch in (b_r.get("screen_bullets") or [])
+                ][:4],
                 "closing_line": ((s.get("beats") or [{}])[-1].get("dialogue_turns") or [{}])[-1].get("line", ""),
             }
             for s in all_show_segs
@@ -9699,7 +9790,10 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
             f"and do NOT include `\"Follow The AI Newsroom\"` or `\"Save this reel\"` here!)."
         )
         spine_note = (
-            f"- Keep today's exact ongoing situation alive with warm natural callbacks across Segments #{r_start}–#{r_end}!"
+            f"- Keep today's exact ongoing situation, already-decided outfit/colors (check `already_decided_items` — NEVER re-pick colors or sarees already chosen in earlier segments!), and time-of-day 100% consistent across Segments #{r_start}–#{r_end}. "
+            f"Keep the handoff into the next segment strictly to the **final 1 sentence (6–12 words)** of the segment's last slide (NEVER spend multiple turns talking about the next segment's topic on the current slide!). "
+            f"Every stat, percentage, or helpline printed on `hero_stat`, `screen_bullets`, or `visual_stats` MUST be spoken aloud in that same slide and match the audio 100% (ZERO unspoken numbers like '290,000' or '181' and ZERO inverted percentages!). "
+            f"NEVER resolve/leave for the event before Segment #{expected_segments}, and STRICTLY ZERO closing show promos in this batch!"
         )
 
       batch_prompt = f"""
@@ -9976,13 +10070,16 @@ LIVE GROUNDING DATA:
     seg_briefs = []
     for s_i, st in enumerate(ordered_segments, start=1):
       b0 = (st.get("beats") or [{}])[0]
+      b_last = (st.get("beats") or [{}])[-1]
       seg_briefs.append({
           "turn_index": s_i - 1,
           "segment_rank": s_i,
           "region": st.get("region", ""),
           "category": st.get("category", ""),
           "screen_headline": str(b0.get("screen_headline") or ""),
-          "gist": str(b0.get("narration") or "")[:280],
+          "key_points": [str(x) for x in (b0.get("card_takeaways") or [])[:2]],
+          "gist": str(b0.get("narration") or "")[:240],
+          "closing_gist": str(b_last.get("narration") or "")[:180] if b_last is not b0 else "",
       })
     s1_b0 = ((ordered_segments[0].get("beats") or [{}])[0]) if ordered_segments else {}
     s1_t0 = str(((s1_b0.get("dialogue_turns") or [{}])[0]).get("line") or s1_b0.get("narration") or "").strip()[:160]
