@@ -504,6 +504,9 @@ FLUENT_3D_CATALOG: dict[str, tuple[str, str, bool]] = {
     "handshake": ("Handshake", "handshake", False),
     "clapping_hands": ("Clapping hands", "clapping_hands", True),
     "sailboat": ("Sailboat", "sailboat", False),
+    # New Year Celebration 3D Icons
+    "ny_clinking_glasses": ("Clinking glasses", "clinking_glasses", False),
+    "ny_mirror_ball": ("Mirror ball", "mirror_ball", False),
 }
 
 VALID_PRESETS = {
@@ -1381,6 +1384,9 @@ CUSTOM_3D_OBJECT_KEYS = {
     "custom_magic_hat_3d",
     "custom_glow_heart_3d",
     "custom_cinema_tickets_3d",
+    "custom_ny_2026_badge_3d",
+    "custom_ny_2027_badge_3d",
+    "custom_midnight_clock_3d",
 }
 
 
@@ -1537,6 +1543,51 @@ def render_custom_3d_object(key: str, size: int = 180) -> Image.Image:
     d.ellipse([int(ss * 0.10), int(ss * 0.64), int(ss * 0.90), int(ss * 0.84)], fill=(36, 42, 60, 255), outline=(132, 148, 186, 220), width=max(3, ss // 75))
     d.line([(int(ss * 0.66), int(ss * 0.82)), (int(ss * 0.90), int(ss * 0.24))], fill=(242, 246, 255, 255), width=max(8, ss // 34))
     d.ellipse([int(ss * 0.83), int(ss * 0.16), int(ss * 0.96), int(ss * 0.29)], fill=(255, 224, 72, 255))
+
+  elif key == "custom_ny_2027_badge_3d":
+    glow_c = (255, 214, 62)
+    # Glossy 3D midnight-and-gold "2027" celebration medallion with neon rim & star accents
+    d.rounded_rectangle([int(ss * 0.08), int(ss * 0.24), int(ss * 0.92), int(ss * 0.76)], radius=int(ss * 0.14), fill=(18, 22, 54, 255), outline=(255, 214, 68, 255), width=max(7, ss // 36))
+    d.rounded_rectangle([int(ss * 0.12), int(ss * 0.28), int(ss * 0.88), int(ss * 0.72)], radius=int(ss * 0.11), outline=(255, 96, 178, 225), width=max(3, ss // 80))
+    d.line([(int(ss * 0.18), int(ss * 0.26)), (int(ss * 0.82), int(ss * 0.26))], fill=(255, 252, 232, 210), width=max(3, ss // 85))
+    f_yr = _load_bold_font(max(28, int(ss * 0.28)))
+    bb_y = d.textbbox((0, 0), "2027", font=f_yr)
+    tx_y = cx - (bb_y[2] - bb_y[0]) // 2 - bb_y[0]
+    ty_y = cy - (bb_y[3] - bb_y[1]) // 2 - bb_y[1]
+    d.text((tx_y + 4, ty_y + 6), "2027", font=f_yr, fill=(138, 72, 8, 235))
+    d.text((tx_y, ty_y), "2027", font=f_yr, fill=(255, 230, 96, 255))
+    for sx_s, sy_s, sc_s in ((int(ss * 0.18), int(ss * 0.16), (64, 232, 255)), (int(ss * 0.82), int(ss * 0.16), (255, 96, 178))):
+      d.ellipse([sx_s - 10, sy_s - 10, sx_s + 10, sy_s + 10], fill=(*sc_s, 255))
+
+  elif key == "custom_ny_2026_badge_3d":
+    glow_c = (146, 186, 255)
+    # Glossy 3D slate-indigo & coral-silver "2026" outgoing-year medallion
+    d.rounded_rectangle([int(ss * 0.08), int(ss * 0.24), int(ss * 0.92), int(ss * 0.76)], radius=int(ss * 0.14), fill=(36, 42, 68, 255), outline=(186, 206, 238, 255), width=max(7, ss // 36))
+    d.rounded_rectangle([int(ss * 0.12), int(ss * 0.28), int(ss * 0.88), int(ss * 0.72)], radius=int(ss * 0.11), outline=(255, 112, 128, 215), width=max(3, ss // 80))
+    f_yr = _load_bold_font(max(28, int(ss * 0.28)))
+    bb_y = d.textbbox((0, 0), "2026", font=f_yr)
+    tx_y = cx - (bb_y[2] - bb_y[0]) // 2 - bb_y[0]
+    ty_y = cy - (bb_y[3] - bb_y[1]) // 2 - bb_y[1]
+    d.text((tx_y + 4, ty_y + 6), "2026", font=f_yr, fill=(14, 18, 34, 235))
+    d.text((tx_y, ty_y), "2026", font=f_yr, fill=(228, 238, 255, 255))
+
+  elif key == "custom_midnight_clock_3d":
+    glow_c = (255, 218, 78)
+    # 3D Gold-rimmed New Year Midnight Countdown Clock striking 12:00
+    r_ck = int(ss * 0.39)
+    rim_orb = _shaded_3d_sphere_rgba(ss, (255, 234, 112), (196, 126, 14), (255, 252, 224))
+    im.alpha_composite(rim_orb, (0, 0))
+    d = ImageDraw.Draw(im)
+    d.ellipse([cx - r_ck + 16, cy - r_ck + 16, cx + r_ck - 16, cy + r_ck - 16], fill=(14, 18, 44, 255), outline=(255, 236, 142, 240), width=max(4, ss // 68))
+    for hi in range(12):
+      ang = math.radians(hi * 30 - 90)
+      r_in = (r_ck - 42) if (hi % 3 == 0) else (r_ck - 32)
+      r_out = r_ck - 22
+      d.line([(cx + math.cos(ang) * r_in, cy + math.sin(ang) * r_in), (cx + math.cos(ang) * r_out, cy + math.sin(ang) * r_out)], fill=(255, 226, 108, 255), width=max(4, ss // 60) if hi % 3 == 0 else max(2, ss // 90))
+    # Minute hand at 11:59 & hour hand locked at 12:00 with glowing center pin
+    d.line([(cx, cy), (cx, cy - int(r_ck * 0.56))], fill=(255, 232, 98, 255), width=max(7, ss // 36))
+    d.line([(cx, cy), (cx - int(r_ck * 0.08), cy - int(r_ck * 0.72))], fill=(64, 236, 255, 255), width=max(5, ss // 50))
+    d.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(255, 86, 168, 255), outline=(255, 255, 255, 240), width=3)
 
   else:
     # custom_cinema_tickets_3d
@@ -3176,11 +3227,82 @@ def build_preset_3d_assets(
                         else ("COOL_BOSS" if key in ("PROFIT", "MONEY_IDEA", "BULLION_GOLD", "BULL_BEAR_MARKET")
                               else "SPRINTER"))))
   )
+  # Build 4 matching companion 3D icons (paired with the 2 hero choreography sprites = 6 matching icons per screen!)
+  _SWARM_POOL_BY_PRESET: dict[str, tuple[str, ...]] = {
+      "MONEY_IDEA": ("money_bag", "banknote", "bulb", "sparkles"),
+      "PROFIT": ("chart_up", "money_bag", "banknote", "sparkles"),
+      "LOSS": ("chart_down", "money_wings", "warning", "excl_red"),
+      "BULLION_GOLD": ("gem", "ring", "crown", "sparkles"),
+      "BORDER_MILITARY": ("siren", "shield", "warning", "excl_red"),
+      "COURT_BAN_LEGAL": ("scales", "prohibited", "warning", "excl_red"),
+      "TRAVEL_DISRUPT": ("plane", "train", "warning", "stopwatch"),
+      "MARITIME_CRISIS": ("ship", "sos", "warning", "compass"),
+      "SPORTS_COLLAPSE": ("cricket", "excl_red", "warning", "fire"),
+      "SPORTS_WIN": ("trophy", "medal_gold", "fire", "sparkles"),
+      "SPORTS_RACKET": ("badminton", "trophy", "medal_gold", "sparkles"),
+      "SPORTS_FOOTBALL": ("soccer_ball", "trophy", "fire", "sparkles"),
+      "TECH_AI": ("robot", "bolt", "mobile_phone", "sparkles"),
+      "PHONE_TECH_HACK": ("mobile_phone", "locked", "warning", "bolt"),
+      "SPACE_COSMOS": ("rocket", "ringed_planet", "comet", "telescope"),
+      "GAMING_MUSIC": ("video_game", "headphone", "bolt", "sparkles"),
+      "FANTASY_CHAOS": ("crossed_swords", "crystal_ball", "fire", "sparkles"),
+      "INDIE_CINEMA": ("clapper_board", "film_frames", "ticket", "star"),
+      "OTT_CINEMA": ("popcorn", "clapper_board", "ticket", "star"),
+      "ASTROLOGY_RASHI": ("crystal_ball", "fest_crescent", "fest_glow_star", "sparkles"),
+      "HERBAL_REMEDY": ("hot_beverage", "herb", "honey_pot", "sparkles"),
+      "WEATHER_COLD": ("snowflake", "cloud_rain", "hot_beverage", "sparkles"),
+      "WEATHER_RAIN": ("cloud_rain", "sun_behind_cloud", "rainbow", "sparkles"),
+      "WEATHER_HOT": ("sun", "fire", "warning", "sparkles"),
+      "TRAGEDY_SOLEMN": ("candle", "folded_hands", "dove", "sparkles"),
+      "CHEEKY_SNUB": ("sparkles", "star", "excl_red", "quest_red"),
+      "FOOD_CULINARY": ("pot_food", "hot_beverage", "herb", "sparkles"),
+      "BEAUTY_GLOW": ("lipstick", "bubbles", "cherry_blossom", "sparkles"),
+      "SELFIE_CAMERA": ("camera_flash", "sparkles", "star", "mirror"),
+      "FASHION_STYLE": ("dress", "high_heel", "handbag", "sparkles"),
+      "TRAVEL_ESCAPE": ("luggage", "compass", "sailboat", "sparkles"),
+      "HERO_TRIUMPH": ("crown", "trophy", "medal_gold", "clapping_hands"),
+      "URGENT_ALERT": ("siren", "warning", "excl_red", "megaphone"),
+      "GLOBAL_BROADCAST": ("globe_asia", "satellite", "antenna", "newspaper"),
+      "MEDIA_VIRAL_BUZZ": ("megaphone", "newspaper", "excl_red", "sparkles"),
+      "SCIENCE_DNA_DISCOVERY": ("dna", "microscope", "bulb", "sparkles"),
+      "TRAFFIC_TRANSIT_ALERT": ("traffic_light", "train", "stopwatch", "warning"),
+      "BANK_VAULT_HEIST": ("locked", "money_bag", "banknote", "siren"),
+      "BULL_BEAR_MARKET": ("bull", "bar_chart", "money_bag", "chart_up"),
+      "BUDGET_WALLET_SQUEEZE": ("money_wings", "receipt", "credit_card", "warning"),
+      "SPORTS_BOXING_COMBAT": ("boxing_glove", "fire", "trophy", "bolt"),
+      "SPORTS_RACING_SPEED": ("racing_car", "fire", "trophy", "bullseye"),
+      "COSMIC_ECLIPSE_TAROT": ("comet", "nazar_amulet", "crystal_ball", "fest_crescent"),
+      "BEAUTY_MAKEUP_GLAM": ("lipstick", "mirror", "nail_polish", "rose"),
+      "FASHION_RUNWAY_DRAPE": ("high_heel", "handbag", "ring", "dress"),
+      "CINEMA_THEATRE_NIGHT": ("clapper_board", "film_frames", "popcorn", "ticket"),
+      "HERO_RISING_PHOENIX": ("eagle", "mountain_sunrise", "seedling", "medal_gold"),
+  }
+  swarm_keys = _SWARM_POOL_BY_PRESET.get(key, ("siren", "warning", "excl_red", "sparkles"))
+  swarm_spots = find_safe_icon_spots(
+      bg_rgb, forbidden_boxes or [], icon_w=134, icon_h=134, count=4, seed=seed + 409,
+      face_boxes=all_faces_use, vision_layout=vision_layout, relax_props=True,
+  )
+  default_rails = [(42, 265), (CANVAS_W - 188, 285), (42, 690), (CANVAS_W - 188, 720), (42, 1085), (CANVAS_W - 188, 1085)]
+  while len(swarm_spots) < 4:
+    swarm_spots.append(default_rails[(len(swarm_spots) + abs(int(seed))) % len(default_rails)])
+  swarm_icons: list[dict] = []
+  for si_k, sk in enumerate(swarm_keys[:4]):
+    sp_sw = fetch_fluent_3d_icon(sk, 118 if si_k % 2 == 0 else 108)
+    sx_s, sy_s = swarm_spots[si_k]
+    swarm_icons.append({
+        "img": sp_sw,
+        "x": int(sx_s),
+        "y": int(sy_s),
+        "delay": round(si_k * 0.06, 3),
+        "dir": 1 if (si_k % 2 == 0) else -1,
+    })
+
   return {
       "preset": key,
       "kinetic": kin,
       "choreography": choreo,
       "sprites": sprites,
+      "swarm_icons": swarm_icons,
       "mascot_kind": mascot_kind,
       "face_key": face_key_use,
       "anchor": anchor,
@@ -3357,9 +3479,17 @@ def get_festival_action_sfx_events(
         (round(start_sec + dur * 0.16, 3), "bells", 0.30),
         (round(start_sec + dur * 0.56, 3), "bells", 0.28),
     ]
-  if fk in ("DIWALI", "NEW_YEAR"):
+  if fk == "NEW_YEAR":
+    return [
+        (round(start_sec + dur * 0.08, 3), "whoosh", 0.32),
+        (round(start_sec + dur * 0.26, 3), "explosion", 0.28),
+        (round(start_sec + dur * 0.52, 3), "crackle", 0.32),
+        (round(start_sec + dur * 0.78, 3), "cheer", 0.30),
+    ]
+  if fk == "DIWALI":
     return [
         (round(start_sec + dur * 0.16, 3), "whoosh", 0.28),
+        (round(start_sec + dur * 0.42, 3), "crackle", 0.32),
         (round(start_sec + dur * 0.72, 3), "sparkle", 0.32),
     ]
   if fk in ("DURGA_PUJA", "SARASWATI_PUJA"):
@@ -3369,6 +3499,89 @@ def get_festival_action_sfx_events(
   if fk:
     return [(round(start_sec + dur * 0.22, 3), "chime", 0.26)]
   return []
+
+
+def get_transition_sfx_events(transition_style: str, start_sec: float) -> list[tuple[float, str, float]]:
+  """Guarantees every single beat transition plays a verified SFX .mp3 cue (crackle, glass_break, slash, swish, teleport, whoosh)."""
+  st = str(transition_style or "WHIP_ZOOM_BLUR").upper()
+  t0 = max(0.0, round(float(start_sec), 3))
+  if st == "THERMAL_EMBER_BURN":
+    return [(t0, "crackle", 0.34), (round(t0 + 0.08, 3), "whoosh", 0.28)]
+  if st == "OPTICAL_IMPACT_REFRACT":
+    return [(t0, "glass_break", 0.34), (round(t0 + 0.05, 3), "impact", 0.32)]
+  if st == "PRISM_FRACTURE_COLLAGE":
+    return [(t0, "glass_break", 0.28), (round(t0 + 0.06, 3), "chime", 0.30)]
+  if st in ("DIAGONAL_KINETIC_SLICE", "DIAGONAL_GLASS_BLADE"):
+    return [(t0, "slash", 0.32), (round(t0 + 0.05, 3), "swish", 0.26)]
+  if st == "VOLUMETRIC_INK_BLOOM":
+    return [(t0, "swish", 0.30), (round(t0 + 0.06, 3), "whoosh", 0.26)]
+  if st in ("OPTICAL_CLARITY_SWEEP", "PRISM_LIGHT_LEAK"):
+    return [(t0, "sparkle", 0.30), (round(t0 + 0.05, 3), "swish", 0.24)]
+  if st == "LIQUID_IRIS_PULSE":
+    return [(t0, "teleport", 0.30)]
+  if st == "SAME_STORY_DISSOLVE":
+    return [(t0, "swish", 0.24)]
+  return [(t0, "whoosh", 0.32)]
+
+
+def get_screen_fx_sfx_events(fx_key: str, start_sec: float, duration_sec: float = 3.0) -> list[tuple[float, str, float]]:
+  """Guarantees every SCREEN_FX_CATALOG screen-wide animation plays verified .mp3 SFX cues from the local library."""
+  fk = str(fx_key or "").upper()
+  spec = SCREEN_FX_CATALOG.get(fk)
+  t0 = max(0.0, round(float(start_sec), 3))
+  dur = max(1.0, float(duration_sec))
+  if not spec:
+    return [(t0, "whoosh", 0.26)]
+  engine = spec[0]
+  if fk == "NY_MIDNIGHT_FIREWORKS_BARRAGE":
+    return [(t0, "whoosh", 0.32), (round(t0 + 0.28, 3), "explosion", 0.30), (round(t0 + 0.56, 3), "crackle", 0.30), (round(t0 + 0.82, 3), "cheer", 0.30)]
+  if fk == "NY_CHAMPAGNE_CORK_SHOWER":
+    return [(t0, "impact", 0.32), (round(t0 + 0.18, 3), "splash", 0.28), (round(t0 + 0.42, 3), "sparkle", 0.32)]
+  if fk == "NY_2027_COUNTDOWN_DROP":
+    return [(t0, "clock", 0.30), (round(t0 + 0.45, 3), "gong", 0.34), (round(t0 + 0.85, 3), "cheer", 0.30)]
+  if fk == "NY_DISCO_LASER_SWEEP":
+    return [(t0, "swish", 0.30), (round(t0 + 0.38, 3), "chime", 0.30), (round(t0 + 0.72, 3), "sparkle", 0.28)]
+  if fk == "NY_GOLDEN_SPARKLER_CURTAIN":
+    return [(t0, "crackle", 0.34), (round(t0 + 0.55, 3), "sparkle", 0.32)]
+  if fk == "NY_MIDNIGHT_STARBURST_FLASH":
+    return [(t0, "swish", 0.28), (round(t0 + 0.30, 3), "sparkle", 0.32), (round(t0 + 0.65, 3), "chime", 0.28)]
+  if fk == "BLAST_SHOCKWAVE":
+    return [(t0, "explosion", 0.36), (round(t0 + 0.24, 3), "rumble", 0.32)]
+  if fk == "KITCHEN_SIZZLE_STEAM":
+    return [(t0, "cooking", 0.30)]
+
+  engine_map: dict[str, list[tuple[float, str, float]]] = {
+      "EDGE_FLAMES":      [(t0, "crackle", 0.34), (round(t0 + dur * 0.42, 3), "whoosh", 0.26)],
+      "SHOCK_DETONATION": [(t0, "impact", 0.36), (round(t0 + 0.22, 3), "rumble", 0.30)],
+      "SEISMIC_CRACK":    [(t0, "rumble", 0.36), (round(t0 + 0.32, 3), "glass_break", 0.30)],
+      "WATER_SPLASH":     [(t0, "splash", 0.34), (round(t0 + 0.25, 3), "whoosh", 0.26)],
+      "RAIN_LENS":        [(t0, "heavyrain", 0.30)],
+      "WIND_VORTEX":      [(t0, "wind", 0.32), (round(t0 + 0.35, 3), "whoosh", 0.28)],
+      "FROST_CRYSTAL":    [(t0, "wind", 0.28), (round(t0 + 0.35, 3), "chime", 0.24)],
+      "MIST_BANKS":       [(t0, "wind", 0.24)],
+      "LIGHTNING_ARCS":   [(t0, "thunder", 0.36)],
+      "SIREN_EDGES":      [(t0, "alert", 0.32)],
+      "CONFETTI_BLAST":   [(t0, "whoosh", 0.30), (round(t0 + 0.30, 3), "cheer", 0.30)],
+      "CROWN_SPOTLIGHT":  [(t0, "chime", 0.30), (round(t0 + 0.32, 3), "sparkle", 0.32)],
+      "SPEED_STREAKS":    [(t0, "swish", 0.34), (round(t0 + 0.25, 3), "whoosh", 0.28)],
+      "STAR_WARP":        [(t0, "teleport", 0.32), (round(t0 + 0.40, 3), "sparkle", 0.26)],
+      "SILK_RIBBONS":     [(t0, "swish", 0.28), (round(t0 + 0.35, 3), "rustle", 0.26)],
+      "SHUTTER_FLASHES":  [(t0, "sparkle", 0.30), (round(t0 + 0.45, 3), "sparkle", 0.26)],
+      "MIRROR_GLINT":     [(t0, "chime", 0.28), (round(t0 + 0.30, 3), "sparkle", 0.30)],
+      "SPARKLE_GLOW":     [(t0, "sparkle", 0.30)],
+      "BUBBLE_RISE":      [(t0, "splash", 0.26), (round(t0 + 0.45, 3), "sparkle", 0.26)],
+      "FAIRY_LIGHTS":     [(t0, "chime", 0.26)],
+      "GLITCH_SCAN":      [(t0, "interface", 0.32)],
+      "RADAR_HUD":        [(t0, "interface", 0.30)],
+      "NEURAL_MATRIX":    [(t0, "teleport", 0.28), (round(t0 + 0.35, 3), "interface", 0.28)],
+      "SPA_STEAM":        [(t0, "wind", 0.24)],
+      "PETAL_DRIFT":      [(t0, "rustle", 0.26), (round(t0 + 0.40, 3), "chime", 0.24)],
+      "SOLAR_FLARE":      [(t0, "whoosh", 0.26), (round(t0 + 0.35, 3), "sparkle", 0.26)],
+      "ZODIAC_COSMOS":    [(t0, "gong", 0.30), (round(t0 + 0.45, 3), "bells", 0.28)],
+      "VIGIL_EMBERS":     [(t0, "heartbeat", 0.24)],
+      "HORROR_SHADOW":    [(t0, "haunt", 0.32), (round(t0 + 0.45, 3), "heartbeat", 0.28)],
+  }
+  return engine_map.get(engine, [(t0, "whoosh", 0.28)])
 
 
 def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, alpha_scale: float = 1.0) -> None:
@@ -3418,8 +3631,28 @@ def _paste_with_alpha(canvas: Image.Image, sprite: Image.Image, x: int, y: int, 
         if best_detour is not None:
           x, y = best_detour
         else:
-          # No clean open pocket nearby: skip drawing on this blocked frame instead of slicing behind text or covering faces!
-          return
+          # Tier 2: Relax face avoidance — detour around text/headlines ONLY so icons ALWAYS show (face or not!)
+          text_only = [
+              (max(0, int(b[0]) - 6), max(0, int(b[1]) - 6), min(cw, int(b[2]) + 6), min(ch, int(b[3]) + 6))
+              for b in (forb_bxs or [])
+          ]
+          best_t2, best_d2 = None, 420.0
+          if text_only:
+            for nx_r, ny_r in cands_xy:
+              nx = max(x_lo, min(x_hi, int(nx_r)))
+              ny = max(y_lo, min(y_hi, int(ny_r)))
+              dist = math.hypot(nx - x, ny - y)
+              if dist >= best_d2:
+                continue
+              cand_r = (nx, ny, nx + ow, ny + oh)
+              if not any(_overlap_area(cand_r, b) > 0 for b in text_only):
+                best_d2 = dist
+                best_t2 = (nx, ny)
+          if best_t2 is not None:
+            x, y = best_t2
+          else:
+            x = max(x_lo, min(x_hi, x))
+            y = max(y_lo, min(y_hi, y))
   if alpha_scale <= 0.02:
     return
   sx1, sy1 = max(0, -x), max(0, -y)
@@ -3636,13 +3869,33 @@ def composite_3d_preset_on_frame(
     alpha_01: float = 1.0,
     voice_energy: float = 0.0,
 ) -> None:
-  """Screen-wide 24fps Kinetic 3D Physics Choreographies with automatic collision-safe holographic ducking."""
+  """Screen-wide 24fps Kinetic 3D Physics Choreographies + 4 matching companion swarm icons (5-6 icons per screen)."""
   if not assets or alpha_01 <= 0.02:
     return
   prev_avoid = getattr(_ACTIVE_AVOID_BOXES, "boxes", None)
   _ACTIVE_AVOID_BOXES.boxes = (assets.get("forbidden_boxes") or [], assets.get("face_boxes") or [])
   try:
     _composite_3d_preset_on_frame_impl(frame_rgba, assets, t_norm, alpha_01=alpha_01, voice_energy=voice_energy)
+    swarm = assets.get("swarm_icons") or []
+    if swarm:
+      t_c = max(0.0, min(1.0, float(t_norm)))
+      ve = max(0.0, min(1.0, float(voice_energy)))
+      for idx_s, sw in enumerate(swarm):
+        loc = (t_c - float(sw.get("delay", 0.0))) / max(0.25, 1.0 - float(sw.get("delay", 0.0)))
+        if loc <= 0.0:
+          continue
+        lsx, lsy = _spring_squash_scale(min(1.0, loc))
+        pump = 1.0 + (0.09 + 0.11 * ve) * abs(math.sin(t_c * 13.0 + idx_s * 1.3))
+        dx_w = int(28 * math.sin(t_c * 3.0 * math.pi + idx_s * 1.6) * int(sw.get("dir", 1)))
+        dy_w = int(34 * math.cos(t_c * 3.5 * math.pi + idx_s * 1.1))
+        ang_w = 14.0 * math.sin(t_c * 4.0 * math.pi + idx_s)
+        sp_u = _transform_sprite(sw["img"], lsx * pump, lsy * pump, ang_w)
+        _paste_with_alpha(
+            frame_rgba, sp_u,
+            int(sw["x"]) + dx_w,
+            int(sw["y"]) + dy_w,
+            alpha_scale=alpha_01 * 0.94,
+        )
   finally:
     _ACTIVE_AVOID_BOXES.boxes = prev_avoid
 
@@ -5088,8 +5341,10 @@ def detect_active_indian_festival(now_ist: Optional[datetime] = None) -> tuple[s
   fixed_map = {
       (12, 24): ("CHRISTMAS", "Christmas Eve"),
       (12, 25): ("CHRISTMAS", "Christmas"),
+      (12, 30): ("NEW_YEAR", "New Year Countdown"),
       (12, 31): ("NEW_YEAR", "New Year's Eve"),
-      (1, 1): ("NEW_YEAR", "New Year"),
+      (1, 1): ("NEW_YEAR", "Happy New Year"),
+      (1, 2): ("NEW_YEAR", "New Year Celebrations"),
       (1, 14): ("MAKAR_SANKRANTI", "Makar Sankranti"),
       (1, 15): ("MAKAR_SANKRANTI", "Poush Sankranti"),
       (1, 26): ("REPUBLIC_DAY", "Republic Day"),
@@ -5254,12 +5509,22 @@ def build_festival_3d_scene(
     particles = ("SNOW_GOLD", (255, 232, 148))
   elif fkey == "NEW_YEAR":
     specs = [
+        ("custom_ny_2027_badge_3d", 224, "POP_BURST"),
+        ("custom_midnight_clock_3d", 212, "PENDULUM_CLINK"),
+        ("ny_clinking_glasses", 208, "HOP"),
+        ("ny_mirror_ball", 216, "SWING_TREE_TWINKLE"),
         ("fest_champagne", 216, "POP_BURST"),
         ("fest_fireworks", 224, "ROCKET_BURST"),
-        ("fest_confetti_ball", 206, "DANCE_GROOVE"),
+        ("fest_sparkler", 208, "DANCE_GROOVE"),
         ("fest_popper", 208, "POP_BURST"),
+        ("fest_confetti_ball", 206, "DANCE_GROOVE"),
+        ("fest_firecracker", 210, "ROCKET_BURST"),
+        ("fest_balloon", 204, "KITE_SOAR"),
+        ("fest_glow_star", 198, "PULSE_SPIN"),
+        ("face_party", 206, "DANCE_GROOVE"),
+        ("fest_music_notes", 200, "HOP"),
     ]
-    runner_spec = ("ROCKET_STREAK", "fest_fireworks", "fest_sparkler", 150, (255, 214, 72))
+    runner_spec = ("NY_2026_PULL_2027_KICK", "custom_ny_2026_badge_3d", "custom_ny_2027_badge_3d", 174, (255, 214, 68))
     particles = ("CONFETTI", (255, 218, 86))
   elif fkey in ("REPUBLIC_DAY", "INDEPENDENCE_DAY", "GANDHI_JAYANTI"):
     specs = [
@@ -5334,8 +5599,17 @@ def build_festival_3d_scene(
 
   rng = random.Random(seed + 709)
   pool_specs = list(specs)
-  rng.shuffle(pool_specs)
-  chosen_specs = pool_specs[:max(1, min(3, max_objects))]
+  n_pick = max(1, min(3, max_objects))
+  if fkey == "NEW_YEAR":
+    # Guarantee at least 1 signature offline-safe New Year icon (2027 badge / midnight clock) + signature NY props every beat
+    sig_pool = pool_specs[:6]
+    rest_pool = pool_specs[6:]
+    rng.shuffle(sig_pool)
+    rng.shuffle(rest_pool)
+    chosen_specs = (sig_pool[:2] + rest_pool)[:n_pick]
+  else:
+    rng.shuffle(pool_specs)
+    chosen_specs = pool_specs[:n_pick]
 
   # Try normal size first, then graceful compact 172px fallback with relax_props=True so festive props always fit!
   spots = find_safe_icon_spots(
@@ -5504,7 +5778,70 @@ def _composite_festival_3d_on_frame_impl(
     x_span = 980
     rx = int(-110 + x_span * prog_r) if r_dir > 0 else int(980 - x_span * prog_r)
 
-    if r_mot == "GALLOP_DASH":
+    if r_mot == "NY_2026_PULL_2027_KICK" and trail_im is not None:
+      # Phase 1 (0..46%): 2026 pulls 2027 inside the screen with a taut golden rope
+      # Phase 2 (46..62%): 2027 powers up and swings a kick at 2026
+      # Phase 3 (62..100%): 2027 kicks 2026 spinning out of the screen & celebrates!
+      p_ny = t_c
+      im_26, im_27 = lead_im, trail_im
+      lane_y = max(250, min(1060, r_y))
+      if p_ny < 0.46:
+        u1 = p_ny / 0.46
+        tug = int(16 * math.sin(u1 * 5.0 * math.pi))
+        if r_dir > 0:
+          x26 = int(240 + 410 * u1) + tug
+          x27 = int(-180 + 570 * u1) + tug // 2
+        else:
+          x26 = int(680 - 410 * u1) - tug
+          x27 = int(CANVAS_W + 40 - 570 * u1) - tug // 2
+        y26 = lane_y - int(14 * abs(math.sin(u1 * 5.0 * math.pi)))
+        y27 = lane_y + int(10 * math.sin(u1 * 5.0 * math.pi))
+        # Taut golden pull-rope connecting 2026 -> 2027
+        fx_l, rd = _alpha_fx_canvas(frame_rgba)
+        c26 = (x26 + im_26.width // 2, y26 + im_26.height // 2)
+        c27 = (x27 + im_27.width // 2, y27 + im_27.height // 2)
+        rd.line([c27, c26], fill=(255, 214, 68, int(215 * alpha_01)), width=10)
+        rd.line([c27, c26], fill=(255, 252, 236, int(235 * alpha_01)), width=4)
+        _commit_fx_layer(frame_rgba, fx_l, blur_r=1.0)
+        _draw_sparkle_particles(frame_rgba, (c26[0] + c27[0]) // 2, lane_y + 70, t_c, r_col, 6, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_26, 1.0, 1.0, -14.0 * r_dir), x26, y26, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_27, 0.96, 0.96, 8.0 * math.sin(u1 * 10.0)), x27, y27, alpha_01)
+      elif p_ny < 0.62:
+        u2 = (p_ny - 0.46) / 0.16
+        x26 = 650 if r_dir > 0 else 270
+        x27_base = 390 if r_dir > 0 else 530
+        lunge = int(175 * (u2 ** 2.0) * r_dir)
+        x27 = x27_base + lunge
+        sc27 = 1.0 + 0.24 * math.sin(u2 * math.pi)
+        # Golden wind-up kick arc streak
+        fx_l, rd = _alpha_fx_canvas(frame_rgba)
+        k_orig = (x27 + im_27.width // 2, lane_y + im_27.height // 2 + 12)
+        k_tip = (k_orig[0] + int(110 * u2 * r_dir), k_orig[1] - int(22 * math.sin(u2 * math.pi)))
+        rd.line([k_orig, k_tip], fill=(255, 214, 68, int(230 * alpha_01)), width=14)
+        rd.ellipse([k_tip[0] - 18, k_tip[1] - 14, k_tip[0] + 18, k_tip[1] + 14], fill=(255, 96, 178, int(245 * alpha_01)), outline=(255, 255, 255, int(235 * alpha_01)), width=3)
+        _commit_fx_layer(frame_rgba, fx_l)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_26, 1.0, 1.0, 12.0 * math.sin(u2 * 24.0)), x26, lane_y, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_27, sc27, sc27, -18.0 * u2 * r_dir), x27, lane_y - int(26 * math.sin(u2 * math.pi)), alpha_01)
+      else:
+        u3 = (p_ny - 0.62) / 0.38
+        hit_x = (650 if r_dir > 0 else 270) + im_26.width // 2
+        if u3 < 0.35:
+          _draw_ring_burst(frame_rgba, hit_x, lane_y + 75, u3 / 0.35, (255, 214, 68), 260, alpha_01)
+          _draw_starburst_flash(frame_rgba, hit_x, lane_y + 75, u3 / 0.35, (255, 240, 142), alpha_01)
+        # 2026 flies spinning off-screen!
+        x26_fly = (650 if r_dir > 0 else 270) + r_dir * int(760 * (u3 ** 1.1))
+        y26_fly = lane_y - int(240 * math.sin(min(1.0, u3 * 1.35) * math.pi)) + int(110 * (u3 ** 2))
+        sc26 = max(0.35, 1.0 - 0.55 * u3)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_26, sc26, sc26, -540.0 * u3 * r_dir), x26_fly, y26_fly, alpha_01 * max(0.0, 1.0 - u3 * 1.15))
+        # 2027 takes center stage bouncing with confetti & sparkles!
+        hop27 = abs(math.sin(u3 * 3.0 * math.pi))
+        x27_win = CANVAS_W // 2 - im_27.width // 2
+        y27_win = lane_y - int(48 * hop27)
+        sc27_w = 1.10 + 0.12 * hop27
+        _draw_confetti_fountain(frame_rgba, CANVAS_W // 2, lane_y + 60, t_c, alpha_01)
+        _draw_sparkle_particles(frame_rgba, CANVAS_W // 2, y27_win + 60, t_c, (255, 214, 68), 9, alpha_01)
+        _paste_with_alpha(frame_rgba, _transform_sprite(im_27, sc27_w, sc27_w, 10.0 * math.sin(u3 * 6.0 * math.pi)), x27_win, y27_win, alpha_01)
+    elif r_mot == "GALLOP_DASH":
       # Bounding reindeer gallop arc + trailing Santa sleigh + glowing golden stardust trail
       gallop = abs(math.sin(t_c * 16.0))
       ry_cur = r_y - int(32 * gallop)
@@ -5522,6 +5859,8 @@ def _composite_festival_3d_on_frame_impl(
       # Diagonal rocket streak rising & popping into a bright neon shockwave ring!
       rk_x = int(140 + 680 * prog_r) if r_dir > 0 else int(820 - 680 * prog_r)
       rk_y = int(r_y + 90 - 150 * prog_r)
+      if trail_im is not None and prog_r <= 0.85:
+        _paste_with_alpha(frame_rgba, _transform_sprite(trail_im, 0.92, 0.92, 16.0 * math.sin(t_c * 14.0)), rk_x - r_dir * 118, rk_y + 32, alpha_01 * fade_r * 0.95)
       if prog_r > 0.72:
         _draw_ring_burst(frame_rgba, rk_x + 70, rk_y + 70, (prog_r - 0.72) / 0.28, r_col, 145, alpha_01)
         _draw_sparkle_particles(frame_rgba, rk_x + 70, rk_y + 70, t_c, (255, 112, 186), 9, alpha_01)
@@ -5529,17 +5868,21 @@ def _composite_festival_3d_on_frame_impl(
         _draw_sparkle_particles(frame_rgba, rk_x + 40, rk_y + 95, t_c, r_col, 6, alpha_01 * fade_r)
         _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.0, 1.0, -24.0 * r_dir), rk_x, rk_y, alpha_01 * fade_r)
     elif r_mot == "KITE_SOAR_DASH":
-      # Swooping Makar Sankranti kite darting across the sky
+      # Swooping Makar Sankranti kite / New Year badge darting across the sky
       ky = r_y + int(48 * math.sin(prog_r * 3.0 * math.pi))
       kang = 24.0 * math.cos(prog_r * 3.0 * math.pi)
       _draw_sparkle_particles(frame_rgba, rx - r_dir * 40, ky + 85, t_c, r_col, 6, alpha_01 * fade_r)
+      if trail_im is not None:
+        _paste_with_alpha(frame_rgba, _transform_sprite(trail_im, 0.92, 0.92, -14.0 * math.sin(t_c * 12.0)), rx - r_dir * 136, ky + 22, alpha_01 * fade_r * 0.95)
       _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.05, 1.05, kang), rx, ky, alpha_01 * fade_r)
     else:
-      # Smooth festive glide (Holi splash / Durga Puja petal / Eid lantern / Tricolor flyby)
+      # Smooth festive glide (Holi splash / New Year toast / Durga Puja petal / Eid lantern / Tricolor flyby)
       gy = r_y + int(24 * math.sin(prog_r * 2.5 * math.pi))
       _draw_sparkle_particles(frame_rgba, rx + 50, gy + 65, t_c, r_col, 6, alpha_01 * fade_r)
       if r_mot == "HOLI_SPLASH_DASH":
         _draw_ring_burst(frame_rgba, rx + r_dir * 65, gy + 55, t_c * 3.5, _PRISM_2050_PALETTE[int(t_c * 8) % len(_PRISM_2050_PALETTE)], 115, alpha_01 * fade_r)
+      if trail_im is not None:
+        _paste_with_alpha(frame_rgba, _transform_sprite(trail_im, 0.92, 0.92, -14.0 * math.sin(t_c * 12.0)), rx - r_dir * 132, gy + 16, alpha_01 * fade_r * 0.95)
       _paste_with_alpha(frame_rgba, _transform_sprite(lead_im, 1.0, 1.0, 14.0 * math.sin(t_c * 12.0)), rx, gy, alpha_01 * fade_r)
 
   # 3. ALL 3D festival objects dance, jump, pump, rush & burst screen-wide across the full 1080x1920 frame!
@@ -6219,8 +6562,15 @@ SCREEN_FX_CATALOG: dict[str, tuple[str, str, tuple[int, int, int], tuple[int, in
     "HERBAL_CALM_BREATHE":     ("SPA_STEAM",         "NONE",         (96, 238, 168),  (255, 226, 138), 3.0, 0.82, "herb"),
     "COASTAL_BREEZE_SPRAY":    ("WATER_SPLASH",      "SWAY_GENTLE",  (64, 224, 242),  (255, 228, 132), 3.0, 0.82, "sailboat"),
     "MOUNTAIN_MIST_GLIDE":     ("MIST_BANKS",        "SWAY_GENTLE",  (204, 232, 252), (255, 236, 192), 3.0, 0.84, ""),
-    "DIWALI_SPARKLER_SHOWER":  ("SPARKLE_GLOW",      "NONE",         (255, 198, 56),  (255, 118, 42),  3.0, 0.98, "fest_diya"),
-    "HOLI_COLOR_BURST":        ("CONFETTI_BLAST",    "PUNCH_ZOOM",   (248, 62, 164),  (64, 228, 255),  3.0, 0.96, "fest_water_pistol"),
+    "DIWALI_SPARKLER_SHOWER":        ("SPARKLE_GLOW",     "NONE",         (255, 198, 56),  (255, 118, 42),  3.0, 0.98, "fest_diya"),
+    "HOLI_COLOR_BURST":              ("CONFETTI_BLAST",   "PUNCH_ZOOM",   (248, 62, 164),  (64, 228, 255),  3.0, 0.96, "fest_water_pistol"),
+    # --- 10. NEW YEAR SCREEN-WIDE CELEBRATION ANIMATIONS (DEC 30 - JAN 2) ---
+    "NY_MIDNIGHT_FIREWORKS_BARRAGE": ("CONFETTI_BLAST",   "PUNCH_ZOOM",   (255, 214, 62),  (255, 78, 162),  3.2, 1.00, "fest_fireworks"),
+    "NY_CHAMPAGNE_CORK_SHOWER":      ("BUBBLE_RISE",      "SHAKE_MICRO",  (255, 226, 118), (255, 248, 210), 3.2, 0.96, "fest_champagne"),
+    "NY_2027_COUNTDOWN_DROP":        ("CROWN_SPOTLIGHT",  "PUNCH_ZOOM",   (255, 214, 68),  (64, 232, 255),  3.2, 1.00, "custom_ny_2027_badge_3d"),
+    "NY_DISCO_LASER_SWEEP":          ("SILK_RIBBONS",     "SWAY_ROLL",    (64, 232, 255),  (255, 78, 178),  3.2, 0.96, "ny_mirror_ball"),
+    "NY_GOLDEN_SPARKLER_CURTAIN":    ("EDGE_FLAMES",      "HEAT_SHIMMER", (255, 186, 48),  (255, 236, 128), 3.2, 0.98, "fest_sparkler"),
+    "NY_MIDNIGHT_STARBURST_FLASH":   ("SHUTTER_FLASHES",  "HEARTBEAT",    (255, 236, 148), (118, 228, 255), 3.0, 0.96, "custom_midnight_clock_3d"),
 }
 
 
@@ -6272,6 +6622,40 @@ def classify_screen_fx(
     return "DENSE_FOG_ROLL"
   if re.search(r"\b(aqi|air\s+pollution|toxic\s+air|smog)\b", blob):
     return "POLLUTION_SMOG_HAZE"
+
+  # Active festival window: rotate festival screen-wide animations before generic regional returns
+  _act_fest_k, _ = detect_active_indian_festival()
+  if _act_fest_k and not is_festival_muted_for_beat(title_txt, narration, preset_key=pk):
+    _fest_fx_map = {
+        "NEW_YEAR": (
+            "NY_MIDNIGHT_FIREWORKS_BARRAGE",
+            "NY_CHAMPAGNE_CORK_SHOWER",
+            "NY_2027_COUNTDOWN_DROP",
+            "NY_DISCO_LASER_SWEEP",
+            "NY_GOLDEN_SPARKLER_CURTAIN",
+            "NY_MIDNIGHT_STARBURST_FLASH",
+        ),
+        "CHRISTMAS": ("CHAMPION_CONFETTI_CANNON", "COLD_WAVE_FROST", "FAIRY_LIGHT_TWINKLE"),
+        "DIWALI": ("DIWALI_SPARKLER_SHOWER", "SCREEN_ON_FIRE", "GOLDEN_HOUR_SUNBEAM"),
+        "DURGA_PUJA": ("ALTA_FESTIVE_GLOW", "SILK_RIBBON_DRAPE", "CHAMPION_CONFETTI_CANNON"),
+        "HOLI": ("HOLI_COLOR_BURST", "SPRING_BREEZE_PETALS", "CHAMPION_CONFETTI_CANNON"),
+        "EID": ("MIDNIGHT_STARGAZE_DRIFT", "FAIRY_LIGHT_TWINKLE", "GOLDEN_HOUR_SUNBEAM"),
+        "SARASWATI_PUJA": ("GOLDEN_HOUR_SUNBEAM", "ALTA_FESTIVE_GLOW", "SPARKLE_GLOW"),
+        "MAKAR_SANKRANTI": ("SPRING_BREEZE_PETALS", "GOLDEN_HOUR_SUNBEAM", "COASTAL_BREEZE_SPRAY"),
+        "REPUBLIC_DAY": ("SUMMIT_FLAG_RIBBON", "CHAMPION_CONFETTI_CANNON", "PARLIAMENT_SPOTLIGHT"),
+        "INDEPENDENCE_DAY": ("SUMMIT_FLAG_RIBBON", "CHAMPION_CONFETTI_CANNON", "HERO_PHOENIX_RISE"),
+        "GANDHI_JAYANTI": ("SUMMIT_FLAG_RIBBON", "HERBAL_CALM_BREATHE", "GOLDEN_HOUR_SUNBEAM"),
+    }
+    _ring_k = _fest_fx_map.get(_act_fest_k)
+    if _ring_k and (
+        re.search(r"\b(festival|festive|new\s+year|nye|2027|countdown|party|parties|celebrat|park\s+street|fireworks?|midnight|diwali|holi|puja|eid|christmas|outro|welcome|wish)\b", blob)
+        or reg in (
+            "WEATHER", "ASTROLOGY", "BULLION", "CULINARY", "TRAVEL", "FASHION", "SELFIE", "OTT", "ANIME",
+            "BEAUTY_WEATHER", "BEAUTY_GLOBAL", "OWLS_BOX", "PINK_BULLETIN",
+        )
+    ):
+      _fh = int(hashlib.md5(f"{title_txt}:{reg}:{sl}".encode("utf-8")).hexdigest()[:8], 16)
+      return _ring_k[_fh % len(_ring_k)]
 
   # 2. Contests, Awards, Sports & Celebrations
   if re.search(r"\b(contest|pageant|miss\s+india|miss\s+world|miss\s+universe|crowned|crown|winner|award|oscar|filmfare|national\s+award|topper|rank\s+1)\b", blob):
@@ -6453,61 +6837,76 @@ def get_screen_fx_ffmpeg_filter(
     canvas_h: int = CANVAS_H,
 ) -> str:
   """
-  Returns a fast, bounds-safe FFmpeg camera-motion expression for the opening segment window
-  (earthquake shake, blast drop-thud, heartbeat pump, sea-wave sway, etc.), falling back cleanly to default_post_fx.
+  Guarantees a visible transition screen-shake / kinetic camera motion at t=0 on EVERY beat,
+  plus a mid-beat re-shake pulse on clips >= 8s (bounds-safe inside 1160x2062).
   """
   spec = SCREEN_FX_CATALOG.get(str(fx_key or "").upper())
-  if not spec:
-    return default_post_fx
-  _, warp_mode, _, _, fx_dur, inten, _ = spec
-  d = min(max(1.2, hold_dur * 0.72), max(1.4, float(fx_dur)))
+  warp_mode = spec[1] if spec else "SHAKE_MICRO"
+  fx_dur = float(spec[4]) if spec else 2.2
+  inten = float(spec[5]) if spec else 0.90
   hd = max(0.5, float(hold_dur))
+  d = min(max(1.2, hd * 0.55), max(1.6, fx_dur))
+  has_mid = hd >= 8.0
+  mid_t = max(d + 1.0, hd * 0.50)
+  mid_end = min(hd - 0.3, mid_t + 1.35)
 
-  if warp_mode in ("SHAKE_HEAVY", "SHAKE_MICRO", "SHIVER_MICRO"):
-    amp = int(round((22 if warp_mode == "SHAKE_HEAVY" else 10) * inten))
-    freq_x = 76 if warp_mode == "SHIVER_MICRO" else 64
-    freq_y = 88 if warp_mode == "SHIVER_MICRO" else 74
-    amp_y = max(4, int(amp * 0.82))
+  def _mid_x(amp_m: int, freq_m: int) -> str:
+    return f"+if(between(t\\,{mid_t:.2f}\\,{mid_end:.2f})\\,{amp_m}*sin((t-{mid_t:.2f})*{freq_m})*(1-(t-{mid_t:.2f})/1.35)\\,0)" if has_mid else ""
+
+  def _mid_y(amp_m: int, freq_m: int) -> str:
+    return f"+if(between(t\\,{mid_t:.2f}\\,{mid_end:.2f})\\,{amp_m}*cos((t-{mid_t:.2f})*{freq_m})*(1-(t-{mid_t:.2f})/1.35)\\,0)" if has_mid else ""
+
+  if warp_mode in ("SHAKE_HEAVY", "SHAKE_MICRO", "SHIVER_MICRO", "HEAT_SHIMMER", "NONE"):
+    amp = int(round((30 if warp_mode == "SHAKE_HEAVY" else 18) * max(0.85, inten)))
+    amp = min(34, max(14, amp))
+    freq_x = 76 if warp_mode == "SHIVER_MICRO" else 62
+    freq_y = 88 if warp_mode == "SHIVER_MICRO" else 72
+    amp_y = min(46, max(10, int(amp * 0.85)))
     return (
-        f"scale=1136:2020:flags=bilinear,"
+        f"scale=1160:2062:flags=bilinear,"
         f"crop={canvas_w}:{canvas_h}:"
-        f"x='28+if(lt(t\\,{d:.2f})\\,{amp}*sin(t*{freq_x})*(1-t/{d:.2f})\\,0)':"
-        f"y='50+if(lt(t\\,{d:.2f})\\,{amp_y}*cos(t*{freq_y})*(1-t/{d:.2f})\\,0)'"
+        f"x='40+if(lt(t\\,{d:.2f})\\,{amp}*sin(t*{freq_x})*(1-t/{d:.2f})\\,0){_mid_x(max(12, amp // 2), freq_x)}':"
+        f"y='71+if(lt(t\\,{d:.2f})\\,{amp_y}*cos(t*{freq_y})*(1-t/{d:.2f})\\,0){_mid_y(max(10, amp_y // 2), freq_y)}'"
     )
   if warp_mode == "DROP_THUD":
     return (
-        f"scale=1136:2020:flags=bilinear,"
+        f"scale=1160:2062:flags=bilinear,"
         f"crop={canvas_w}:{canvas_h}:"
-        f"x='28+if(lt(t\\,{d:.2f})\\,16*exp(-t*2.8)*sin(t*54)\\,0)':"
-        f"y='50+if(lt(t\\,{d:.2f})\\,34*exp(-t*2.4)*sin(t*22)\\,0)'"
+        f"x='40+if(lt(t\\,{d:.2f})\\,24*exp(-t*2.4)*sin(t*56)\\,0){_mid_x(14, 58)}':"
+        f"y='71+if(lt(t\\,{d:.2f})\\,46*exp(-t*2.1)*sin(t*24)\\,0){_mid_y(20, 26)}'"
     )
   if warp_mode in ("SWAY_ROLL", "SWAY_GENTLE", "WAVE_RIPPLE"):
-    ax_s = 22 if warp_mode != "SWAY_GENTLE" else 12
-    ay_s = 16 if warp_mode != "SWAY_GENTLE" else 9
+    ax_s = 28 if warp_mode != "SWAY_GENTLE" else 18
+    ay_s = 22 if warp_mode != "SWAY_GENTLE" else 14
     return (
-        f"scale=1136:2020:flags=bilinear,"
+        f"scale=1160:2062:flags=bilinear,"
         f"crop={canvas_w}:{canvas_h}:"
-        f"x='28+if(lt(t\\,{d:.2f})\\,{ax_s}*sin(t*5.4)*(1-t/{d:.2f})\\,0)':"
-        f"y='50+if(lt(t\\,{d:.2f})\\,{ay_s}*cos(t*4.1)*(1-t/{d:.2f})\\,0)'"
+        f"x='40+if(lt(t\\,{d:.2f})\\,{ax_s}*sin(t*9.5)*(1-t/{d:.2f})\\,0){_mid_x(14, 10)}':"
+        f"y='71+if(lt(t\\,{d:.2f})\\,{ay_s}*cos(t*7.2)*(1-t/{d:.2f})\\,0){_mid_y(12, 8)}'"
     )
   if warp_mode == "PUNCH_ZOOM":
+    mid_z = f"+if(between(t\\,{mid_t:.2f}\\,{mid_end:.2f})\\,0.045*sin((t-{mid_t:.2f})*9.0)*sin((t-{mid_t:.2f})*9.0)\\,0)" if has_mid else ""
     return (
-        f"scale=w='trunc({canvas_w}*(1.0+if(lt(t\\,{d:.2f})\\,0.068*exp(-t*3.0)*abs(sin(t*13))\\,0)+0.022*min(1\\,t/{hd:.3f}))/2)*2':"
-        f"h='trunc({canvas_h}*(1.0+if(lt(t\\,{d:.2f})\\,0.068*exp(-t*3.0)*abs(sin(t*13))\\,0)+0.022*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
-        f"crop={canvas_w}:{canvas_h}:(iw-{canvas_w})/2:(ih-{canvas_h})/2"
+        f"scale=w='trunc({canvas_w}*(1.04+if(lt(t\\,{d:.2f})\\,0.075*exp(-t*2.6)*abs(sin(t*14))\\,0){mid_z}+0.022*min(1\\,t/{hd:.3f}))/2)*2':"
+        f"h='trunc({canvas_h}*(1.04+if(lt(t\\,{d:.2f})\\,0.075*exp(-t*2.6)*abs(sin(t*14))\\,0){mid_z}+0.022*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='(iw-{canvas_w})/2+if(lt(t\\,1.2)\\,14*sin(t*58)*(1-t/1.2)\\,0)':"
+        f"y='(ih-{canvas_h})/2+if(lt(t\\,1.2)\\,12*cos(t*66)*(1-t/1.2)\\,0)'"
     )
   if warp_mode == "HEARTBEAT":
     return (
-        f"scale=w='trunc({canvas_w}*(1.0+if(lt(t\\,{d:.2f})\\,0.042*sin(t*6.4)*sin(t*6.4)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':"
-        f"h='trunc({canvas_h}*(1.0+if(lt(t\\,{d:.2f})\\,0.042*sin(t*6.4)*sin(t*6.4)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
-        f"crop={canvas_w}:{canvas_h}:(iw-{canvas_w})/2:(ih-{canvas_h})/2"
+        f"scale=w='trunc({canvas_w}*(1.04+if(lt(t\\,{d:.2f})\\,0.055*sin(t*7.2)*sin(t*7.2)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':"
+        f"h='trunc({canvas_h}*(1.04+if(lt(t\\,{d:.2f})\\,0.055*sin(t*7.2)*sin(t*7.2)*(1-t/{d:.2f})\\,0)+0.018*min(1\\,t/{hd:.3f}))/2)*2':eval=frame,"
+        f"crop={canvas_w}:{canvas_h}:"
+        f"x='(iw-{canvas_w})/2+if(lt(t\\,1.2)\\,14*sin(t*54)*(1-t/1.2)\\,0)':"
+        f"y='(ih-{canvas_h})/2+if(lt(t\\,1.2)\\,10*cos(t*62)*(1-t/1.2)\\,0)'"
     )
   if warp_mode == "GLITCH_RGB":
     return (
-        f"scale=1136:2020:flags=bilinear,"
+        f"scale=1160:2062:flags=bilinear,"
         f"crop={canvas_w}:{canvas_h}:"
-        f"x='28+if(lt(t\\,{d:.2f})\\,18*gt(sin(t*37)\\,0.72)*sin(t*95)\\,0)':"
-        f"y='50+if(lt(t\\,{d:.2f})\\,8*gt(cos(t*29)\\,0.78)*cos(t*71)\\,0)'"
+        f"x='40+if(lt(t\\,{d:.2f})\\,26*gt(sin(t*37)\\,0.58)*sin(t*95)\\,0){_mid_x(18, 88)}':"
+        f"y='71+if(lt(t\\,{d:.2f})\\,14*gt(cos(t*29)\\,0.65)*cos(t*71)\\,0){_mid_y(10, 74)}'"
     )
   return default_post_fx
 

@@ -767,12 +767,18 @@ def run_copy_desk_audit(
       # 2. Catch spoken symbol/acronym/decimal traps, dangling orphan lines, cross-segment market leaks & empty agreement openers
       if re.search(r"\b\d[\d,]*\.0\b", tts_p) or re.search(r"(?:₹|Rs\.?)\s*\d[\d,]*\.0\b", ln_p):
         _add("HARD_FLAG", "TTS_POINT_ZERO_TRAP", bid, f"Turn {ti_p} has trailing '.0' decimal in line/tts_spoken_line (strip '.0').")
+      if re.search(r"°\s*[CF]\b", tts_p):
+        _add("HARD_FLAG", "TTS_RAW_DEGREE_SYMBOL", bid, f"Turn {ti_p} leaves raw '°C/°F' inside tts_spoken_line — write 'degrees' instead.")
+      if re.search(r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine)(?:\s+(?:zero|one|two|three|four|five|six|seven|eight|nine)){2,}\b", tts_p, re.I) and not re.search(r"\b(?:1930|112|100|1915|helpline)\b", ln_p, re.I):
+        _add("HARD_FLAG", "TTS_DIGIT_SPLIT_TRAP", bid, f"Turn {ti_p} spells a quantity digit-by-digit in tts_spoken_line ('{tts_p[:90]}') — write natural digits or spoken quantity.")
+      if re.search(r"\b(?:SBIN|S\s+B\s+I\s+N|HDFCBANK|ICICIBANK|BHARTIARTL|AXISBANK|KOTAKBANK|SUNPHARMA|BAJFINANCE|TATAMOTORS|ADANIENT)\b", f"{ln_p} {tts_p}"):
+        _add("HARD_FLAG", "RAW_NSE_TICKER_SPOKEN", bid, f"Turn {ti_p} speaks raw NSE ticker code instead of company name (e.g. 'SBI', 'HDFC Bank', 'Bharti Airtel').")
       if re.search(r"(?:\b(?:the|a|an|of|and|or|but|from|into|that|which)|when\s+markets\s+reopen[^.!?]*\btrack)\.\s*$", ln_p.strip(), re.I):
         _add("HARD_FLAG", "DANGLING_ORPHAN_LINE", bid, f"Turn {ti_p} ends mid-thought on a dangling word: '{ln_p[-60:]}'.")
       if reg != "MARKETS" and bid != "beat_00_intro" and re.search(r"\b(?:when\s+markets\s+reopen|nifty\s+resting\s+at)\b", ln_p, re.I):
         _add("HARD_FLAG", "CROSS_SEGMENT_MARKETS_LEAK", bid, f"Turn {ti_p} leaks a Markets calendar line inside a {reg} beat: '{ln_p[:80]}'.")
-      if bid not in ("beat_00_intro", "beat_99_outro") and re.match(r"^(?:exactly|true|so\s+true|absolutely|indeed)[,.\s!—-]+", ln_p.strip(), re.I):
-        _add("SOFT_FLAG", "EMPTY_AGREEMENT_OPENER", bid, f"Turn {ti_p} opens with empty agreement filler ('{ln_p[:45]}') — open with friction, fresh proof, or a rehook.")
+      if bid not in ("beat_00_intro", "beat_99_outro") and re.match(r"^(?:exactly|true|so\s+true|absolutely|indeed)[,.\s!—;-]+", ln_p.strip(), re.I):
+        _add("HARD_FLAG", "EMPTY_AGREEMENT_OPENER", bid, f"Turn {ti_p} opens with empty agreement filler ('{ln_p[:45]}') — open with friction, fresh proof, or a rehook.")
       if bid != "beat_99_outro" and re.search(r"\bbefore\s+we\s+go\b", ln_p, re.I):
         _add("SOFT_FLAG", "BEFORE_WE_GO_LEAK", bid, f"Turn {ti_p} says 'Before we go' before the outro.")
       if re.search(r"\bMT\s+[A-Z]", tts_p):
@@ -879,6 +885,13 @@ def run_copy_desk_audit(
         _add("HARD_FLAG", "KOLKATA_TEMPS_UNSPOKEN", bid, f"Weather beat speaks fewer than 2 numeric °C/degree temperatures ({len(temp_hits)} found).")
       if slot_u == "MORNING" and re.search(r"\bchill\s+tonight\b", w_low):
         _add("HARD_FLAG", "MORNING_TONIGHT_SLIP", bid, "Morning weather says 'tonight' instead of 'this morning'.")
+
+    if re.search(r"\b\d+(?:\.\d+)?°C?\s+DUM\b(?!\s+DUM)|^\s*DUM\s*:", f"{hs_s}\n" + "\n".join(str(x) for x in (b.get("screen_bullets") or [])), re.I | re.M):
+      _add("HARD_FLAG", "CLIPPED_DUM_DUM", bid, f"Card clips 'Dum Dum' to 'DUM' — write full 'DUM DUM'.")
+    if reg == "WORLD" and re.search(r"\b(r\.?\s*g\.?\s*kar|kolkata|west\s+bengal|howrah|salt\s+lake|new\s+town|behala|brigade\s+parade)\b", f"{hl} {spoken_joined[:220]}", re.I):
+      _add("HARD_FLAG", "WB_TAGGED_AS_WORLD", bid, f"Kolkata/West Bengal story is mistagged as region='WORLD' — must be WEST_BENGAL.")
+    if re.search(r"\bnational\s+anthems?\b", spoken_joined, re.I) and re.search(r"\b(?:vande|bande)\s+mataram\b", json.dumps(package, ensure_ascii=False), re.I):
+      _add("HARD_FLAG", "VANDE_MATARAM_ANTHEM_SLIP", bid, "Refers to Vande Mataram as 'national anthem(s)' instead of 'National Song'.")
 
     # 4.7 Segment Purpose Contract Mechanical Checks (Pillar 0B)
     if reg == "LADIES_GYM" and bid.endswith("_1"):
@@ -1276,7 +1289,12 @@ def _apply_huddle_patch_with_lock(
     b_live["screen_bullets"] = [str(x).strip() for x in (pb.get("screen_bullets") or b_live.get("screen_bullets") or []) if str(x).strip()][:2]
     b_live["card_takeaways"] = [str(x).strip() for x in (pb.get("card_takeaways") or b_live.get("card_takeaways") or []) if str(x).strip()][:3]
     if reg_b not in ("WEATHER", "ASTROLOGY"):
-      b_live["visual_stats"] = [str(x).strip() for x in (pb.get("visual_stats") or []) if str(x).strip()][:4]
+      clean_h_vs = [str(x).strip() for x in (pb.get("visual_stats") or []) if str(x).strip()][:4]
+      if len(clean_h_vs) == 3:
+        clean_h_vs = clean_h_vs[:2]
+      elif len(clean_h_vs) == 1:
+        clean_h_vs = []
+      b_live["visual_stats"] = clean_h_vs
     b_live["emotion"] = new_emo
     b_live["bgm_mood"] = new_bgm
     b_live["sfx_cue"] = str(pb.get("sfx_cue") or "").strip()

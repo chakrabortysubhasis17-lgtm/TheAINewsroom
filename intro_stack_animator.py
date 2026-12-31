@@ -711,12 +711,53 @@ def render_stacked_intro_clip(
         headline_title=hl_ttl, highlight_words=hl_w,
         title_placement=title_place, title_y_jitter=y_jit,
     )
+    _fest_ov_p = str(c_des.get("emoticon_preset") or "")
+    if fest_key_intro and not is_festival_muted_for_beat(hl_ttl, sec_lbl, preset_key=_fest_ov_p):
+      _fest_p_map_i = {
+          "NEW_YEAR": ("HERO_TRIUMPH", "MEDIA_VIRAL_BUZZ"),
+          "CHRISTMAS": ("HERO_TRIUMPH", "WEATHER_COLD"),
+          "DIWALI": ("HERO_TRIUMPH", "ASTROLOGY_RASHI"),
+          "DURGA_PUJA": ("HERO_TRIUMPH", "FASHION_STYLE"),
+          "HOLI": ("BEAUTY_GLOW", "HERO_TRIUMPH"),
+          "EID": ("ASTROLOGY_RASHI", "HERO_TRIUMPH"),
+          "SARASWATI_PUJA": ("ASTROLOGY_RASHI", "BEAUTY_GLOW"),
+          "MAKAR_SANKRANTI": ("TRAVEL_ESCAPE", "HERO_TRIUMPH"),
+          "REPUBLIC_DAY": ("GLOBAL_BROADCAST", "HERO_TRIUMPH"),
+          "INDEPENDENCE_DAY": ("GLOBAL_BROADCAST", "HERO_TRIUMPH"),
+          "GANDHI_JAYANTI": ("GLOBAL_BROADCAST", "HERBAL_REMEDY"),
+      }
+      _pair_i = _fest_p_map_i.get(fest_key_intro, ("HERO_TRIUMPH", "MEDIA_VIRAL_BUZZ"))
+      _fest_ov_p = _pair_i[idx % 2]
     preset_key, _ = classify_3d_situation(
         hl_ttl, sec_lbl, "", sec_reg,
-        slot_u=slot_u, override_preset=str(c_des.get("emoticon_preset") or ""),
+        slot_u=slot_u, override_preset=_fest_ov_p,
     )
+    _fest_ov_fx = ""
+    if fest_key_intro and not is_festival_muted_for_beat(hl_ttl, sec_lbl, preset_key=preset_key):
+      _fest_fx_rings_i = {
+          "NEW_YEAR": (
+              "NY_MIDNIGHT_FIREWORKS_BARRAGE",
+              "NY_CHAMPAGNE_CORK_SHOWER",
+              "NY_2027_COUNTDOWN_DROP",
+              "NY_DISCO_LASER_SWEEP",
+              "NY_GOLDEN_SPARKLER_CURTAIN",
+              "NY_MIDNIGHT_STARBURST_FLASH",
+          ),
+          "CHRISTMAS": ("CHAMPION_CONFETTI_CANNON", "COLD_WAVE_FROST", "FAIRY_LIGHT_TWINKLE"),
+          "DIWALI": ("DIWALI_SPARKLER_SHOWER", "SCREEN_ON_FIRE", "GOLDEN_HOUR_SUNBEAM"),
+          "DURGA_PUJA": ("ALTA_FESTIVE_GLOW", "SILK_RIBBON_DRAPE", "CHAMPION_CONFETTI_CANNON"),
+          "HOLI": ("HOLI_COLOR_BURST", "SPRING_BREEZE_PETALS", "CHAMPION_CONFETTI_CANNON"),
+          "EID": ("MIDNIGHT_STARGAZE_DRIFT", "FAIRY_LIGHT_TWINKLE", "GOLDEN_HOUR_SUNBEAM"),
+          "SARASWATI_PUJA": ("GOLDEN_HOUR_SUNBEAM", "ALTA_FESTIVE_GLOW", "SPARKLE_GLOW"),
+          "MAKAR_SANKRANTI": ("SPRING_BREEZE_PETALS", "GOLDEN_HOUR_SUNBEAM", "COASTAL_BREEZE_SPRAY"),
+          "REPUBLIC_DAY": ("SUMMIT_FLAG_RIBBON", "CHAMPION_CONFETTI_CANNON", "PARLIAMENT_SPOTLIGHT"),
+          "INDEPENDENCE_DAY": ("SUMMIT_FLAG_RIBBON", "CHAMPION_CONFETTI_CANNON", "HERO_PHOENIX_RISE"),
+          "GANDHI_JAYANTI": ("SUMMIT_FLAG_RIBBON", "HERBAL_CALM_BREATHE", "GOLDEN_HOUR_SUNBEAM"),
+      }
+      _ring_i = _fest_fx_rings_i.get(fest_key_intro, ("CHAMPION_CONFETTI_CANNON", "FAIRY_LIGHT_TWINKLE"))
+      _fest_ov_fx = _ring_i[idx % len(_ring_i)]
     screen_fx_key = classify_screen_fx(
-        hl_ttl, sec_lbl, "", sec_reg, slot_u=slot_u, preset_key=preset_key,
+        hl_ttl, sec_lbl, "", sec_reg, slot_u=slot_u, preset_key=preset_key, override_fx=_fest_ov_fx,
     )
     intro_forb = list(forbidden_boxes) + list(focal_objs_intro)
     icon_3d_assets = build_preset_3d_assets(
@@ -865,7 +906,10 @@ def render_stacked_intro_clip(
         # Dynamic 2-stage push-in + subtle horizontal pan + 3-frame breaking-shock micro-shake
         hz = 1.0 + (0.022 * hold_p if hold_p < 0.45 else 0.010 + 0.042 * (hold_p - 0.45))
         pan_dir = 1 if (top_active_idx % 2 == 0) else -1
-        shake_x = int((6 if (rel_f % 2 == 0) else -6) * (1.0 - (rel_f - eff_drop_f) / 4.0)) if (meta["is_shock"] and 0 <= (rel_f - eff_drop_f) < 4) else 0
+        shk_f = int(rel_f - eff_drop_f)
+        shk_amp = 18.0 if meta["is_shock"] else 12.0
+        shake_x = int(shk_amp * math.sin(shk_f * 2.4) * (1.0 - shk_f / 9.0)) if (0 <= shk_f < 9) else 0
+        shake_y = int((shk_amp * 0.72) * math.cos(shk_f * 2.9) * (1.0 - shk_f / 9.0)) if (0 <= shk_f < 9) else 0
         if cv2 is not None and settled_photo_np:
           src_np = settled_photo_np[top_active_idx]
           cw_c = max(2, int(round(canvas_w / hz)))
@@ -874,7 +918,7 @@ def render_stacked_intro_clip(
           drift_x = int(5 * organic_noise_1d((seed or 42) + top_active_idx * 17, f * 0.035))
           drift_y = int(5 * organic_noise_1d((seed or 42) + top_active_idx * 31, f * 0.030))
           cx_o = max(0, min(pan_max, pan_max // 2 + int(pan_dir * pan_max * 0.35 * hold_p) + int(round(shake_x / hz)) + drift_x))
-          cy_o = max(0, min(canvas_h - ch_c, (canvas_h - ch_c) // 2 + drift_y))
+          cy_o = max(0, min(canvas_h - ch_c, (canvas_h - ch_c) // 2 + int(round(shake_y / hz)) + drift_y))
           frame = Image.fromarray(
               cv2.resize(src_np[cy_o : cy_o + ch_c, cx_o : cx_o + cw_c], (canvas_w, canvas_h), interpolation=cv2.INTER_CUBIC)
           ).convert("RGBA")

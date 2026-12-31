@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T05:35:44.615599+00:00",
+  "updated_at": "2026-12-31T04:24:14.183600+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Follow checkpoint strictly verbatim ('Follow The AI Newsroom, we have more.') spoken once as a standalone final turn at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -113,9 +113,119 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always ensure Indian and Bengali proper nouns have clean phonetic overrides for Edge-TTS synthesis.",
       "correction_rule": "Always ensure Indian and Bengali proper nouns have clean phonetic overrides for Edge-TTS synthesis.",
-      "hit_count": 1,
+      "hit_count": 3,
       "first_seen": "2026-12-29_MORNING",
-      "last_seen": "2026-12-29_MORNING",
+      "last_seen": "2026-12-30_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L011",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify bento grid tile counts (0, 2, or 4) before final submission to avoid empty grid holes.",
+      "correction_rule": "Always verify bento grid tile counts (0, 2, or 4) before final submission to avoid empty grid holes.",
+      "hit_count": 2,
+      "first_seen": "2026-12-29_EVENING",
+      "last_seen": "2026-12-30_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L012",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Ensure all displayed numbers on cards are spoken aloud unless they are secondary reference data.",
+      "correction_rule": "Ensure all displayed numbers on cards are spoken aloud unless they are secondary reference data.",
+      "hit_count": 2,
+      "first_seen": "2026-12-29_EVENING",
+      "last_seen": "2026-12-29_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L013",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always audit bento grid tiles to ensure verified numbers are cleanly distributed without redundant triple-rendering.",
+      "correction_rule": "Always audit bento grid tiles to ensure verified numbers are cleanly distributed without redundant triple-rendering.",
+      "hit_count": 1,
+      "first_seen": "2026-12-29_EVENING",
+      "last_seen": "2026-12-29_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L014",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure all units like 'degrees Celsius' are spelled out in TTS to prevent numeric glitches.",
+      "correction_rule": "Always ensure all units like 'degrees Celsius' are spelled out in TTS to prevent numeric glitches.",
+      "hit_count": 2,
+      "first_seen": "2026-12-29_EVENING",
+      "last_seen": "2026-12-30_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L015",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Bento grid tiles must contain concrete verified facts, not generic filler slogans.",
+      "correction_rule": "Bento grid tiles must contain concrete verified facts, not generic filler slogans.",
+      "hit_count": 1,
+      "first_seen": "2026-12-29_EVENING",
+      "last_seen": "2026-12-29_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L016",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "L003 | TITLE_CARD_CRAFT: Distribute verified numbers cleanly across hero_stat, card_takeaways, and visual_stats.",
+      "correction_rule": "L003 | TITLE_CARD_CRAFT: Distribute verified numbers cleanly across hero_stat, card_takeaways, and visual_stats.",
+      "hit_count": 1,
+      "first_seen": "2026-12-30_MORNING",
+      "last_seen": "2026-12-30_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L017",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "L005 | VOICE_AUDIO_MOOD: Use clean ASCII Latin phonetic respellings for tricky Indian names.",
+      "correction_rule": "L005 | VOICE_AUDIO_MOOD: Use clean ASCII Latin phonetic respellings for tricky Indian names.",
+      "hit_count": 1,
+      "first_seen": "2026-12-30_MORNING",
+      "last_seen": "2026-12-30_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L018",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
+      "correction_rule": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
+      "hit_count": 1,
+      "first_seen": "2026-12-30_EVENING",
+      "last_seen": "2026-12-30_EVENING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L019",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always ensure degree symbols in TTS text are spelled out as 'degrees' to prevent synthesizer misreadings.",
+      "correction_rule": "Always ensure degree symbols in TTS text are spelled out as 'degrees' to prevent synthesizer misreadings.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_MORNING",
+      "last_seen": "2026-12-31_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L020",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Maintain clean separation between telegraphic card takeaways and spoken dialogue.",
+      "correction_rule": "Maintain clean separation between telegraphic card takeaways and spoken dialogue.",
+      "hit_count": 1,
+      "first_seen": "2026-12-31_MORNING",
+      "last_seen": "2026-12-31_MORNING",
       "status": "ACTIVE"
     }
   ]

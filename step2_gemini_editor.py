@@ -491,11 +491,23 @@ def fetch_topic_headlines(keywords: List[str], db_path: str = DB_PATH, limit: in
   where_clause = " OR ".join(["title LIKE ?" for _ in keywords])
   params = [f"%{kw}%" for kw in keywords]
   rows = conn.execute(
-      f"SELECT title FROM articles WHERE {where_clause} ORDER BY fetched_at DESC LIMIT ?",
+      f"SELECT source, title, summary, published_at FROM articles WHERE {where_clause} ORDER BY fetched_at DESC LIMIT ?",
       [*params, limit],
   ).fetchall()
   conn.close()
-  return [r[0] for r in rows]
+  out: List[str] = []
+  for src, title, summary, pub in rows:
+    t_clean = sanitize_scraped_text(title or "")[:160]
+    s_clean = sanitize_scraped_text(summary or "")[:200]
+    if not t_clean:
+      continue
+    dt_pfx = f"[{str(pub or '')[:10]}] " if str(pub or "").strip() else ""
+    src_pfx = f"({src}) " if src else ""
+    line = f"{dt_pfx}{src_pfx}{t_clean}"
+    if s_clean and s_clean.lower() not in t_clean.lower():
+      line = f"{line} — {s_clean}"
+    out.append(line)
+  return out
 
 
 def fetch_live_utility_candidates(
@@ -2202,6 +2214,15 @@ def ensure_aired_history_table(conn: sqlite3.Connection):
   """)
   conn.execute("CREATE INDEX IF NOT EXISTS idx_metric_hist_key ON metric_history(domain, metric_key, recorded_at)")
   conn.execute("CREATE INDEX IF NOT EXISTS idx_articles_proc_src_fetch ON articles(processed, source, fetched_at DESC)")
+  conn.execute("""
+      CREATE TABLE IF NOT EXISTS text_embeddings (
+          text_hash TEXT PRIMARY KEY,
+          model TEXT NOT NULL,
+          dim INTEGER NOT NULL,
+          vec BLOB NOT NULL,
+          created_at TEXT NOT NULL
+      )
+  """)
 
 
 class CanonicalFingerprintItem(BaseModel):
@@ -2330,11 +2351,20 @@ def deduplicate_and_cluster_candidates(
   is_news = slot_u in ("MORNING", "EVENING")
   _generic_ent = {
       "india", "indian", "west", "bengal", "kolkata", "delhi", "mumbai", "world", "state",
-      "police", "court", "govt", "government", "minister", "chief", "official", "officials",
-      "news", "report", "reports", "deal", "case", "probe", "order", "people", "today",
-      "years", "first", "major", "after", "under", "against", "between", "clash", "clashes",
-      "killed", "dead", "bodies", "attack", "attacks", "crisis", "alert", "update",
+      "north", "south", "east", "district", "regional", "national", "international", "city", "town", "village",
+      "police", "court", "govt", "government", "minister", "chief", "official", "officials", "party", "leader", "leaders", "political",
+      "news", "report", "reports", "paper", "edition", "daily", "published", "update", "updates", "study", "survey", "video", "viral",
+      "deal", "case", "probe", "order", "people", "public", "outcry", "today", "year", "years", "month", "months", "first", "major",
+      "after", "under", "against", "between", "during", "following", "regarding", "across", "around", "within", "through", "including",
+      "clash", "clashes", "killed", "dead", "death", "deaths", "bodies", "attack", "attacks", "strike", "strikes", "crisis", "alert",
+      "sexual", "assault", "assaults", "harassment", "arrest", "arrested", "security", "military", "hospital", "worker", "workers",
+      "woman", "women", "man", "men", "boy", "girl", "child", "family", "families", "house", "home", "market", "markets", "price", "prices",
+      "protest", "protests", "search", "operation", "incident", "investigation", "administration", "administrative", "development", "developments",
+      "appeal", "urges", "claims", "warns", "announces", "confirms", "faces", "seeks", "backs", "slams", "raises", "breaks", "enters",
+      "continues", "remains", "action", "strict", "2026", "2027", "twenty", "hundred", "thousand", "million", "billion", "crore", "lakh", "percent",
+      "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "more", "most", "some", "many", "other", "only", "just", "also",
   }
+  _epaper_noise_re = re.compile(r"\b(?:e-?paper|page\s*:?\s*\d{1,2})\b", re.I)
 
   def _spec_tokens(txt: str) -> set[str]:
     return normalize_tokens(txt) - _generic_ent
@@ -2348,6 +2378,9 @@ def deduplicate_and_cluster_candidates(
   killed_cnt = 0
   for c in candidates:
     c_en = str(c.get("canonical_en") or c.get("title") or "")
+    if is_news and _epaper_noise_re.search(f"{c.get('title', '')} {c_en}"):
+      killed_cnt += 1
+      continue
     # Normalize non-English (Bengali/Hindi/regional) titles to their transliterated English canonical form everywhere downstream
     if c_en and (c.get("lang", "en") != "en" or re.search(r"[\u0900-\u0D7F]", str(c.get("title") or ""))):
       c.setdefault("original_title", c.get("title", ""))
@@ -2384,10 +2417,21 @@ def deduplicate_and_cluster_candidates(
 
     merged = False
     for ex, (e_low, e_spec, e_tok) in zip(clusters, cluster_meta):
-      same_event = (
-          len(c_spec & e_spec) >= 2
-          or _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.48)
-      )
+      ov_spec = c_spec & e_spec
+      min_spec = max(1, min(len(c_spec), len(e_spec)))
+      ov_ratio = len(ov_spec) / float(min_spec)
+      reg_pair = {str(c.get("region") or "").upper(), str(ex.get("region") or "").upper()}
+      if reg_pair == {"WEST_BENGAL", "WORLD"}:
+        same_event = (
+            (len(ov_spec) >= 3 and ov_ratio >= 0.50)
+            or _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.62)
+        )
+      else:
+        same_event = (
+            len(ov_spec) >= 3
+            or (len(ov_spec) >= 2 and ov_ratio >= 0.45)
+            or _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.56)
+        )
       if same_event:
         if c["source"] not in ex["all_sources"]:
           ex["buzz_count"] += int(c.get("buzz_count", 1))
@@ -3263,6 +3307,331 @@ def compute_bengali_accessibility_weight(item: dict) -> tuple[float, str]:
   return 1.0, "GLOBAL_1.0X"
 
 
+_DEDUP_EMBED_MODEL = "gemini-embedding-001"
+_DEDUP_EMBED_DIM = 768
+
+_NON_LATIN_SCRIPT_RE = re.compile(
+    r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u0D7F\u0E00-\u0E7F\u1100-\u11FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]"
+)
+_FORMAT_PREFIX_RE = re.compile(
+    r"^(?:"
+    r"trending\s+in\s*\([^)]*\)\s*:\s*|"
+    r"live\s+india\s+search\s+spike\s*\([^)]*\)\s*:\s*|"
+    r"(?:breaking(?:\s+news)?|just\s+in|watch(?:\s+video)?|video|photos?|live(?:\s+updates?)?|"
+    r"the\s+latest|weather\s+update|gold\s+price\s+today|explained|opinion|exclusive|update|alert|fact[\s-]check)\s*[:|\-–—]\s*"
+    r")+",
+    re.I,
+)
+_PUB_SUFFIX_RE = re.compile(
+    r"\s+(?:[-–—|])\s+(?:[A-Za-z0-9.&'\u0980-\u0D7F]+(?:\s+[A-Za-z0-9.&'\u0980-\u0D7F]+){0,4})\s*$"
+)
+_EPAPER_NOISE_STEP2_RE = re.compile(r"\b(?:e-?paper|page\s*:?\s*\d{1,2})\b", re.I)
+
+_GEO_BUCKETS_DEDUP = (
+    ("WB_KOL", re.compile(r"\b(kolkata|calcutta|west\s+bengal|howrah|siliguri|darjeeling|asansol|durgapur|malda|birbhum|murshidabad|nadia|behala|salt\s+lake|new\s+town|r\.?\s*g\.?\s*kar|suvendu|mamata|brigade\s+parade)\b", re.I)),
+    ("INDIA_OTHER", re.compile(r"\b(delhi|mumbai|maharashtra|chennai|tamil\s+nadu|kerala|karnataka|bengaluru|hyderabad|telangana|andhra|gujarat|rajasthan|punjab|haryana|uttar\s+pradesh|bihar|odisha|assam|manipur|kashmir|jammu|kupwara|sonamarg|himachal|uttarakhand|jharkhand|goa|tripura)\b", re.I)),
+    ("BANGLADESH", re.compile(r"\b(bangladesh|dhaka|chattogram|hasina|yunus|petrapole|benapole)\b", re.I)),
+    ("PAKISTAN", re.compile(r"\b(pakistan|islamabad|lahore|karachi|rawalpindi)\b", re.I)),
+    ("UK", re.compile(r"\b(britain|british|london|england|scotland|canary\s+wharf|dulwich|uk\b)\b", re.I)),
+    ("USA", re.compile(r"\b(united\s+states|u\.s\.|washington|new\s+york|florida|california|miami|texas|trump)\b", re.I)),
+    ("CUBA", re.compile(r"\b(cuba|cuban|havana|castro|diaz-canel)\b", re.I)),
+    ("RUSSIA_UKR", re.compile(r"\b(russia|russian|moscow|putin|ukraine|kyiv|finland)\b", re.I)),
+    ("MIDEAST", re.compile(r"\b(israel|gaza|netanyahu|iran|tehran|hormuz|lebanon|beirut|saudi|riyadh|dubai|uae)\b", re.I)),
+    ("CHINA_ASIA", re.compile(r"\b(china|beijing|taiwan|japan|tokyo|north\s+korea|south\s+korea|seoul|malaysia|singapore|myanmar|thailand|mongolia)\b", re.I)),
+    ("AFRICA", re.compile(r"\b(nigeria|mozambique|cameroon|chad|kenya|south\s+africa|egypt)\b", re.I)),
+    ("EUROPE_OTHER", re.compile(r"\b(germany|german|leverkusen|france|paris|italy|spain|poland|serbia|ireland)\b", re.I)),
+)
+
+
+class _QuickEnTitleItem(BaseModel):
+  article_id: str
+  canonical_en: str = Field(
+      description="Concise canonical ASCII English translation/transliteration of the headline (6-18 words, zero publisher suffix)."
+  )
+
+
+class _QuickEnTitleBatch(BaseModel):
+  items: List[_QuickEnTitleItem]
+
+
+def _canonical_url_key(url: str) -> str:
+  """Canonicalizes article URLs across mobile/AMP/tracking variants for instant exact-article grouping."""
+  u = str(url or "").strip()
+  if not u.startswith("http") or "news.google.com/" in u or "trends.google.com/" in u:
+    return ""
+  try:
+    p = urlparse(u)
+    host = re.sub(r"^(?:www|m|mobile|amp)\.", "", p.netloc.lower())
+    path = re.sub(r"/+$", "", p.path)
+    if "youtube.com" in host or "youtu.be" in host:
+      m_v = re.search(r"(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{8,15})", u)
+      return f"yt:{m_v.group(1)}" if m_v else f"{host}{path}"
+    return f"{host}{path}" if len(path) >= 8 else ""
+  except Exception:
+    return ""
+
+
+def _strip_format_wrappers(title: str) -> str:
+  """Strips Google Trends, LIVE/WATCH prefixes, and trailing publisher suffixes while keeping original script intact."""
+  t = sanitize_scraped_text(title or "")
+  t = _FORMAT_PREFIX_RE.sub("", t).strip()
+  if " — " in t:
+    parts = [p.strip() for p in t.split(" — ", 1)]
+    if len(parts[1]) >= 22:
+      t = parts[1]
+  t = _PUB_SUFFIX_RE.sub("", t).strip()
+  return re.sub(r"\s+", " ", t).strip(" -|–—:")[:240]
+
+
+def _is_native_english_text(title: str, lang: str) -> bool:
+  """True only when metadata is English AND the title contains no non-Latin script (catches Hindi/Malayalam inside lang='en')."""
+  lang_l = str(lang or "en").strip().lower()
+  return lang_l.startswith("en") and not bool(_NON_LATIN_SCRIPT_RE.search(str(title or "")))
+
+
+def _extract_geo_tags(text: str) -> set[str]:
+  s = str(text or "")
+  return {tag for tag, rx in _GEO_BUCKETS_DEDUP if rx.search(s)}
+
+
+def _has_exclusive_geo_conflict(tags_a: set[str], tags_b: set[str]) -> bool:
+  """Blocks false merges when two English headlines explicitly name different exclusive geographies (e.g. London vs Kolkata)."""
+  if not tags_a or not tags_b or (tags_a & tags_b):
+    return False
+  if (tags_a <= {"WB_KOL", "INDIA_OTHER"}) and (tags_b <= {"WB_KOL", "INDIA_OTHER"}):
+    return False
+  return True
+
+
+def _translate_titles_to_english_cached(
+    candidates: List[dict],
+    keys: List[str],
+    db_path: str = DB_PATH,
+) -> int:
+  """
+  Front-door translator/transliterator: ensures EVERY non-English or non-Latin candidate has a standardized
+  ASCII English `canonical_en` cached in SQLite `articles.canonical_en` BEFORE deduplication and clustering.
+  Returns count of newly translated headlines.
+  """
+  needs_tr: List[dict] = []
+  for c in candidates:
+    raw_clean = _strip_format_wrappers(c.get("title") or "")
+    cached_en = _strip_format_wrappers(c.get("canonical_en") or "")
+    if cached_en and not _NON_LATIN_SCRIPT_RE.search(cached_en):
+      c["canonical_en"] = cached_en
+      continue
+    if _is_native_english_text(raw_clean, c.get("lang", "en")):
+      c["canonical_en"] = raw_clean
+      continue
+    c["_raw_clean_for_tr"] = raw_clean
+    needs_tr.append(c)
+
+  if not needs_tr or not keys:
+    return 0
+
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+
+  batch_size = 55
+  batches = [needs_tr[i : i + batch_size] for i in range(0, len(needs_tr), batch_size)]
+  print(
+      f"[Step 2 | Front-Door EN Transliteration] Translating {len(needs_tr)} non-English headline(s) "
+      f"across {len(batches)} parallel batch(es) ({len(candidates) - len(needs_tr)} already English/cached)...",
+      flush=True,
+  )
+
+  def _run_tr_batch(b_idx: int, chunk: List[dict]) -> dict[str, str]:
+    rot_keys = keys[b_idx % len(keys) :] + keys[: b_idx % len(keys)]
+    mini = [
+        {
+            "article_id": x["article_id"],
+            "lang": x.get("lang", ""),
+            "title": str(x.get("_raw_clean_for_tr") or x.get("title") or "")[:180],
+        }
+        for x in chunk
+    ]
+    tr_prompt = f"""
+Translate AND cleanly transliterate EVERY headline below (from any world/Indian language) into crisp, literal canonical ASCII English (`canonical_en`) for cross-language news deduplication.
+- Use consistent standardized Romanized English names for Indian people, places, dishes, weaves, and zodiac signs (e.g. `Suvendu Adhikari`, `Mamata Banerjee`, `RG Kar Medical College`, `Rubel Sheikh`, `Chinakuri Asansol`, `Kupwara`, `Darjeeling`, `Shorshe Ilish`, `Aloo Posto`, `Mesh Rashi`, `Nifty`).
+- Strip outlet/publisher suffixes, `Breaking:`, `Watch:`, and `Trending IN` wrappers.
+- Output STRICTLY ASCII/Latin English characters (ZERO Bengali, Devanagari, Tamil, Malayalam, Urdu, Arabic, CJK, or Cyrillic script).
+
+ITEMS ({len(mini)}):
+{json.dumps(mini, ensure_ascii=False)}
+"""
+    res = call_gemini_structured(
+        keys=rot_keys,
+        prompt=tr_prompt,
+        schema_cls=_QuickEnTitleBatch,
+        validator_fn=lambda d: isinstance(d.get("items"), list) and len(d["items"]) >= max(1, int(len(chunk) * 0.6)),
+        stage_label=f"Front-Door EN Transliteration ({b_idx + 1}/{len(batches)})",
+        temperature=0.05,
+        max_504_rounds=2,
+    )
+    out_m: dict[str, str] = {}
+    for it in (res.get("items") or []):
+      aid_i = str(it.get("article_id") or "").strip()
+      ce = _strip_format_wrappers(str(it.get("canonical_en") or ""))
+      if aid_i and ce and not _NON_LATIN_SCRIPT_RE.search(ce):
+        out_m[aid_i] = ce[:240]
+    return out_m
+
+  newly_translated: dict[str, str] = {}
+  workers = max(1, min(4, len(keys), len(batches)))
+  with ThreadPoolExecutor(max_workers=workers) as tr_pool:
+    futs = [tr_pool.submit(_run_tr_batch, bi, ch) for bi, ch in enumerate(batches)]
+    for fut in as_completed(futs):
+      try:
+        newly_translated.update(fut.result() or {})
+      except Exception as exc:
+        print(f"[Step 2 | Front-Door EN Warning] Batch skipped ({str(exc)[:80]}).", flush=True)
+
+  if newly_translated and os.path.isfile(db_path):
+    conn = sqlite3.connect(db_path)
+    ensure_aired_history_table(conn)
+    conn.executemany(
+        "UPDATE articles SET canonical_en = ? WHERE article_id = ?",
+        [(ce_v, aid_k) for aid_k, ce_v in newly_translated.items()],
+    )
+    conn.commit()
+    conn.close()
+
+  for c in needs_tr:
+    c.pop("_raw_clean_for_tr", None)
+    ce_v = newly_translated.get(c["article_id"], "")
+    c["canonical_en"] = ce_v if ce_v else _strip_format_wrappers(c.get("title") or "")
+
+  return len(newly_translated)
+
+
+def _embed_hash_for(text: str, model_name: str = _DEDUP_EMBED_MODEL, dim: int = _DEDUP_EMBED_DIM) -> str:
+  clean_t = re.sub(r"\s+", " ", str(text or "")).strip()[:280]
+  return hashlib.md5(f"{model_name}:{dim}:{clean_t}".encode("utf-8")).hexdigest()
+
+
+def _embed_texts_cached(
+    texts: List[str],
+    keys: List[str],
+    db_path: str = DB_PATH,
+    model_name: str = _DEDUP_EMBED_MODEL,
+    dim: int = _DEDUP_EMBED_DIM,
+) -> dict[str, Any]:
+  """
+  Computes L2-normalized 768-dim semantic embeddings via `gemini-embedding-001` with persistent SQLite caching
+  (`text_embeddings`), parallel batching (100/call), and dead-key protection.
+  """
+  try:
+    import numpy as np
+  except ImportError:
+    return {}
+
+  unique_by_hash: dict[str, str] = {}
+  for raw_t in texts:
+    clean_t = re.sub(r"\s+", " ", str(raw_t or "")).strip()[:280]
+    if len(clean_t) < 6:
+      continue
+    h = hashlib.md5(f"{model_name}:{dim}:{clean_t}".encode("utf-8")).hexdigest()
+    unique_by_hash.setdefault(h, clean_t)
+
+  if not unique_by_hash:
+    return {}
+
+  vectors: dict[str, Any] = {}
+  all_hashes = list(unique_by_hash.keys())
+
+  if os.path.isfile(db_path):
+    conn = sqlite3.connect(db_path)
+    ensure_aired_history_table(conn)
+    for i in range(0, len(all_hashes), 400):
+      chunk_h = all_hashes[i : i + 400]
+      ph = ",".join("?" for _ in chunk_h)
+      for h_row, blob in conn.execute(
+          f"SELECT text_hash, vec FROM text_embeddings WHERE model = ? AND dim = ? AND text_hash IN ({ph})",
+          [model_name, dim, *chunk_h],
+      ).fetchall():
+        arr = np.frombuffer(blob, dtype=np.float32)
+        if arr.size == dim:
+          vectors[h_row] = arr.copy()
+    conn.close()
+
+  missing_pairs = [(h, unique_by_hash[h]) for h in all_hashes if h not in vectors]
+  active_keys = [k for k in (keys or []) if k not in _DEAD_GEMINI_KEYS]
+  if not missing_pairs or not active_keys:
+    return vectors
+
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+
+  batch_sz = 100
+  batches = [missing_pairs[i : i + batch_sz] for i in range(0, len(missing_pairs), batch_sz)]
+  print(
+      f"[Step 2 | Semantic Embed] Embedding {len(missing_pairs)} English headline(s) across {len(batches)} batch(es) "
+      f"({len(vectors)} cached) via {model_name}...",
+      flush=True,
+  )
+
+  def _embed_batch(b_idx: int, pairs: List[tuple[str, str]]) -> dict[str, Any]:
+    rot_k = active_keys[b_idx % len(active_keys) :] + active_keys[: b_idx % len(active_keys)]
+    payload_texts = [p[1] for p in pairs]
+    for api_key in rot_k:
+      if api_key in _DEAD_GEMINI_KEYS:
+        continue
+      try:
+        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=45_000))
+        res = client.models.embed_content(
+            model=model_name,
+            contents=payload_texts,
+            config=types.EmbedContentConfig(
+                task_type="SEMANTIC_SIMILARITY",
+                output_dimensionality=dim,
+            ),
+        )
+        embs = list(getattr(res, "embeddings", None) or [])
+        if len(embs) != len(pairs):
+          continue
+        out_b: dict[str, Any] = {}
+        for (h_k, _), emb_obj in zip(pairs, embs):
+          v = np.asarray(emb_obj.values, dtype=np.float32)
+          if v.size == dim:
+            norm = float(np.linalg.norm(v))
+            if norm > 1e-8:
+              out_b[h_k] = (v / norm).astype(np.float32)
+        if out_b:
+          return out_b
+      except Exception as exc:
+        err_s = str(exc)
+        if any(tok in err_s for tok in ("CONSUMER_SUSPENDED", "API_KEY_INVALID", "free tier is not available", "PERMISSION_DENIED")):
+          with _PROMPT_LOG_LOCK:
+            _DEAD_GEMINI_KEYS.add(api_key)
+        continue
+    return {}
+
+  newly_embedded: dict[str, Any] = {}
+  workers = max(1, min(4, len(active_keys), len(batches)))
+  with ThreadPoolExecutor(max_workers=workers) as emb_pool:
+    futs = [emb_pool.submit(_embed_batch, bi, bt) for bi, bt in enumerate(batches)]
+    for fut in as_completed(futs):
+      try:
+        newly_embedded.update(fut.result() or {})
+      except Exception:
+        pass
+
+  if newly_embedded:
+    vectors.update(newly_embedded)
+    if os.path.isfile(db_path):
+      now_iso = datetime.now(timezone.utc).isoformat()
+      prune_iso = (datetime.now(timezone.utc) - timedelta(days=35)).isoformat()
+      conn = sqlite3.connect(db_path)
+      ensure_aired_history_table(conn)
+      conn.executemany(
+          "INSERT OR REPLACE INTO text_embeddings (text_hash, model, dim, vec, created_at) VALUES (?, ?, ?, ?, ?)",
+          [(h_k, model_name, dim, v_arr.tobytes(), now_iso) for h_k, v_arr in newly_embedded.items()],
+      )
+      conn.execute("DELETE FROM text_embeddings WHERE created_at < ?", (prune_iso,))
+      conn.commit()
+      conn.close()
+
+  return vectors
+
+
 def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH) -> List[dict]:
   conn = sqlite3.connect(db_path)
   conn.row_factory = sqlite3.Row
@@ -3297,9 +3666,9 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
 
   rows = cur.execute(
       f"""
-          SELECT article_id, source, region, lang, bucket, title, summary, url, published_at
+          SELECT article_id, source, region, lang, bucket, title, summary, url, published_at, canonical_en, event_fingerprint
           FROM (
-              SELECT article_id, source, region, lang, {bucket_sel}, title, summary, url, published_at,
+              SELECT article_id, source, region, lang, {bucket_sel}, title, summary, url, published_at, canonical_en, event_fingerprint,
                      ROW_NUMBER() OVER (PARTITION BY source ORDER BY fetched_at DESC, rowid ASC) AS rn
               FROM articles
               WHERE processed = 0
@@ -3330,25 +3699,58 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
   max_age_hr = None if edition_slot in ("PINK_BULLETIN", "OWLS_BOX") else 24.0
 
   print(
-      f"[Step 2] Deduplicating {len(raw_candidates)} candidates against "
-      f"{len(recently_aired_titles)} recently aired titles...",
+      f"[Step 2] Front-door English transliteration & umbrella deduplication across {len(raw_candidates)} candidates "
+      f"(vs {len(recently_aired_titles)} recently aired titles)...",
       flush=True,
   )
-  aired_indexed = [(t.lower(), normalize_tokens(t)) for t in recently_aired_titles if t]
-  deduped: List[dict] = []
-  deduped_indexed: List[tuple[str, set[str]]] = []
-
   _pink_mens_sports_re = re.compile(
       r"\b(ipl\b|bcci|kohli|virat|rohit\s+sharma|bumrah|dhoni|shubman|gill|suryakumar|hardik|ranji|test\s+match|odi\s+series|t20\s+world\s+cup|mohun\s+bagan|east\s+bengal|isl\b|ronaldo|messi|premier\s+league)\b",
       re.I,
   )
+  _wb_kw_re = re.compile(
+      r"\b(kolkata|west\s+bengal|bengal|howrah|siliguri|darjeeling|asansol|durgapur|malda|mamata|suvendu|"
+      r"strand\s+road|r\.?\s*g\.?\s*kar|new\s+town|salt\s+lake|behala|birbhum|murshidabad|nadia|purulia|"
+      r"bankura|midnapore|barrackpore|brigade\s+parade|kmc|esplanade|tollygunge|jadavpur|sealdah)\b",
+      re.I,
+  )
+  _in_kw_re = re.compile(
+      r"\b(india|indian|modi|delhi|mumbai|chennai|bengaluru|hyderabad|tamil\s+nadu|kerala|maharashtra|gujarat|"
+      r"up\b|bihar|rbi|sebi|nifty|sensex|isro|lok\s+sabha|rajya\s+sabha|bjp|congress|dmk|tmc|supreme\s+court\s+of\s+india)\b",
+      re.I,
+  )
+
+  def _merge_under_umbrella(umbrella: dict, cand: dict):
+    """Folds any language/format variant cleanly under the English umbrella cluster."""
+    aid_c = cand["article_id"]
+    if aid_c != umbrella["article_id"] and aid_c not in umbrella["related_ids"]:
+      umbrella["related_ids"].append(aid_c)
+    for rel_sub in (cand.get("related_ids") or []):
+      if rel_sub != umbrella["article_id"] and rel_sub not in umbrella["related_ids"]:
+        umbrella["related_ids"].append(rel_sub)
+    for c_lang in (cand.get("cluster_langs") or [str(cand.get("lang") or "en").lower()]):
+      if c_lang not in umbrella["cluster_langs"]:
+        umbrella["cluster_langs"].append(c_lang)
+    for c_src in (cand.get("all_sources") or [cand["source"]]):
+      if c_src not in umbrella["all_sources"]:
+        umbrella["buzz_count"] += 1
+        umbrella["all_sources"].append(c_src)
+    merged_en_blob = f"{umbrella.get('canonical_en') or umbrella.get('title', '')} {cand.get('canonical_en') or cand.get('title', '')}"
+    if cand["region"] == "WEST_BENGAL" and _wb_kw_re.search(merged_en_blob):
+      umbrella["region"] = "WEST_BENGAL"
+    elif cand["region"] == "INDIA" and umbrella["region"] == "WORLD" and _in_kw_re.search(merged_en_blob):
+      umbrella["region"] = "INDIA"
+    if cand.get("summary") and cand["summary"] not in umbrella.get("summary", "") and len(umbrella.get("summary", "")) < 900:
+      umbrella["summary"] = f"{umbrella.get('summary', '')} | {cand['source']}: {cand['summary']}"[:950]
+
+  # Pass 0: Filter by bucket, age, e-paper noise & collapse exact canonical URL / exact raw-title duplicates first (0 API calls)
+  eligible_seeds: List[dict] = []
+  by_raw_exact: dict[str, dict] = {}
+  exact_raw_collapsed = 0
   for cand in raw_candidates:
     if cand.get("bucket", "NEWS") not in allowed_buckets:
       continue
-    if edition_slot == "PINK_BULLETIN" and cand.get("bucket") == "NEWS":
-      t_chk = f"{cand.get('title', '')} {cand.get('summary', '')}"
-      if _pink_mens_sports_re.search(t_chk) and not re.search(r"\b(women|woman|wpl|ind-w|mandhana|harmanpreet|female|girl)\b", t_chk, re.I):
-        continue
+    if edition_slot in ("MORNING", "EVENING") and _EPAPER_NOISE_STEP2_RE.search(str(cand.get("title") or "")):
+      continue
     pdt = parse_published_dt(cand.get("published_at", ""))
     if pdt is not None:
       age_hrs = round((now_utc - pdt).total_seconds() / 3600.0, 1)
@@ -3359,41 +3761,223 @@ def fetch_fresh_candidates(edition_slot: str = "MORNING", db_path: str = DB_PATH
     else:
       cand["age_hours"] = None
 
-    c_low = cand["title"].lower()
-    c_tok = normalize_tokens(cand["title"])
-    dup_thresh = 0.62 if edition_slot in ("MORNING", "EVENING") else 0.45
-    is_major_break_update = (
-        edition_slot in ("MORNING", "EVENING")
-        and bool(MAJOR_BREAK_RE.search(c_low))
-    )
-    if not is_major_break_update and any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed):
+    raw_clean = _strip_format_wrappers(cand.get("title") or "")
+    if len(raw_clean) < 6:
       continue
-
-    merged = False
-    for existing, (e_low, e_tok) in zip(deduped, deduped_indexed):
-      if _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.52):
-        if cand["source"] not in existing["all_sources"]:
-          existing["buzz_count"] += 1
-          existing["all_sources"].append(cand["source"])
-          existing["related_ids"].append(cand["article_id"])
-          _wb_kw_re = re.compile(r"\b(kolkata|west\s+bengal|bengal|howrah|siliguri|darjeeling|asansol|durgapur|malda|mamata|suvendu|strand\s+road)\b", re.I)
-          _in_kw_re = re.compile(r"\b(india|indian|modi|delhi|mumbai|chennai|bengaluru|hyderabad|tamil\s+nadu|kerala|maharashtra|gujarat|up\b|bihar|rbi|sebi|nifty|sensex|isro|lok\s+sabha|rajya\s+sabha|bjp|congress|dmk|tmc|supreme\s+court\s+of\s+india)\b", re.I)
-          merged_blob = f"{existing.get('title', '')} {cand.get('title', '')}"
-          if cand["region"] == "WEST_BENGAL" and _wb_kw_re.search(merged_blob):
-            existing["region"] = "WEST_BENGAL"
-          elif cand["region"] == "INDIA" and existing["region"] == "WORLD" and _in_kw_re.search(merged_blob):
-            existing["region"] = "INDIA"
-          if cand["summary"] and cand["summary"] not in existing["summary"]:
-            existing["summary"] = f"{existing['summary']} | {cand['source']}: {cand['summary']}"
-        merged = True
-        break
-
-    if not merged:
+    is_nat_en = _is_native_english_text(raw_clean, cand.get("lang", "en"))
+    url_k = _canonical_url_key(cand.get("url", ""))
+    raw_k = f"r:{re.sub(r'[^0-9a-zA-Z\u0400-\u0D7F\u3040-\u9FFF]+', '', raw_clean.lower())[:96]}"
+    hit_ex = (by_raw_exact.get(url_k) if url_k else None) or by_raw_exact.get(raw_k)
+    if hit_ex is not None:
       cand["buzz_count"] = 1
       cand["all_sources"] = [cand["source"]]
       cand["related_ids"] = []
+      cand["cluster_langs"] = [str(cand.get("lang") or "en").lower()]
+      _merge_under_umbrella(hit_ex, cand)
+      exact_raw_collapsed += 1
+      continue
+
+    cand["_is_native_en"] = is_nat_en
+    cand["buzz_count"] = 1
+    cand["all_sources"] = [cand["source"]]
+    cand["related_ids"] = []
+    cand["cluster_langs"] = [str(cand.get("lang") or "en").lower()]
+    if url_k:
+      by_raw_exact[url_k] = cand
+    by_raw_exact[raw_k] = cand
+    eligible_seeds.append(cand)
+
+  # Pass 1: Translate & transliterate ALL non-English / non-Latin titles into canonical English FIRST (cached in SQLite)
+  try:
+    dedup_keys = load_gemini_keys()
+  except Exception:
+    dedup_keys = []
+  newly_tr_cnt = _translate_titles_to_english_cached(eligible_seeds, keys=dedup_keys, db_path=db_path)
+
+  # Promote every candidate's working title to its clean English umbrella form (preserving raw headline in `original_title`)
+  en_ready_seeds: List[dict] = []
+  for cand in eligible_seeds:
+    en_title = _strip_format_wrappers(cand.get("canonical_en") or cand.get("title") or "")
+    if len(en_title) < 6:
+      continue
+    if edition_slot in ("MORNING", "EVENING") and _EPAPER_NOISE_STEP2_RE.search(en_title):
+      continue
+    if edition_slot == "PINK_BULLETIN" and cand.get("bucket") == "NEWS":
+      t_chk = f"{en_title} {cand.get('summary', '')}"
+      if _pink_mens_sports_re.search(t_chk) and not re.search(r"\b(women|woman|wpl|ind-w|mandhana|harmanpreet|female|girl)\b", t_chk, re.I):
+        continue
+    if not cand.get("_is_native_en"):
+      cand.setdefault("original_title", cand.get("title", ""))
+    cand["canonical_en"] = en_title
+    cand["title"] = en_title
+    cand["_geo_tags"] = _extract_geo_tags(f"{en_title} {cand.get('summary', '')[:160]}")
+    # Upgrade region cleanly when translated Bengali/regional story names Kolkata/WB landmarks
+    if cand["region"] == "WORLD" and _wb_kw_re.search(en_title):
+      cand["region"] = "WEST_BENGAL"
+    en_ready_seeds.append(cand)
+
+  # Pass 2: Embed all English umbrella titles + recently aired English titles (cached in SQLite `text_embeddings`)
+  aired_en_texts = list(dict.fromkeys(
+      nt for nt in (_strip_format_wrappers(t) for t in recently_aired_titles if t)
+      if len(nt) >= 6 and not _NON_LATIN_SCRIPT_RE.search(nt)
+  ))
+  embed_map: dict[str, Any] = {}
+  if dedup_keys and en_ready_seeds:
+    embed_map = _embed_texts_cached(
+        [c["canonical_en"] for c in en_ready_seeds] + aired_en_texts,
+        keys=dedup_keys,
+        db_path=db_path,
+    )
+
+  aired_indexed = [(t.lower(), normalize_tokens(t)) for t in aired_en_texts]
+  aired_mat = None
+  try:
+    import numpy as np
+    aired_vecs = [embed_map[_embed_hash_for(t)] for t in aired_en_texts if _embed_hash_for(t) in embed_map]
+    if aired_vecs:
+      aired_mat = np.vstack(aired_vecs).astype(np.float32)
+  except Exception:
+    np = None  # type: ignore[assignment]
+    aired_mat = None
+
+  # Filter against recently aired stories (English lexical + English semantic; blocks routine follow-ups cleanly)
+  fresh_en: List[dict] = []
+  aired_killed = 0
+  dup_thresh = 0.60 if edition_slot in ("MORNING", "EVENING") else 0.45
+  aired_sem_thresh = 0.84 if edition_slot in ("MORNING", "EVENING") else 0.80
+
+  for cand in en_ready_seeds:
+    c_en = cand["canonical_en"]
+    c_low = c_en.lower()
+    c_tok = normalize_tokens(c_en)
+    is_major_break_update = (
+        edition_slot in ("MORNING", "EVENING")
+        and bool(MAJOR_BREAK_RE.search(c_low))
+        and not bool(ROUTINE_FOLLOWUP_RE.search(c_low))
+    )
+    if not is_major_break_update:
+      lex_dup = any(_fast_headlines_match(c_low, c_tok, a_low, a_tok, threshold=dup_thresh) for a_low, a_tok in aired_indexed)
+      sem_dup = False
+      if (not lex_dup) and (aired_mat is not None):
+        c_vec = embed_map.get(_embed_hash_for(c_en))
+        if c_vec is not None and float(np.max(aired_mat @ c_vec)) >= aired_sem_thresh:
+          sem_dup = True
+      if lex_dup or sem_dup:
+        aired_killed += 1
+        continue
+    fresh_en.append(cand)
+
+  # Pass 3: Group ALL same-story articles under the ENGLISH NEWS UMBRELLA
+  # Native English articles ALWAYS seed clusters first so every multi-language story wears the cleanest English umbrella!
+  fresh_en.sort(
+      key=lambda x: (
+          1 if x.get("_is_native_en") else 0,
+          int(x.get("buzz_count", 1)),
+          len(str(x.get("summary") or "")),
+          -(float(x["age_hours"]) if x.get("age_hours") is not None else 12.0),
+      ),
+      reverse=True,
+  )
+
+  _generic_cluster_toks = {
+      "india", "indian", "west", "bengal", "kolkata", "delhi", "mumbai", "world", "state",
+      "north", "south", "east", "news", "report", "reports", "today", "police", "court",
+      "govt", "government", "minister", "chief", "official", "officials", "party", "leader",
+      "killed", "dead", "death", "attack", "strike", "strikes", "arrested", "case", "probe",
+      "protest", "video", "viral", "update", "2026", "2027",
+  }
+
+  deduped: List[dict] = []
+  deduped_meta: List[tuple[str, set[str], set[str]]] = []  # (en_low, en_tok, geo_tags)
+  by_en_exact: dict[str, int] = {}
+  medoid_vecs: List[Any] = []
+  medoid_indices: List[int] = []
+  medoid_mat = None
+  medoid_dirty = False
+  en_exact_merged = 0
+  sem_merged_cnt = 0
+  lex_merged_cnt = 0
+
+  for cand in fresh_en:
+    c_en = cand["canonical_en"]
+    c_low = c_en.lower()
+    c_tok = normalize_tokens(c_en)
+    c_geo = cand["_geo_tags"]
+    c_vec = embed_map.get(_embed_hash_for(c_en))
+    en_key = re.sub(r"[^0-9a-z]+", "", c_low)[:96]
+
+    matched_idx = -1
+    matched_via = ""
+
+    # 3A. Instant exact English title match (catches identical translations & syndicated copies)
+    if en_key and en_key in by_en_exact:
+      matched_idx, matched_via = by_en_exact[en_key], "en_exact"
+
+    # 3B. Vectorized English semantic medoid similarity (catches paraphrased headlines across all languages/formats)
+    if matched_idx < 0 and c_vec is not None and np is not None and medoid_vecs:
+      if medoid_dirty or medoid_mat is None:
+        medoid_mat = np.vstack(medoid_vecs).astype(np.float32)
+        medoid_dirty = False
+      sims = medoid_mat @ c_vec
+      best_row = int(np.argmax(sims))
+      best_sim = float(sims[best_row])
+      if best_sim >= 0.80:
+        cand_ci = medoid_indices[best_row]
+        e_low, e_tok, e_geo = deduped_meta[cand_ci]
+        geo_conflict = _has_exclusive_geo_conflict(c_geo, e_geo)
+        if geo_conflict:
+          if best_sim >= 0.92:
+            matched_idx, matched_via = cand_ci, "sem"
+        else:
+          shared_spec = len((c_tok & e_tok) - _generic_cluster_toks)
+          if best_sim >= 0.86 or (best_sim >= 0.80 and (shared_spec >= 2 or (c_geo and (c_geo & e_geo)))):
+            matched_idx, matched_via = cand_ci, "sem"
+
+    # 3C. English lexical token & sequence match fallback (geo-conflict protected)
+    if matched_idx < 0:
+      for ex_i, (e_low, e_tok, e_geo) in enumerate(deduped_meta):
+        if _has_exclusive_geo_conflict(c_geo, e_geo):
+          continue
+        if _fast_headlines_match(c_low, c_tok, e_low, e_tok, threshold=0.54):
+          matched_idx, matched_via = ex_i, "lex"
+          break
+
+    if matched_idx >= 0:
+      _merge_under_umbrella(deduped[matched_idx], cand)
+      deduped_meta[matched_idx] = (
+          deduped_meta[matched_idx][0],
+          deduped_meta[matched_idx][1],
+          deduped_meta[matched_idx][2] | c_geo,
+      )
+      if matched_via == "en_exact":
+        en_exact_merged += 1
+      elif matched_via == "sem":
+        sem_merged_cnt += 1
+      else:
+        lex_merged_cnt += 1
+    else:
+      new_i = len(deduped)
       deduped.append(cand)
-      deduped_indexed.append((c_low, c_tok))
+      deduped_meta.append((c_low, c_tok, set(c_geo)))
+      if en_key:
+        by_en_exact[en_key] = new_i
+      if c_vec is not None:
+        medoid_vecs.append(c_vec)
+        medoid_indices.append(new_i)
+        medoid_dirty = True
+
+  for d_it in deduped:
+    d_it.pop("_is_native_en", None)
+    d_it.pop("_geo_tags", None)
+
+  multi_lang_clusters = sum(1 for d_it in deduped if len(d_it.get("cluster_langs") or []) >= 2)
+  print(
+      f"[Step 2 | English Umbrella Dedup] {len(eligible_seeds)} eligible (raw exact -{exact_raw_collapsed}, "
+      f"translated {newly_tr_cnt} -> EN) | Killed {aired_killed} aired repeats | "
+      f"Grouped under EN umbrellas: {en_exact_merged} exact + {sem_merged_cnt} semantic + {lex_merged_cnt} lexical -> "
+      f"{len(deduped)} unified English clusters ({multi_lang_clusters} multi-language).",
+      flush=True,
+  )
 
   for cand_item in deduped:
     lw, ltier = compute_bengali_accessibility_weight(cand_item)
@@ -3706,11 +4290,19 @@ class AuditReport:
     return len(self.defects) == 0
 
   @property
+  def total_penalty(self) -> int:
+    return sum(int(d.get("severity", 15)) for d in self.defects)
+
+  @property
   def fitness_score(self) -> int:
     if not self.defects:
       return 100
-    penalty = sum(int(d.get("severity", 15)) for d in self.defects)
-    return max(0, 100 - penalty)
+    # Smooth 1..99 score so 46-gate audits never flatline at 0/100
+    return max(1, min(99, int(round(100.0 / (1.0 + (self.total_penalty / 110.0))))))
+
+  @property
+  def rank_key(self) -> tuple[int, int, int]:
+    return (self.fitness_score, -self.total_penalty, -len(self.defects))
 
 
 def _extract_segment_ranks_from_draft(parsed: dict) -> List[int]:
@@ -4461,7 +5053,7 @@ def call_gemini_structured(
                       flush=True,
                   )
                   return merged_cand
-                if merged_audit.fitness_score > max(best_audit.fitness_score, cur_audit.fitness_score):
+                if merged_audit.rank_key > max(best_audit.rank_key, cur_audit.rank_key):
                   parsed, cur_audit = merged_cand, merged_audit
 
             def _norm_sig_val(val: str) -> str:
@@ -4474,28 +5066,31 @@ def call_gemini_structured(
               stagnation_streak = 0
               last_defect_sig = cur_sig
 
-            # Pillar C Ratchet: strictly monotonic — NEVER reset best_draft; promote only improvements and feed back exact miss details
-            if best_draft is None or best_audit is None or cur_audit.fitness_score > best_audit.fitness_score:
+            # Pillar C Ratchet: strictly monotonic by (fitness_score, -total_penalty, -defect_count) — NEVER regresses at 0/100!
+            if best_draft is None or best_audit is None or cur_audit.rank_key > best_audit.rank_key:
               prev_s = best_audit.fitness_score if best_audit is not None else 0
+              prev_n = len(best_audit.defects) if best_audit is not None else 0
               best_draft = parsed
               best_audit = cur_audit
               stagnation_streak = 0
               regression_warning = ""
               last_attempt_feedback = ""
+              _u_gates = len({d["gate"] for d in cur_audit.defects})
               print(
                   f"[{stage_label}] Ratchet updated best_draft ({prev_s} -> {cur_audit.fitness_score}/100 | "
-                  f"{len(cur_audit.defects)} defect(s): {[(d['gate'], d['offending_value'][:60]) for d in cur_audit.defects]}).",
+                  f"{_u_gates} active gate(s) failed, {prev_n} -> {len(cur_audit.defects)} slot defect(s)).",
                   flush=True,
               )
-            elif cur_audit.fitness_score == best_audit.fitness_score:
+            elif cur_audit.rank_key == best_audit.rank_key:
               if stagnation_streak == 0:
                 best_draft = parsed
                 best_audit = cur_audit
                 regression_warning = ""
                 last_attempt_feedback = ""
+                _u_gates = len({d["gate"] for d in cur_audit.defects})
                 print(
                     f"[{stage_label}] Ratchet refreshed best_draft ({cur_audit.fitness_score}/100 | "
-                    f"new defect set: {[(d['gate'], d['offending_value'][:60]) for d in cur_audit.defects]}).",
+                    f"{_u_gates} active gate(s) failed).",
                     flush=True,
                 )
               else:
@@ -4508,6 +5103,28 @@ def call_gemini_structured(
                     f"Your previous revision scored {cur_audit.fitness_score}/100 because it left the flagged path(s) unfixed: {prev_snips}. "
                     f"Directly edit/add onto those exact path(s) inside the best draft above while keeping every passing section verbatim."
                 )
+                _STRICT_NO_BYPASS_GATES = {
+                    "DEEP_STUDY", "RASHIFAL_12", "WEATHER_ZONES", "ANTI_REPEAT", "WORD_FLOOR",
+                    "FORENSIC_FALLBACK_COUNT", "UNNAMED_MALE_LEAK", "UNNAMED_UNGENDERED_PEOPLE",
+                    "UNNAMED_EXPLICIT_22YO_GIRLS", "UNNAMED_EXPLICIT_22YO_ONLY",
+                    "UNNAMED_BALANCED_FIT_CURVY_BUILD", "UNNAMED_SKINNY_OR_FAT_WORD_BAN",
+                    "UNNAMED_MISSING_SKIN_EXPOSURE", "UNNAMED_BULKY_OUTERWEAR_LEAK",
+                    "SPATIAL_ANTI_TIGHT_CROP", "SPATIAL_ANTI_OVERZOOM_CHEST_VISIBLE",
+                    "NAMED_ZONE1_PRESENCE", "NAMED_OVERRIDE", "FEMALE_ONLY_NO_NAMED",
+                }
+                if (
+                    best_audit.fitness_score >= 82
+                    and len(best_audit.defects) == 1
+                    and best_audit.defects[0]["category"] == "CREATIVE"
+                    and best_audit.defects[0]["gate"] not in _STRICT_NO_BYPASS_GATES
+                    and (stagnation_streak >= 6 or val_retry_count >= 14)
+                ):
+                  print(
+                      f"[{stage_label}] Accepting locked best_draft at {best_audit.fitness_score}/100 after "
+                      f"{val_retry_count} revision(s) (1 minor creative gate stagnant: {stubborn}).",
+                      flush=True,
+                  )
+                  return best_draft
                 regression_warning = (
                     f"STAGNATION ALERT ({stagnation_streak + 1} identical failures at {best_audit.fitness_score}/100): "
                     f"Your previous edit did NOT fix {stubborn}. Make the exact structural/content edit required in the defect list now!"
@@ -5354,10 +5971,30 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
   if package_data.get("lead_teaser_summary") and chai_re.search(package_data["lead_teaser_summary"]):
     package_data["lead_teaser_summary"] = chai_re.sub("a cozy night in", package_data["lead_teaser_summary"])
 
+  _wb_story_fix_re = re.compile(
+      r"\b(r\.?\s*g\.?\s*kar|kolkata|west\s+bengal|howrah|salt\s+lake|new\s+town|behala|brigade\s+parade|"
+      r"barrackpore|asansol|durgapur|siliguri|darjeeling|malda|birbhum|murshidabad|suvendu\s+adhikari|mamata\s+banerjee)\b",
+      re.I,
+  )
+  pkg_has_vande = bool(re.search(r"\b(?:vande|bande)\s+mataram\b", json.dumps(package_data, ensure_ascii=False), re.I))
+
   all_beats = [b for b in [intro, outro] if isinstance(b, dict)]
   total_segs_hyg = len(stories)
   for st in stories:
     s_rk = int(st.get("story_rank", 0) or 0)
+    st_reg_u = str(st.get("region") or "").upper()
+    if st_reg_u == "WORLD":
+      st_head_blob = " ".join([
+          str(st.get("category_slug") or ""),
+          str(st.get("source_name") or ""),
+          str(((st.get("beats") or [{}])[0]).get("screen_headline") or ""),
+          str(((st.get("beats") or [{}])[0]).get("narration") or "")[:220],
+      ])
+      if _wb_story_fix_re.search(st_head_blob):
+        st["region"] = "WEST_BENGAL"
+        for b_fix in (st.get("beats") or []):
+          if b_fix.get("screen_tag"):
+            b_fix["screen_tag"] = re.sub(r"^\s*WORLD\b", "WEST BENGAL", str(b_fix["screen_tag"]), flags=re.I)
     for b_st in (st.get("beats") or []):
       if total_segs_hyg and s_rk and b_st.get("screen_tag"):
         b_st["screen_tag"] = re.sub(
@@ -5404,11 +6041,14 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
           (r"\bLCKED\b", "LOCKED"),
           (r"\b(AI(?:\s+POLICE)?)\s+FIRES\b", r"\1 FIRS"),
           (r"\bDum\s+(?:and|&)\s+Salt\s+Lake\b", "Dum Dum & Salt Lake"),
+          (r"\b(\d+(?:\.\d+)?°C?)\s+DUM\b(?!\s+DUM)", r"\1 DUM DUM"),
+          (r"^\s*DUM\s*:", "DUM DUM:"),
           (r"\balipore\b", "Alipore"),
           (r"\bbehala\b", "Behala"),
           (r"\bdum\s+dum\b", "Dum Dum"),
           (r"\bsalt\s+lake\b", "Salt Lake"),
           (r"\bBHARTIARTL\b", "Bharti Airtel"),
+          (r"\bSBIN\b", "SBI"),
           (r"\bINDIAN FASHIONS\b", "INDIAN FASHION"),
           (r"\bRETRY ANIME\b", "REWATCH ANIME"),
           (r"\bMASH\s*,\s*BRISHA\b", "MESH, BRISHA"),
@@ -5503,6 +6143,15 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
       s = re.sub(r"\bcompletely\s+parried\b", "completely parched", s, flags=re.I)
       s = re.sub(r"\bcomfort\s+bowl\b", "comfort dinner", s, flags=re.I)
       s = re.sub(r"\bSuvendu\s+Adhari\b", "Suvendu Adhikari", s, flags=re.I)
+      for _raw_t, _nice_t in (
+          ("SBIN", "SBI"), ("HDFCBANK", "HDFC Bank"), ("ICICIBANK", "ICICI Bank"),
+          ("BHARTIARTL", "Bharti Airtel"), ("AXISBANK", "Axis Bank"), ("KOTAKBANK", "Kotak Bank"),
+          ("SUNPHARMA", "Sun Pharma"), ("BAJFINANCE", "Bajaj Finance"), ("TATAMOTORS", "Tata Motors"),
+          ("ADANIENT", "Adani Enterprises"),
+      ):
+        s = re.sub(rf"\b{_raw_t}\b", _nice_t, s)
+      if pkg_has_vande:
+        s = re.sub(r"\bnational\s+anthems?\b", "National Song", s, flags=re.I)
       s = re.sub(r"\bsorson\b", "sarson", s, flags=re.I)
       s = re.sub(r"\bDidi\s+kitchen\b", "Didi's kitchen", s)
       s = re.sub(r"\bA\s+way\s+series\b", "Away series", s)
@@ -5702,6 +6351,26 @@ def sanitize_package_hygiene(package_data: dict, live_grounding_data: dict, edit
               add_ln = "Quick metal check too: " + ", ".join(missing_parts) + "—plus 3% GST and making charges."
               b["dialogue_turns"].append({"speaker": "MEERA", "voice_accent": "INDIA", "emotion": "COZY_INTIMATE", "line": add_ln})
               b["narration"] = " ".join(str(t_x.get("line") or "").strip() for t_x in b["dialogue_turns"])
+
+  # 5. Drop ticker lines that directly contradict today's verified Kolkata gold/silver direction
+  b_deltas = (live_grounding_data.get("verified_metric_deltas") or {}).get("BULLION") or {}
+  g24_trend = str((b_deltas.get("Kolkata 24K Gold (10g)") or {}).get("trend") or "").upper()
+  if g24_trend in ("UP", "DOWN"):
+    bad_dir_re = (
+        re.compile(r"\b(gold|silver|bullion)\b.*\b(decline|drop|drops|fall|falls|dip|dips|slump|cheaper|down)\b", re.I)
+        if g24_trend == "UP"
+        else re.compile(r"\b(gold|silver|bullion)\b.*\b(surge|surges|jump|jumps|rally|rallies|record\s+high|soar|soars)\b", re.I)
+    )
+    if isinstance(package_data.get("ticker_items"), list):
+      package_data["ticker_items"] = [
+          it for it in package_data["ticker_items"]
+          if not bad_dir_re.search(str((it or {}).get("headline") or ""))
+      ]
+    if isinstance(package_data.get("ticker_headlines"), list):
+      package_data["ticker_headlines"] = [
+          h for h in package_data["ticker_headlines"]
+          if not bad_dir_re.search(str(h or ""))
+      ]
 
 
 def save_held_achievement(teaser_text: str, edition_id: str):

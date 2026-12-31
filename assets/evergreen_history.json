@@ -2269,5 +2269,78 @@
     "subjects": [
       "Still negotiating with your blanket? Let's wake up smart."
     ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Before the evening slips away... five shocks worth knowing."
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Exhausted from the weekday grind? Let's unwind with clarity."
+    ]
+  },
+  {
+    "date": "2026-12-29",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "Palong Masoor Dal Soup",
+      "STEAMING PALONG DAL READY FAST"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Half the rumors aren't true... let's keep only what counts tonight."
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Before the city noise hits... here is what actually matters."
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What's so good about morning... if your brain is still snoozing?"
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "edition_slot": "EVENING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "From Bengal streets to Dalal Street... your evening wrap starts now."
+    ]
+  },
+  {
+    "date": "2026-12-30",
+    "edition_slot": "EVENING",
+    "region": "CULINARY",
+    "subjects": [
+      "CHICKEN THUKPA"
+    ]
+  },
+  {
+    "date": "2026-12-31",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "What's so good about morning... when the alarm wins again?"
+    ]
   }
 ]
