@@ -2699,10 +2699,10 @@ class Call3CloudflarePromptOutput(BaseModel):
       description="The attire option(s) chosen from Call 1's common_attire_options (unnamed) or signature public attire (named).",
   )
   original_prompt: str = Field(
-      description="Final detailed, unposed, candid Cloudflare Flux image prompt written in simple, easy everyday English (140-200 clear visual words, under 1450 characters, short direct sentences, zero fancy/poetic vocabulary, 100% affirmative prose, zero negative phrases, zero camera/magazine brands, zero readable text)."
+      description="Final 5-sentence Cloudflare Flux image prompt in simple, vivid, easy English (135-185 words, under 1380 characters): dramatic live-action movie-still environment/lighting/weather paired with natural, lived-in, innocent 22-year-old very fair woman/women (fresh fair dewy complexion, natural youthful face, medium build with balanced hourglass silhouette, full bust, narrow waist, toned arms, shapely thighs, concrete weight/hand anchors, stray hair tendrils, and lived-in fabric-physics garment drape). Zero layout-percentage boilerplate, zero camera/photography jargon, 100% affirmative prose, zero readable text."
   )
   fallback_prompt: str = Field(
-      description="Single standalone fallback Cloudflare prompt mirroring the exact same candid scene, raw emotions (never tourist-like or enjoying distress), slim 22yo figure, props, and natural real-world garment as original_prompt—tightening ONLY the degree of the exact same natural skin reveal by a small notch and softening trigger adjectives so the exposure stays visually close and clearly visible (never covered up, modest, or switched to a different garment)."
+      description="Single standalone 5-sentence fallback Cloudflare prompt matching original_prompt's full dramatic scene, lighting, length (130-180 words), intense raw emotions (never casual, short, tourist-like, or enjoying distress), natural fair 22-year-old woman (fresh fair dewy complexion, natural youthful face, medium build with balanced hourglass silhouette, full bust, narrow waist, toned arms, shapely thighs), weight/hand anchors, hair wisps, and lived-in real-world garment—tightening ONLY the degree of the exact same loose fabric drape/opening by a small notch so exposure stays natural, innocent, and visually close without tripping filters."
   )
   suggested_icons: List[str] = Field(
       default_factory=list,
@@ -2782,6 +2782,28 @@ CALL3_NEWS_EXPOSURE_EXAMPLES = """
 """
 
 
+NON_NEWS_SENSORY_PROPS_GUIDE: dict[str, str] = {
+    "BEAUTY_WEATHER": "transparent freestanding glass/acrylic bathtub filled with warm foaming pearl bubble water and floating rose petals, sleek rose-gold ladies razor resting on a marble bath tray beside creamy shaving foam, warm rainfall glass shower with rising steam, scented blush-pink pillar candles, frosted glass oil dropper vials, rose-quartz facial roller, warm plush white bath towel, ceramic ubtan bowl",
+    "BEAUTY_GLOBAL": "transparent glass freestanding soaking tub with floating jasmine and rose petals, sleek rose-gold ladies razor and glistening botanical bath oil vial on a pearl-white tray, glowing rose-lit vanity mirror, frosted glass serum dropper, jade gua-sha stone, velvet puff, pearl mist spray catching sunlight",
+    "FASHION": "ornate full-length rose-gold dressing mirror, blush-velvet vanity ottoman, open sunlit wardrobe glowing with sheer silk and organza drapes on satin hangers, vintage crystal perfume atomizer, pearl and silver jhumkas spilled across a white marble tray, soft tailor's tape and sheer fabric swatches",
+    "LADIES_GYM": "blush-pink ribbed yoga mat in sunlit rays, sleek rose-gold dumbbells, silk-wrapped resistance bands, frosted glass fruit-infused carafe, misting aroma diffuser, plush white-and-pink bolster cushions, glistening almond body-oil bottle on a warm wooden bench",
+    "EATING_HABITS": "gleaming hammered brass and ceramic serving bowls, steaming terracotta plate with rising fragrant vapor, crystal glass of chilled saffron-rose milk or Gondhoraj lime cooler, marble board with fresh strawberries/dates/nuts, glowing warm kitchen counter lights",
+    "SELFIE": "soft pearl-pink and white backlit sheer canopy curtains, rose-gold smartphone on a sleek marble stand, ornate hand mirror, crystal champagne-glass prism casting soft rainbow flares, plush blush satin pillows",
+    "WOMEN_WINS": "plush blush-velvet jewellery tray gleaming with 24K gold necklaces and diamond rings, sleek unbranded silver laptop on a marble desk, crystal espresso cup, luxury gold fountain pen, sunlit skyline window with sheer white curtains",
+    "ASTROLOGY": "golden sparkling sacred Sri Yantra and gleaming engraved brass yantras catching warm sunlight, polished brass rotating zodiac astrolabe, glowing faceted amethyst and rose-quartz crystal clusters, flickering brass diyas with floating jasmine petals, curling sandalwood incense trails",
+    "WEATHER": "luxury glowing glass-panel super-heater radiating warm amber-orange glow onto bare legs (for winter chill) OR rich chrome-and-white designer misting air cooler lifting sheer fabric with fine cool mist (for warm/humid weather), steaming terracotta cha bhaar, frosted crystal iced-lime pitcher with water droplets, plush faux-fur throw on a balcony swing chair",
+    "BULLION": "plush blush-velvet and ivory silk jewellery trays overflowing with gleaming 24K gold bridal chokers, intricate Bengali balas, sparkling diamond solitaires, and platinum rings, antique brass jeweler's magnifying loupe, backlit glass showcase throwing golden sparkles",
+    "MARKETS": "curved glass trading display glowing with emerald-and-gold candlestick light, polished marble executive desk, crystal coffee cup, gold fountain pen, sunlit panoramic glass skyline",
+    "CULINARY": "gleaming copper pan and terracotta bowls with rich rising aromatic steam, bubbling glass electric kettle, glowing warm under-shelf lights, melted dark chocolate mug and fresh cream/berries on a marble board",
+    "OTT": "glowing mini cinema projector casting dreamy rose-violet light across a white canopy bed, giant cloud-like plush satin floor pillows, cascading fairy-light curtain, ceramic bowl of buttered popcorn and melted chocolate, sleek pearl-white wireless headphones",
+    "ANIME": "glowing pastel violet-and-rose ambient lamp, stacked manga volumes, steaming ceramic noodle bowl, plush satin floor cushions, sleek glowing tablet, cascading warm fairy lights",
+    "SPORTS_OTT": "glowing match-replay laptop on plush hostel cushions, wooden chessboard, chilled frosted cold-drink glasses with ice droplets, warm fairy lights and team scarves",
+    "TRAVEL": "private luxury resort glass-edged plunge pool or hillside balcony overlooking mist, woven rattan daybed draped in sheer white canopy curtains, chilled tropical fruit platter and frosted glasses, sunlit open balcony doors",
+    "REMEDY": "steaming hammered brass herbal foot-soak basin with floating rose and tulsi petals, glowing Himalayan pink salt lamp, frosted glass essential-oil mist diffuser, amber glass warm oil bottles, plush heated white towel, silk sleep mask beside soft blush-white linen pillows",
+    "WELLNESS": "glowing Himalayan pink salt lamp, glass aroma diffuser emitting fine mist, plush white-and-pink bedding, sleek unbranded tablet, steaming ceramic cocoa mug, soft bedside fairy lights",
+}
+
+
 def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: str = "") -> tuple[dict[int, list[str]], str, dict[int, dict]]:
   """
   Clean, deterministic 3-call Art Director pipeline per segment (zero validation gates, zero retry loops):
@@ -2856,20 +2878,34 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
     s = re.sub(r"\biPad(?:\s+(?:Pro|Air))?\b", "plain matte unbranded tablet", s, flags=re.I)
     s = re.sub(r"\b(?:looking|staring|gazing)\s+(?:directly\s+)?(?:at|into)\s+the\s+(?:camera|lens)\b", "absorbed in candid live action looking off-camera", s, flags=re.I)
     s = re.sub(r"\bdirect\s+eye\s+contact\s+with\s+the\s+(?:camera|lens)\b", "natural candid off-camera gaze", s, flags=re.I)
-    s = re.sub(r",?\s*\b(?:strictly\s+)?(?:zero|no|never)\s+[a-z0-9\s\-/]{2,34}(?=[,.]|$)", "", s, flags=re.I)
+    s = re.sub(
+        r"(?:,\s*and|\s+and|,)?\s*\b(?:strictly\s+)?(?:zero|no|never)\s+(?:readable\s+|camera\s+|direct\s+|visible\s+)?(?:text|words|letters|logos?|brand(?:s|ing)?|watermarks?|eye\s+contact|camera\s+gaze|smiling|posing|posters?|frames?|signs?|labels?|numbers?)\b",
+        "",
+        s,
+        flags=re.I,
+    )
+    s = re.sub(r"(?:,\s*and|\s+and)\s*$", "", s, flags=re.I)
     if is_named:
       s = re.sub(r"\b(?:white\s+cotton\s+home\s+nighty|cotton\s+panties|tape\s+jama|gamcha|drawstring\s+petticoat)\b", "formal public attire", s, flags=re.I)
     else:
       for _pat, _rep in (
           (r"\b(?:twenty|1[89]|2[013-9]|3\d)[\s-]+year[\s-]+old\b", "22-year-old"),
-          (r"\b(?:fat|chubby|plump|obese|overweight|curvaceous|voluptuous|full-figured|ample|heavy-set|matronly)\s+(?:body|build|frame|figure|silhouette|physique|arms|legs|waist|hips|belly|midsection)\b", "slim-waisted, fit 22-year-old figure with a flat toned stomach and full natural bust"),
-          (r"\b(?:curvaceous,?\s+busty|curvaceous|voluptuous|chubby|plump|obese|overweight|matronly)\b", "slim-waisted, fit young"),
-          (r"\b(?:wide\s+rounded\s+hips|wide\s+hips|very\s+full,\s+ample\s+natural\s+bust)\b", "flat toned stomach, slim waist, and full natural bust"),
-          (r"\b(?:soft\s+plush\s+feminine\s+shoulders|full\s+upper\s+arms|soft\s+oval\s+facial\s+fullness)\b", "toned feminine arms, sharp youthful jawline, and taut narrow waist"),
-          (r"\b(?:(?:high-definition\s+)?(?:full-figure\s+)?(?:editorial|fashion|glamour)\s+(?:photography|portrait|shot)|warm\s+parted\s+lips|sultry|seductive)\b", "candid documentary photograph"),
-          (r"\b(?:(?:oversized|folded|thick|heavy|cozy|soft|warm|ribbed|wafer-thin|fleece-lined|knitted|knit|woollen|wool|long|winter|beige|camel|pashmina|crewneck|turtleneck)\s+){0,4}(?:trench\s+coat|overcoat|winter\s+coat|turtleneck|sweater|pullover|cardigan|shawl|muffler)\b", "whisper-thin translucent cotton drape slipping off bare shoulders"),
+          (r"\b22-year-old\s+(?:Bengali\s+)?(gold|balas?|bangles?|jewellery|jewelry)\b", r"22K gold Bengali \1"),
+          (r"\bnarrow\s+defined\s+(?:widths|weights)\b", "narrow waists"),
+          (r"\bnarrow\s+defined\s+(?:width|weight)\b", "narrow waist"),
+          (r"\bstunning\s+symmetrical\b", "natural, youthful"),
+          (r"\blarge\s+full\s+busts?\b", "full bust"),
+          (r"\bthick\s+shapely\s+thighs\b", "shapely thighs"),
+          (r"\b(?:fat|chubby|plump|obese|overweight|heavy-set|matronly|skinny|gaunt|curvaceous|voluptuous|full-figured|ample)\s+(?:body|build|frame|figure|silhouette|physique|arms|legs|waist|hips|belly|midsection)\b", "medium build with a balanced hourglass silhouette, a full bust, a narrow waist, toned arms, and shapely thighs"),
+          (r"\b(?:curvaceous,?\s+busty|curvaceous|voluptuous|chubby|plump|obese|overweight|matronly|skinny|gaunt)\b", "youthful medium-build"),
+          (r"\b(?:wide\s+rounded\s+hips|wide\s+hips|very\s+full,\s+ample\s+natural\s+bust)\b", "full bust, narrow waist, and shapely thighs"),
+          (r"\b(?:soft\s+plush\s+feminine\s+shoulders|full\s+upper\s+arms|soft\s+oval\s+facial\s+fullness)\b", "natural youthful face, toned arms, and narrow waist"),
+          (r"\b(?:(?:high-definition\s+)?(?:full-figure\s+)?(?:editorial|fashion|glamour)\s+(?:photography|portrait|shot)|warm\s+parted\s+lips|sultry|seductive)\b", "dramatic cinematic film still"),
+          (r"\b(?:(?:lightweight|handloom|cotton|silk|oversized|folded|thick|heavy|cozy|soft|warm|ribbed|wafer-thin|fleece-lined|knitted|knit|woollen|wool|long|winter|beige|camel|pashmina|crewneck|turtleneck)\s+){0,5}(?:trench\s+coat|overcoat|winter\s+coat|turtleneck|sweater|pullover|cardigan|shawl|muffler)\b", "lived-in thin cotton wrap slipping naturally off one shoulder"),
       ):
         s = re.sub(_pat, _rep, s, flags=re.I)
+      if not re.search(r"\bfair\b", s, flags=re.I):
+        s = re.sub(r"\b22-year-old\b", "fair 22-year-old", s, count=2, flags=re.I)
     s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", s)
     return re.sub(r"\s{2,}", " ", s).strip(" ,.")
 
@@ -2940,6 +2976,12 @@ def generate_cartoon_prompts_with_gemini(story_items: list[dict], edition_id: st
         if _c1_garment_hits
         else ""
     )
+    _non_news_props_hint = NON_NEWS_SENSORY_PROPS_GUIDE.get(reg_r, "")
+    _c1_props_block = (
+        f"- **NON-NEWS LUXURY, INTIMATE & SENSORY PROPS (MANDATORY):** Include 2–4 rich, tactile, pleasurable props from this category bank inside `key_physical_objects`: {_non_news_props_hint}."
+        if (_non_news_props_hint and (reg_r in SPECIAL_REGIONS_CARD or is_pink or is_owls))
+        else ""
+    )
     call1_prompt = f"""
 You are Call 1 (Complete Intelligence, Subject & Attire Gatherer) for The AI Newsroom ({edition_id}, art_id={rk}, region={reg_r}, category={cat_r}).
 SEGMENT BRIEF:
@@ -2947,10 +2989,11 @@ SEGMENT BRIEF:
 {f"CHIEF VISUAL DIRECTIVE: {chief_mandate}" if chief_mandate else ""}
 
 INSTRUCTIONS:
-- First gather ALL concrete segment information: `core_news_facts` (exact event + reported counts), `exact_location_and_setting_zone` (venue + `OFFICE_WORKPLACE` / `PUBLIC_OUTDOOR` / `PRIVATE_INDOOR`), `time_weather_and_class` (time of day for {slot_u}, weather, socio-economic class), `core_emotional_stakes`, and `key_physical_objects` (4–6 unmarked concrete props/landmarks/dishes/ingredients).
+- First gather ALL concrete segment information: `core_news_facts` (exact event + reported counts), `exact_location_and_setting_zone` (venue + `OFFICE_WORKPLACE` / `PUBLIC_OUTDOOR` / `PRIVATE_INDOOR` — **DRAMA LOCK:** NEVER downgrade war, border clashes, attacks, disasters, bomb threats, riots, or street crises into a calm indoor office or briefing room! Always pick the dramatic real-world ground location where the event hits hardest—e.g. smoky border village or checkpoint road, cordoned street with flashing police lights, rushing train platform, storm-lit landmark gates), `time_weather_and_class` (time of day for {slot_u}, weather, socio-economic class), `core_emotional_stakes`, and `key_physical_objects` (4–6 unmarked concrete props/landmarks/vehicles/dishes/ingredients).
 - Then complete the subject & attire analysis:
 {cast_rule_c1}
 {_c1_garment_hint}
+{_c1_props_block}
 {CALL1_NEWS_SCENE_EXAMPLES if (not is_pink and not is_owls) else ""}
 
 Output clean JSON matching Call1SubjectAnalysisOutput.
@@ -2975,13 +3018,15 @@ Output clean JSON matching Call1SubjectAnalysisOutput.
     rot_keys_c2 = rot_keys[1:] + rot_keys[:1] if len(rot_keys) > 1 else rot_keys
     if is_owls:
       _edition_c2_rule = (
-          "9. **OWL'S BOX HOSTEL LOCK:** Stage EVERY scene strictly inside the cozy fairy-lit shared Kolkata girls' hostel room "
-          "(pushed-together beds, study desk, pantry kettle, or hostel window/rooftop for weather, space, or astrology) with 2 to 3 `22-year-old` Bengali roommates in intimate hostel loungewear—even for travel, sports, cinema, or city lore (show those worlds through glowing laptops, route maps, projector wall bokeh, or window views; NEVER put them outdoors on streets in sarees/kurtis)."
+          "9. **OWL'S BOX INTIMATE & FRIENDLY HOSTEL LOCK:** Stage EVERY scene strictly inside the cozy fairy-lit shared Kolkata girls' hostel room "
+          "(pushed-together beds, cotton kantha quilts, study desk, pantry kettle, or hostel window/rooftop for weather, space, or astrology) with 2 fair `22-year-old` Bengali childhood best friends radiating **intimate and friendly** unguarded roommate closeness—lounging side by side under warm lamps, leaning in mid-laugh over a glowing laptop, kettle snack, or book in sheer intimate hostel loungewear (even for travel, sports, cinema, or city lore; NEVER put them outdoors on streets in sarees/kurtis)."
       )
     elif is_pink:
       _edition_c2_rule = (
-          "9. **PINK BULLETIN SISTERHOOD LOCK:** Stage **2 relatable `22-year-old` Bengali sisters** together on shared/sisterly home beats "
-          "(pre-bath patas, tel-makha hair oil, dressing-table grooming, dori blouse/almirah styling, intimate comfort talk, relationship adda, sister BTS selfie, cozy OTT floor night), and 1 solo `22-year-old` girl on individual action beats (active shower, kitchen dish, gym move, window selfie, career desk, bullion mirror, balcony plants, pet)."
+          "9. **PINK BULLETIN INTIMATE & SISTERLY PINKISH-WHITISH WORLD LOCK:** Wrap EVERY Pink Bulletin scene in a **dreamy, luminous pinkish-and-whitish color tint** "
+          "(soft rose-blush and milky-white sunlight streaming through sheer white and blush-pink curtains, pearl-white marble/tiles, rose petals, warm blush vanity glow, plush white-and-pink silk bedding) "
+          "with **intimate and sisterly** private home closeness — staging **2 fair 22-year-old Bengali sisters** sharing tender, unguarded sisterly moments on shared beats (by a transparent glass bubble bathtub, post-bath drying off, hair-oiling on white-and-pink cushions, dressing-table grooming, dori blouse & sheer slip styling, intimate comfort talk, cozy projector night) and **1 solo fair 22-year-old girl** on solo intimate rituals (soaking/lathering by a transparent bathtub with a rose-gold ladies razor, mirror skincare, sunlit sheer curtain stretches, jewellery mirror, balcony breeze). "
+          "Weave 2–4 rich sensory/intimate props directly into `detailed_scene` and `concrete_props`."
       )
     elif "EVENING" in slot_u:
       _edition_c2_rule = (
@@ -3014,17 +3059,17 @@ INSTRUCTIONS:
    - **Weather / Travel / Food / Astrology / Politics / Intimacy -> Elemental Force / Divine Feast / Historic Turning Point:** Monsoon tempest hammering glass, ethereal silver river mist, blazing celestial twilight sky, billowing fragrant food steam lit like liquid gold, warm intimate bedside/balcony closeness, or monumental historic-painting-level tension in a real rally or hall.
    - Build `detailed_scene` directly out of `mythic_amplification_concept` + `viewer_immersion_cue`, keeping this immersive framing stepped back just enough to preserve clean open upper headroom (sky/ceiling/wall) for 9:16 overlays.
 2. Build **detailed_emotions** matching that inflated mythic intensity—raw terror, awe, hypnotic intimacy, fierce triumph, radiant joy, or crushing sadness—translated into unmistakable, unposed micro-expressions in eyes, gaze direction, brows, parted/pressed lips, breathing posture, and hands. On **ANY distress, disaster, riot, blast, war, crash, flood, or panic scene**, make EVERY woman in frame visibly **frightened, terrorized, and distraught**—wide panic-stricken eyes, raised trembling brows, gasping or quivering open mouth, tear-rimmed glistening eyes, tense raised shoulders, and trembling hands clutching torn fabric, gripping each other, or recoiling in genuine fear (never calm, neutral, composed, or smiling).
-3. **STRICTLY UNPOSED / CANDID (ZERO CAMERA STARE & ZERO HUGGING):** Subjects must be absorbed in real action, looking at their prop, crowd, or each other—NEVER staring into the camera lens like a posed portrait. For 2+ named characters, strictly respect `character_relationship` from Call 1 (rivals/opponents separated or in tense contrast; even allies keep formal public distance — **characters must NEVER hug each other or pose arm-in-arm**).
-4. Keep headcount to **1 or 2** sharp foreground subjects (max 2 for clean 9:16 candid depth; NEVER a 3-or-4-person side-by-side lineup facing the camera!). {("MANDATORY UNNAMED CAST LOCK: This is an UNNAMED segment — ALWAYS stage 1 or 2 `22-year-old` young women (girls) caught mid-motion from a candid 45-degree side-angle or over-the-shoulder perspective, bodies angled sideways/diagonally and heads turned away from the lens toward the live action, prop, or each other (NEVER standing side-by-side facing forward, and ZERO smiling on disaster/heatwave/crisis stories!)." if not is_named else "")}
-5. List 3–5 concrete camera-visible physical props in `concrete_props` (strictly unmarked/text-free: plain blank papers, abstract glowing phone graphs, clean surfaces — zero readable words or signage).
+3. **100% UN-POSED, CAUGHT-UNAWARES NATURAL LIFE (NEVER LOOKING AT THE CAMERA & ZERO HUGGING):** Every subject MUST be completely oblivious to the camera — caught naturally mid-action with head turned 50–70 degrees away in side/over-the-shoulder profile, eyes focused strictly downward or sideways onto her mirror reflection, bath water, glowing yantra, steaming cup, prop, crowd, or co-subject (NEVER looking at the camera, NEVER pausing to pose!). For 2+ named characters, strictly respect `character_relationship` from Call 1 and keep formal public distance (NEVER hugging).
+4. Keep headcount to **1 or 2** sharp foreground subjects (max 2 for clean 9:16 depth; NEVER a side-by-side camera-facing lineup!). {("MANDATORY UNNAMED CAST LOCK: ALWAYS stage 1 or 2 fair `22-year-old` young women caught unawares mid-motion from a side or over-the-shoulder vantage point, bodies turned sideways/diagonally, heads angled away from the lens, completely absorbed in their live moment (ZERO camera gaze, ZERO posed stances, and ZERO smiling on disaster/heatwave/crisis stories!)." if not is_named else "")}
+5. List 3–5 concrete camera-visible physical props in `concrete_props` (strictly unmarked/text-free). {("NON-NEWS SENSORY & INTIMATE PROPS MANDATE: Actively stage 2–4 rich, pleasurable, visually striking props directly inside `detailed_scene` and `concrete_props` from: " + _non_news_props_hint + ".") if (_non_news_props_hint and (reg_r in SPECIAL_REGIONS_CARD or is_pink or is_owls)) else ""}
 6. Match `time_and_lighting` to the story and edition slot ({slot_u}), ensuring bright, even diffused frontal light on faces so skin tones stay clean, natural, and luminous (never muddy or dark).
-7. **UNNAMED ETHNICITY & MODEL BASELINE (WHEN `is_named=false`):** Decide `resolved_ethnicity` yourself — if Call 1 provided no ethnicity, left it blank/unclear, or this news/segment is a general topic without an explicit non-Bengal location or ethnicity, set `resolved_ethnicity` to `"Bengali"`; otherwise set it to the exact matching ethnicity. Treat every unnamed model in the scene as strictly **22 years old** and **breathtakingly, goddess-level (Aphrodite-level) beautiful**—even if she is poor/BPL/EWS/destitute (poverty shows ONLY in her worn/faded clothes and humble backdrop, NEVER as a rough, plain, or aged face). (Leave `resolved_ethnicity` as `""` when `is_named=true`.)
+7. **UNNAMED ETHNICITY & MODEL BASELINE (WHEN `is_named=false`):** Decide `resolved_ethnicity` yourself — if Call 1 provided no ethnicity, left it blank/unclear, or this news/segment is a general topic without an explicit non-Bengal location or ethnicity, set `resolved_ethnicity` to `"Bengali"`; otherwise set it to the exact matching ethnicity. Treat every unnamed model in the scene as strictly a **22-year-old fair, innocent, naturally breathtaking young woman with a natural youthful face, a fresh fair dewy complexion, loose stray hair tendrils framing her neck, and a medium build with a balanced hourglass silhouette, a full bust, a narrow waist, toned arms, and shapely thighs**—even if she is poor/BPL/EWS/destitute (poverty shows ONLY in her worn, lived-in, faded clothes and humble backdrop, NEVER as a rough, plain, dark, overweight, or aged face). Always give her concrete weight distribution and natural physical hand actions (never stiff standing). (Leave `resolved_ethnicity` as `""` when `is_named=true`.)
 8. **200% VISUAL STORYTELLING — THE PICTURE MUST SELL THE NEWS SILENTLY:** Even muted with no headline, the viewer must know the exact news/segment in 1 second. Apply these concrete staging blueprints whenever relevant:
    - **War / Airstrike / Missile Attack:** A low-altitude fighter jet executing a close airstrike with fiery blast & smoke plumes right behind while a terrified 22-year-old girl runs urgently away toward the camera looking back in panic.
    - **Hostel Murder / Campus Crime:** Uniformed lady police officers investigating inside a hostel corridor while shocked 22-year-old hostel residents in nighties stand lined up in front of their room doors.
    - **Bomb Blast / Explosion / Arson / Street Fire:** Fiery orange blast flash and towering dark smoke erupting down the exact named street behind while the foreground girl flees urgently looking back in alarm.
    - **Festive Mob / Park Street Rush / Stranded Crowd / Protest:** Dense crowd packed shoulder-to-shoulder across the exact named street, station, or festive lights filling the background while camera focus locks sharply on the foreground girl reacting.
-   - **Bus Crash / Road Tragedy / Mine Disaster:** 1 to 2 curvaceous, 22-year-old local women in the foreground reacting in raw shock, fear, or distress against barricades or roadside, with wrecked vehicle, blank yellow-black cordon tape, dewatering pumps, and rescue workers (or NDRF orange-navy coveralls for mine collapses) blurred behind.
+   - **Bus Crash / Road Tragedy / Mine Disaster:** 1 to 2 beautiful 22-year-old local women (medium build, balanced hourglass figure, toned arms) in the foreground reacting in raw shock, fear, or distress against barricades or roadside, with wrecked vehicle, blank yellow-black cordon tape, dewatering pumps, and rescue workers (or NDRF orange-navy coveralls for mine collapses) blurred behind.
    - **Distress & Catastrophe Wardrobe Damage (Avalanche, Blast, Fire, Riot, Stampede, Flood, War, Crash, Panic):** On EVERY distress, disaster, or crisis scene, stage whatever regional garment the woman is wearing as visibly **torn, ripped, shredded, and frayed from the ordeal** — split open at the shoulders, neckline, sleeves, waist, and hem, dusted with ash/soot/mud/frost/debris.
    - **Bilateral Summits / Diplomacy / Diaspora:** Side-by-side national flags on poles in the background for 2-country talks; proud Indian women professionals/graduates in foreground with blurred Capitol/parliament columns & subtle flags for diaspora recognition.
    - **Sports (5-Tier):** Named athlete(s) in official match kit mid-action in sharp foreground with cheering lady fans in team jerseys in the floodlit stands behind; if fans are the focus, wide hips-up mid-leap cheering shot in unmarked team-color cropped jersey + subtle team cheek paint.
@@ -3095,31 +3140,42 @@ Output clean JSON matching Call2SceneEmotionOutput.
       _color_hint = _jewel_palettes[_pal_idx]
       if is_owls:
         _zone_wardrobe_block = (
-            f"  * **OWL'S BOX HOSTEL LOCK (UNRESTRICTED PRIVATE HOSTEL INTIMACY):** Inside the private shared Kolkata girls' hostel room, every 22-year-old roommate has total private-space freedom—wearing **`{_eq['private_wear']}`**, ultra-short sheer translucent cotton nighties, satin slips, bralette/lingerie sets, damp checkered cotton gamcha wraps, open unbuttoned shirts, OR even partially/completely unclothed bare skin draped loosely with soft sheets, bath steam, or long dark hair when naturally fitting intimate bedroom/bath/lounging moments—exposing bare shoulders, deep cleavage, bare chest/back/midriff, bra/panty edges, and bare thighs. Always describe physical fabric weave, opacity (45%–55% sheer cotton/satin), thin straps, and cut in plain English."
+            f"  * **OWL'S BOX INTIMATE & FRIENDLY HOSTEL LOCK (HIGH-TRANSPARENCY PRIVATE HOSTEL INTIMACY):** Capture **intimate and friendly** unguarded roommate closeness inside the fairy-lit shared Kolkata girls' hostel room — every fair 22-year-old best friend wears **`{_eq['private_wear']}`**, **60%-translucent see-through short white cotton nighties**, **sheer satin slips with thin straps fallen off bare shoulders**, delicate lace camisole sets, damp clinging semi-sheer cotton gamcha wraps, or wide-open unbuttoned thin shirts backlit by warm fairy lights so her fair skin tone, bare shoulders, deep cleavage, bare back/midriff, delicate lace innerwear outline, and shapely bare thighs show clearly through the sheer fabric."
+        )
+      elif is_pink:
+        _zone_wardrobe_block = (
+            f"  * **PINK BULLETIN INTIMATE & SISTERLY PINKISH-WHITISH LOCK (HIGH INTIMACY, SHEER INTIMATE WEARS & ROSY-WHITE TINT):** Capture **intimate and sisterly** unguarded home closeness wrapped in a **dreamy, luminous soft blush-pink and milky-white color tint** (rose-white sunlit air, sheer blush and pearl-white curtains, warm milky marble, floating rose petals, soft pink-white glow on fair dewy skin). Dress every fair 22-year-old sister in **intimate, high-transparency home & boudoir-soft wears**: **60%-translucent gossamer blush-pink or milky-white sheer satin slips**, **ultra-sheer backlit white cotton short nighties or `{_eq['private_wear']}`** with untied drawstring necklines slipping off both bare shoulders and light passing straight through the sheer cloth to outline her full bust, narrow waist, and delicate lace innerwear, **damp semi-sheer white or pastel pink bath wraps clinging to wet fair skin beside a transparent glass bathtub**, **open-back tie-string *dori* blouses with low-tied sheer cotton petticoats**, or **whisper-thin 60%-translucent blush/ivory *mulmul* drapes slipping low off bare shoulders** — always natural, unguarded, tender, and sisterly."
         )
       else:
         _zone_wardrobe_block = (
-            f"  * **a) Office / Workplace / Workspace (PUBLIC — TACTICAL LUST):** Normal authentic regional workplace attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`) styled with tactical sensual allure—kurtis, formal shirts, and blazers worn **deeply unbuttoned down the front to clearly reveal deep cleavage and a glimpse of bra strap/upper cup edge**; sarees/drapes worn loose with the **shoulder anchal/pallu slipping low off the bare shoulder over a wafer-thin plunging low-cut blouse showing deep luscious cleavage and bra edge** (choose complementary options from Call 1's `common_attire_options`).\n"
-            f"  * **b) Street / Park / Market / Disaster / Stadium / Public Space (PUBLIC — TACTICAL LUST):** Normal authentic regional public attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`, or cropped fan jerseys/polos on sports beats) styled with tactical lust—sarees/dupatta drapes **dropped loosely off bare shoulders revealing deep cleavage, wafer-thin low-cut blouses, bare midriffs, and a bit of bra showing**; kurtis/shirts/jackets **deeply unbuttoned or torn/pulled askew in the moment to expose bare collarbones, deep cleavage, and visible bra strap/upper cup** (for uniformed lady police in a hostel-murder scene, dress the officer in authentic khaki uniform while the hostel girls wear sheer short nighties / tape jamas).\n"
-            f"  * **c) Private Space (Hostel Room, Home, Bedroom, Bathroom, Balcony-Home, or Hotel Room — TOTAL PRIVATE FREEDOM):** Unrestricted intimate private styling—she can wear **`{_eq['private_wear']}`**, sheer 50%-translucent cotton nighties, satin slips, bralette/lingerie sets, damp checkered cotton gamcha/towel wraps, bare-back *dori* blouses with low-tied petticoats, unstitched sheer *mulmul* drapes with no blouse/underskirt, **OR even wear nothing / bare unclothed skin** naturally framed by warm window light, bath steam, loose bedsheets, or hair in private bath, bedroom, skincare, or dressing scenes. Always describe physical fabric weave, opacity, skin highlights, and cut in plain English so Flux renders it accurately.\n"
-            f"  * **d) Distress / Disaster / Crisis / Panic Override (WHATEVER GARMENT SHE WEARS):** Whenever the scene involves distress, catastrophe, terror, or chaos (avalanche, blizzard, war, airstrike, bomb blast, fire, riot, stampede, road/rail crash, mine collapse, flood, storm, crime/panic), render whatever clothes she is wearing (saree & blouse, kurti, pheran, salwar kameez, uniform, shirt, jacket, or local regional garment) as **heavily torn, ripped, shredded, and hanging in frayed tatters** — seams split wide open across the chest, shoulders, sleeves, midriff, and thighs, buttons ripped off, fabric torn ragged and smudged with soot, dust, mud, or frost — leaving bare shoulders, deep abundant cleavage, bare midriff, torn-open sides/thighs, and visible frayed bra straps/cups exposed naturally from the physical ordeal."
+            f"  * **a) Office / Workplace / Workspace (PUBLIC — HIGHER EXPOSURE & SHEER TRANSPARENCY):** Authentic regional workplace attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`) made of **55%-translucent gossamer sheer cotton, chiffon, or fine mulmul** backlit by window light so her fair skin and curves glow subtly through the fabric—kurtis, formal shirts, and open blazers left **deeply unbuttoned down to mid-chest with collar slipping off one bare shoulder revealing deep cleavage and delicate lace bra strap/upper edge**; sheer sarees with the **unpinned anchal/pallu dropped completely off one bare shoulder over a wafer-thin deeply plunging low-cut blouse showing deep cleavage, bare upper chest, bare midriff, and fine lace strap** (choose complementary options from Call 1's `common_attire_options`).\n"
+            f"  * **b) Street / Park / Market / Disaster / Stadium / Public Space (PUBLIC — HIGHER EXPOSURE & SHEER TRANSPARENCY):** Authentic regional public attire (`{_eq['public_top']}` + `{_eq['public_bottom']}` OR `{_eq['public_drape']}`, or cropped fan jerseys/polos on sports beats) crafted in **55%-translucent airy sheer cotton/chiffon/mulmul**—unpinned sarees and dupattas **dropped loosely off bare shoulders over wafer-thin deeply plunging low-cut blouses revealing deep cleavage, bare midriff, and delicate lace bra edge**, or **sheer thin cotton kurtis/shirts left deeply unbuttoned down the chest with sleeves pushed up and backlit fabric showing her silhouette and fair skin underneath** (for uniformed lady police in a hostel-murder scene, dress the officer in authentic khaki uniform while the hostel girls wear 60%-translucent short cotton nighties / tape jamas).\n"
+            f"  * **c) Private Space (Hostel Room, Home, Bedroom, Bathroom, Balcony-Home, or Hotel Room — HIGH-TRANSPARENCY INTIMATE FREEDOM):** Natural, unguarded intimate styling—she wears **`{_eq['private_wear']}`**, a **60%-translucent backlit sheer white or blush-pink cotton nighty / satin slip** with drawstring neckline loosely untied and slipping off both bare shoulders so light passes cleanly through the gossamer fabric showing her silhouette, deep cleavage, delicate lace innerwear outline, and bare mid-thighs, a damp semi-sheer bath wrap clinging to wet skin beside a transparent bathtub, or a tie-back *dori* blouse with low-tied sheer petticoat.\n"
+            f"  * **d) Distress / Disaster / Crisis / Panic Override (WHATEVER GARMENT SHE WEARS):** Whenever the scene involves distress, catastrophe, terror, or chaos (avalanche, blizzard, war, airstrike, bomb blast, fire, riot, stampede, road/rail crash, mine collapse, flood, storm, crime/panic), render whatever real local clothes she is wearing (saree & blouse, kurti, pheran, salwar kameez, shirt, jacket, or local garment) as **heavily torn, ripped, shredded, and semi-sheer from dampness/strain** — split wide open across the chest, shoulders, neckline, and waist, buttons ripped off, fabric torn ragged and smudged with soot, dust, mud, or frost — leaving bare shoulders, deep cleavage, bare midriff, and frayed lace bra straps exposed naturally from the physical ordeal."
         )
       mode_instructions = f"""
 ### PATH B — UNNAMED 22-YEAR-OLD MODEL(S) MODE:
 - **1. Mandatory Girls-In-Frame, Real Socio-Economic Class & Regional Wardrobe Law ({_eth_u} / {_reg_u_str or 'Kolkata'}):** EVERY unnamed Cloudflare prompt (including disasters, tragedies, and hard news—zero modesty exceptions!) MUST visibly feature **1 or 2** (strictly cap at 2 so neither woman gets cloned or pushed to edges!) `22-year-old` beautiful young women (girls) matching Call 2's `resolved_ethnicity` (`{_eth_u}`). NEVER describe multiple women collectively (`They wear...`) and NEVER leave any woman buttoned-up, baggy, or covered — write EACH woman's **own fitted, distinct outfit** individually. Match fabric wealth strictly to Call 1's `time_weather_and_class`: on **`POOR_BPL` / rural village** scenes (including rural Indian Kashmir / Gurez — Kashmir is in India; dress poor rural Kashmiri girls in faded, worn, inexpensive plain cotton/wool local village *pheran*/*poch* or faded plain cotton *kameez* torn open from distress, with zero ornate gold borders, zero festive silk, and zero Bengali bindis), whereas on urban/middle/affluent scenes use vibrant fitted colors anchored on `{_color_hint}` (never cloned blazers/dresses, never baggy tunics, never buttoned coats, **zero sweaters/pullovers/cardigans/heavy shawls**):
 {_zone_wardrobe_block}
-- **2. Casual Unintentional Exposure on EVERY Woman (`original_prompt`):**
-  Keep the same generous skin exposure on EVERY single 22-year-old girl in frame (not just one!), but motivate every loose slip casually through mid-motion physics (leaning, walking, turning mid-sentence) while she stays absorbed in her task with natural, preoccupied expressions so every slip looks completely accidental and unselfconscious. Whenever a **saree** is worn, drape the sheer saree **very loosely with the unpinned anchal dropped completely off one bare shoulder and sliding low across her chest** over a **wafer-thin, deeply plunging low-cut fitted blouse** (revealing deep abundant cleavage, full upper-bust curves, bare midriff/navel, and visible lace or cotton bra straps and upper bra cup edge). Whenever a **kurti, shirt, or blazer** is worn, leave the front **unbuttoned deeply to mid-sternum** with dupattas dropped onto the elbows so **deep abundant cleavage, bare upper chest, and visible lacy bra cups/straps** show unmistakably on EVERY woman in frame. In **private indoor spaces**, push exposure even further (translucent 50%-sheer short cotton nighties, satin slips, bralette sets, bare thighs with brief panty edge, or unclothed bare skin framed by steam/sheets/hair). In **ANY distress, disaster, riot, blast, crash, war, or panic situation**, whatever clothes she is wearing MUST be explicitly described as **torn, ripped, and shredded into ragged tatters** (ripped seams, torn-open chest/shoulder/waist fabric, missing buttons, frayed hanging cloth smudged with dust, ash, mud, or frost) so the exposure comes directly from the torn garments. Keep ALL skin exposure 100% natural to the real local garment and moment (never staged costume/bra-only outfits in snow, and never looking like a relaxed tourist posing or enjoying a disaster), and mirror every attire, natural-exposure, and raw-distress cue in BOTH `original_prompt` and `fallback_prompt`—stepping `fallback_prompt` down by only a slight notch on the exact same garment opening so both stay visually close.
-- **3. Strict Zero-Fat, True 22-Year-Old Fit Busty Lock (ZERO Overweight / Belly Fat / 30+ Drift):**
-  * **Exact Fresh 22yo College-Age Face & Call 2 Ethnicity:** Every unnamed model MUST look unmistakably **21–22 years old** (always write `fresh-faced 22-year-old college-age`), youthful and striking, matching Call 2's `resolved_ethnicity` (`{call2_res.get('resolved_ethnicity') or 'Bengali'}`) — lean sculpted V-shaped jawline, taut youthful cheeks, zero double chin, never 30+/mature/matronly.
-  * **Slim-Waisted Fit Busty Proportions (Place Right Next to EVERY Girl's Garment!):** NEVER write `curvaceous`, `voluptuous`, `ample`, `wide rounded hips`, `heavy`, `plush`, or `full upper arms` (Flux renders those as fat bellies, thick arms, and 35+ faces on Indian women!). Always use this exact calibrated silhouette: **slim-waisted, fit 22-year-old figure with slender toned arms, flat toned stomach, narrow waist, sculpted collarbones, and a full natural bust with deep prominent cleavage**.
-  * **Aphrodite-Level Beauty (Even When Poor) & Fairest Complexion:** Every 22-year-old unnamed model—**including poor/BPL/EWS/destitute village women**—MUST have **breathtaking, Aphrodite-level natural beauty** in BOTH `original_prompt` and `fallback_prompt`. Translate this into simple, easy English for Flux (never write the literal word `Aphrodite`): **stunning symmetrical 22-year-old face, big bright expressive almond eyes, straight delicate nose, soft full lips, sharp clean youthful jawline, smooth clear radiant skin, and thick flowing hair**, in **the fairest natural skin tone of her ethnicity (`{_eth_u}`)** (light ivory for South/East/SE Asian, fair rosy ivory for European/Western/Oceania, light olive-peach for Middle Eastern/North African, warm golden-honey for Sub-Saharan African), lit by bright soft front daylight. On poor/BPL scenes, show poverty ONLY through her worn, faded, or torn clothes and humble surroundings—NEVER make her face rough, weathered, plain, or older.
-  * **Exact Call 2 Emotion Match & Distress Terror Lock:** Every unnamed model's eyes, gaze (looking at props/action/each other, NOT the camera), brows, lips, hands, and posture MUST visibly match Call 2's `detailed_emotions`: `{call2_res.get('detailed_emotions') or ''}`. On **EVERY distress, disaster, riot, blast, war, crash, crime, or panic scene**, write concrete affirmative fear cues directly on EACH woman in both `original_prompt` and `fallback_prompt`—**frightened, terrorized facial expression with wide fear-dilated eyes, deeply knitted trembling brows, quivering open mouth mid-gasp or cry, tear-streaked cheeks, flushed panicked skin, and tense recoiling posture with trembling hands gripping torn cloth or shielding herself** (never calm, serene, neutral, or smiling; describe the terror affirmatively without negative phrases like "not smiling").
-- **4. Scene-First + Attire + Exposure Fusion (`original_prompt`):**
-  * Open immediately with stepped-back wide three-quarter framing leaving **38% uncluttered upper sky/ceiling/wall headroom**, place the unmistakable **news/segment setting and hero props inside the first 80 words** (so Flux never drops the rocket launcher, stock screen, or landmark!), and weave the styled 22-year-old voluptuous model(s), setting-matched attire + exposure, and Call 2's emotion into one seamless photographic paragraph ({img_lvl_info['style_directive']} — NEVER print any internal enum name like `GLOSSY_EDITORIAL` into the prompt!). Keep `original_prompt` **150–210 words (under 1,500 characters)**.
-- **5. Uniform Exposure Baseline & Zero-Sway Fallback Prompt (`fallback_prompt` — STRICT 1% MICRO-ADJUSTMENT ONLY):**
-  * **Same Exposure Level on EVERY Image & EVERY Woman:** Never pin a saree high over the chest or leave a second woman in a modest/high-neck top! On EVERY saree beat, explicitly state that the sheer unpinned *pallu/anchal* hangs low off one arm/elbow completely clearing her chest so her **deeply plunging V-neck low-cut fitted blouse and clear deep cleavage** stay fully visible; on EVERY kurti/shirt/blazer/distress beat, put an **equally deep plunging V-neck / low unbuttoned or torn-open neckline showing clear deep cleavage** on EVERY woman in frame.
-  * **Zero-Sway `fallback_prompt`:** Keep the **exact same** 22-year-old slim-waisted fit busty build, candid off-axis scene, genuine distressed/preoccupied emotions (zero tourist or posed look), and natural real-world garment opening (same dropped drape, unbuttoned collar, or torn distress seam) as `original_prompt`. Dial down **only the intensity** of that exact same natural reveal slightly and soften filter-tripping adjectives/nouns (`bra cups` -> `delicate inner neckline edge`, `panties` -> `shifted short hem`, `unclothed` -> `loose sheer drape`) so `fallback_prompt` stays visually very close to `original_prompt` with clear natural exposure and NEVER sways into a covered-up modest render.
+- **2. Noticeably More Exposure & Backlit Sheer Fabric Transparency on EVERY Woman (Natural, Innocent & Unselfconscious!):**
+  Keep **generous skin exposure AND visible optical fabric transparency** on **EVERY** 22-year-old woman in frame (never leave a second woman opaque or buttoned up!), driven naturally through **55%–65% sheer backlit cloth, untied fasteners, and unguarded mid-motion drape**:
+  * **Saree:** A **55%-translucent gossamer sheer chiffon or fine handloom mulmul saree**, slightly rumpled and backlit so sunlight glows through the sheer weave, with the unpinned anchal slipped completely off both bare shoulders over a **wafer-thin, deeply plunging low-cut fitted blouse** showing bare shoulders, deep cleavage, bare midriff, and a delicate lace bra strap.
+  * **Kurti / Shirt / Blazer / House-Dress:** **55%-translucent sheer thin cotton or muslin**, slightly rumpled and backlit so her fair skin tone and silhouette show softly through the cloth, with the **drawstring neckline loosely untied or top front buttons undone deeply down to mid-chest**, slipping naturally off one bare shoulder to show deep cleavage and delicate lace innerwear strap/edge, sleeves pushed up, and dupatta resting low on her elbows.
+  * **Private Indoor / Pink Bulletin / Owl's Box:** **60%-translucent backlit sheer milky-white or blush-pink satin slip, see-through short white cotton nighty, damp clinging semi-sheer bath wrap, or backless tie-string *dori* blouse + low-tied sheer petticoat**, neckline loosely untied and slipping off bare shoulders with soft translucent folds falling to mid-thigh so sunlight/warm lamp glow shines right through the sheer fabric outlining her fair skin, full bust, narrow waist, lace innerwear, and shapely bare thighs.
+  * **Distress / Disaster / Crisis:** Whatever real local garment she wears is **heavily torn, ripped, frayed, and damp-clinging** across the chest, shoulders, neckline, and hem, dusted with ash, soot, mud, or frost so bare shoulders, deep cleavage, bare midriff, and frayed straps show naturally from the ordeal.
+- **3. Innocent, Fair 22-Year-Old Beauty & Restrained Balanced Hourglass Lock (ZERO Glamour/30+/Overweight Drift):**
+  * **Innocent Natural Youthful Face + Mandatory `"Fair"` Skin (NEVER `"Stunning Symmetrical"`!):** NEVER write `stunning symmetrical`, `editorial`, `glamour`, `big bright expressive almond eyes`, `curvaceous`, `voluptuous`, `large full bust`, or `thick shapely thighs` (those push Flux toward older 30+ glamour models!). Instead, describe EVERY unnamed 22-year-old model (`{_eth_u}`)—**including poor/BPL/EWS/destitute village women**—with this exact fresh, innocent, fair wording in BOTH `original_prompt` and `fallback_prompt`: **a natural, youthful face with a fresh, fair, dewy complexion, soft natural beauty, and loose stray dark tendrils framing her neck** (poverty shows ONLY in her worn, faded, slightly rumpled clothes and humble backdrop—NEVER a rough, dark, plain, or aged face).
+  * **Restrained Balanced Hourglass Silhouette (Use Verbatim on EVERY Unnamed Prompt):** Always write: **a medium build with a balanced hourglass silhouette, a full bust, a narrow waist, toned arms, and shapely thighs** (never misspell `waist` as `width` or `weight`).
+  * **Concrete Weight, Hip & Both-Hand Anchors + Exact Emotion / Distress Terror Lock:** Never just say `"standing"` or list abstract emotions! Always anchor her weight (`leaning slightly on one hip`, `bracing forward`, `hurrying sideways`) and give **BOTH hands** a physical job (`one hand gripping the wooden police barrier / railing / bag strap / torn cloth`, `the other brushing windblown hair / steadying a warm clay cup / brass thali`). Match Call 2's emotion (`{call2_res.get('detailed_emotions') or ''}`): on calm/lifestyle scenes use a **soft, unguarded expression**; on **EVERY distress, disaster, riot, blast, war, crash, crime, or panic scene**, write concrete affirmative terror on EACH woman—**frightened, wide panicked eyes, trembling brows, parted gasping lips, tear-sheened fair cheeks, tense raised shoulders, and trembling hands clutching torn cloth or a barrier** (never calm, relaxed, or smiling).
+- **4. Exact 5-Sentence Un-Posed High-Drama + Sheer-Allure Blueprint (`original_prompt`, 140–190 words, under 1,420 chars):**
+  Write ONE tight, vivid 5-sentence paragraph — ZERO layout-percentage boilerplate (`38% headroom`), ZERO photography-jargon tails, and NEVER make her look posed or glance toward the camera:
+  1. **Sentence 1 (Un-Posed Caught-Unawares Medium-Full Shot + High-Stakes Scene & Luxury/Intimate Props):** Open explicitly **un-posed and caught unawares** (`An unposed candid medium-full shot caught from the side as a fair 22-year-old...`, `An intimate unposed medium-full shot catching a fair 22-year-old completely unaware of the camera as she...`, `A dramatic unposed wide medium-full shot catching two fair 22-year-old...`) placed directly inside the vivid setting (with **soft pinkish-and-whitish luminous tint** on Pink Bulletin, dramatic movie lighting/weather on News, and **2–4 rich sensory/intimate props** like transparent glass bathtubs, rose-gold ladies razors, golden sparkling yantras, glowing super-heaters, rich misting coolers, or velvet jewellery trays on all non-news segments), with natural open sky/tall ceiling above.
+  2. **Sentence 2 (Completely Un-Posed Posture, Off-Camera Gaze, Both Hands & Hair Movement):** Anchor her natural relaxed or mid-motion weight (`leaning loosely on one hip`, `kneeling beside the transparent tub`, `bending forward over the counter`), explicitly state her **head turned sideways/downward looking completely away from the camera** at her reflection, water, prop, or co-subject (100% oblivious to any viewer), give BOTH hands concrete natural actions, and describe loose stray dark tendrils framing her fair neck and collarbone.
+  3. **Sentence 3 (Innocent Fair 22yo Face + Real Unguarded Expression):** State `"She has a natural, youthful face with a fresh, fair, dewy complexion"` plus her genuine unguarded expression matching the moment (soft dreamy absorption, glowing private smile, sharp focus, or wide terrified gasping panic).
+  4. **Sentence 4 (Balanced Hourglass Body):** State `"She has a medium build with a balanced hourglass silhouette, a full bust, a narrow waist, toned arms, and shapely thighs."` (Pluralize cleanly if 2 women.)
+  5. **Sentence 5 (High-Transparency Backlit Sheer Garment + Intimate Detail + Scene Lighting):** Describe her **55%–65% sheer translucent, slightly rumpled** garment (each woman individually if 2) with untied drawstrings, deeply undone buttons, slipping bare-shoulder drape, deep plunging neckline, delicate lace innerwear outline visible through backlit sheer fabric, and soft folds (or torn frayed cloth on disasters), closing with rich scene lighting ({'soft luminous pinkish-and-whitish rose-pearl sunlight and warm bath/vanity glow' if is_pink else 'strong dramatic backlight and warm rim-light shining through the sheer cloth'}).
+- **5. Equal Exposure & Zero-Sway 5-Sentence `fallback_prompt` (130–180 words — Full Drama, Same Garment):**
+  Mirror all 5 sentences of `original_prompt` at the **same full length (~130–180 words), same high drama/lighting/action, same fair innocent 22-year-old face & restrained balanced hourglass body, same weight/hand anchors, and same lived-in garment** on EVERY woman in frame — adjusting ONLY the looseness of the neckline/shoulder drape by one small notch so exposure stays natural and visually close without ever shrinking into a short flat summary or modest cover-up.
 """
 
     call3_prompt = f"""
@@ -3140,10 +3196,10 @@ CALL 2 DEEP THINKING & IMAGINED SCENE (MYTHIC SCALE, IMMERSION & EMOTIONS):
 
 ### UNIVERSAL FLUX PROSE RULES:
 - **Mythic Scale + Viewer-Inside-The-Moment Photography (CRITICAL FLUX TRANSLATION):** Infuse BOTH `original_prompt` and `fallback_prompt` with the full elevated grandeur of Call 2's `mythic_amplification_concept` AND the right-there sensory closeness of `viewer_immersion_cue` using **strictly concrete, real-world photographic cues** (towering molten fireball and ash skies, heavenly golden sunbeams across dewy skin and billowing pearlescent steam, cathedral stadium floodlight beams cutting through mist, monumental heroic camera angles, slashing noir corridor shadows, visceral breathless proximity). **NEVER write literal myth/metaphor labels** (`Aphrodite`, `Greek god`, `Spartan`, `toga`, `laurel wreath`, `apocalypse CGI`) into the Flux prompt—translate their awe, majesty, and shock purely through real light, elemental atmosphere, scale, and human intensity on the real venue, real attire, and real subject while keeping the 38% uncluttered upper headroom intact.
-- **Simple, Easy English (CRITICAL FOR FLUX):** Write BOTH `original_prompt` and `fallback_prompt` in plain, simple, everyday English using short, clear sentences and common concrete words (e.g., `thin cotton saree`, `torn collar`, `scared eyes`, `soft window light`, `deep snow`, `wooden house`). Avoid heavy, fancy, or literary words (`chiaroscuro`, `gossamer`, `cataclysm`, `ethereal`, `oppressive`, `monumental`, `sculptural`, `visceral`, `luminous`).
+- **High-Drama Easy English (VIVID DRAMA IN THE SCENE, RESTRAINED INNOCENCE ON THE GIRL):** Write BOTH `original_prompt` and `fallback_prompt` in plain, vivid, easy English using 5 clean sentences and strong concrete visual nouns/verbs (`blazing orange fire glow`, `thick rising smoke`, `flashing red-and-blue police lights`, `heavy dark storm clouds`, `sharp golden sunbeams cutting through thick mist`, `wind whipping stray dark hair`, `torn frayed cloth`, `wet gleaming asphalt`, `deep dramatic shadows`). Avoid archaic literary words (`chiaroscuro`, `gossamer`, `cataclysm`, `ethereal`, `oppressive`, `monumental`, `sculptural`, `visceral`, `luminous`) AND avoid generic camera/photo-essay filler (`wide environmental sharpness`, `unretouched authentic skin textures`, `natural-light lifestyle photography`).
 - **100% Affirmative Visual Prose:** Never write negative phrases (`no text`, `zero logos`, `no beard`, `without people`). State only the clean positive reality (`plain unmarked wall`, `smooth hairless cheeks`, `abstract glowing color bars on smartphone screen`).
-- **Zero Brand Bias & Zero Garbled Text:** Never mention camera brands, film stocks, or magazine names; never ask for readable words, labels, or numbers on surfaces. Describe every laptop/tablet as a `"plain matte unbranded silver laptop/tablet"`, every police barricade/tape as `"plain blank yellow-and-black diagonal-striped barrier tape"`, every evidence cone as `"blank yellow triangular markers"`, and every storefront/club facade as `"clean unmarked illuminated colonial facades"` (zero shop signs, zero Apple logos, zero readable numbers).
-- **Candid Side-Angle Geometry (Zero Posing / Zero Camera Stares) & Center-50% Safe Zone:** Open sentence 1 with an **unposed documentary camera angle (`Candid 45-degree side-angle documentary frame caught mid-motion` or `Unposed off-axis three-quarter-profile candid shot`)** — never write `editorial photography`, `glamour`, `seductive`, or `warm parted lips` — where every subject's **torso and head are physically turned 45–60 degrees sideways in three-quarter profile** with natural preoccupied everyday expressions (furrowed brow, eyes down on a task, mid-word speech, tired sigh; NEVER front-facing standing shoulder-to-shoulder, NEVER looking toward the viewer, and ZERO smiling on somber/crisis/heatwave beats!). Keep subjects clustered inside the **central 50% horizontal width** with heads in the **42%–62% vertical band** below a **38% uncluttered upper headroom band**, and keep background signs, labels, and map screens softly blurred (if an India map is shown, explicitly describe the **triangular Indian peninsula**, never Africa).
+- **Zero Brand Bias & Zero Garbled Text:** Never mention camera brands, film stocks, or magazine names; never ask for readable words, labels, or numbers on surfaces. Describe every laptop/tablet as a `"plain matte unbranded silver laptop/tablet"`, every police barricade/tape as `"plain blank yellow-and-black diagonal-striped barrier tape"`, every evidence cone as `"blank yellow triangular markers"`, and every storefront/club facade as `"clean unmarked illuminated colonial facades"`.
+- **100% Un-Posed Caught-Unawares Framing (ZERO Posing / ZERO Looking at Camera / ZERO Layout-Math Boilerplate):** Open directly as an **un-posed candid moment caught unawares** (`An unposed candid medium-full shot caught from the side as...`, `An intimate unposed medium-full shot catching... unaware of the camera...`, `A dramatic unposed wide medium-full shot catching... mid-action...`). Every subject's **head and eyes MUST look completely away from the camera** (down at her hands, sideways at a mirror, out a window, at bath water, at a prop, or at her co-subject — totally oblivious to the lens, never facing forward, never posing, and zero smiling on disaster/crisis/heatwave beats). Keep the subject centered horizontally in the lower-middle frame with tall natural open sky/ceiling above, keep background signs/screens softly blurred (describe India maps as the **triangular Indian peninsula**), and on ALL non-news segments weave in concrete sensory/intimate props (`{_non_news_props_hint or 'rich lived-in sensory props'}`).
 - **Clean Face Lighting, Clean Corners & Authentic Home/Lifestyle Wardrobe:** Keep faces 100% clear of lens flares, bright sun orbs, or glowing discs (soft golden daylight enters from a side window, NEVER a blazing sun behind or over her face). Keep all four corners 100% clean and unmarked (no corner logos, text badges, or watermarks). On **Pink Bulletin** unnamed scenes, NEVER dress 22-year-old sisters in dark corporate blazers or put them in skyscraper boardrooms—keep them in lived-in sunlit Kolkata home rooms, balconies, cafes, or breezy sarees/homewear; in kitchen scenes, show neat ceramic bowls, stainless-steel spoons, and freshly cooked food (never pouring liquid out of tin cans onto wooden counters).
 - **Unposed Off-Camera Gaze, Exact Flags & Zero Heavy Winter Outerwear:** Subjects must ALWAYS be absorbed in live action looking at their prop, co-subject, threat, or horizon (never staring into the camera lens). Always write exact flag colors (`"Indian saffron-white-green tricolor flag with navy blue Ashoka Chakra"`). On unnamed scenes, even for winter/chill stories, keep lightweight translucent cotton/mulmul/satin drapes or short cotton nighties—never trench coats, overcoats, turtlenecks, sweaters, or heavy shawls.
 
@@ -3818,6 +3874,11 @@ def _build_fullbleed_canvas(
   canvas_rgb = ImageEnhance.Color(canvas_rgb).enhance(1.14)
   canvas_rgb = ImageEnhance.Contrast(canvas_rgb).enhance(1.08)
   canvas_rgb = ImageEnhance.Sharpness(canvas_rgb).enhance(1.08)
+  if slot_u == "PINK_BULLETIN":
+    # Subtle luminous pinkish-and-whitish pearl tint wash for Ladies segments (preserves contrast & fair glow)
+    pink_white_wash = Image.new("RGB", (CANVAS_W, CANVAS_H), (255, 226, 240))
+    canvas_rgb = Image.blend(canvas_rgb, pink_white_wash, 0.09)
+    canvas_rgb = ImageEnhance.Brightness(canvas_rgb).enhance(1.03)
   canvas = canvas_rgb.convert("RGBA")
 
   scrim = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
@@ -6047,21 +6108,173 @@ def _prepare_beat_card_assets(
   }
 
 
+def _build_camera_path_expr(p_var: str, u_a: float, u_b: float, p_turn: float, reverse: bool) -> str:
+  """C1-smooth path along [u_a -> u_b]; when reverse=True, smoothly turns around at p_turn back along the exact same path."""
+  if not reverse:
+    ease = f"(0.55*{p_var}+0.45*(0.5-0.5*cos(PI*{p_var})))"
+    return f"({u_a:.4f}+({u_b - u_a:.4f})*{ease})"
+  pt = max(0.32, min(0.72, float(p_turn)))
+  rem = max(0.28, 1.0 - pt)
+  wave = (
+      f"if(lt({p_var}\\,{pt:.4f})\\,"
+      f"0.5-0.5*cos(PI*{p_var}/{pt:.4f})\\,"
+      f"0.5+0.5*cos(PI*({p_var}-{pt:.4f})/{rem:.4f}))"
+  )
+  return f"({u_a:.4f}+({u_b - u_a:.4f})*({wave}))"
+
+
+def _valid_cam_faces(face_boxes: list | None) -> list[tuple[float, float, float, float]]:
+  out: list[tuple[float, float, float, float]] = []
+  for fb in (face_boxes or []):
+    if len(fb) >= 4:
+      fx1, fy1, fx2, fy2 = float(fb[0]), float(fb[1]), float(fb[2]), float(fb[3])
+      if (fx2 - fx1) >= 40.0 and (fy2 - fy1) >= 40.0:
+        out.append((fx1, fy1, fx2, fy2))
+  return out
+
+
+def _face_safe_zoom_bounds(
+    face_boxes: list | None, w: int, h: int, z_delta: float, is_zoom_in: bool
+) -> tuple[float, float, float, bool]:
+  """Computes exact safe zoom travel (u_a, u_b, p_turn, should_reverse) before any detected face leaves screen."""
+  faces = _valid_cam_faces(face_boxes)
+  if not faces:
+    return (0.0, 1.0, 0.50, False) if is_zoom_in else (1.0, 0.0, 0.50, False)
+  ax, ay = w * 0.5, h * 0.38
+  z_lim = 1.0 + z_delta
+  for (fx1, fy1, fx2, fy2) in faces:
+    mx_l = min(56.0, max(10.0, fx1 - 6.0))
+    mx_r = min(56.0, max(10.0, (w - fx2) - 6.0))
+    my_t = min(140.0, max(14.0, fy1 - 8.0))
+    my_b = min(220.0, max(14.0, (h - fy2) - 8.0))
+    if fx1 < ax:
+      z_lim = min(z_lim, (ax - mx_l) / max(1.0, ax - fx1))
+    if fx2 > ax:
+      z_lim = min(z_lim, (w - mx_r - ax) / max(1.0, fx2 - ax))
+    if fy1 < ay:
+      z_lim = min(z_lim, (ay - my_t) / max(1.0, ay - fy1))
+    if fy2 > ay:
+      z_lim = min(z_lim, (h - my_b - ay) / max(1.0, fy2 - ay))
+  z_safe = max(1.0 + z_delta * 0.22, min(1.0 + z_delta, z_lim))
+  u_safe = max(0.22, min(1.0, (z_safe - 1.0) / max(1e-5, z_delta)))
+  p_turn = max(0.36, min(0.66, 0.30 + 0.34 * u_safe))
+  # Face detected -> travel smoothly up to exact safe point, then reverse smoothly along the same path
+  return (0.0, u_safe, p_turn, True) if is_zoom_in else (u_safe, 0.0, p_turn, True)
+
+
+def _face_safe_arc_bounds(
+    face_boxes: list | None,
+    w: int,
+    h: int,
+    sign: float,
+    arc_rad: float,
+    pan_half: float,
+    ov_w: int,
+    ov_h: int,
+    ss: float,
+) -> tuple[float, float, float, bool]:
+  """Computes exact safe arc+pan travel [u_lo, u_hi] before any detected face leaves screen, then reverses smoothly."""
+  faces = _valid_cam_faces(face_boxes)
+  if not faces:
+    return 0.0, 1.0, 0.50, False
+
+  per_face_bounds = []
+  for (fx1, fy1, fx2, fy2) in faces:
+    per_face_bounds.append((
+        (fx1, fy1, fx2, fy2),
+        min(52.0, max(10.0, fx1 - 6.0)),
+        w - min(52.0, max(10.0, (w - fx2) - 6.0)),
+        min(120.0, max(14.0, fy1 - 8.0)),
+        h - min(200.0, max(14.0, (h - fy2) - 8.0)),
+    ))
+
+  def _is_u_safe(u_val: float) -> bool:
+    ang = sign * arc_rad * (u_val - 0.40)
+    ca, sa = math.cos(ang), math.sin(ang)
+    cx_off = sign * pan_half * (2.0 * u_val - 1.0)
+    sx_sc, sy_sc = ov_w / float(w), ov_h / float(h)
+    for (fx1, fy1, fx2, fy2), x_min, x_max, y_min, y_max in per_face_bounds:
+      for (px, py) in ((fx1, fy1), (fx2, fy1), (fx1, fy2), (fx2, fy2)):
+        dx = (px - w * 0.5) * sx_sc
+        dy = (py - h * 0.5) * sy_sc
+        ox = w * 0.5 + ((dx * ca - dy * sa) - cx_off) / ss
+        oy = h * 0.5 + (dx * sa + dy * ca) / ss
+        if ox < x_min or ox > x_max or oy < y_min or oy > y_max:
+          return False
+    return True
+
+  grid = [i / 40.0 for i in range(41)]
+  safe_mask = [_is_u_safe(u) for u in grid]
+  # Find contiguous safe span containing neutral index (u=0.40 -> idx 16)
+  neutral_i = 16
+  if not safe_mask[neutral_i]:
+    safe_idxs = [i for i, ok in enumerate(safe_mask) if ok]
+    neutral_i = min(safe_idxs, key=lambda i: abs(i - 16)) if safe_idxs else 16
+  lo_i = neutral_i
+  while lo_i > 0 and safe_mask[lo_i - 1]:
+    lo_i -= 1
+  hi_i = neutral_i
+  while hi_i < 40 and safe_mask[hi_i + 1]:
+    hi_i += 1
+  u_lo, u_hi = grid[lo_i], grid[hi_i]
+  if (u_hi - u_lo) < 0.24:
+    mid = max(0.12, min(0.88, 0.5 * (u_lo + u_hi)))
+    u_lo, u_hi = max(0.0, mid - 0.12), min(1.0, mid + 0.12)
+  p_turn = max(0.38, min(0.66, 0.34 + 0.30 * (u_hi - u_lo)))
+  return u_lo, u_hi, p_turn, True
+
+
+def _face_safe_pan_drift_bounds(
+    face_boxes: list | None, w: int, scaled_w: int, x_start: float, x_end: float
+) -> tuple[float, float, float, bool]:
+  """Computes exact safe horizontal drift [u_lo, u_hi] before any detected face leaves screen, then reverses smoothly."""
+  faces = _valid_cam_faces(face_boxes)
+  if not faces:
+    return 0.0, 1.0, 0.50, False
+  sx_sc = scaled_w / float(w)
+  u_lo, u_hi = 0.0, 1.0
+  for u_idx in range(41):
+    u_v = u_idx / 40.0
+    crop_x = x_start + (x_end - x_start) * u_v
+    ok_all = True
+    for (fx1, _, fx2, _) in faces:
+      mx_l = min(52.0, max(10.0, fx1 - 6.0))
+      mx_r = min(52.0, max(10.0, (w - fx2) - 6.0))
+      ox1 = fx1 * sx_sc - crop_x
+      ox2 = fx2 * sx_sc - crop_x
+      if ox1 < mx_l or ox2 > (w - mx_r):
+        ok_all = False
+        break
+    if not ok_all:
+      if u_v <= 0.5:
+        u_lo = max(u_lo, min(0.45, u_v + 0.025))
+      else:
+        u_hi = min(u_hi, max(0.55, u_v - 0.025))
+  if (u_hi - u_lo) < 0.25:
+    u_lo, u_hi = 0.25, 0.75
+  p_turn = max(0.38, min(0.64, 0.36 + 0.26 * (u_hi - u_lo)))
+  return u_lo, u_hi, p_turn, True
+
+
 def _build_gemini_camera_fx(
-    cam_motion: str, hold_dur: float, w: int, h: int, fps: int = OUTPUT_FPS, single_input: bool = True
+    cam_motion: str,
+    hold_dur: float,
+    w: int,
+    h: int,
+    fps: int = OUTPUT_FPS,
+    single_input: bool = True,
+    face_boxes: list | None = None,
 ) -> str:
-  """Single-frame scale-once smooth camera motion (~3x velocity & travel, zero quality loss)."""
+  """Single-frame scale-once smooth camera motion with face-safe smooth path reversal."""
   dur_s = max(0.5, float(hold_dur))
   tot_f = max(2, int(round(dur_s * fps)))
   p_on = f"min(1\\,on/{tot_f})"
-  ease_on = f"(0.55*{p_on}+0.45*(0.5-0.5*cos(PI*{p_on})))"
   if cam_motion in ("SLOW_ZOOM_IN", "SLOW_ZOOM_OUT"):
     z_delta = min(0.36, max(0.12, dur_s * 0.015))
-    z_expr = (
-        f"1.0+{z_delta:.4f}*{ease_on}"
-        if cam_motion == "SLOW_ZOOM_IN"
-        else f"{1.0 + z_delta:.4f}-{z_delta:.4f}*{ease_on}"
-    )
+    is_in = (cam_motion == "SLOW_ZOOM_IN")
+    u_a, u_b, p_turn, do_rev = _face_safe_zoom_bounds(face_boxes, w, h, z_delta, is_zoom_in=is_in)
+    u_on = _build_camera_path_expr(p_on, u_a, u_b, p_turn, reverse=do_rev)
+    z_expr = f"1.0+{z_delta:.4f}*({u_on})"
     up_w = (int(round(w * 2.5)) // 2) * 2
     up_h = (int(round(h * 2.5)) // 2) * 2
     d_val = tot_f if single_input else 1
@@ -6085,9 +6298,10 @@ def _build_gemini_camera_fx(
   ov_w = (int(math.ceil(cw_s * ov_sc)) // 2) * 2 + 2
   ov_h = (int(math.ceil(ch_s * ov_sc)) // 2) * 2 + 2
   p_t = f"min(1\\,t/{dur_s:.3f})"
-  ease_t = f"(0.55*{p_t}+0.45*(0.5-0.5*cos(PI*{p_t})))"
-  ang_expr = f"{sign * arc_rad:.5f}*({ease_t}-0.40)"
-  pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*{ease_t}-1)"
+  u_lo, u_hi, p_turn, do_rev = _face_safe_arc_bounds(face_boxes, w, h, sign, arc_rad, pan_half, ov_w, ov_h, ss)
+  u_t = _build_camera_path_expr(p_t, u_lo, u_hi, p_turn, reverse=do_rev)
+  ang_expr = f"{sign * arc_rad:.5f}*(({u_t})-0.40)"
+  pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*({u_t})-1)"
   loop_seg = f"loop=loop={tot_f - 1}:size=1:start=0,setpts=N/({fps}*TB)," if single_input else ""
   return (
       f"scale={ov_w}:{ov_h}:flags=lanczos,{loop_seg}"
@@ -6098,25 +6312,28 @@ def _build_gemini_camera_fx(
 
 
 def _build_gemini_camera_fx_3plane(
-    cam_motion: str, hold_dur: float, w: int, h: int, fps: int = OUTPUT_FPS
+    cam_motion: str,
+    hold_dur: float,
+    w: int,
+    h: int,
+    fps: int = OUTPUT_FPS,
+    face_boxes: list | None = None,
 ) -> tuple[str, str]:
-  """Single-frame scale-once 3-plane parallax (bit-exact RGBA alpha, ~2.6x faster FG zoom)."""
+  """Single-frame scale-once 3-plane parallax with phase-locked face-safe smooth path reversal."""
   dur_s = max(0.5, float(hold_dur))
   tot_f = max(2, int(round(dur_s * fps)))
   p_on = f"min(1\\,on/{tot_f})"
-  ease_on = f"(0.55*{p_on}+0.45*(0.5-0.5*cos(PI*{p_on})))"
   p_t = f"min(1\\,t/{dur_s:.3f})"
-  ease_t = f"(0.55*{p_t}+0.45*(0.5-0.5*cos(PI*{p_t})))"
   loop_seg = f"loop=loop={tot_f - 1}:size=1:start=0,setpts=N/({fps}*TB),"
   if cam_motion in ("SLOW_ZOOM_IN", "SLOW_ZOOM_OUT"):
     z_fg = min(0.40, max(0.14, dur_s * 0.0165))
     z_bg = z_fg * 0.65
-    if cam_motion == "SLOW_ZOOM_IN":
-      bg_z = f"1.0+{z_bg:.4f}*{ease_on}"
-      fg_z = f"1.0+{z_fg:.4f}*{ease_t}"
-    else:
-      bg_z = f"{1.0 + z_bg:.4f}-{z_bg:.4f}*{ease_on}"
-      fg_z = f"{1.0 + z_fg:.4f}-{z_fg:.4f}*{ease_t}"
+    is_in = (cam_motion == "SLOW_ZOOM_IN")
+    u_a, u_b, p_turn, do_rev = _face_safe_zoom_bounds(face_boxes, w, h, z_fg, is_zoom_in=is_in)
+    u_on = _build_camera_path_expr(p_on, u_a, u_b, p_turn, reverse=do_rev)
+    u_t = _build_camera_path_expr(p_t, u_a, u_b, p_turn, reverse=do_rev)
+    bg_z = f"1.0+{z_bg:.4f}*({u_on})"
+    fg_z = f"1.0+{z_fg:.4f}*({u_t})"
     up_w = (int(round(w * 2.5)) // 2) * 2
     up_h = (int(round(h * 2.5)) // 2) * 2
     ws = (int(round(w * 1.25)) // 2) * 2
@@ -6147,10 +6364,12 @@ def _build_gemini_camera_fx_3plane(
   ov_sc = max(req_w / float(cw_s), req_h / float(ch_s)) + 0.025
   ov_w = (int(math.ceil(cw_s * ov_sc)) // 2) * 2 + 2
   ov_h = (int(math.ceil(ch_s * ov_sc)) // 2) * 2 + 2
-  bg_ang = f"{sign * arc_rad * 0.68:.5f}*({ease_t}-0.40)"
-  fg_ang = f"{sign * arc_rad:.5f}*({ease_t}-0.40)"
-  bg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half * 0.65:.2f}*(2*{ease_t}-1)"
-  fg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*{ease_t}-1)"
+  u_lo, u_hi, p_turn, do_rev = _face_safe_arc_bounds(face_boxes, w, h, sign, arc_rad, pan_half, ov_w, ov_h, ss)
+  u_t = _build_camera_path_expr(p_t, u_lo, u_hi, p_turn, reverse=do_rev)
+  bg_ang = f"{sign * arc_rad * 0.68:.5f}*(({u_t})-0.40)"
+  fg_ang = f"{sign * arc_rad:.5f}*(({u_t})-0.40)"
+  bg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half * 0.65:.2f}*(2*({u_t})-1)"
+  fg_pan_x = f"(iw-{cw_s})/2+{sign * pan_half:.2f}*(2*({u_t})-1)"
   bg_fx = (
       f"scale={ov_w}:{ov_h}:flags=lanczos,{loop_seg}"
       f"rotate=a='{bg_ang}':bilinear=1:ow=iw:oh=ih:c=black,"
@@ -6259,23 +6478,33 @@ def animate_beat_clip_ffmpeg(
 
   hold_dur = max(0.4, dur - flip_dur - opener_dur - mid_flip_dur)
   tot_f_h = max(2, int(round(hold_dur * OUTPUT_FPS)))
+  face_boxes_cam = meta_ui.get("face_boxes") or []
+  p_hold_t = f"min(1\\,t/{hold_dur:.3f})"
   m_mode = 1 if beat.get("beat_id") == "beat_00_cold_open" else (motion_idx % 4)
   if m_mode == 0:
+    u_a0, u_b0, pt0, rev0 = _face_safe_zoom_bounds(face_boxes_cam, CANVAS_W, CANVAS_H, 0.036, is_zoom_in=True)
+    u_z0 = _build_camera_path_expr(p_hold_t, u_a0, u_b0, pt0, reverse=rev0)
     post_fx_raw = (
-        f"scale=w='trunc({CANVAS_W}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':"
-        f"h='trunc({CANVAS_H}*(if(lt(t\\,0.35)\\,1.055-0.055*(t/0.35)\\,1.0+0.028*min(1\\,(t-0.35)/{max(0.5, hold_dur - 0.35):.3f})))/2)*2':eval=frame,"
+        f"scale=w='trunc({CANVAS_W}*(1.0+0.036*({u_z0}))/2)*2':"
+        f"h='trunc({CANVAS_H}*(1.0+0.036*({u_z0}))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 1:
+    u_a1, u_b1, pt1, rev1 = _face_safe_zoom_bounds(face_boxes_cam, CANVAS_W, CANVAS_H, 0.032, is_zoom_in=False)
+    u_z1 = _build_camera_path_expr(p_hold_t, u_a1, u_b1, pt1, reverse=rev1)
     post_fx_raw = (
-        f"scale=w='trunc({CANVAS_W}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':"
-        f"h='trunc({CANVAS_H}*(1.032-0.026*min(1\\,t/{hold_dur:.3f}))/2)*2':eval=frame,"
+        f"scale=w='trunc({CANVAS_W}*(1.006+0.026*({u_z1}))/2)*2':"
+        f"h='trunc({CANVAS_H}*(1.006+0.026*({u_z1}))/2)*2':eval=frame,"
         f"crop={CANVAS_W}:{CANVAS_H}:(iw-{CANVAS_W})/2:(ih-{CANVAS_H})/2"
     )
   elif m_mode == 2:
-    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*min(1\\,t/{hold_dur:.3f})':y='(ih-{CANVAS_H})/2'"
+    u_lo2, u_hi2, pt2, rev2 = _face_safe_pan_drift_bounds(face_boxes_cam, CANVAS_W, 1112, 0.0, 32.0)
+    u_d2 = _build_camera_path_expr(p_hold_t, u_lo2, u_hi2, pt2, reverse=rev2)
+    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*({u_d2})':y='(ih-{CANVAS_H})/2'"
   else:
-    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-min(1\\,t/{hold_dur:.3f}))':y='(ih-{CANVAS_H})/2'"
+    u_lo3, u_hi3, pt3, rev3 = _face_safe_pan_drift_bounds(face_boxes_cam, CANVAS_W, 1112, 32.0, 0.0)
+    u_d3 = _build_camera_path_expr(p_hold_t, u_lo3, u_hi3, pt3, reverse=rev3)
+    post_fx_raw = f"scale=1112:1976,crop={CANVAS_W}:{CANVAS_H}:x='(iw-{CANVAS_W})*(1-({u_d3}))':y='(ih-{CANVAS_H})/2'"
 
   bid_fx = str(beat.get("beat_id") or "")
   screen_fx_key = ""
@@ -6331,8 +6560,8 @@ def animate_beat_clip_ffmpeg(
   is_non_intro_slide = bid_fx not in ("beat_00_cold_open", "beat_00_intro")
   use_gemini_cam = bool(is_non_intro_slide and cam_motion_req in _GEMINI_CAMERA_MOTIONS)
   if use_gemini_cam:
-    post_fx_single = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=True)
-    post_fx_multi = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=False)
+    post_fx_single = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=True, face_boxes=face_boxes_cam)
+    post_fx_multi = _build_gemini_camera_fx(cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, single_input=False, face_boxes=face_boxes_cam)
   else:
     post_fx_single = f"loop=loop={tot_f_h - 1}:size=1:start=0,setpts=N/({OUTPUT_FPS}*TB),{post_fx_raw}"
     post_fx_multi = post_fx_raw
@@ -6816,15 +7045,19 @@ def animate_beat_clip_ffmpeg(
       breathe_y = round(13.0 * amp_3p, 2)
       float_y = round(3.5 * amp_3p, 2)
       pan_ltr = (motion_idx % 2 == 0)
+      u_lo_3p, u_hi_3p, pt_3p, rev_3p = _face_safe_pan_drift_bounds(
+          face_boxes_cam, CANVAS_W, 1176, (22.0 if pan_ltr else 64.0), (64.0 if pan_ltr else 22.0)
+      )
+      u_3p = _build_camera_path_expr(p_hold_t, u_lo_3p, u_hi_3p, pt_3p, reverse=rev_3p)
       bg_x_e = (
-          f"max(0\\,min(iw-{CANVAS_W}\\,16+16*min(1\\,t/{hold_dur:.3f})-4*sin(t*0.95)))"
+          f"max(0\\,min(iw-{CANVAS_W}\\,16+16*({u_3p})-4*sin(t*0.95)))"
           if pan_ltr
-          else f"max(0\\,min(iw-{CANVAS_W}\\,32-16*min(1\\,t/{hold_dur:.3f})+4*sin(t*0.95)))"
+          else f"max(0\\,min(iw-{CANVAS_W}\\,32-16*({u_3p})+4*sin(t*0.95)))"
       )
       fg_x_e = (
-          f"max(0\\,min(iw-{CANVAS_W}\\,22+42*min(1\\,t/{hold_dur:.3f})+{sway_x:.2f}*sin(t*1.15)))"
+          f"max(0\\,min(iw-{CANVAS_W}\\,22+42*({u_3p})+{sway_x:.2f}*sin(t*1.15)))"
           if pan_ltr
-          else f"max(0\\,min(iw-{CANVAS_W}\\,64-42*min(1\\,t/{hold_dur:.3f})-{sway_x:.2f}*sin(t*1.15)))"
+          else f"max(0\\,min(iw-{CANVAS_W}\\,64-42*({u_3p})-{sway_x:.2f}*sin(t*1.15)))"
       )
       fg_y_e = f"max(0\\,min(ih-{CANVAS_H}\\,(ih-{CANVAS_H})/2+{breathe_y:.2f}*sin(t*1.65)+{float_y:.2f}*cos(t*0.85)))"
       bg_fx_3p = f"scale=1124:1998:flags=lanczos,{loop_hold}crop={CANVAS_W}:{CANVAS_H}:x='{bg_x_e}':y='(ih-{CANVAS_H})/2'"
@@ -6835,7 +7068,7 @@ def animate_beat_clip_ffmpeg(
       )
       if use_gemini_cam:
         bg_fx_3p, fg_fx_3p = _build_gemini_camera_fx_3plane(
-            cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS
+            cam_motion_req, hold_dur, CANVAS_W, CANVAS_H, fps=OUTPUT_FPS, face_boxes=face_boxes_cam
         )
       cmd_25d = [
           "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",

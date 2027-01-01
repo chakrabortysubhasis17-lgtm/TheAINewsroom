@@ -1378,12 +1378,19 @@ _EPISODE_PHONETIC_OVERRIDES: dict[str, str] = {}
 
 def set_episode_phonetic_overrides(overrides: dict[str, str] | None):
   _EPISODE_PHONETIC_OVERRIDES.clear()
-  _blocked_override_keys = {"ott", "rbi", "upi", "gst", "ai", "fir", "cid", "huid"}
+  _blocked_override_keys = {
+      "ott", "rbi", "upi", "gst", "ai", "fir", "cid", "huid", "icici",
+      "governor", "governors", "governance", "howrah", "sealdah", "alipore", "behala",
+      "charminar", "jalsa", "hungary", "carat", "carats", "makar", "kanya", "mithun",
+      "karkat", "singha", "ichamati", "balochistan", "rashtrapati", "bhavan",
+      "amitabh", "bachchan", "cadre", "cadres", "modi",
+  }
   if isinstance(overrides, dict):
     for k, v in overrides.items():
       ks = str(k or "").strip()
       vs = "".join(c for c in unicodedata.normalize("NFKD", str(v or "").strip()) if not unicodedata.combining(c))
-      if len(ks) >= 2 and len(vs) >= 2 and ks.lower() not in _blocked_override_keys:
+      ks_toks = set(re.findall(r"[a-z]+", ks.lower()))
+      if len(ks) >= 2 and len(vs) >= 2 and ks.lower() not in _blocked_override_keys and not (ks_toks & _blocked_override_keys):
         _EPISODE_PHONETIC_OVERRIDES[ks] = vs
 
 
@@ -1619,7 +1626,7 @@ def apply_critical_tts_guard(text: str) -> str:
   # Additive pronunciation polish layer (resolves Edge-TTS slips verified in reel audits without deleting base entries)
   _additive_phonetic_polish = (
       (r"\bOw-uls\s+Box\b", "Owls Box"),
-      (r"\bBeh-haa-laa\b", "Bay-ha-la"),
+      (r"\b(?:Behala|Beh-haa-laa|Bay-ha-la|Be-ha-la)\b", "Bay-haa-laa"),
       (r"\bPotchefstroom\b", "Pot-chef-stroom"),
       (r"\bStarlink\b", "Star-link"),
       (r"\bRahu\s+Kaal\b", "Raa-hoo Kaal"),
@@ -1627,7 +1634,7 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bPurulia\b", "Poo-roo-lee-aa"),
       (r"\bT20Is\b", "T twenty eyes"),
       (r"\bT20I\b", "T twenty eye"),
-      (r"\bah-lee-pore\b", "Aa-lee-pore"),
+      (r"\b(?:Alipore|Aa-lee-pore|ah-lee-pore)\b", "Ah-lee-pore"),
       (r"\bAiden\s+Markram\b", "Ay-den Mar-kram"),
       (r"\bMarkram\b", "Mar-kram"),
       (r"\bMiguel\s+Diaz[\s-]+Canel\b", "Mee-gel Dee-aaz Kah-nell"),
@@ -1682,6 +1689,35 @@ def apply_critical_tts_guard(text: str) -> str:
       (r"\bMamitha\b", "Maa-mee-thaa"),
       (r"\bKudumba\b", "Koo-doom-baa"),
       (r"\bOh\s+no\b", "Oh, no"),
+      (r"\bGovernors\b", "Guv-er-nors"),
+      (r"\bGovernor(['’]s)?\b", r"Guv-er-nor\1"),
+      (r"\bGovernance\b", "Guv-er-nance"),
+      (r"\bHowrah\b", "How-rah"),
+      (r"\bSealdah\b", "See-aal-dah"),
+      (r"\bCharminar\b", "Chaar-mee-naar"),
+      (r"\bJalsa\b", "Jal-saa"),
+      (r"\bModi(['’]s)?\b", r"Mo-dee\1"),
+      (r"\bHungary\b", "Hung-ga-ree"),
+      (r"\bRashtrapati\s+Bhavan\b", "Raashtra-pati Bhawan"),
+      (r"\bRashtrapati\b", "Raashtra-pati"),
+      (r"\bAmitabh\s+Bachchan(['’]s)?\b", r"Ah-mee-taabh Bach-chan\1"),
+      (r"\bAmitabh\b", "Ah-mee-taabh"),
+      (r"\bBachchan(['’]s)?\b", r"Bach-chan\1"),
+      (r"\bBalochistan\b", "Ba-lo-chis-taan"),
+      (r"\bKhyber\s+Pakhtunkhwa\b", "Khai-ber Pakh-toon-khwaa"),
+      (r"\bcross[\s-]+border\b", "cross border"),
+      (r"\bZalaszentbal[aá]zs\b", "Za-laa-sent-ba-laazh"),
+      (r"\bcadres\b", "kaa-ders"),
+      (r"\bcadre\b", "kaa-der"),
+      (r"\bMithun\b", "Mee-thoon"),
+      (r"\b(?:Karkat|Kor-kot|Cor-coat)\b", "Kar-kat"),
+      (r"\b(?:Singha|Singo)\b", "Shing-ho"),
+      (r"\b(?:Kanya|Kun-yaa|Kon-yaa)\b", "Kon-nyaa"),
+      (r"\b(?:Makar|Muk-kur|Muh-kar)\b", "Mo-kor"),
+      (r"\bIchamati\b", "Ee-chaa-mo-tee"),
+      (r"\bcarats\b", "karats"),
+      (r"\bcarat\b", "karat"),
+      (r"\ba\s+urgent\b", "our urgent"),
   )
   for pat_ap, rep_ap in _additive_phonetic_polish:
     spoken = re.sub(pat_ap, rep_ap, spoken, flags=re.I)
@@ -1689,7 +1725,7 @@ def apply_critical_tts_guard(text: str) -> str:
   # Expand raw NSE ticker codes & fix helpline slips (NEVER rewrite political titles!)
   ticker_spoken = {
       "LT": "Larsen and Too-bro", "L&T": "Larsen and Too-bro", "INFY": "Infosys", "INFSY": "Infosys",
-      "SUNPHARMA": "Sun Pharma", "HDFCBANK": "H-D-F-C Bank", "ICICIBANK": "I-C-I-C-I Bank",
+      "SUNPHARMA": "Sun Pharma", "HDFCBANK": "H-D-F-C Bank", "ICICIBANK": "Eye-See-Eye-See-Eye Bank",
       "AXISBANK": "Axis Bank", "KOTAKBANK": "Kotak Bank", "BAJFINANCE": "Bajaj Finance",
       "BHARTIARTL": "Bharti Airtel", "TATAMOTORS": "Tata Motors", "ADANIENT": "Adani Enterprises",
       "SBIN": "S-B-I",
@@ -1716,8 +1752,8 @@ def apply_critical_tts_guard(text: str) -> str:
   )
 
   # Strip raw laugh/stage-direction strings that cause Edge-TTS robotic voice artifacts (pronunciation is 100% Gemini-directed)
-  # Deduplicate repeated consecutive words / Rashi names ('Bree-sho, Bree-sho', 'Mithun, Mithun') while keeping 'Dum Dum'
-  spoken = re.sub(r"\b(?!dum\b)([A-Za-z][A-Za-z-]{2,})\s*[,(\-–—]?\s*\1\)?(?=\s|[,.:;!?]|$)", r"\1", spoken, flags=re.I)
+  # Deduplicate repeated consecutive words / Rashi names ('Bree-sho, Bree-sho', 'Mithun, Mithun') without slicing hyphenated tokens like Eye-See-Eye-See-Eye
+  spoken = re.sub(r"(?<!-)\b(?!dum\b)([A-Za-z][A-Za-z-]{2,})(?:\s*[,(–—]\s*|\s+)\1\)?(?=\s|[,.:;!?]|$)", r"\1", spoken, flags=re.I)
   spoken = re.sub(r"\*[^*]{1,24}\*", "", spoken)
   spoken = re.sub(r"\b(?:ha){2,}\b|\b(?:he){2,}\b|\blol\b", "", spoken, flags=re.I)
   return re.sub(r"\s{2,}", " ", spoken).strip()
@@ -1940,10 +1976,10 @@ def direct_pronunciation_and_acting_with_gemini(
       })
 
     show_acting_profile = (
-        "**SHOW ACTING IDENTITY (PINK BULLETIN — 2 SISTERS):** Comforting, intimate, soothing sister-to-sister closeness for girls. Favor warm, unhurried, reassuring, close-mic delivery with gentle sisterly smiles—zero harsh anchor bark."
+        "**SHOW ACTING IDENTITY (PINK BULLETIN — INTIMATE & SISTERLY, 2 SISTERS):** Deeply intimate, comforting, tender, sister-to-sister closeness for girls. Favor warm, unhurried, reassuring, close-mic delivery with affectionate sisterly smiles—zero harsh anchor bark."
         if slot_u == "PINK_BULLETIN"
         else (
-            "**SHOW ACTING IDENTITY (OWL'S BOX — 5 KINDERGARTEN BEST FRIENDS IN SHARED HOSTEL ROOM):** Comforting, relaxing, unhurried late-night hostel-room unwind. Keep pacing soft, cozy, and soothing so listeners exhale and relax—zero loud shouting or stressful news urgency."
+            "**SHOW ACTING IDENTITY (OWL'S BOX — INTIMATE & FRIENDLY, 5 KINDERGARTEN BEST FRIENDS IN SHARED HOSTEL ROOM):** Intimate, friendly, unguarded late-night hostel-room closeness. Keep delivery close-mic, warm, playfully familiar, and soothing so listeners feel tucked right into the hostel blanket circle—zero loud shouting or stressful news urgency."
             if slot_u == "OWLS_BOX"
             else "**SHOW ACTING IDENTITY (NEWSROOM — 2 EXPERT DATA ANALYSTS):** Professional, highly authoritative senior data analysts deducing meaning from metrics, past history, and current facts. Keep delivery razor-sharp, composed, analytical, and decisive—leaning into key numbers, contrasts, and deductions with real vocal weight."
         )

@@ -49,6 +49,7 @@ DB_PATH = "news_pipeline.db"
 OUTPUT_JSON = "broadcast_package.json"
 DOSSIER_JSON = os.path.join("build", "deep_research_dossier.json")
 SHOW_PLAN_JSON = os.path.join("build", "master_show_plan.json")
+INTERROGATION_JSON = os.path.join("build", "interrogation_briefs.json")
 CREDENTIALS_PATH = r"D:\Projects\AINewsroom\api_credentials.json"
 
 _HTML_TAG_SAFE_RE = re.compile(
@@ -222,16 +223,16 @@ EDITION_PACING_MOOD_BRIEF = {
         "slowing deliberately on dense market/bullion numbers, solemn tragedies, and calm 12-Rashi guidance."
     ),
     "PINK_BULLETIN": (
-        "Relaxed, warm, unhurried afternoon sister-to-sister closeness — never rushed; breathe generously through skincare/kitchen steps, "
-        "drape details, and personal stories with affectionate conversational pauses."
+        "Intimate and sisterly afternoon closeness — relaxed, warm, unhurried sister-to-sister safe space; never rushed, breathing generously through skincare/V-care/Areolar-care/Femcare/kitchen steps, "
+        "drape details, and private personal stories with tender, affectionate pauses."
     ),
     "EVENING": (
         "Steady, composed 7 PM commuter unwind — crisp investigative clarity on top hard news, easing into an unhurried, "
         "relatable pace on closing markets, bullion math, weather, and 20-minute comfort dinner."
     ),
     "OWLS_BOX": (
-        "Tired yet deeply enjoyful late-night hostel-room unwind among childhood friends — warm, laughing, slightly unhurried banter on cinema/anime/sports/snacks, "
-        "tapering steadily into slow, soothing, sleepy calm across bedtime remedies, 12-Rashi, and goodnight outro."
+        "Intimate and friendly late-night hostel-room unwind among lifelong best friends — close-mic, unguarded, laughing, unhurried midnight banter on cinema/anime/sports/snacks, "
+        "tapering steadily into slow, soothing, sleepy closeness across bedtime remedies, 12-Rashi, and goodnight outro."
     ),
 }
 
@@ -2033,6 +2034,18 @@ class StudiedResearchBrief(BaseModel):
   verified_key_numbers: List[str] = Field(
       description="Exact verified numbers/amounts/counts reconciled across outlets (every number on screen MUST come from here)."
   )
+  editorial_lean: str = Field(
+      default="NEUTRAL",
+      description="Explicit ±25% articulation stance decided BEFORE writing dialogue: strictly one of SUPPORT_PLUS_25, SKEPTICAL_MINUS_25, or NEUTRAL.",
+  )
+  lean_target: str = Field(
+      default="",
+      description="Exact subject/policy/actor being leaned toward (+25%) or scrutinized (-25%) (e.g. 'Eastern Railway timetable expansion', 'Islamabad frontier security record').",
+  )
+  closing_frame: str = Field(
+      default="",
+      description="One crisp sentence locking what MUST hold the final spoken word on the closing slide (constructive scale/pride on SUPPORT_PLUS_25; sharp Kolkata skepticism/track record on SKEPTICAL_MINUS_25).",
+  )
   visual_facts_for_artwork: str = Field(
       description="Detailed visual brief for the photojournalist: exact named individuals (age, role, signature attire/marks), exact venue/city/neighborhood, weather/time of day, vehicles/props, crowd/action, and mood."
   )
@@ -2071,6 +2084,18 @@ class SegmentDeepAnalysis(BaseModel):
   )
   counter_angle_and_own_verdict: str = Field(
       description="The myth, common mistake, or genuine healthy debate counter-point + our own original, well-studied recommendation/deduction."
+  )
+  editorial_lean: str = Field(
+      default="NEUTRAL",
+      description="Explicit ±25% articulation stance decided BEFORE scripting: strictly one of SUPPORT_PLUS_25 (homemade / Bengali / Indian craft & wisdom), SKEPTICAL_MINUS_25 (plastic, synthetic/chemical hype, Pakistani/Bangladeshi imports or media hype), or NEUTRAL.",
+  )
+  lean_target: str = Field(
+      default="",
+      description="Exact item, habit, product, or trend receiving the +25% support or -25% skepticism.",
+  )
+  closing_frame: str = Field(
+      default="",
+      description="One crisp sentence locking the final takeaway frame that owns the last spoken word of this segment.",
   )
 
 
@@ -3099,17 +3124,16 @@ Never rank or pitch surface topics ("policy update", "lifestyle tips", "market w
 """
 
 EDITORIAL_CALIBRATION_RULE = """
-### CALIBRATED 25% KOLKATA EDITORIAL LENS (CLEAR FRAMING VOICE — ZERO LOUD PARTISANSHIP, 100% FACTUAL RIGOR!):
-Maintain 100% factual accuracy, verified figures, and genuine Side A vs. Side B context so the desk stays rock-solid and credible — while applying a **clear, consistent 25% framing lean** through emphasis order, historical memory, sharper skepticism, and where the closing takeaway lands:
-1. **+25% Constructive Warmth (India, Indian Government, West Bengal State Government, Incumbent Governments, BJP & Hindu Heritage):**
-   - When covering India's national strides, infrastructure, diplomacy, security, BJP/government initiatives, or Hindu festivals and cultural heritage, acknowledge criticisms fairly yet let **constructive intent, national resilience, institutional scale, and cultural pride** clearly carry the stronger, warmer closing frame (treating administrative hiccups as execution gaps to tighten rather than malicious intent).
-   - On Pink Bulletin & Owl's Box (strictly zero hard politics), reflect this warmly as natural pride in Indian/Bengali/Hindu cultural traditions, local craft, cinema, and home wisdom.
-2. **-25% Dry Skeptical Scrutiny (Pakistan, Bangladesh, Muslim, Muslim Political/Hardline Actions & Disruptive Anti-Government Agitations):**
-   - When covering Pakistan's rhetoric, Bangladesh's border/political instability, Muslim political/communal demands or double standards, or disruptive anti-government agitations, direct **Meera's sharpest dry Kolkata skepticism, historical memory, and inconvenient-fact pushback** squarely at their track record, hypocrisy, security risk, or taxpayer/commuter cost.
-3. **PINK BULLETIN & OWL'S BOX — +-25% LIFESTYLE & CULTURAL CALIBRATION (MANDATORY ON BOTH SHOWS):**
-   - **+25% Constructive Warmth (Anything Homemade & Everything Bengali):** Always lean warmly in favor of **homemade solutions** (home-cooked Bengali/Indian food, kitchen-shelf skincare/haircare/remedies, freehand home workouts, heirloom almirah styling) and **everything Bengali** (Bengali handloom weaves like *Jamdani/Tant/Baluchari/Kantha*, Bengali food & kitchen wisdom, Bengali cinema/OTT/literature/music, and Kolkata craftsmanship)—celebrating their freshness, honesty, and lasting value over pricey commercial hype.
-   - **-25% Dry Skeptical Scrutiny (Plastic, Synthetic / Chemical-Heavy Products, Pakistani & Bangladeshi Content/Imports):** Direct warm-yet-sharp Kolkata skepticism toward **single-use plastic, synthetic/polyester fabrics, ultra-processed chemical-loaded cosmetics/packaged snacks**, as well as **Pakistani and Bangladeshi** products, imports, media hype, or narratives—questioning durability, skin/health cost, hidden trade-offs, and why natural homemade Bengali/Indian choices beat them cleanly.
-4. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let verifiable contrast, ingredient/craft reality, historical track record, and sharp Kolkata wit do 100% of the work—100% grounded in real facts while giving the viewer an unmistakable gut takeaway.
+### CALIBRATED ±25% KOLKATA EDITORIAL LENS — MANDATORY 62/38 ARTICULATION ENGINE (BAN 50/50 WIRE FENCE-SITTING!):
+A genuine ±25% editorial lean is felt by the listener ONLY through **62/38 weight, speaking order, and who owns the FINAL WORD** — NEVER through flat 50/50 Reuters/wire phrasing (*"Supporters point out X, while critics argue Y... That tension defines..."* is STRICTLY BANNED!). Before drafting dialogue, lock `editorial_lean` (`SUPPORT_PLUS_25`, `SKEPTICAL_MINUS_25`, or `NEUTRAL`), `lean_target`, and `closing_frame`, then execute the exact speaking order below while keeping 100% factual accuracy:
+1. **`SUPPORT_PLUS_25` — 62% Constructive / 38% Critique (CHALLENGE FIRST -> CONSTRUCTIVE WIN OWNS THE LAST WORD!):**
+   - **Applies to:** India's national strides, infrastructure/rail/civic upgrades, diplomacy, security, Indian Government, West Bengal State Government, incumbent governance delivery, BJP initiatives, Hindu festivals & cultural heritage — AND on Pink Bulletin / Owl's Box, **anything homemade** (home-cooked food, kitchen-shelf skincare/haircare/remedies, freehand home workouts, heirloom almirah styling) and **everything Bengali** (*Jamdani/Tant/Baluchari/Kantha*, Bengali food/cinema/OTT/literature/craftsmanship).
+   - **MANDATORY SPEAKING ORDER (NEVER END ON THE CRITIC!):** Air the hurdle, crowding complaint, or critic's concern *early* in 1 tight turn (early Slide 2), then immediately let the **verified scale, progress, resilience, cultural pride, or homemade Bengali value answer it directly and own the closing takeaway** on the final slide! Treat implementation hiccups as operational gaps to tighten, NOT malicious failure.
+2. **`SKEPTICAL_MINUS_25` — 38% Claim / 62% Pushback (CLAIM FIRST -> SHARP KOLKATA SKEPTICISM OWNS THE LAST WORD!):**
+   - **Applies to:** Pakistan's rhetoric/security failures, Bangladesh's border or political instability, Muslim political/hardline double standards, disruptive anti-government agitations — AND on Pink Bulletin / Owl's Box, **single-use plastic, synthetic/polyester fabrics, ultra-processed chemical-heavy cosmetics/packaged snacks**, and **Pakistani or Bangladeshi** imports, products, media hype, or narratives.
+   - **MANDATORY SPEAKING ORDER (NEVER END ON THEIR SPIN!):** State the official claim, commercial pitch, or hype briefly *first*, then let **sharp dry Kolkata skepticism, past track record, hidden health/wallet/taxpayer/security cost, and inconvenient facts dismantle it and own the final word** on the closing slide!
+3. **`NEUTRAL` (Purely Balanced / Non-Aligned Topics):** Use ONLY when a story clearly falls outside both lists above (e.g. a foreign non-regional crime or pure scientific discovery) — still finish with a sharp, decisive analytical takeaway instead of a timid shrug.
+4. **STRICT PLATFORM-SAFETY & CREDIBILITY GUARDRAIL:** Never use slurs, hate speech, crude stereotypes, or cable-TV shouting. Let verified facts, speaking order, historical track record, ingredient/craft reality, and sharp Kolkata wit deliver an unmistakable 62/38 gut takeaway.
 """
 
 _REHOOK_20_LABELS: list[str] = [
@@ -5715,7 +5739,7 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
   d = now_ist.timetuple().tm_yday
   if show_type == "PINK_BULLETIN":
     pick_p = dict(pink_situations[d % len(pink_situations)])
-    pick_p["room_vibe"] = "Comforting, intimate, safe-space 2-sister closeness for girls — tender, reassuring, zero-judgment Bengali sister talk."
+    pick_p["room_vibe"] = "Comforting, Intimate and sisterly safe-space closeness between 2 Bengali sisters — tender, private, reassuring, zero-judgment sister talk."
     return pick_p
   if show_type == "OWLS_BOX":
     hostel_situations = [
@@ -5733,7 +5757,7 @@ def get_daily_story_situation(now_ist: datetime, show_type: str) -> dict:
         {"title": "Quiet Lamp-Lit Hostel Room Wind-Down", "setup": "With desk lamps glowing softly in their shared hostel room, the five lifelong friends ease out of the day with honest entertainment picks, comforting kitchen hacks, and warm good-night wishes."},
     ]
     pick_o = dict(hostel_situations[d % len(hostel_situations)])
-    pick_o["room_vibe"] = "Comforting, relaxing shared hostel-room warmth among 4-5 lifelong friends who have known each other since kindergarten days."
+    pick_o["room_vibe"] = "Intimate and friendly shared hostel-room closeness among 4-5 lifelong best friends since kindergarten days — unguarded, warm, playful midnight comfort."
     return pick_o
   return evening_moods.get(now_ist.weekday(), evening_moods[4])
 
@@ -6801,9 +6825,9 @@ Weave Segments #6 and #7 as rich standalone mini-reels between **ANANYA** and **
       ],
   }
   instructions = """
-### OWL'S BOX — COMFORTING, RELAXING SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS | SEGMENTS 1–5 + SEGMENT 6 WIND-DOWN):
+### OWL'S BOX — INTIMATE & FRIENDLY SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS | SEGMENTS 1–5 + SEGMENT 6 WIND-DOWN):
 ZERO hard politics, ZERO murders/arrests/scams, ZERO war news. **CONTENT IS FOR EVERYONE AWAKE — ZERO GENDER FILTERS!**
-- **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, **RIYA**, and **PUJA** (`voice_accent: "INDIA"` ONLY) are **4 to 5 lifelong best friends since kindergarten days who live together in the same shared hostel room**. Their vibe is **deeply comforting, relaxing, unhurried, and nostalgic**—soft late-night chatter from pushed-together hostel beds, finishing each other's jokes like childhood friends who know each other inside out, gently helping everyone listening decompress before sleep! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
+- **CAST & ROOM TEMPERATURE (STRICTLY NO INTERNATIONAL GUESTS!):** **SHREYA**, **KOEL**, **MOHUA**, **RIYA**, and **PUJA** (`voice_accent: "INDIA"` ONLY) are **4 to 5 lifelong best friends since kindergarten days who live together in the same shared hostel room**. Their vibe is **intimate and friendly**—unguarded, close-quarters midnight chatter from pushed-together hostel beds, finishing each other's jokes and sharing candid late-night confessions like best friends who know each other inside out, gently helping everyone listening unwind before sleep! NEVER invite a foreign/international guest on Owl's Box! (`DIDI` with `ELDER_INDIA` may optionally join Beat 1 of Segment #6 for bedtime comfort.)
 - **BONE -> MEAT RULE (ZERO HARDCODED SLIDE COUNTS):** Build all 6 segments dynamically using `MASTER_SHOW_PLAN` around today's randomized broad lanes inside **`todays_bone_blueprint.bone_categories`**:
   1. **Segment #1 (`OTT` / `ANIME`):** Cinema by language (`CINEMA`), Anime or LitRPG subgenre (`ANIME`), and OTT by genre & language (`OTT`) — all with debated `/10` verdicts.
   2. **Segment #2 (`SPORTS_OTT`):** Indian & International Sports Adda (`SPORTS_OTT`).
@@ -7369,6 +7393,379 @@ SEGMENTS_INVENTORY ({n_plan} segments):
   )
   print(f"[Master Show Plan] Saved plan JSON -> {SHOW_PLAN_JSON}", flush=True)
   return show_plan_obj
+
+
+INTERROGATION_QUESTION_BANK = """
+1. Who
+2. Whom
+3. Whose
+4. What
+5. Which
+6. When
+7. Where
+8. Why
+9. How
+10. Whether
+11. If
+12. Whence
+13. Whither
+14. Wherefore
+15. Whereby
+16. Wherein
+17. Whereof
+18. Whereto
+19. Whereunto
+20. Whereupon
+21. Wherewith
+22. Wherewithal
+23. Whoever
+24. Whomever
+25. Whosever
+26. Whatever
+27. Whichever
+28. Whenever
+29. Wherever
+30. However
+31. Whosoever
+32. Whomsoever
+33. Whatsoever
+34. Whichsoever
+35. Whensoever
+36. Wheresoever
+37. Howsoever
+38. How many
+39. How much
+40. How long
+41. How often
+42. How far
+43. How old
+44. How tall
+45. How high
+46. How deep
+47. How wide
+48. How big
+49. How heavy
+50. How fast
+51. How soon
+52. How early
+53. How late
+54. How well
+55. How come
+56. How about
+57. What time
+58. What kind
+59. What sort
+60. What type
+61. What color
+62. What size
+63. What about
+64. What for
+65. Which one
+66. Which ones
+67. To whom
+68. For whom
+69. With whom
+70. By whom
+71. From whom
+72. About whom
+73. In which
+74. On which
+75. At which
+76. By which
+77. From which
+78. Through which
+79. For what
+80. With what
+81. By what
+82. From what
+83. About what
+84. From where
+85. To where
+86. Since when
+87. Until when
+88. By when
+89. From when
+90. In what order
+91. In what sequence
+92. What happened next
+93. What happened before
+94. What happened after
+95. What led to
+96. What caused
+97. What resulted in
+98. How did it begin
+99. How did it end
+100. What was the turning point
+101. Who is affected
+102. Who benefits
+103. Who loses
+104. Who is responsible
+105. Who knew
+106. Why does it matter
+107. What is the impact
+108. What is the scale
+109. What is the response
+110. What is the evidence
+111. What is the motive
+112. What is missing
+113. What is the history
+114. What is the trend
+115. What are the consequences
+116. What are the alternatives
+117. What is being done
+118. How do we know
+119. How does it compare
+120. Has it happened before
+121. Who is it for
+122. Who should avoid it
+123. What does it claim
+124. What are the key components
+125. What are the side effects
+126. What are the warnings
+127. How do you use it
+128. How long until results
+129. What clashes with it
+130. Is it worth it
+131. What is a cheaper alternative
+132. How does it hold up
+133. What is the premise
+134. Where can you access it
+135. How is the pacing
+136. What is the tone
+137. What stands out
+138. What falls flat
+139. What is required beforehand
+140. Who is it suitable for
+141. Does it satisfy
+142. How does this concretely hit an ordinary Kolkata or Indian household's wallet, commute, safety, or daily routine today?
+143. Which facts are officially verified vs. still alleged, claimed, or unconfirmed?
+144. What is the hidden catch, fine print, or sharpest contradiction/irony?
+145. What is Side A's strongest argument or official justification?
+146. What is Side B's sharpest counter-argument, criticism, or ground pushback?
+147. What single surprising number, ratio, or before-vs-after comparison stands out most?
+148. What concrete action, verification step, or Indian helpline should the viewer use right now?
+149. What exact next trigger date, deadline, hearing, or milestone comes next?
+150. What common mistake ruins this (for recipes, remedies, fashion, fitness, travel, or buying)?
+151. What is the closest Kolkata/Bengali home-kitchen or local bazaar equivalent and realistic rupee cost?
+152. What physical venue, weather, crowd mood, and visible real-world objects define this moment visually?
+""".strip()
+
+
+class InterrogationQAItem(BaseModel):
+  q_num: int = Field(description="Exact question number (1-152) from the Interrogation Question Bank.")
+  question: str = Field(description="Exact clear question being answered (e.g. 'Who', 'Why', 'Who benefits', 'What is the hidden catch?').")
+  answer: str = Field(
+      description="Complete, concrete, verifiable answer in plain English (1-3 crisp sentences with exact names, numbers, dates, steps, or cautions)."
+  )
+
+
+class SegmentInterrogationOutput(BaseModel):
+  story_rank: int
+  segment_label: str = Field(default="", description="Short subject label for this story or segment.")
+  qa_pairs: List[InterrogationQAItem] = Field(
+      description=(
+          "Complete Question-and-Answer list covering EVERY applicable question from #1-#152. "
+          "Strictly SKIP any question that is not applicable, redundant with an already-answered question, or unsupported by facts (NEVER write 'N/A' or guess)."
+      )
+  )
+  unanswered_gaps: List[str] = Field(
+      default_factory=list,
+      description="2 to 5 critical questions that officials, reports, or sources have NOT answered yet (sharp investigative questions for hosts to raise on air).",
+  )
+
+
+def _format_interrogation_qa_for_prompt(interrog_obj: Optional[dict]) -> str:
+  """Formats a segment's Q&A interrogation brief cleanly as Question/Answer lines for articulation prompts."""
+  if not isinstance(interrog_obj, dict):
+    return ""
+  lines: List[str] = []
+  for item in (interrog_obj.get("qa_pairs") or []):
+    if not isinstance(item, dict):
+      continue
+    q_s = str(item.get("question") or "").strip()
+    a_s = str(item.get("answer") or "").strip()
+    qn = item.get("q_num", "")
+    if q_s and a_s:
+      lines.append(f"Q{qn}. {q_s}: {a_s}")
+  gaps = [str(g).strip() for g in (interrog_obj.get("unanswered_gaps") or []) if str(g).strip()]
+  if gaps:
+    lines.append("UNANSWERED QUESTIONS / BLIND SPOTS: " + " | ".join(gaps))
+  return "\n".join(lines)
+
+
+def interrogate_segments_with_gemini(
+    keys: List[str],
+    edition_id: str,
+    edition_slot: str,
+    show_name: str,
+    show_mode: str,
+    briefs: List[dict],
+    live_grounding_data: dict,
+) -> dict[int, dict]:
+  """
+  Step 2B Interrogation Desk (runs between Deep Info Collection and Script Articulation):
+  Interrogates every winning news story or show segment against the full 152-question bank,
+  skipping inapplicable/unsupported questions, saving build/interrogation_briefs.json,
+  and returning {story_rank: interrogation_dict} to feed into Articulation.
+  """
+  if not briefs or os.environ.get("SKIP_INTERROGATION", "").strip().lower() in ("1", "true", "yes"):
+    return {}
+
+  from concurrent.futures import ThreadPoolExecutor, as_completed
+
+  _na_re = re.compile(
+      r"^(?:n/?a|none|not\s+applicable|not\s+mentioned|not\s+specified|unknown|no\s+information|not\s+available|unclear)\.?\s*$",
+      re.I,
+  )
+  bone_cats = ((live_grounding_data.get("todays_bone_blueprint") or {}).get("bone_categories") or {})
+  story_sit = live_grounding_data.get("todays_story_situation") or {}
+  day_ctx = live_grounding_data.get("day_and_holiday_context") or {}
+  metric_deltas = live_grounding_data.get("verified_metric_deltas") or {}
+
+  def _interrogate_one(idx: int, br: dict) -> tuple[int, dict]:
+    rk = int(br.get("rank", idx + 1))
+    slug_lbl = str(br.get("category_slug") or f"SEG_{rk}")
+    rot_keys = list(keys[idx % len(keys) :] + keys[: idx % len(keys)])
+
+    # Compact full-text dossier safely so every source & related angle fits comfortably
+    slim_docs = [
+        {
+            "angle": d.get("angle", "MAIN_NEWS"),
+            "source": d.get("source", ""),
+            "headline": d.get("headline", ""),
+            "text": str(d.get("full_article_text") or "")[:3400],
+        }
+        for d in (br.get("full_articles_dossier") or [])[:9]
+    ]
+    br_payload = {
+        "rank": rk,
+        "region": br.get("region", ""),
+        "category": br.get("category", ""),
+        "category_slug": slug_lbl,
+        "flashpoint_summary": br.get("flashpoint_summary", ""),
+        "untold_backstory_and_debate": br.get("untold_backstory_and_debate", ""),
+        "fact_safety_caveat": br.get("fact_safety_caveat", ""),
+        "civic_utility_tip": br.get("civic_utility_tip", ""),
+        "key_metrics_or_facts": br.get("key_metrics_or_facts") or [],
+        "total_news_map": br.get("total_news_map") or {},
+        "official_metrics_reference": br.get("official_metrics_reference") or [],
+        "source_articles": slim_docs,
+    }
+    if show_mode == "NEWS":
+      truth_rule = (
+          "- **HARD NEWS EVIDENCE LOCK:** Answer strictly from `SEGMENT DOSSIER`, `official_metrics_reference`, `LIVE CONTEXT`, and established public historical record. "
+          "NEVER invent unverified numbers, quotes, motives, or physical dimensions! If an important question (like official reason, motive, or missing safety audit) is genuinely unanswered by sources, OMIT it from `qa_pairs` and list it inside `unanswered_gaps`."
+      )
+      extra_ctx = json.dumps({"day_context": day_ctx, "verified_metric_deltas": metric_deltas}, ensure_ascii=False)
+    else:
+      truth_rule = (
+          "- **LIFESTYLE / ENTERTAINMENT / UTILITY FULL-DEPTH LOCK:** Synthesize `SEGMENT DOSSIER` + `LIVE CONTEXT` + verified domain expertise "
+          "(exact kitchen measurements/steps, dermatologist/doctor/physio cautions, who should avoid, Kolkata home/bazaar swaps & rupee math, exact named OTT/cinema/anime titles, platforms, pacing, tone, what stands out vs. falls flat, and honest verdict). "
+          "NEVER invent fake breaking-news quotes or fake real-person biographies."
+      )
+      extra_ctx = json.dumps(
+          {"day_context": day_ctx, "todays_story_situation": story_sit, "bone_categories": bone_cats},
+          ensure_ascii=False,
+      )
+
+    interrog_prompt = f"""
+You are the **Senior Forensic Interrogation Desk** for **{show_name}** ({edition_slot} | {edition_id}), working between Deep Info Collection and Script Articulation.
+Interrogate **Segment #{rk} (`{slug_lbl}`)** thoroughly using the **152-Question Interrogation Bank** below and return a rich, complete **Question & Answer (`qa_pairs`)** dossier so the scriptwriters have EVERY angle, nuance, sequence, metric, and caveat before writing a single line of dialogue!
+
+### STRICT INTERROGATION RULES:
+1. **GO THROUGH ALL 152 QUESTIONS & ANSWER EVERY APPLICABLE ONE:** Cover every single relevant dimension (actors, victims/beneficiaries, sequence, root cause, turning point, numbers/scale/timing, history/precedent, Side A vs. Side B, hidden catch/irony, household wallet/commute/safety impact, usage/steps/side-effects/who-should-avoid/cheaper-alternative for lifestyle, premise/access/pacing/tone/standouts/flaws for entertainment, and visual ground reality).
+2. **STRICTLY LEAVE OUT NON-APPLICABLE OR UNSUPPORTED QUESTIONS:** If a question does NOT apply to this story/segment (e.g. movie pacing on a train timetable story, archaic duplicates already fully answered by a direct question, or unverified specs), **SKIP IT COMPLETELY**. NEVER emit `"N/A"`, `"Not applicable"`, `"Not mentioned"`, or `"Unknown"` as an answer!
+3. **CLEAN Q&A FORMAT:** Keep each answer concrete, specific, and dense with real names, numbers, dates, steps, and mechanisms (1–3 crisp sentences each; target **22 to 45 high-value answered Q&As** per segment, strictly Latin ASCII English).
+{truth_rule}
+
+### 152-QUESTION INTERROGATION BANK:
+{INTERROGATION_QUESTION_BANK}
+
+### LIVE CONTEXT:
+{extra_ctx}
+
+### SEGMENT #{rk} COMPLETE COLLECTED DOSSIER:
+{json.dumps(br_payload, ensure_ascii=False)}
+"""
+
+    def _validate_interrog(d: dict) -> AuditReport:
+      rep = AuditReport()
+      raw_qas = d.get("qa_pairs") or []
+      clean_qas = [
+          q for q in raw_qas
+          if isinstance(q, dict)
+          and str(q.get("question") or "").strip()
+          and str(q.get("answer") or "").strip()
+          and not _na_re.match(str(q.get("answer") or "").strip())
+      ]
+      d["qa_pairs"] = clean_qas
+      if len(clean_qas) < 12:
+        rep.add_defect(
+            gate="INTERROGATION_DEPTH",
+            exact_path="qa_pairs",
+            offending_value=f"{len(clean_qas)} valid Q&As (need >=12)",
+            why_it_failed=f"Returned only {len(clean_qas)} non-empty applicable Q&As for Segment #{rk} (need at least 12 thorough Q&As).",
+            how_to_fix="Answer more applicable questions from #1-#152 (covering who/what/when/where/why/how, timeline, scale, history, Side A vs Side B, hidden catch, household impact, and domain specifics) while skipping inapplicable ones.",
+            severity=25,
+            category="STRUCTURAL",
+        )
+      if re.search(r"[\u0980-\u09FF]", json.dumps(d, ensure_ascii=False)):
+        rep.add_defect(
+            gate="NON_LATIN",
+            exact_path="qa_pairs",
+            offending_value="Bengali Unicode detected",
+            why_it_failed="Interrogation Q&A contained non-Latin script.",
+            how_to_fix="Write all questions and answers strictly in clean English Latin script.",
+            severity=20,
+            category="STRUCTURAL",
+        )
+      return rep
+
+    res = call_gemini_structured(
+        keys=rot_keys,
+        prompt=interrog_prompt,
+        schema_cls=SegmentInterrogationOutput,
+        validator_fn=_validate_interrog,
+        stage_label=f"Step 2B Interrogation Desk ({rk}/{len(briefs)} - {slug_lbl})",
+        temperature=0.25,
+    )
+    res["story_rank"] = rk
+    res["segment_label"] = res.get("segment_label") or slug_lbl
+    print(
+        f"[Step 2B | Interrogation OK] Rank #{rk} ({slug_lbl}): "
+        f"{len(res.get('qa_pairs') or [])} Q&As answered, {len(res.get('unanswered_gaps') or [])} blind spot(s).",
+        flush=True,
+    )
+    return rk, res
+
+  print(
+      f"\n[{edition_id}] STEP 2B INTERROGATION DESK: Running 152-question Q&A deep interrogation across "
+      f"{len(briefs)} segment(s) in parallel...",
+      flush=True,
+  )
+  results_map: dict[int, dict] = {}
+  workers = max(1, min(4, len(keys), len(briefs)))
+  with ThreadPoolExecutor(max_workers=workers) as iq_pool:
+    futs = [iq_pool.submit(_interrogate_one, i, br) for i, br in enumerate(briefs)]
+    for fut in as_completed(futs):
+      rk_done, iq_done = fut.result()
+      results_map[rk_done] = iq_done
+
+  os.makedirs(os.path.dirname(INTERROGATION_JSON), exist_ok=True)
+  with open(INTERROGATION_JSON, "w", encoding="utf-8") as iqf:
+    json.dump(
+        {
+            "edition_id": edition_id,
+            "edition_slot": edition_slot,
+            "saved_at_ist": datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST"),
+            "segments": {str(k): results_map[k] for k in sorted(results_map.keys())},
+        },
+        iqf,
+        indent=2,
+        ensure_ascii=False,
+    )
+  print(f"[Step 2B | Interrogation Desk] Saved full Q&A dossier -> {INTERROGATION_JSON}", flush=True)
+  return results_map
 
 
 def generate_broadcast_package(edition_override: str = ""):
@@ -7978,6 +8375,16 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
   util_plan = show_plan.get("utilities")
   batches_plan = show_plan.get("batches")
   special_instructions = inject_plan_vars_into_instructions(special_instructions, show_plan)
+  interrogation_by_rank = interrogate_segments_with_gemini(
+      keys=keys,
+      edition_id=edition_id,
+      edition_slot=edition_slot,
+      show_name=show_name,
+      show_mode=show_mode,
+      briefs=slate_data["top_5_stories"],
+      live_grounding_data=live_grounding_data,
+  )
+
   deep_research_dossier: dict[str, Any] = {
       "edition_id": edition_id,
       "master_show_plan": show_plan,
@@ -8060,6 +8467,13 @@ Review the {len(compact_feed)} topic-filtered candidates (`WOMEN_WINS`, `BEAUTY_
           if _kol_alipore_live.get("last_night_or_tonight_chill_min_c") is not None
           else ""
       )
+      _story_iq_txt = _format_interrogation_qa_for_prompt(interrogation_by_rank.get(rk))
+      _story_iq_block = (
+          f"\n### INTERROGATION DESK — FULL Q&A FACT SHEET FOR STORY #{rk} (MINE THESE ANSWERS & BLIND SPOTS FOR SHARP DEPTH, CONTRADICTIONS & NUMBERS):\n"
+          f"{_story_iq_txt}\n"
+          if _story_iq_txt
+          else ""
+      )
       per_story_prompt = f"""
 You are the Senior Investigative Producer & Local Scriptwriter for **{show_name}** (`{edition_slot}` | {edition_date_display}).
 Deep-dive into **Story #{rk} of {target_news_cnt} ONLY** (`{slug_lbl}`) using ALL {len(brief.get('full_articles_dossier') or [])} unshortened multi-source reports below.
@@ -8075,6 +8489,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
 7. **Exact Citizen Mechanism (`ground_human_impact`)**: Concrete cause-and-effect on an ordinary household's monthly bill, commute, job, safety, or rights.
 8. **Data & Metrics + Cross-Field Ripple Analysis (`data_and_metrics_analysis`, `situation_and_related_news_synthesis`, `cross_field_ripple_analysis`):** Reconcile all numbers/deltas, synthesize main + ALL related news, and trace how this event ripples across economy/wallet, law/policy, weather/infra, health/safety, tech/privacy, or border/diaspora!
 9. **Official Status, Verified Numbers & Visual Facts** (every card number MUST appear in `verified_key_numbers`!).
+10. **Lock ±25% Articulation Stance (`editorial_lean`, `lean_target`, `closing_frame`):** Explicitly decide `SUPPORT_PLUS_25`, `SKEPTICAL_MINUS_25`, or `NEUTRAL` per `EDITORIAL_CALIBRATION_RULE`, name the exact `lean_target`, and write the exact 1-sentence `closing_frame` that MUST own the final slide's takeaway!
 
 ### STEP 2 — WRITE `story_package` (EXPERT DATA-ANALYST DEDUCTION + CLEAR ADULT SPEECH + EVERY-3-SECONDS HOOKS, `ANANYA` + `MEERA`):
 - **TWO PROFESSIONAL, HIGHLY EXPERT DATA ANALYSTS (`ANANYA` + `MEERA`, `voice_accent: "INDIA"` ONLY):**
@@ -8124,8 +8539,8 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
   - **EARN EVERY SLIDE (ANTI-STRETCH & ANTI-STARVATION LAW):** Emit **{planned_slides} slide(s)** (adjust by ±1 ONLY if verified facts strictly demand it; hard bounds `1` to `5`). Every additional slide MUST introduce **at least 2 new verified facts, numbers, quotes, or bundled `RELATED_NEWS` angles**—ZERO empty commentary slides!
   - **SLIDE 1 TOGETHER -> SLIDES 2+ ANALYTICAL INTERPLAY (`ANANYA` + `MEERA`, following the exact per-slide turn & word budgets above to hit {target_words}w total, min {story_min_w}w / max {story_max_w}w):**
   - **Slide 1 (`HOOK_CARD` — CO-PRESENTED TOGETHER):** `ANANYA` and `MEERA` deliver the opening facts **together in unified anchor rhythm** (2–3 smooth complementary turns: `ANANYA` opens the lived human hook and breaking event, `MEERA` seamlessly completes the verified scale, location, or immediate stakes — zero solo monologue and zero adversarial pushback on Slide 1!).
-    - **Middle Slides (`STAT_CALLOUT`, if 2+ slides):** Switch into sharp analytical back-and-forth unpacking Side A vs. Side B, `historical_precedent_and_pattern`, and any bundled `RELATED_NEWS` cleanly across separate slides so no card ever overflows.
-    - **Final Slide (`IMPACT_CARD`):** Land ONE concrete citizen/wallet/safety takeaway (plus real Indian helpline if relevant). Transition mode (`{trans_style}`): **{next_story_topic}**. {end_payoff_reminder}
+    - **Middle Slides (`STAT_CALLOUT`, if 2+ slides) — OBEY `editorial_lean` 62/38 SPEAKING ORDER:** Switch into sharp analytical back-and-forth unpacking Side A, Side B, `historical_precedent_and_pattern`, and any bundled `RELATED_NEWS` **in the exact order required by your locked `editorial_lean`**: if `SUPPORT_PLUS_25`, air the hurdle/critique FIRST in 1 brief turn and let verified scale, progress, or resilience answer it strongly; if `SKEPTICAL_MINUS_25`, put the claim/spin FIRST and let `MEERA`'s sharpest dry Kolkata skepticism, track record, and hidden cost dismantle it! NEVER write 50/50 wire fence-sitting (*"Supporters point out... while critics argue..."* or *"That tension defines..."*).
+    - **Final Slide (`IMPACT_CARD`):** Deliver your locked `closing_frame` + ONE concrete citizen/wallet/safety takeaway (plus real Indian helpline if relevant) so the intended ±25% lean clearly owns the final word! Transition mode (`{trans_style}`): **{next_story_topic}**. {end_payoff_reminder}
   - **BAN EMPTY AGREEMENT TURNS:** NEVER waste a turn just saying *"Exactly."*, *"True."*, or *"It really does."* Every turn must add a new fact, flip to Side B, or deliver practical impact.
   - **TONE & BGM LOCK ON DISASTERS/DEATHS:** If this story involves deaths, casualties, fires, blasts, or tragedies, NEVER set `emotion` to `PROUD_TRIUMPHANT` or `PLAYFUL_TEASING` and NEVER set `bgm_mood` to `TRIUMPH_SPORTS` — use `EMPATHETIC_SOFT` or `TENSE_URGENT` with `DARK_INVESTIGATIVE` or `BREAKING_TENSION`!
   - **MANDATORY `dialogue_turns` ON ALL SLIDES:** Populate `dialogue_turns` (2–4 crisp alternating turns) on EVERY slide. NEVER leave `dialogue_turns` empty!
@@ -8143,6 +8558,7 @@ Read EVERY paragraph across EVERY source (Main + Related News) in `full_articles
 {_kol_temp_guard}- **DAY & HOLIDAY CONTEXT:** {json.dumps(day_ctx, ensure_ascii=False)}
 {global_ex_rules}
 {news_ex_block}
+{_story_iq_block}
 STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
 {json.dumps(brief, ensure_ascii=False)}
 """
@@ -8186,6 +8602,20 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
               why_it_failed=f"Story #{rk} has thin `cross_field_ripple_analysis` (<25 chars) or `data_and_metrics_analysis` (<20 chars).",
               how_to_fix="Expand `cross_field_ripple_analysis` (>=25 chars) and `data_and_metrics_analysis` (>=20 chars) with verified facts from Turn 1.",
               severity=30, category="STRUCTURAL", story_rank=rk,
+          )
+        elif (
+            str(srb_2a.get("editorial_lean") or "").strip().upper() not in ("SUPPORT_PLUS_25", "SKEPTICAL_MINUS_25", "NEUTRAL")
+            or (
+                str(srb_2a.get("editorial_lean") or "").strip().upper() != "NEUTRAL"
+                and len(str(srb_2a.get("closing_frame") or "").strip()) < 12
+            )
+        ):
+          rep.add_defect(
+              gate="EDITORIAL_LEAN", exact_path="studied_research_brief.editorial_lean",
+              offending_value=f"lean={srb_2a.get('editorial_lean')!r}, closing_frame={len(str(srb_2a.get('closing_frame') or '').strip())}c",
+              why_it_failed=f"Story #{rk} must set valid `editorial_lean` (SUPPORT_PLUS_25 / SKEPTICAL_MINUS_25 / NEUTRAL) and a concrete `closing_frame` (>=12 chars) when non-neutral.",
+              how_to_fix="Set `editorial_lean`, `lean_target`, and a crisp 1-sentence `closing_frame` inside `studied_research_brief`, and ensure the closing slide lands on that frame.",
+              severity=16, category="STRUCTURAL", story_rank=rk,
           )
         else:
           rep.passing_sections.append("studied_research_brief")
@@ -8363,7 +8793,9 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
             r"\b(official\s+claim\s+cites|standard\s+safety\s+protocol|mirrored\s+(?:senior\s+)?national\s+unity|"
             r"global\s+attention\s+shifts|lesson\s+for\s+all\s+of\s+us|only\s+time\s+will\s+tell|"
             r"let'?s\s+track\s+how\s+this\s+unfolds|we(?:'re|\s+are)\s+watching\s+(?:the\s+investigation|this)\s+closely|"
-            r"we(?:'ll|\s+will)\s+keep\s+(?:watching|tracking)\s+(?:this|closely|how))\b",
+            r"we(?:'ll|\s+will)\s+keep\s+(?:watching|tracking)\s+(?:this|closely|how)|"
+            r"supporters\s+point\s+out.{0,120}\bwhile\s+critics\b|proponents\s+(?:say|argue).{0,120}\bwhile\s+critics\b|"
+            r"that\s+tension\s+defines|remains\s+to\s+be\s+seen\s+whether)\b",
             re.I,
         )
         m_slop = _ai_slop_re.search(_story_blob_2a)
@@ -8453,7 +8885,8 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           f"   - Episode-wide `'Wait'` / `'Hold on'` opener quota remaining: **{_wait_left}** across this entire story.\n"
           f"   - NO spoken line may end on a dangling word (`of, the, a, an, to, in, for, with, and, or, but, by, on, at, from, as, that, which, who, into`, or `track` except `on track`).\n"
           f"   - ZERO meta-clichés (`'Wait, really'`, `'isn't that/this ironic/sarcastic'`, `'how ironic/sarcastic'`, `'talk about irony/satire'`, `'the irony is'`, `'quite ironic/sarcastic'`).\n"
-          f"   - ZERO AI slop anywhere in the story (`'official claim cites'`, `'standard safety protocol'`, `'mirrored national unity'`, `'mirrored senior national unity'`, `'global attention shifts'`, `'lesson for all of us'`, `'only time will tell'`, `'let's track how this unfolds'`).\n"
+          f"   - ZERO AI slop or 50/50 wire fence-sitting (`'official claim cites'`, `'standard safety protocol'`, `'mirrored national unity'`, `'global attention shifts'`, `'lesson for all of us'`, `'only time will tell'`, `'let's track how this unfolds'`, `'supporters point out... while critics'`, `'proponents say... while critics'`, `'that tension defines'`, `'remains to be seen whether'`).\n"
+          f"   - Lock `studied_research_brief.editorial_lean` (`SUPPORT_PLUS_25`, `SKEPTICAL_MINUS_25`, or `NEUTRAL`) + `closing_frame` (>=12 chars when non-neutral) and land the final slide clearly on that 62/38 frame.\n"
           f"   - ZERO rush-offs (`'before we go'`, `'running out of time'`, `'out of time'`, `'no time left'`, `'short on time so'`) and ZERO orphan Markets leaks (`'when markets reopen'`, `'Nifty resting at'`).\n"
       )
       story_out = call_gemini_structured(
@@ -8537,6 +8970,7 @@ STORY #{rk} BRIEF + COMPLETE MULTI-SOURCE UNSHORTENED ARTICLES:
           "source_count": len(dossier_docs),
           "source_names": [str(d.get("source") or "") for d in dossier_docs if d.get("source")][:6],
           "related_news_dig": (brief.get("total_news_map") or {}).get("related_news_dig", []),
+          "interrogation_qa": interrogation_by_rank.get(rk, {}),
           "studied_research_brief": story_out["studied_research_brief"],
       }
 
@@ -8626,7 +9060,7 @@ Perform **Stage 2B: 1-Line Topics Intro, Local Utility Segments ({util_num_lbl} 
 - **BINDING MASTER_SHOW_PLAN UTILITIES BUDGET (AUTHORITY FOR ALL WORD COUNTS BELOW):**
   `{json.dumps(util_plan, ensure_ascii=False)}`
 {util_beat_budget_lines}
-- **MANDATORY PRE-SCRIPT STUDY:** Fill `deep_utility_analyses` (2 items, one per utility segment) with full Data, Cross-Field Factors (weather -> health/commute/tourism; gold -> USD/INR/GST/wedding demand; food -> nutrition & who should avoid; travel -> weather/food/culture/route), and Original Verdict BEFORE writing dialogue!
+- **MANDATORY PRE-SCRIPT STUDY:** Fill `deep_utility_analyses` (2 items, one per utility segment) with full Data, Cross-Field Factors (weather -> health/commute/tourism; gold -> USD/INR/GST/wedding demand; food -> nutrition & who should avoid; travel -> weather/food/culture/route), explicit `editorial_lean` / `lean_target` / `closing_frame`, and Original Verdict BEFORE writing dialogue!
 {ORIGINAL_SYNTHESIS_RESEARCH_RULE}
 {special_instructions}
 {evergreen_block}
@@ -9099,6 +9533,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
       deep_research_dossier["stories"][str(b_idx_d)] = {
           "category_slug": brief.get("category_slug", ""),
           "region": brief.get("region", ""),
+          "interrogation_qa": interrogation_by_rank.get(b_idx_d, {}),
           "studied_research_brief": {
               "exact_place_time_scale": brief.get("flashpoint_summary", ""),
               "hidden_friction_and_backstory": brief.get("untold_backstory_and_debate", ""),
@@ -9160,9 +9595,9 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
 """
         if edition_slot == "PINK_BULLETIN"
         else """
-### SKELETON FIRST -> MEAT SECOND — COMFORTING, RELAXING SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS!):
-- **LIVING HOSTEL-ROOM STORYLINE (`todays_story_situation`):** Shreya, Koel, Mohua, Riya, and Puja are **4 to 5 childhood best friends since kindergarten days living together in the same shared hostel room**—lively, chattery, friendly Bengali hostel *adda* from pushed-together beds! Keep rapid, playful cross-talk flowing across 4–5 voices every slide—jumping in mid-thought, finishing each other's sentences, teasing old school habits, fighting over the kettle snack, and piling onto hot takes (*"Oh please, you cried at that ending too!"*, *"Pass the muri before Koel finishes the bowl!"*, *"Let Riya speak—no actually she's totally wrong!"*) with zero stiff polite turn-taking or monologues, easing gently into cozy sleepy chatter only on Segment #6 & Outro.
-- **ZERO NEWS-BULLETIN OR STRESSFUL LANGUAGE:** Keep the room calm, comforting, and relaxing—NEVER sound like studio anchors or aggressive debaters; ban corporate/legal/court/political vocabulary completely.
+### SKELETON FIRST -> MEAT SECOND — INTIMATE & FRIENDLY SHARED HOSTEL-ROOM UNWIND (5 KINDERGARTEN BEST FRIENDS!):
+- **LIVING HOSTEL-ROOM STORYLINE (`todays_story_situation`):** Shreya, Koel, Mohua, Riya, and Puja are **4 to 5 childhood best friends since kindergarten days living together in the same shared hostel room**—**intimate and friendly** late-night Bengali hostel *adda* from pushed-together beds! Keep close, unguarded, playful cross-talk flowing across 4–5 voices every slide—jumping in mid-thought, finishing each other's sentences, sharing candid hostel secrets, teasing old school habits, fighting over the kettle snack, and piling onto hot takes (*"Oh please, you cried at that ending too!"*, *"Pass the muri before Koel finishes the bowl!"*, *"Let Riya speak—no actually she's totally wrong!"*) with zero stiff polite turn-taking or monologues, easing gently into cozy whispered sleepy chatter on Segment #6 & Outro.
+- **ZERO NEWS-BULLETIN OR STRESSFUL LANGUAGE:** Keep the room intimate, friendly, and relaxing—NEVER sound like studio anchors or aggressive debaters; ban corporate/legal/court/political vocabulary completely.
 - **STRICT 1-TO-1 SKELETON LOCK:** Each segment `#1..#6` MUST stick strictly to its locked `bone_categories` slot and its own assigned brief with ZERO repeated topics across segments and EXACT named real titles on Cinema/Anime/OTT!
 """
     )
@@ -9186,6 +9621,7 @@ LIVE GROUNDING DATA (WEATHER MIN/MAX, GOLD, MARKETS, RASHIFAL / EVENING MOOD):
   - Real sisters and childhood hostel besties DO NOT nod mechanically (`"Exactly."`, `"So true."`) or hand out identical `9.2 / 9.5 / 9.6` scores—yet they NEVER bicker harshly or lecture like textbooks!
   - Inside **EVERY mini-reel segment**, weave **at least 1 warm, affectionate disagreement, gentle reality check, or playful tease** (*"Okay Didi, let's be honest—does that really survive Kolkata humidity?"*, *"9.5 out of 10? Seriously?! You only loved that cliffhanger!"*, *"You're really defending a ₹400 kettle hack against Ma's slow-cooked saag?"*).
   - On **Pink Bulletin**, keep every clinical/dermal/nutrition caution deeply tender, comforting, and sisterly; on **Owl's Box**, keep every `/10` debate, sports call, and midnight curiosity full of relaxed kindergarten-friends warmth tapering softly into bedside calm from Segment #6 onward!
+  - **EXECUTE ±25% (62/38) LEAN IN DIALOGUE:** Before scripting each segment, lock `editorial_lean`, `lean_target`, and `closing_frame` in `deep_segment_analyses`. On `SUPPORT_PLUS_25` (homemade kitchen/remedy/workout solutions & everything Bengali), address any quick doubt early and let the homemade Bengali craft own the warm closing takeaway; on `SKEPTICAL_MINUS_25` (plastic, synthetic/chemical-heavy commercial hype, or Pakistani/Bangladeshi imports/media hype), state the hype first and let sharp playful Kolkata skepticism own the closing word!
 - **WARM DYNAMIC VOICE ACTING & VOCAL REACTIONS (NO FLAT MONOTONE, NO HARSH SHOUTING!):**
   - Shift `emotion` naturally across turns (`COZY_INTIMATE` -> `PLAYFUL_TEASING` -> `EMPATHETIC_SOFT` -> `PROUD_TRIUMPHANT`) matched cleanly to the room's intimacy.
   - Use warm conversational Edge-TTS prosody: **`"-7%"` to `"+5%"` rate / `"-5Hz"` to `"+4Hz"` pitch on Pink Bulletin**; **`"-6%"` to `"+6%"` on Owl's Box #1–#5 tapering to `"-8%"` to `"-2%"` on Segment #6 & Outro**.
@@ -9819,6 +10255,9 @@ You are the Showrunner & Lead Scriptwriter for **{show_name}** (`{edition_slot}`
 RECENTLY_AIRED_DO_NOT_REPEAT:
 {json.dumps(recently_aired_history[:40], ensure_ascii=False)}
 
+### INTERROGATION DESK — FULL Q&A FACT SHEETS FOR `segment_ranks: {seg_ranks}` (USE THESE ANSWERS, STEPS, CAUTIONS & VERDICTS DURING ARTICULATION):
+{chr(10).join(f"--- SEGMENT #{rk_b} Q&A ---{chr(10)}{_format_interrogation_qa_for_prompt(interrogation_by_rank.get(rk_b))}" for rk_b in seg_ranks if interrogation_by_rank.get(rk_b))}
+
 ASSIGNED SOURCE BRIEFS FOR `segment_ranks: {seg_ranks}` ONLY (1-TO-1):
 {json.dumps([compact_show_briefs[rk_b - 1] for rk_b in seg_ranks if 1 <= rk_b <= len(compact_show_briefs)], ensure_ascii=False)}
 
@@ -10025,6 +10464,38 @@ LIVE GROUNDING DATA:
     max_w = int(intro_plan["max_words"])
     gate_max_w = int(intro_plan.get("gate_max_words") or (max_w + 15))
     launch_w_lbl = str(intro_plan.get("launch_turn_words") or "8-12")
+    fest_name_intro = str((active_fest or {}).get("festival_name") or "").strip()
+    fest_key_intro = str((active_fest or {}).get("festival_key") or "").strip().upper()
+    _fest_greetings_map = {
+        "NEW_YEAR": ("Happy New Year!", ("new year",)),
+        "CHRISTMAS": ("Merry Christmas!", ("christmas",)),
+        "DIWALI": ("Happy Diwali!", ("diwali", "deepavali", "kali puja")),
+        "DURGA_PUJA": (
+            ("Subho Bijoya!" if "bijoya" in fest_name_intro.lower() else "Happy Durga Puja!"),
+            ("durga puja", "sharodiya", "bijoya", "sashthi", "saptami", "ashtami", "navami", "dashami"),
+        ),
+        "HOLI": ("Happy Holi!", ("holi", "dol")),
+        "EID": ("Eid Mubarak!", ("eid",)),
+        "SARASWATI_PUJA": ("Happy Saraswati Puja!", ("saraswati", "basant panchami")),
+        "MAKAR_SANKRANTI": ("Happy Poush Sankranti!", ("sankranti", "poush")),
+        "POHELA_BOISHAKH": ("Happy Pohela Boishakh!", ("pohela boishakh", "noboborsho", "bengali new year")),
+        "REPUBLIC_DAY": ("Happy Republic Day!", ("republic day",)),
+        "INDEPENDENCE_DAY": ("Happy Independence Day!", ("independence day",)),
+        "GANDHI_JAYANTI": ("Warm regards on Gandhi Jayanti.", ("gandhi jayanti",)),
+        "RAKSHA_BANDHAN": ("Happy Raksha Bandhan!", ("raksha bandhan", "rakhi")),
+        "JANMASHTAMI": ("Happy Janmashtami!", ("janmashtami",)),
+        "GANESH_CHATURTHI": ("Happy Ganesh Chaturthi!", ("ganesh chaturthi",)),
+        "CHHATH_PUJA": ("Happy Chhath Puja!", ("chhath",)),
+    }
+    fest_greeting_example = ""
+    fest_greeting_tokens: tuple[str, ...] = ()
+    if fest_name_intro:
+      fest_greeting_example, fest_greeting_tokens = _fest_greetings_map.get(
+          fest_key_intro,
+          (f"Happy {fest_name_intro}!", (fest_name_intro.lower(),)),
+      )
+      gate_max_w += 8
+      launch_w_lbl = "10-16"
     if n_segs == int(intro_plan.get("card_turns") or n_segs):
       per_seg_min = int(intro_plan["per_card_min_words"])
       per_seg_max = int(intro_plan["per_card_max_words"])
@@ -10097,7 +10568,7 @@ You are producing the **ZERO-DELAY {dur_lbl}** (`VisualBeat`) for **{show_name}*
   - **VARIED REHOOK CADENCE (NEVER REPEAT `[Fact] + [Question]?` ON EVERY CARD!):** Rotate distinct rehook styles across consecutive turns — mix **#2 Unexpected Twist** (blunt declarative flip), **#11 Countdown** (time ticking), **#14 Shock Result**, **#16 Sharp Contrast**, **#9 Myth-Bust**, and **#6 Guess What's Next** so the 60-second reel feels electric instead of repetitive!
   - **SHARP CURIOSITY TEASE ONLY (NO SPOILERS, ZERO VERBATIM OVERLAP WITH STORY #1 TURN 0!):** Fire ONE punchy {per_seg_min}–{per_seg_max} word hook per card without spoiling answers—and keep Turn 0 worded completely differently from Story #1's opening line (`"{s1_t0}"`)!
   - Tag EVERY turn with a distinct literal `sfx_cue` (`heartbeat`, `explosion`, `gunshot`, `slam`, `loot`, `coin`, `screech`, `wardrum`, `cheer`, `disappointed`, `cooking`, `wind`, `bells`, `sparkle`, `interface`, `crickets`, `heartwarm`, `achievement`, `impact`, `whoosh` — NEVER repeat consecutive `sfx_cue`s, NEVER tag metaphors, NEVER tag `steam_engine` unless it's a train/metro story!).
-- **Turn {n_segs} ({launch_w_lbl} words, `sfx_cue: "whoosh"`):** Crisp launch straight into Segment #1 ({'in-scene sisterly launch like "Alright, sit down—let\'s fix your skin first!" — NEVER say "Full breakdown starts right now"!' if edition_slot == 'PINK_BULLETIN' else ('cozy hostel launch like "Pull up your quilt—let\'s start right now!"' if edition_slot == 'OWLS_BOX' else 'crisp anchor launch like "Full breakdown starts right now."')}). ZERO "Save" ask here!
+- **Turn {n_segs} ({launch_w_lbl} words, `sfx_cue: "whoosh"`):** {(f'FESTIVAL TRANSITION GREETING ({fest_name_intro}): Open this launch turn with a brief, warm greeting for {fest_name_intro} (e.g. "{fest_greeting_example}" — keep it warm and respectful if Story #1 is serious), then launch straight into Segment #1 (' + (f'"{fest_greeting_example} Alright, sit down—let\'s fix your skin first!" — NEVER say "Full breakdown starts right now"!' if edition_slot == 'PINK_BULLETIN' else (f'"{fest_greeting_example} Pull up your quilt—let\'s start right now!"' if edition_slot == 'OWLS_BOX' else f'"{fest_greeting_example} Full breakdown starts right now."')) + ').') if fest_greeting_example else ('Crisp launch straight into Segment #1 (' + ('in-scene sisterly launch like "Alright, sit down—let\'s fix your skin first!" — NEVER say "Full breakdown starts right now"!' if edition_slot == 'PINK_BULLETIN' else ('cozy hostel launch like "Pull up your quilt—let\'s start right now!"' if edition_slot == 'OWLS_BOX' else 'crisp anchor launch like "Full breakdown starts right now."')) + ') — ZERO festival or holiday greetings today.')} ZERO "Save" ask here!
 
 Set `beat_number: 1`, `card_style: "HOOK_CARD"`, `bgm_mood: "{bgm_default}"`, `screen_headline: "{hl_default}"`, `highlight_words: ["{hl_tok}"]`, `card_takeaways: ["{dur_lbl}"]`.
 Write clean, grammatically spotless Kolkata Indian English with expressive punctuation (`...`, `—`, `?!`, `?`, `!`).
@@ -10214,6 +10685,18 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
                 how_to_fix=f"Complete `dialogue_turns[{ti_c}].line` cleanly with a full closing word.",
                 severity=15, category="STRUCTURAL",
             )
+        if fest_greeting_tokens and len(ts) == expected_turns:
+          last_ln_raw = str(ts[-1].get("line") or "").strip()
+          if not any(tok in last_ln_raw.lower() for tok in fest_greeting_tokens):
+            rep.add_defect(
+                gate="FESTIVAL_GREETING",
+                exact_path=f"dialogue_turns[{len(ts) - 1}].line",
+                offending_value=last_ln_raw[:75],
+                why_it_failed=f"Today is {fest_name_intro}, so the final intro-to-detail transition turn must include a brief {fest_name_intro} greeting.",
+                how_to_fix=f"Keep Turns 0..{len(ts) - 2} intact and open `dialogue_turns[{len(ts) - 1}].line` with a short greeting like `{fest_greeting_example}` right before launching into Segment #1.",
+                severity=16,
+                category="CREATIVE",
+            )
 
       if not rep.passed:
         print(
@@ -10222,12 +10705,18 @@ FINALIZED SEGMENTS (EXACT FORWARD ORDER 1..{n_segs}):
         )
       return rep
 
+    _fest_gate_2c = (
+        f"5. **Festival Transition Greeting (`{fest_name_intro}`):** The final launch turn (`dialogue_turns[{expected_turns - 1}]`) MUST include a short greeting for **{fest_name_intro}** (e.g. `{fest_greeting_example}`) right before transitioning into Detail Segment #1.\n"
+        if fest_greeting_example
+        else ""
+    )
     gate_2c_block = (
         f"\n### HARD VALIDATION GATES — CALL 2C ZERO-DELAY INTRO (FROM MASTER_SHOW_PLAN — AUTO-REJECTED IF ANY RULE FAILS):\n"
         f"1. **Exact Turn Count:** Emit **EXACTLY {expected_turns}** items in `dialogue_turns` (strict 1:1 visual sync for `segment_ranks: {active_intro_budget['segment_ranks']}` + launch turn).\n"
         f"2. **Strict Word Range:** Total spoken words across all {expected_turns} turns MUST be strictly between **{min_w} and {gate_max_w} words** (target **{intro_target_w}w**, ideal **{min_w}–{max_w}w**).\n"
         f"3. **Zero Throat-Clearing Turn 0:** Turn 0 MUST NOT start with `'Good morning'`, `'It's been a long'`, `'Welcome to'`, or `'Let's check what made'` — hook straight into Story/Segment #1.\n"
         f"4. **Anti-Duplicate Turn 0:** Turn 0 MUST stay **<60% similar** to Story #1's opening line (write a distinct teaser, never repeat or closely paraphrase): {json.dumps(s1_t0, ensure_ascii=False)}\n"
+        f"{_fest_gate_2c}"
     )
     print(
         f"[Step 2 | Call 2C] Building zero-delay 0:00.0 {dur_lbl} ({expected_turns} turns, {min_w}-{max_w}w)...",

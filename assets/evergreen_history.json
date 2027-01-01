@@ -2586,5 +2586,21 @@
     "subjects": [
       "Month-End Broke Hostel Home-Theater Night"
     ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "MORNING",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Still negotiating with your blanket? Let's wake up smart."
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OPENER_CATCHPHRASE",
+    "subjects": [
+      "Between classes, calls, and chores... steal a little calm right here."
+    ]
   }
 ]

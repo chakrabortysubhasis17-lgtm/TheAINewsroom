@@ -287,7 +287,7 @@ def get_edition_constitution_slice(edition_slot: str, show_plan: Optional[dict] 
   else:
     slice_txt = """
 ### EDITION CHARTER — OWL'S BOX (OWLS_BOX):
-- **Cast & Kindergarten-Friends Hostel Warmth Lock (WI-207):** 4 to 5 lifelong best friends since kindergarten days living in the **same shared hostel room** (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. Protect **comforting, relaxing, playful hostel friendliness** in BOTH dialogue and voice acting (animated warmth in #1–#5 tapering softly to hushed bedtime calm on #6 & Outro)! Flag harsh anchor-style bickering or preachy lecturing as a `BLOCKER`. **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
+- **Cast & Intimate-Friendly Hostel Lock (WI-207):** 4 to 5 lifelong best friends since kindergarten days living in the **same shared hostel room** (`SHREYA`, `KOEL`, `MOHUA`, `RIYA`, `PUJA`, `voice_accent: "INDIA"` ONLY) + optional `DIDI` (`ELDER_INDIA`) on Segment #6 Beat 1 bedtime remedy. Protect **intimate and friendly** close-quarters hostel chemistry in BOTH dialogue and voice acting (unguarded playful closeness in #1–#5 tapering softly to hushed bedtime calm on #6 & Outro)! Flag harsh anchor-style bickering, formal stiffness, or preachy lecturing as a `BLOCKER`. **STRICTLY ZERO international guests! ZERO hard politics, murders, arrests, scams, or war news!**
 - **BONE -> MEAT STORY SPINE CHECK:** Verify Intro & Segment #1 open inside `grounding.todays_story_situation`, Segments #2–#5 flow smoothly mini-reel to mini-reel with warm hostel callbacks, and Segment #6 + Outro ease gently into sleep.
 - **Expanded Mini-Reel Structure (6 Segments, 2–4 Elastic Beats Each):** #1 Language Cinema + Anime/LitRPG + Genre/Language OTT (3–4 beats, exact real titles + `/10` + platform, ZERO corporate/tech news; Follow CTA at end of final beat) -> #2 Indian/International Sports Adda (`SPORTS_OTT`, 2–3 beats) -> #3 Night Kitchen (`CULINARY`, 2–3 beats, named quick dish + kettle math + late-night cautions) -> #4 Live Weather (ALL 4 Kolkata zones `Alipore`, `Dum Dum`, `Salt Lake`, `Behala` + min/max °C) + Tech/Money/Curiosity Wildcard (`WEATHER`/`WELLNESS`, 2–3 beats) -> #5 Late-Night Curiosity/Debate (`WELLNESS`, 2–3 beats) -> #6 Bedtime Remedy + Tomorrow's 12-Rashi Sneak Peek (`REMEDY`/`ASTROLOGY`, 2–3 beats so all 12 signs breathe cleanly, **ALL locked to `bgm_mood: "AMBIENT_NIGHT"`**) + Outro (`bgm_mood: "AMBIENT_NIGHT"`, 4–5 cozy turns across the hostel roommates + concrete `A:` / `B:` midnight poll chips).
 """
@@ -1538,13 +1538,13 @@ def _update_red_pen_notebook_and_glossary(
   nb["updated_at"] = datetime.now(timezone.utc).isoformat()
   _atomic_write_json(NOTEBOOK_JSON, nb)
 
-  # Append newly learned phonetics into learned_phonetics.json
+  # Append ONLY validated, non-protected phonetics into learned_phonetics.json
   lp = _load_json_safe(LEARNED_PHONETICS_JSON, {"schema_version": 1, "updated_at": "", "entries": {}})
   entries = dict(lp.get("entries") or {})
   for ph in (final_handoff.get("episode_phonetic_overrides") or []):
     term = str(ph.get("term") or "").strip()
     sp_ph = _to_clean_ascii_phonetic(ph.get("spoken_phonetic") or "")
-    if term and sp_ph and term not in entries:
+    if term and sp_ph and term not in entries and _is_safe_phonetic_override(term, sp_ph):
       entries[term] = sp_ph
   lp["entries"] = entries
   lp["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -1586,6 +1586,33 @@ def _update_red_pen_notebook_and_glossary(
         pass
 
 
+_PROTECTED_PHONETIC_TOKENS = {
+    "india", "indian", "kolkata", "delhi", "mumbai", "modi", "trump",
+    "nifty", "sensex", "netflix", "prime", "youtube", "ananya", "meera", "nandini", "shreya",
+    "ott", "rbi", "upi", "gst", "ai", "fir", "cid", "huid", "icici",
+    "governor", "governors", "governance", "howrah", "sealdah", "alipore", "behala",
+    "charminar", "jalsa", "hungary", "carat", "carats", "makar", "kanya", "mithun",
+    "karkat", "singha", "brisha", "ichamati", "balochistan", "rashtrapati", "bhavan",
+    "amitabh", "bachchan", "cadre", "cadres", "bowbazar",
+}
+
+
+def _is_safe_phonetic_override(term: str, sp_ph: str) -> bool:
+  """Blocks overrides on Step-3-locked words and rejects Edge-TTS killer patterns (A- prefixes, ALL-CAPS syllables)."""
+  t_s, s_s = str(term or "").strip(), str(sp_ph or "").strip()
+  if len(t_s) < 2 or len(s_s) < 2 or t_s.lower() == s_s.lower():
+    return False
+  if not re.match(r"^[A-Za-z0-9][A-Za-z0-9'\-\s]{1,36}$", t_s):
+    return False
+  t_toks = set(re.findall(r"[a-z]+", t_s.lower()))
+  if t_s.lower() in _PROTECTED_PHONETIC_TOKENS or (t_toks & _PROTECTED_PHONETIC_TOKENS):
+    return False
+  # Reject standalone single-letter 'A-' prefix ('A-li-pore', 'A-mi-taabh') and ALL-CAPS 3+ letter stress syllables ('RASH-tra-pati')
+  if re.search(r"(?:^|\s)[Aa]-[a-z]", s_s) or re.search(r"\b[A-Z]{3,}-[a-z]", s_s):
+    return False
+  return True
+
+
 def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slot: str) -> dict[str, str]:
   """Applies approved BGM locks & pacing overrides to live beats and returns episode phonetic dict for Step 3C."""
   from step3_generate_audio import get_voice_boundary
@@ -1614,21 +1641,11 @@ def _apply_handoff_to_beats(review_beats: List[dict], handoff: dict, edition_slo
       t["tts_rate_pct"] = max(r_min, min(r_max, int(t.get("tts_rate_pct", 0)) + r_delta))
       t["tts_pause_ms"] = max(35, min(420, int(t.get("tts_pause_ms", 110)) + p_bonus))
 
-  _protected_phonetic_terms = {
-      "india", "indian", "kolkata", "delhi", "mumbai", "modi", "trump",
-      "nifty", "sensex", "netflix", "prime", "youtube", "ananya", "meera", "nandini", "shreya",
-  }
   phonetics: dict[str, str] = {}
   for ph in (handoff.get("episode_phonetic_overrides") or []):
     term = str(ph.get("term") or "").strip()
     sp_ph = _to_clean_ascii_phonetic(ph.get("spoken_phonetic") or "")
-    if (
-        len(term) >= 2
-        and len(sp_ph) >= 2
-        and term.lower() != sp_ph.lower()
-        and term.lower() not in _protected_phonetic_terms
-        and re.match(r"^[A-Za-z0-9][A-Za-z0-9'\-\s]{1,36}$", term)
-    ):
+    if _is_safe_phonetic_override(term, sp_ph):
       phonetics[term] = sp_ph
 
   # Bake approved Kolkata/Indian phonetic overrides directly into live turns & phrases too!

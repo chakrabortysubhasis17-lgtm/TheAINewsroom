@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31T17:02:37.899443+00:00",
+  "updated_at": "2027-01-01T05:11:54.467506+00:00",
   "baseline_protection_locks": [
     "Preserve authentic Kolkata/Bengali Indian-English cadence, idioms, and storytelling structure. NEVER Americanize, Westernize, or apply Delhi bureaucratic or London/BBC stiffness.",
     "Keep the Follow checkpoint strictly verbatim ('Follow The AI Newsroom, we have more.') spoken once as a standalone final turn at the end of Story #1 / Segment #1 — never on Story #2 and never printed inside card_takeaways.",
@@ -201,9 +201,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
       "correction_rule": "Always verify that bento grid tile counts adhere strictly to 0, 2, or 4 rows.",
-      "hit_count": 2,
+      "hit_count": 3,
       "first_seen": "2026-12-30_EVENING",
-      "last_seen": "2026-12-31_PINK_BULLETIN",
+      "last_seen": "2027-01-01_MORNING",
       "status": "ACTIVE"
     },
     {
@@ -212,9 +212,9 @@
       "pillar": "KOLKATA_VOICE",
       "mistake_seen": "Always ensure degree symbols in TTS text are spelled out as 'degrees' to prevent synthesizer misreadings.",
       "correction_rule": "Always ensure degree symbols in TTS text are spelled out as 'degrees' to prevent synthesizer misreadings.",
-      "hit_count": 1,
+      "hit_count": 2,
       "first_seen": "2026-12-31_MORNING",
-      "last_seen": "2026-12-31_MORNING",
+      "last_seen": "2027-01-01_MORNING",
       "status": "ACTIVE"
     },
     {
@@ -314,6 +314,28 @@
       "hit_count": 1,
       "first_seen": "2026-12-31_OWLS_BOX",
       "last_seen": "2026-12-31_OWLS_BOX",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L029",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Always spell out degree symbols in TTS text streams to guarantee smooth audio delivery.",
+      "correction_rule": "Always spell out degree symbols in TTS text streams to guarantee smooth audio delivery.",
+      "hit_count": 1,
+      "first_seen": "2027-01-01_MORNING",
+      "last_seen": "2027-01-01_MORNING",
+      "status": "ACTIVE"
+    },
+    {
+      "lesson_id": "L030",
+      "scope": "ALL",
+      "pillar": "KOLKATA_VOICE",
+      "mistake_seen": "Verify numeric density across hero stats and card takeaways to maintain clean visual layouts.",
+      "correction_rule": "Verify numeric density across hero stats and card takeaways to maintain clean visual layouts.",
+      "hit_count": 1,
+      "first_seen": "2027-01-01_MORNING",
+      "last_seen": "2027-01-01_MORNING",
       "status": "ACTIVE"
     }
   ]
