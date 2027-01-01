@@ -193,9 +193,14 @@ THEMES = {
     "COMEBACK": {"accent": (214, 96, 28), "hl_bg": (252, 204, 52), "hl_fg": (32, 16, 8), "surface": (28, 16, 14), "tint": (32, 18, 14), "sub": (255, 230, 128)},
 }
 
+# Tuple: (model_id, req_mode ['multipart'|'json'], steps_key_or_None, default_steps)
 CF_MODEL_CANDIDATES = [
-    ("@cf/black-forest-labs/flux-1-schnell", "steps"),
-    ("@cf/bytedance/stable-diffusion-xl-lightning", "num_steps"),
+    ("@cf/black-forest-labs/flux-2-klein-9b", "multipart", None, 4),
+    ("@cf/black-forest-labs/flux-2-klein-4b", "multipart", None, 4),
+    ("@cf/black-forest-labs/flux-1-schnell", "json", "steps", 4),
+    ("@cf/leonardo/lucid-origin", "json", "steps", 16),
+    ("@cf/black-forest-labs/flux-2-dev", "multipart", "steps", 18),
+    ("@cf/leonardo/phoenix-1.0", "json", "num_steps", 20),
 ]
 
 SPECIAL_REGIONS_CARD = {
@@ -3580,7 +3585,7 @@ def fetch_cloudflare_bg(
     model_order = list(CF_MODEL_CANDIDATES)
     ver_lbl = slot_names[p_slot] if p_slot < len(slot_names) else f"SLOT_{p_slot + 1}"
 
-    for model_id, steps_key in model_order:
+    for model_id, req_mode, steps_key, default_steps in model_order:
       short_model = model_id.split("/")[-1]
       for offset in range(len(accounts)):
         acc_idx = (start_cursor + offset) % len(accounts)
@@ -3589,16 +3594,35 @@ def fetch_cloudflare_bg(
           continue
         masked_acc = f"{cf_acc[:6]}...{cf_acc[-4:]}"
         url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/ai/run/{model_id}"
-        headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
-        step_val = min(8, max(4, int(flux_steps))) if steps_key == "steps" else 4
-        payload = {"prompt": active_prompt, steps_key: step_val}
+        if "flux-1-schnell" in model_id:
+          step_val = min(8, max(4, int(flux_steps)))
+        else:
+          step_val = int(default_steps)
         print(
             f"     [Cloudflare AI] art_id={art_id} | {ver_lbl} ({p_slot + 1}/{n_prompts}, T{tier}) | "
             f"Acct {acc_idx + 1}/{len(accounts)} ({masked_acc}) | {short_model}...",
             flush=True,
         )
         try:
-          resp = _CF_HTTP.post(url, headers=headers, json=payload, timeout=(10, 50))
+          if req_mode == "multipart":
+            headers = {"Authorization": f"Bearer {cf_tok}"}
+            form_fields = {
+                "prompt": (None, active_prompt),
+                "width": (None, "768"),
+                "height": (None, "1344"),
+            }
+            if steps_key:
+              form_fields[steps_key] = (None, str(step_val))
+            resp = _CF_HTTP.post(url, headers=headers, files=form_fields, timeout=(10, 75))
+          else:
+            headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
+            payload = {"prompt": active_prompt}
+            if steps_key:
+              payload[steps_key] = step_val
+            if "flux-1-schnell" not in model_id:
+              payload["width"] = 768
+              payload["height"] = 1344
+            resp = _CF_HTTP.post(url, headers=headers, json=payload, timeout=(10, 75))
           if resp.status_code == 200:
             raw_bytes = None
             try:
@@ -3666,6 +3690,8 @@ def fetch_cloudflare_bg(
             print(f"     [Cloudflare AI] HTTP {resp.status_code} on Acct {acc_idx + 1}: {err_snip}", flush=True)
             if resp.status_code in (401, 403):
               dead_accounts.append((cf_acc, cf_tok))
+            elif resp.status_code == 410:
+              break
             elif is_nsfw:
               prompt_flagged_nsfw = True
               break

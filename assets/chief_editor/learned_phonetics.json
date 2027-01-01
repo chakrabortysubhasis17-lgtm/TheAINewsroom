@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01T05:11:54.469399+00:00",
+  "updated_at": "2027-01-01T08:06:57.175595+00:00",
   "entries": {
     "Perambalur": "Pe-ram-ba-lur",
     "Purulia": "Pu-ru-lia",
@@ -278,6 +278,10 @@
     "Balochistan": "Ba-lo-chis-taan",
     "Noshki": "Nosh-ki",
     "Zalaszentbalazs": "Za-laa-sent-ba-laazh",
-    "Howrah": "How-rah"
+    "Howrah": "How-rah",
+    "Bishnupur": "Bishnu-pur",
+    "Santiniketan": "Shanti-niketan",
+    "kantha": "kan-tha",
+    "Kolhapuri": "Kolha-puri"
   }
 }

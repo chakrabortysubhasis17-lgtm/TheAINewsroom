@@ -2602,5 +2602,125 @@
     "subjects": [
       "Between classes, calls, and chores... steal a little calm right here."
     ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_WEATHER",
+    "subjects": [
+      "Dakshinapan Craft Exhibition Hop",
+      "Joint Family Boundaries",
+      "Joint Family Emotional Labor",
+      "Household Stress Management",
+      "Closing Emotional Reset",
+      "DAKSHINAPAN"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "FASHION",
+    "subjects": [
+      "Day-to-Evening Transitional Denim",
+      "Skinny Jeans & ISKO Stretch Fabric",
+      "Layering & Footwear Pairings",
+      "Dakshinapan Outfit Final Polish",
+      "EXHIBITION"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BEAUTY_GLOBAL",
+    "subjects": [
+      "East African Baobab Oil",
+      "Local Coconut Honey Swap",
+      "PURE COCONUT OIL",
+      "Patch Test & Safety"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "LADIES_GYM",
+    "subjects": [
+      "One-Sentence Evening Journaling",
+      "Dream Journaling Insights",
+      "Local Stationery & Budget",
+      "Evening Reflection Wrap"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "EATING_HABITS",
+    "subjects": [
+      "Ginger Tulsi Thermal Flask Infusion",
+      "Ada Tulsi Tea Recipe",
+      "Cardiovascular Winter Hydration"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "SELFIE",
+    "subjects": [
+      "Over-The-Shoulder Mirror Portraits",
+      "Smartphone Framing and Privacy Check",
+      "Exhibition Readiness and Mirror Snap Summary"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "OTT",
+    "subjects": [
+      "Bishnupur & Santiniketan Winter Escapes",
+      "READY FOR RURAL BENGAL?",
+      "Bishnupur Terracotta Temples & Homestays",
+      "TERRACOTTA TRAIL BUDGETS",
+      "Rural Bengal Heritage Exploration",
+      "PLAN YOUR WINTER RETREAT"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "WOMEN_WINS",
+    "subjects": [
+      "Career Negotiation & Brag File Setup",
+      "READY TO NEGOTIATE PAY?",
+      "Maintaining a Running Accomplishments Ledger",
+      "LOG EVERY OFFICE WIN",
+      "Quarterly CV Updates & Objective Metrics",
+      "UPDATE CV EVERY QUARTER",
+      "Sunday Evening Savings & Financial Audits",
+      "AUTOMATE YOUR FINANCIAL GROWTH",
+      "Career Growth & Warm Show Signoff",
+      "OWN YOUR CAREER IN 2027"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_CATEGORY",
+    "subjects": [
+      "Navigating In-Laws & Joint Families",
+      "Day-to-Evening Quick Outfit Transitions",
+      "East African Baobab & Raw Honey Glow",
+      "Journaling & Self-Reflection",
+      "Hydration & Seasonal Coolers",
+      "Over-the-Shoulder Hair & Blouse Back Shots",
+      "Monsoon & Winter Day-Trips Around Bengal",
+      "Salary & Career Negotiation"
+    ]
+  },
+  {
+    "date": "2027-01-01",
+    "edition_slot": "PINK_BULLETIN",
+    "region": "BONE_SITUATION",
+    "subjects": [
+      "Dakshinapan Craft Exhibition Hop"
+    ]
   }
 ]
